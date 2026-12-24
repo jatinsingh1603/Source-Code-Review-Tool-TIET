@@ -99,7 +99,7 @@
         "CK-2026-002 (Critical): Container 'api' is privileged. Any other weakness in the component becomes a full host or cluster compromise, because the attacker inherits the excess privileges.",
         "CK-2026-003 (Critical): Hard-coded credential: connection string (masked preview po****** (51 chars), entropy 4.91 bits per character). Anyone with access to the repository, a build artefact or a decompiled binary obtains the credential; rotating it requires a code change and redeployment.",
         "CK-2026-004 (Critical): Hard-coded credential: private key (masked preview --****** (313 chars), entropy 5.97 bits per character). Data protected by the key can be decrypted or forged by anyone who obtains the code.",
-        "CK-2026-005 (Critical): Data from a request parameter reaches an SQL query (cur.execute). An attacker can read, modify or delete database records outside their authorisation, bypass authentication and, on some engines, execute commands on the database host."
+        "CK-2026-005 (Critical): Data from the request body reaches a shell command (subprocess.run). An attacker can run arbitrary commands with the privileges of the application process, read or alter any data the process can reach, and use the host as a foothold for lateral movement."
       ],
       "facts_used": [
         "views"
@@ -130,14 +130,14 @@
     },
     {
       "bullets": [
-        "Immediate (within 7 days): Revoke and rotate the exposed credential immediately, then load it at run time from a secret manager or environment. [CK-2026-003, CK-2026-004, CK-2026-006, CK-2026-007 and others]",
-        "Immediate (within 7 days): Upgrade the component to a fixed version, or remove it if it is not needed. [CK-2026-011]",
-        "Short term (within 30 days): Upgrade the component to a fixed version, or remove it if it is not needed. [CK-2026-023, CK-2026-024, CK-2026-034, CK-2026-035 and others]",
+        "Immediate (within 7 days): Revoke and rotate the exposed credential immediately, then load it at run time from a secret manager or environment. [CK-2026-003, CK-2026-004, CK-2026-007, CK-2026-008 and others]",
+        "Immediate (within 7 days): Upgrade the component to a fixed version, or remove it if it is not needed. [CK-2026-010]",
+        "Short term (within 30 days): Upgrade the component to a fixed version, or remove it if it is not needed. [CK-2026-023, CK-2026-024, CK-2026-032, CK-2026-035 and others]",
         "Short term (within 30 days): Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs. [CK-2026-014, CK-2026-015, CK-2026-017, CK-2026-018]",
         "Medium term (within 90 days): Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs. [CK-2026-038, CK-2026-039, CK-2026-042]",
         "Medium term (within 90 days): Verify a pinned checksum or signature before executing downloaded artefacts. [CK-2026-040, CK-2026-047]",
-        "Long term (within 180 days): Adopt a secret manager, add pre-commit and CI secret scanning, and purge the value from version-control history. [CK-2026-003, CK-2026-004, CK-2026-006, CK-2026-007 and others]",
-        "Long term (within 180 days): Run software composition analysis in CI, keep an SBOM, and automate dependency updates. [CK-2026-011, CK-2026-023, CK-2026-024, CK-2026-034 and others]",
+        "Long term (within 180 days): Adopt a secret manager, add pre-commit and CI secret scanning, and purge the value from version-control history. [CK-2026-003, CK-2026-004, CK-2026-007, CK-2026-008 and others]",
+        "Long term (within 180 days): Run software composition analysis in CI, keep an SBOM, and automate dependency updates. [CK-2026-010, CK-2026-023, CK-2026-024, CK-2026-032 and others]",
         "Planned (next release cycle): Do not check out untrusted code in privileged workflows; pin third-party actions to a full commit SHA and reduce the token permissions. [CK-2026-057, CK-2026-058]",
         "Planned (next release cycle): Pin the component to a reviewed version or digest and replace unmaintained components. [CK-2026-053, CK-2026-055]",
         "Embed the deterministic rules in CI so that the weakness classes found here are blocked at pull-request time, and schedule a retest once the fixes are deployed."
@@ -310,10 +310,10 @@
           "start_line": 12
         }
       ],
-      "finding_id": "find_01MAKN5XN04Z3MEHJ5T7ZTZAGC",
+      "finding_id": "find_01MAM2WP2PKX77NSRZWC4MJDXP",
       "fingerprint": "ckfp1:8dc24fdf747b5d825f4f94d495f26af1",
       "fingerprint_path": ".github/workflows/ci.yml",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "An attacker can run code with the pipeline's secrets and write token, tamper with releases and pivot into the supply chain.",
       "impact_level": 5,
@@ -538,10 +538,10 @@
           "start_line": 24
         }
       ],
-      "finding_id": "find_01MAKN5XNN9ADWZTZ2AYC66E09",
+      "finding_id": "find_01MAM2WP3BKGV89EJN2K8NXWAD",
       "fingerprint": "ckfp1:d6f2ac50983886921a3b8207cfc82cc7",
       "fingerprint_path": "deploy/k8s/api.yaml",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Any other weakness in the component becomes a full host or cluster compromise, because the attacker inherits the excess privileges.",
       "impact_level": 5,
@@ -796,10 +796,10 @@
           "start_line": 14
         }
       ],
-      "finding_id": "find_01MAKN5XP1VMWMGBY9BHWXGEM8",
+      "finding_id": "find_01MAM2WP3PMJJWYQHBQWMK1GH2",
       "fingerprint": "ckfp1:ce88bfd661fa6840e71d2ac1b14fe22d",
       "fingerprint_path": "services/api/config.py",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Anyone with access to the repository, a build artefact or a decompiled binary obtains the credential; rotating it requires a code change and redeployment.",
       "impact_level": 5,
@@ -1066,10 +1066,10 @@
           "start_line": 20
         }
       ],
-      "finding_id": "find_01MAKN5XPAF759YEK5G0R6Z9FN",
+      "finding_id": "find_01MAM2WP3Y7ZFJED225EC6CAYS",
       "fingerprint": "ckfp1:0e642beba10d7ce23785220b3d35da4d",
       "fingerprint_path": "services/api/config.py",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Data protected by the key can be decrypted or forged by anyone who obtains the code.",
       "impact_level": 5,
@@ -1162,6 +1162,287 @@
       "symbol": null,
       "title": "Hard-coded credential: private key (masked preview --****** (313 chars), entropy 5.97 bits per character).",
       "verdict": null
+    },
+    {
+      "asvs": [
+        "V5.3.8"
+      ],
+      "audit": {
+        "cause": "The application builds an operating-system command from data that an external party can influence and runs it through a shell. Shell metacharacters in that data change the command that is executed.",
+        "condition": "Data from the request body reaches a shell command (subprocess.run) (services/api/reports.py:9)",
+        "consequence": "An attacker can run arbitrary commands with the privileges of the application process, read or alter any data the process can reach, and use the host as a foothold for lateral movement.",
+        "corrective_action": "Stop passing the command to a shell: call the program with an argument list (shell=False) and validate each argument against a strict allow-list.",
+        "criteria": "OWASP Top 10 A03:2021 Injection; OWASP ASVS V5.3.8; CWE-78"
+      },
+      "business_impact": "",
+      "capec": [
+        "CAPEC-88",
+        "CAPEC-108",
+        "CAPEC-15",
+        "CAPEC-43"
+      ],
+      "change": null,
+      "change_label": null,
+      "compliance": [
+        {
+          "clause": "6.2.3",
+          "derived": true,
+          "framework": "PCI DSS 4.0.1",
+          "title": "Bespoke and custom software is reviewed prior to release to identify and correct coding vulnerabilities"
+        },
+        {
+          "clause": "6.3.1",
+          "derived": true,
+          "framework": "PCI DSS 4.0.1",
+          "title": "Security vulnerabilities are identified and managed"
+        },
+        {
+          "clause": "A.8.28",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Secure coding"
+        },
+        {
+          "clause": "A.8.29",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Security testing in development and acceptance"
+        },
+        {
+          "clause": "A.8.8",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Management of technical vulnerabilities"
+        },
+        {
+          "clause": "PW.7.2",
+          "derived": true,
+          "framework": "NIST SSDF 1.1",
+          "title": "Perform the code review and/or code analysis based on the organization's secure coding standards, and record and triage all discovered issues"
+        },
+        {
+          "clause": "RV.2.2",
+          "derived": true,
+          "framework": "NIST SSDF 1.1",
+          "title": "Plan and implement risk responses for vulnerabilities"
+        },
+        {
+          "clause": "6.2.4",
+          "derived": true,
+          "framework": "PCI DSS 4.0.1",
+          "title": "Software engineering techniques prevent or mitigate common software attacks (injection, data structure, cryptography, business logic, access control, XSS, CSRF)"
+        },
+        {
+          "clause": "A.8.26",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Application security requirements"
+        },
+        {
+          "clause": "PW.5.1",
+          "derived": true,
+          "framework": "NIST SSDF 1.1",
+          "title": "Follow all secure coding practices appropriate to the languages and environment"
+        }
+      ],
+      "confidence": "high",
+      "cwe": [
+        78
+      ],
+      "cwe_names": [
+        "OS Command Injection"
+      ],
+      "cwe_top25": true,
+      "decision": null,
+      "description": "Data from the request body reaches a shell command (subprocess.run). The application builds an operating-system command from data that an external party can influence and runs it through a shell. Shell metacharacters in that data change the command that is executed.",
+      "detected_by": [
+        "codekavach-taint:taint.http_body.shell"
+      ],
+      "earlier_fingerprints": [
+        "ckfp1:c752b047b99cf51ab96c15136ed7a483",
+        "ckfp1:f3602dc05b29672e81dc161a82df0446"
+      ],
+      "engine": "codekavach-taint",
+      "evidence": [
+        {
+          "caption": null,
+          "clipped": false,
+          "end_line": 9,
+          "language": "python",
+          "lines": [
+            {
+              "marked": false,
+              "number": 6,
+              "text": ""
+            },
+            {
+              "marked": false,
+              "number": 7,
+              "text": "def archive_statements(folder, archive_name):"
+            },
+            {
+              "marked": false,
+              "number": 8,
+              "text": "    \"\"\"Pack a folder of statements into an archive for download.\"\"\""
+            },
+            {
+              "marked": true,
+              "number": 9,
+              "text": "    subprocess.run(f\"zip -r {archive_name} {folder}\", shell=True, check=True)"
+            },
+            {
+              "marked": false,
+              "number": 10,
+              "text": "    return archive_name"
+            },
+            {
+              "marked": false,
+              "number": 11,
+              "text": ""
+            },
+            {
+              "marked": false,
+              "number": 12,
+              "text": ""
+            }
+          ],
+          "masked_at_source": true,
+          "masked_values": 0,
+          "path": "services/api/reports.py",
+          "role": "primary",
+          "start_line": 9
+        }
+      ],
+      "finding_id": "find_01MAM2WP45TZPTJR0NBXGJZ9FV",
+      "fingerprint": "ckfp1:78658ba65989044b5c126abbb3914070",
+      "fingerprint_path": "services/api/reports.py",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
+      "flow": [
+        {
+          "index": 1,
+          "line": 105,
+          "note": "source request.get_json; from the route handler at line 104",
+          "path": "services/api/handlers.py",
+          "role": "source",
+          "symbol": "archive_legacy"
+        },
+        {
+          "index": 2,
+          "line": 106,
+          "note": "read __getitem__",
+          "path": "services/api/handlers.py",
+          "role": "propagator",
+          "symbol": "archive_legacy"
+        },
+        {
+          "index": 3,
+          "line": 106,
+          "note": "call archive_statements arg 0",
+          "path": "services/api/handlers.py",
+          "role": "propagator",
+          "symbol": "archive_legacy"
+        },
+        {
+          "index": 4,
+          "line": 9,
+          "note": "subprocess.run arg 0",
+          "path": "services/api/reports.py",
+          "role": "sink",
+          "symbol": "archive_statements"
+        }
+      ],
+      "impact": "An attacker can run arbitrary commands with the privileges of the application process, read or alter any data the process can reach, and use the host as a foothold for lateral movement.",
+      "impact_level": 5,
+      "kind": "vulnerability",
+      "lane": "Immediate",
+      "lane_window": "within 7 days",
+      "language": "python",
+      "likelihood": 5,
+      "likelihood_rationale": "OWASP likelihood high; entry point network; confirmed source-to-sink path",
+      "locations": [
+        "services/api/reports.py:9"
+      ],
+      "origin": "deterministic",
+      "owasp": [
+        {
+          "clause": "A03:2021",
+          "derived": false,
+          "framework": "OWASP Top 10",
+          "title": "Injection"
+        }
+      ],
+      "primary_line": 9,
+      "primary_path": "services/api/reports.py",
+      "priority": "P1",
+      "rating": {
+        "adjustments": [],
+        "cvss31_score": 9.8,
+        "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        "cvss4_nomenclature": "CVSS-B",
+        "cvss4_score": 9.3,
+        "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+        "epss": null,
+        "kev": null,
+        "lev": null,
+        "matrix_label": "critical",
+        "owasp_impact_band": "high",
+        "owasp_likelihood_band": "high",
+        "owasp_overall": "critical",
+        "severity_source": "cvss4",
+        "ssvc_decision": null,
+        "top25_rank": 7
+      },
+      "references": [
+        [
+          "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')",
+          "https://cwe.mitre.org/data/definitions/78.html"
+        ],
+        [
+          "OWASP OS Command Injection Defense Cheat Sheet",
+          "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+        ],
+        [
+          "OWASP Injection Prevention Cheat Sheet",
+          "https://cheatsheetseries.owasp.org/cheatsheets/Injection_Prevention_Cheat_Sheet.html"
+        ],
+        [
+          "OWASP Top 10 2021 Injection",
+          "https://owasp.org/Top10/A03_2021-Injection/"
+        ]
+      ],
+      "remediation_effort": "low",
+      "remediation_long_term": "Replace shell invocations with native library calls where possible, run the service with least privilege, and add a static-analysis gate that blocks shell=True and string-built commands.",
+      "remediation_short_term": "Stop passing the command to a shell: call the program with an argument list (shell=False) and validate each argument against a strict allow-list.",
+      "report_id": "CK-2026-005",
+      "risk_band": "critical",
+      "risk_score": 25,
+      "rule_id": "taint.http_body.shell",
+      "secure_example": "subprocess.run([\"convert\", source_path, target_path], check=True, shell=False)",
+      "secure_example_language": "python",
+      "severity": "critical",
+      "severity_rank": 5,
+      "status": "open",
+      "symbol": "archive_statements",
+      "title": "Data from the request body reaches a shell command (subprocess.run)",
+      "verdict": {
+        "confidence": "low",
+        "context_rounds": 0,
+        "evidence": "",
+        "example_check": "",
+        "exploit_preconditions": [],
+        "from_cache": false,
+        "injection": "",
+        "is_vulnerable": null,
+        "ledger_seq": 1,
+        "level": "L3",
+        "model": "mock-1",
+        "needs": [],
+        "provider": "mock",
+        "rationale": "not_checked",
+        "reasoning": "Mock analysis of payload be9c39248efd: the data flow was not executed.",
+        "task": "review",
+        "votes": "2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it"
+      }
     },
     {
       "asvs": [
@@ -1316,10 +1597,10 @@
           "start_line": 11
         }
       ],
-      "finding_id": "find_01MAKN5XNZN66CS2F75NEPHWFF",
+      "finding_id": "find_01MAM2WP3K1FZT4DCT6BEA6BME",
       "fingerprint": "ckfp1:f857210f295a9ffb9c2b0792e266d1f5",
       "fingerprint_path": "services/api/accounts.py",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [
         {
           "index": 1,
@@ -1408,7 +1689,7 @@
       "remediation_effort": "low",
       "remediation_long_term": "Standardise on an ORM or query builder that parameterises by default, restrict the database account to the least privilege required, and add query-construction checks to code review and CI.",
       "remediation_short_term": "Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text.",
-      "report_id": "CK-2026-005",
+      "report_id": "CK-2026-006",
       "risk_band": "critical",
       "risk_score": 25,
       "rule_id": "taint.http_param.sql",
@@ -1426,14 +1707,15 @@
         "example_check": "the same rule no longer fires on this example",
         "exploit_preconditions": [],
         "from_cache": false,
+        "injection": "",
         "is_vulnerable": true,
-        "ledger_seq": 7,
+        "ledger_seq": 9,
         "level": "L3",
         "model": "mock-1",
         "needs": [],
         "provider": "mock",
         "rationale": "not_checked",
-        "reasoning": "Mock analysis of payload e6afe68e6538: the data flow was not executed.",
+        "reasoning": "Mock analysis of payload c8fa6c57f0e9: the data flow was not executed.",
         "task": "review",
         "votes": "2 of 2 runs: vulnerable; a second look from the other side agreed"
       }
@@ -1617,10 +1899,10 @@
           "start_line": 17
         }
       ],
-      "finding_id": "find_01MAKN5XP6GCM1ZKV53N6TXS88",
+      "finding_id": "find_01MAM2WP3T91R6ZMWXJPA9VRSX",
       "fingerprint": "ckfp1:7ba0b3646c996dfc3ff754e7774f3422",
       "fingerprint_path": "services/api/config.py",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Anyone with access to the repository, a build artefact or a decompiled binary obtains the credential; rotating it requires a code change and redeployment.",
       "impact_level": 5,
@@ -1683,7 +1965,7 @@
       "remediation_effort": "low",
       "remediation_long_term": "Adopt a secret manager, add pre-commit and CI secret scanning, and purge the value from version-control history.",
       "remediation_short_term": "Remove the credential from source code and version history, rotate it immediately, and load secrets at run time from a secrets manager or the environment. Add secret scanning to the pre-commit hooks and CI so a new secret is caught before it is pushed.",
-      "report_id": "CK-2026-006",
+      "report_id": "CK-2026-007",
       "risk_band": "critical",
       "risk_score": 20,
       "rule_id": "secret.aws_secret_key",
@@ -1875,10 +2157,10 @@
           "start_line": 18
         }
       ],
-      "finding_id": "find_01MAKN5XP7EGMZ1052K5D5G1MQ",
+      "finding_id": "find_01MAM2WP3VNXMSK5123HJKW091",
       "fingerprint": "ckfp1:bfc6d200d406cd01e9c432939bbc3e5c",
       "fingerprint_path": "services/api/config.py",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Anyone with access to the repository, a build artefact or a decompiled binary obtains the credential; rotating it requires a code change and redeployment.",
       "impact_level": 5,
@@ -1941,7 +2223,7 @@
       "remediation_effort": "low",
       "remediation_long_term": "Adopt a secret manager, add pre-commit and CI secret scanning, and purge the value from version-control history.",
       "remediation_short_term": "Remove the credential from source code and version history, rotate it immediately, and load secrets at run time from a secrets manager or the environment. Add secret scanning to the pre-commit hooks and CI so a new secret is caught before it is pushed.",
-      "report_id": "CK-2026-007",
+      "report_id": "CK-2026-008",
       "risk_band": "critical",
       "risk_score": 20,
       "rule_id": "secret.razorpay_key_secret",
@@ -1953,551 +2235,6 @@
       "symbol": null,
       "title": "Hard-coded credential: Razorpay key secret (masked preview ab****** (24 chars), entropy 4.58 bits per character).",
       "verdict": null
-    },
-    {
-      "asvs": [
-        "V5.3.8"
-      ],
-      "audit": {
-        "cause": "The application builds an operating-system command from data that an external party can influence and runs it through a shell. Shell metacharacters in that data change the command that is executed.",
-        "condition": "Data from the request body reaches a shell command (subprocess.run) (services/api/reports.py:9)",
-        "consequence": "An attacker can run arbitrary commands with the privileges of the application process, read or alter any data the process can reach, and use the host as a foothold for lateral movement.",
-        "corrective_action": "Stop passing the command to a shell: call the program with an argument list (shell=False) and validate each argument against a strict allow-list.",
-        "criteria": "OWASP Top 10 A03:2021 Injection; OWASP ASVS V5.3.8; CWE-78"
-      },
-      "business_impact": "",
-      "capec": [
-        "CAPEC-88",
-        "CAPEC-108",
-        "CAPEC-15",
-        "CAPEC-43"
-      ],
-      "change": null,
-      "change_label": null,
-      "compliance": [
-        {
-          "clause": "6.2.3",
-          "derived": true,
-          "framework": "PCI DSS 4.0.1",
-          "title": "Bespoke and custom software is reviewed prior to release to identify and correct coding vulnerabilities"
-        },
-        {
-          "clause": "6.3.1",
-          "derived": true,
-          "framework": "PCI DSS 4.0.1",
-          "title": "Security vulnerabilities are identified and managed"
-        },
-        {
-          "clause": "A.8.28",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Secure coding"
-        },
-        {
-          "clause": "A.8.29",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Security testing in development and acceptance"
-        },
-        {
-          "clause": "A.8.8",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Management of technical vulnerabilities"
-        },
-        {
-          "clause": "PW.7.2",
-          "derived": true,
-          "framework": "NIST SSDF 1.1",
-          "title": "Perform the code review and/or code analysis based on the organization's secure coding standards, and record and triage all discovered issues"
-        },
-        {
-          "clause": "RV.2.2",
-          "derived": true,
-          "framework": "NIST SSDF 1.1",
-          "title": "Plan and implement risk responses for vulnerabilities"
-        },
-        {
-          "clause": "6.2.4",
-          "derived": true,
-          "framework": "PCI DSS 4.0.1",
-          "title": "Software engineering techniques prevent or mitigate common software attacks (injection, data structure, cryptography, business logic, access control, XSS, CSRF)"
-        },
-        {
-          "clause": "A.8.26",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Application security requirements"
-        },
-        {
-          "clause": "PW.5.1",
-          "derived": true,
-          "framework": "NIST SSDF 1.1",
-          "title": "Follow all secure coding practices appropriate to the languages and environment"
-        }
-      ],
-      "confidence": "medium",
-      "cwe": [
-        78
-      ],
-      "cwe_names": [
-        "OS Command Injection"
-      ],
-      "cwe_top25": true,
-      "decision": null,
-      "description": "Data from the request body reaches a shell command (subprocess.run). The application builds an operating-system command from data that an external party can influence and runs it through a shell. Shell metacharacters in that data change the command that is executed.",
-      "detected_by": [
-        "codekavach-taint:taint.http_body.shell"
-      ],
-      "earlier_fingerprints": [
-        "ckfp1:c752b047b99cf51ab96c15136ed7a483",
-        "ckfp1:f3602dc05b29672e81dc161a82df0446"
-      ],
-      "engine": "codekavach-taint",
-      "evidence": [
-        {
-          "caption": null,
-          "clipped": false,
-          "end_line": 9,
-          "language": "python",
-          "lines": [
-            {
-              "marked": false,
-              "number": 6,
-              "text": ""
-            },
-            {
-              "marked": false,
-              "number": 7,
-              "text": "def archive_statements(folder, archive_name):"
-            },
-            {
-              "marked": false,
-              "number": 8,
-              "text": "    \"\"\"Pack a folder of statements into an archive for download.\"\"\""
-            },
-            {
-              "marked": true,
-              "number": 9,
-              "text": "    subprocess.run(f\"zip -r {archive_name} {folder}\", shell=True, check=True)"
-            },
-            {
-              "marked": false,
-              "number": 10,
-              "text": "    return archive_name"
-            },
-            {
-              "marked": false,
-              "number": 11,
-              "text": ""
-            },
-            {
-              "marked": false,
-              "number": 12,
-              "text": ""
-            }
-          ],
-          "masked_at_source": true,
-          "masked_values": 0,
-          "path": "services/api/reports.py",
-          "role": "primary",
-          "start_line": 9
-        }
-      ],
-      "finding_id": "find_01MAKN5XPHDJTQJABFMMVK8J74",
-      "fingerprint": "ckfp1:78658ba65989044b5c126abbb3914070",
-      "fingerprint_path": "services/api/reports.py",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
-      "flow": [
-        {
-          "index": 1,
-          "line": 105,
-          "note": "source request.get_json; from the route handler at line 104",
-          "path": "services/api/handlers.py",
-          "role": "source",
-          "symbol": "archive_legacy"
-        },
-        {
-          "index": 2,
-          "line": 106,
-          "note": "read __getitem__",
-          "path": "services/api/handlers.py",
-          "role": "propagator",
-          "symbol": "archive_legacy"
-        },
-        {
-          "index": 3,
-          "line": 106,
-          "note": "call archive_statements arg 0",
-          "path": "services/api/handlers.py",
-          "role": "propagator",
-          "symbol": "archive_legacy"
-        },
-        {
-          "index": 4,
-          "line": 9,
-          "note": "subprocess.run arg 0",
-          "path": "services/api/reports.py",
-          "role": "sink",
-          "symbol": "archive_statements"
-        }
-      ],
-      "impact": "An attacker can run arbitrary commands with the privileges of the application process, read or alter any data the process can reach, and use the host as a foothold for lateral movement.",
-      "impact_level": 5,
-      "kind": "vulnerability",
-      "lane": "Immediate",
-      "lane_window": "within 7 days",
-      "language": "python",
-      "likelihood": 5,
-      "likelihood_rationale": "OWASP likelihood high; entry point network; confirmed source-to-sink path",
-      "locations": [
-        "services/api/reports.py:9"
-      ],
-      "origin": "deterministic",
-      "owasp": [
-        {
-          "clause": "A03:2021",
-          "derived": false,
-          "framework": "OWASP Top 10",
-          "title": "Injection"
-        }
-      ],
-      "primary_line": 9,
-      "primary_path": "services/api/reports.py",
-      "priority": "P1",
-      "rating": {
-        "adjustments": [],
-        "cvss31_score": 9.8,
-        "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
-        "cvss4_nomenclature": "CVSS-B",
-        "cvss4_score": 9.3,
-        "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
-        "epss": null,
-        "kev": null,
-        "lev": null,
-        "matrix_label": "critical",
-        "owasp_impact_band": "high",
-        "owasp_likelihood_band": "high",
-        "owasp_overall": "critical",
-        "severity_source": "cvss4",
-        "ssvc_decision": null,
-        "top25_rank": 7
-      },
-      "references": [
-        [
-          "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')",
-          "https://cwe.mitre.org/data/definitions/78.html"
-        ],
-        [
-          "OWASP OS Command Injection Defense Cheat Sheet",
-          "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
-        ],
-        [
-          "OWASP Injection Prevention Cheat Sheet",
-          "https://cheatsheetseries.owasp.org/cheatsheets/Injection_Prevention_Cheat_Sheet.html"
-        ],
-        [
-          "OWASP Top 10 2021 Injection",
-          "https://owasp.org/Top10/A03_2021-Injection/"
-        ]
-      ],
-      "remediation_effort": "low",
-      "remediation_long_term": "Replace shell invocations with native library calls where possible, run the service with least privilege, and add a static-analysis gate that blocks shell=True and string-built commands.",
-      "remediation_short_term": "Stop passing the command to a shell: call the program with an argument list (shell=False) and validate each argument against a strict allow-list.",
-      "report_id": "CK-2026-008",
-      "risk_band": "critical",
-      "risk_score": 25,
-      "rule_id": "taint.http_body.shell",
-      "secure_example": "subprocess.run([\"convert\", source_path, target_path], check=True, shell=False)",
-      "secure_example_language": "python",
-      "severity": "critical",
-      "severity_rank": 5,
-      "status": "open",
-      "symbol": "archive_statements",
-      "title": "Data from the request body reaches a shell command (subprocess.run)",
-      "verdict": {
-        "confidence": "low",
-        "context_rounds": 0,
-        "evidence": "",
-        "example_check": "the same rule no longer fires on this example",
-        "exploit_preconditions": [],
-        "from_cache": false,
-        "is_vulnerable": true,
-        "ledger_seq": 1,
-        "level": "L3",
-        "model": "mock-1",
-        "needs": [],
-        "provider": "mock",
-        "rationale": "not_checked",
-        "reasoning": "Mock analysis of payload cbc25c514bb3: the data flow was not executed.",
-        "task": "review",
-        "votes": "2 of 2 runs: vulnerable; a second look from the other side agreed"
-      }
-    },
-    {
-      "asvs": [
-        "V5.5.1",
-        "V5.5.3"
-      ],
-      "audit": {
-        "cause": "Data from outside the trust boundary is deserialised with a loader that can instantiate arbitrary types or invoke code during loading.",
-        "condition": "Data is deserialised with a loader that can construct arbitrary objects. (services/api/serialisation.py:14)",
-        "consequence": "An attacker who controls the serialised data can typically achieve remote code execution, or at least tamper with application state.",
-        "corrective_action": "Use a safe loader (for example yaml.safe_load or JSON) that builds plain data only; never unpickle data from an untrusted source.",
-        "criteria": "OWASP Top 10 A08:2021 Software and Data Integrity Failures; OWASP ASVS V5.5.1; OWASP ASVS V5.5.3; CWE-502"
-      },
-      "business_impact": "",
-      "capec": [
-        "CAPEC-586"
-      ],
-      "change": null,
-      "change_label": null,
-      "compliance": [
-        {
-          "clause": "6.2.3",
-          "derived": true,
-          "framework": "PCI DSS 4.0.1",
-          "title": "Bespoke and custom software is reviewed prior to release to identify and correct coding vulnerabilities"
-        },
-        {
-          "clause": "6.3.1",
-          "derived": true,
-          "framework": "PCI DSS 4.0.1",
-          "title": "Security vulnerabilities are identified and managed"
-        },
-        {
-          "clause": "A.8.28",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Secure coding"
-        },
-        {
-          "clause": "A.8.29",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Security testing in development and acceptance"
-        },
-        {
-          "clause": "A.8.8",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Management of technical vulnerabilities"
-        },
-        {
-          "clause": "PW.7.2",
-          "derived": true,
-          "framework": "NIST SSDF 1.1",
-          "title": "Perform the code review and/or code analysis based on the organization's secure coding standards, and record and triage all discovered issues"
-        },
-        {
-          "clause": "RV.2.2",
-          "derived": true,
-          "framework": "NIST SSDF 1.1",
-          "title": "Plan and implement risk responses for vulnerabilities"
-        },
-        {
-          "clause": "6.2.4",
-          "derived": true,
-          "framework": "PCI DSS 4.0.1",
-          "title": "Software engineering techniques prevent or mitigate common software attacks (injection, data structure, cryptography, business logic, access control, XSS, CSRF)"
-        },
-        {
-          "clause": "A.8.26",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Application security requirements"
-        },
-        {
-          "clause": "PW.5.1",
-          "derived": true,
-          "framework": "NIST SSDF 1.1",
-          "title": "Follow all secure coding practices appropriate to the languages and environment"
-        },
-        {
-          "clause": "6.3.2",
-          "derived": true,
-          "framework": "PCI DSS 4.0.1",
-          "title": "An inventory of bespoke, custom and third-party software components is maintained"
-        },
-        {
-          "clause": "6.3.3",
-          "derived": true,
-          "framework": "PCI DSS 4.0.1",
-          "title": "System components are protected from known vulnerabilities by installing patches"
-        },
-        {
-          "clause": "A.8.27",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Secure system architecture and engineering principles"
-        },
-        {
-          "clause": "PW.4.4",
-          "derived": true,
-          "framework": "NIST SSDF 1.1",
-          "title": "Verify that acquired commercial, open-source and other third-party software components comply with requirements"
-        }
-      ],
-      "confidence": "medium",
-      "cwe": [
-        502
-      ],
-      "cwe_names": [
-        "Deserialisation of Untrusted Data"
-      ],
-      "cwe_top25": true,
-      "decision": null,
-      "description": "Data is deserialised with a loader that can construct arbitrary objects. Data from outside the trust boundary is deserialised with a loader that can instantiate arbitrary types or invoke code during loading.",
-      "detected_by": [
-        "codekavach.rules:py.insecure-deserialisation"
-      ],
-      "earlier_fingerprints": [
-        "ckfp1:3dea15bec3ad5bb0c98afbf2d8ece695",
-        "ckfp1:bf7fcf18c648b8fe9a10fc3023ae1ef2"
-      ],
-      "engine": "codekavach.rules",
-      "evidence": [
-        {
-          "caption": null,
-          "clipped": false,
-          "end_line": 14,
-          "language": "python",
-          "lines": [
-            {
-              "marked": false,
-              "number": 11,
-              "text": ""
-            },
-            {
-              "marked": false,
-              "number": 12,
-              "text": "def load_cached_profile(blob):"
-            },
-            {
-              "marked": false,
-              "number": 13,
-              "text": "    \"\"\"A customer profile read back from the shared cache.\"\"\""
-            },
-            {
-              "marked": true,
-              "number": 14,
-              "text": "    return pickle.loads(blob)"
-            },
-            {
-              "marked": false,
-              "number": 15,
-              "text": ""
-            },
-            {
-              "marked": false,
-              "number": 16,
-              "text": ""
-            },
-            {
-              "marked": false,
-              "number": 17,
-              "text": "def load_profile(text):"
-            }
-          ],
-          "masked_at_source": true,
-          "masked_values": 0,
-          "path": "services/api/serialisation.py",
-          "role": "primary",
-          "start_line": 14
-        }
-      ],
-      "finding_id": "find_01MAKN5XPYDJPEN0DN85HZBFRV",
-      "fingerprint": "ckfp1:3d0bd0d24106e265c2408010a236fac2",
-      "fingerprint_path": "services/api/serialisation.py",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
-      "flow": [],
-      "impact": "An attacker who controls the serialised data can typically achieve remote code execution, or at least tamper with application state.",
-      "impact_level": 5,
-      "kind": "vulnerability",
-      "lane": "Immediate",
-      "lane_window": "within 7 days",
-      "language": "python",
-      "likelihood": 4,
-      "likelihood_rationale": "OWASP likelihood high; pattern match without a path",
-      "locations": [
-        "services/api/serialisation.py:14"
-      ],
-      "origin": "deterministic",
-      "owasp": [
-        {
-          "clause": "A08:2021",
-          "derived": false,
-          "framework": "OWASP Top 10",
-          "title": "Software and Data Integrity Failures"
-        }
-      ],
-      "primary_line": 14,
-      "primary_path": "services/api/serialisation.py",
-      "priority": "P1",
-      "rating": {
-        "adjustments": [],
-        "cvss31_score": 9.8,
-        "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
-        "cvss4_nomenclature": "CVSS-B",
-        "cvss4_score": 9.3,
-        "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
-        "epss": null,
-        "kev": null,
-        "lev": null,
-        "matrix_label": "critical",
-        "owasp_impact_band": "high",
-        "owasp_likelihood_band": "high",
-        "owasp_overall": "critical",
-        "severity_source": "cvss4",
-        "ssvc_decision": null,
-        "top25_rank": 16
-      },
-      "references": [
-        [
-          "CWE-502: Deserialization of Untrusted Data",
-          "https://cwe.mitre.org/data/definitions/502.html"
-        ],
-        [
-          "OWASP Deserialization Cheat Sheet",
-          "https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html"
-        ],
-        [
-          "OWASP Top 10 2021 Software and Data Integrity Failures",
-          "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
-        ]
-      ],
-      "remediation_effort": "low",
-      "remediation_long_term": "Adopt data-only formats with schema validation at trust boundaries, and sign serialised objects that must round-trip through clients.",
-      "remediation_short_term": "Use a safe loader (for example yaml.safe_load or JSON) that builds plain data only; never unpickle data from an untrusted source.",
-      "report_id": "CK-2026-009",
-      "risk_band": "critical",
-      "risk_score": 20,
-      "rule_id": "py.insecure-deserialisation",
-      "secure_example": "data = json.loads(body)  # plain data only; never pickle.loads on untrusted input",
-      "secure_example_language": "python",
-      "severity": "critical",
-      "severity_rank": 5,
-      "status": "open",
-      "symbol": "load_cached_profile",
-      "title": "Data is deserialised with a loader that can construct arbitrary objects.",
-      "verdict": {
-        "confidence": "high",
-        "context_rounds": 0,
-        "evidence": "",
-        "example_check": "the same rule no longer fires on this example",
-        "exploit_preconditions": [],
-        "from_cache": false,
-        "is_vulnerable": true,
-        "ledger_seq": 5,
-        "level": "L3",
-        "model": "mock-1",
-        "needs": [],
-        "provider": "mock",
-        "rationale": "not_checked",
-        "reasoning": "Mock analysis of payload 5b95d112d007: the data flow was not executed.",
-        "task": "review",
-        "votes": ""
-      }
     },
     {
       "asvs": [
@@ -2668,10 +2405,10 @@
           "start_line": 11
         }
       ],
-      "finding_id": "find_01MAKN5XQ6GG85SVZ47CWRSXVD",
+      "finding_id": "find_01MAM2WP4T1FN548K0SHGQ22NQ",
       "fingerprint": "ckfp1:9385f205a086ca306373f320f3475c6b",
       "fingerprint_path": "services/web/config.js",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Anyone with access to the repository, a build artefact or a decompiled binary obtains the credential; rotating it requires a code change and redeployment.",
       "impact_level": 5,
@@ -2734,7 +2471,7 @@
       "remediation_effort": "low",
       "remediation_long_term": "Adopt a secret manager, add pre-commit and CI secret scanning, and purge the value from version-control history.",
       "remediation_short_term": "Remove the credential from source code and version history, rotate it immediately, and load secrets at run time from a secrets manager or the environment. Add secret scanning to the pre-commit hooks and CI so a new secret is caught before it is pushed.",
-      "report_id": "CK-2026-010",
+      "report_id": "CK-2026-009",
       "risk_band": "critical",
       "risk_score": 20,
       "rule_id": "secret.razorpay_key_secret",
@@ -2892,10 +2629,10 @@
           "start_line": 5
         }
       ],
-      "finding_id": "find_01MAKN5XPQ13KDYNY68J9X51HY",
+      "finding_id": "find_01MAM2WP4DCBK5NH4791F6EK9A",
       "fingerprint": "ckfp1:7eccdf154302e27ea8a506b08ceebbe1",
       "fingerprint_path": "services/api/requirements.txt",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Attackers can exploit the known vulnerability, for which public exploit code is often available, without finding a flaw in the application's own code.",
       "impact_level": 5,
@@ -2972,7 +2709,7 @@
       "remediation_effort": "low",
       "remediation_long_term": "Run software composition analysis in CI, keep an SBOM, and automate dependency updates.",
       "remediation_short_term": "Upgrade the component to a version that fixes the published vulnerability, or remove it if it is not needed. Run software composition analysis in CI, keep an SBOM and automate dependency updates.",
-      "report_id": "CK-2026-011",
+      "report_id": "CK-2026-010",
       "risk_band": "high",
       "risk_score": 15,
       "rule_id": "sca.vulnerable-dependency",
@@ -2984,6 +2721,272 @@
       "symbol": "PyYAML",
       "title": "Vulnerable dependency: PyYAML 5.3 (CVE-2020-14343)",
       "verdict": null
+    },
+    {
+      "asvs": [
+        "V5.5.1",
+        "V5.5.3"
+      ],
+      "audit": {
+        "cause": "Data from outside the trust boundary is deserialised with a loader that can instantiate arbitrary types or invoke code during loading.",
+        "condition": "Data is deserialised with a loader that can construct arbitrary objects. (services/api/serialisation.py:14)",
+        "consequence": "An attacker who controls the serialised data can typically achieve remote code execution, or at least tamper with application state.",
+        "corrective_action": "Use a safe loader (for example yaml.safe_load or JSON) that builds plain data only; never unpickle data from an untrusted source.",
+        "criteria": "OWASP Top 10 A08:2021 Software and Data Integrity Failures; OWASP ASVS V5.5.1; OWASP ASVS V5.5.3; CWE-502"
+      },
+      "business_impact": "",
+      "capec": [
+        "CAPEC-586"
+      ],
+      "change": null,
+      "change_label": null,
+      "compliance": [
+        {
+          "clause": "6.2.3",
+          "derived": true,
+          "framework": "PCI DSS 4.0.1",
+          "title": "Bespoke and custom software is reviewed prior to release to identify and correct coding vulnerabilities"
+        },
+        {
+          "clause": "6.3.1",
+          "derived": true,
+          "framework": "PCI DSS 4.0.1",
+          "title": "Security vulnerabilities are identified and managed"
+        },
+        {
+          "clause": "A.8.28",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Secure coding"
+        },
+        {
+          "clause": "A.8.29",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Security testing in development and acceptance"
+        },
+        {
+          "clause": "A.8.8",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Management of technical vulnerabilities"
+        },
+        {
+          "clause": "PW.7.2",
+          "derived": true,
+          "framework": "NIST SSDF 1.1",
+          "title": "Perform the code review and/or code analysis based on the organization's secure coding standards, and record and triage all discovered issues"
+        },
+        {
+          "clause": "RV.2.2",
+          "derived": true,
+          "framework": "NIST SSDF 1.1",
+          "title": "Plan and implement risk responses for vulnerabilities"
+        },
+        {
+          "clause": "6.2.4",
+          "derived": true,
+          "framework": "PCI DSS 4.0.1",
+          "title": "Software engineering techniques prevent or mitigate common software attacks (injection, data structure, cryptography, business logic, access control, XSS, CSRF)"
+        },
+        {
+          "clause": "A.8.26",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Application security requirements"
+        },
+        {
+          "clause": "PW.5.1",
+          "derived": true,
+          "framework": "NIST SSDF 1.1",
+          "title": "Follow all secure coding practices appropriate to the languages and environment"
+        },
+        {
+          "clause": "6.3.2",
+          "derived": true,
+          "framework": "PCI DSS 4.0.1",
+          "title": "An inventory of bespoke, custom and third-party software components is maintained"
+        },
+        {
+          "clause": "6.3.3",
+          "derived": true,
+          "framework": "PCI DSS 4.0.1",
+          "title": "System components are protected from known vulnerabilities by installing patches"
+        },
+        {
+          "clause": "A.8.27",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Secure system architecture and engineering principles"
+        },
+        {
+          "clause": "PW.4.4",
+          "derived": true,
+          "framework": "NIST SSDF 1.1",
+          "title": "Verify that acquired commercial, open-source and other third-party software components comply with requirements"
+        }
+      ],
+      "confidence": "low",
+      "cwe": [
+        502
+      ],
+      "cwe_names": [
+        "Deserialisation of Untrusted Data"
+      ],
+      "cwe_top25": true,
+      "decision": null,
+      "description": "Data is deserialised with a loader that can construct arbitrary objects. Data from outside the trust boundary is deserialised with a loader that can instantiate arbitrary types or invoke code during loading.",
+      "detected_by": [
+        "codekavach.rules:py.insecure-deserialisation"
+      ],
+      "earlier_fingerprints": [
+        "ckfp1:3dea15bec3ad5bb0c98afbf2d8ece695",
+        "ckfp1:bf7fcf18c648b8fe9a10fc3023ae1ef2"
+      ],
+      "engine": "codekavach.rules",
+      "evidence": [
+        {
+          "caption": null,
+          "clipped": false,
+          "end_line": 14,
+          "language": "python",
+          "lines": [
+            {
+              "marked": false,
+              "number": 11,
+              "text": ""
+            },
+            {
+              "marked": false,
+              "number": 12,
+              "text": "def load_cached_profile(blob):"
+            },
+            {
+              "marked": false,
+              "number": 13,
+              "text": "    \"\"\"A customer profile read back from the shared cache.\"\"\""
+            },
+            {
+              "marked": true,
+              "number": 14,
+              "text": "    return pickle.loads(blob)"
+            },
+            {
+              "marked": false,
+              "number": 15,
+              "text": ""
+            },
+            {
+              "marked": false,
+              "number": 16,
+              "text": ""
+            },
+            {
+              "marked": false,
+              "number": 17,
+              "text": "def load_profile(text):"
+            }
+          ],
+          "masked_at_source": true,
+          "masked_values": 0,
+          "path": "services/api/serialisation.py",
+          "role": "primary",
+          "start_line": 14
+        }
+      ],
+      "finding_id": "find_01MAM2WP4KK7225KA96AJEKMJA",
+      "fingerprint": "ckfp1:3d0bd0d24106e265c2408010a236fac2",
+      "fingerprint_path": "services/api/serialisation.py",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
+      "flow": [],
+      "impact": "An attacker who controls the serialised data can typically achieve remote code execution, or at least tamper with application state.",
+      "impact_level": 5,
+      "kind": "vulnerability",
+      "lane": "Immediate",
+      "lane_window": "within 7 days",
+      "language": "python",
+      "likelihood": 3,
+      "likelihood_rationale": "OWASP likelihood high; pattern match without a path",
+      "locations": [
+        "services/api/serialisation.py:14"
+      ],
+      "origin": "deterministic",
+      "owasp": [
+        {
+          "clause": "A08:2021",
+          "derived": false,
+          "framework": "OWASP Top 10",
+          "title": "Software and Data Integrity Failures"
+        }
+      ],
+      "primary_line": 14,
+      "primary_path": "services/api/serialisation.py",
+      "priority": "P1",
+      "rating": {
+        "adjustments": [],
+        "cvss31_score": 9.8,
+        "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        "cvss4_nomenclature": "CVSS-B",
+        "cvss4_score": 9.3,
+        "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+        "epss": null,
+        "kev": null,
+        "lev": null,
+        "matrix_label": "high",
+        "owasp_impact_band": "high",
+        "owasp_likelihood_band": "high",
+        "owasp_overall": "critical",
+        "severity_source": "cvss4",
+        "ssvc_decision": null,
+        "top25_rank": 16
+      },
+      "references": [
+        [
+          "CWE-502: Deserialization of Untrusted Data",
+          "https://cwe.mitre.org/data/definitions/502.html"
+        ],
+        [
+          "OWASP Deserialization Cheat Sheet",
+          "https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html"
+        ],
+        [
+          "OWASP Top 10 2021 Software and Data Integrity Failures",
+          "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
+        ]
+      ],
+      "remediation_effort": "low",
+      "remediation_long_term": "Adopt data-only formats with schema validation at trust boundaries, and sign serialised objects that must round-trip through clients.",
+      "remediation_short_term": "Use a safe loader (for example yaml.safe_load or JSON) that builds plain data only; never unpickle data from an untrusted source.",
+      "report_id": "CK-2026-011",
+      "risk_band": "high",
+      "risk_score": 15,
+      "rule_id": "py.insecure-deserialisation",
+      "secure_example": "data = json.loads(body)  # plain data only; never pickle.loads on untrusted input",
+      "secure_example_language": "python",
+      "severity": "critical",
+      "severity_rank": 5,
+      "status": "open",
+      "symbol": "load_cached_profile",
+      "title": "Data is deserialised with a loader that can construct arbitrary objects.",
+      "verdict": {
+        "confidence": "low",
+        "context_rounds": 0,
+        "evidence": "",
+        "example_check": "the same rule no longer fires on this example",
+        "exploit_preconditions": [],
+        "from_cache": false,
+        "injection": "",
+        "is_vulnerable": true,
+        "ledger_seq": 5,
+        "level": "L3",
+        "model": "mock-1",
+        "needs": [],
+        "provider": "mock",
+        "rationale": "not_checked",
+        "reasoning": "Mock analysis of payload 921dcecfd47a: the data flow was not executed.",
+        "task": "review",
+        "votes": "2 of 2 runs: vulnerable; a second look from the other side agreed"
+      }
     },
     {
       "asvs": [
@@ -3125,10 +3128,10 @@
           "start_line": 14
         }
       ],
-      "finding_id": "find_01MAKN5XN1ACB86K1KNSFAYGAT",
+      "finding_id": "find_01MAM2WP2R98NRJGRYYMH43096",
       "fingerprint": "ckfp1:44fc4a7c19d51b3fcb7a297bd23d17bd",
       "fingerprint_path": ".github/workflows/ci.yml",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "An attacker can run arbitrary commands with the privileges of the application process, read or alter any data the process can reach, and use the host as a foothold for lateral movement.",
       "impact_level": 4,
@@ -3386,10 +3389,10 @@
           "start_line": 5
         }
       ],
-      "finding_id": "find_01MAKN5XN9XRVRCKGJ9Z4JVQCB",
+      "finding_id": "find_01MAM2WP301D5193FCG8WNG8KV",
       "fingerprint": "ckfp1:adc6c10f9dc51101746f8e554a514787",
       "fingerprint_path": "deploy/Dockerfile",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Anyone with access to the repository, a build artefact or a decompiled binary obtains the credential; rotating it requires a code change and redeployment.",
       "impact_level": 4,
@@ -3613,10 +3616,10 @@
           "start_line": 4
         }
       ],
-      "finding_id": "find_01MAKN5XNA52D0G64SMQN3C5JB",
+      "finding_id": "find_01MAM2WP32PEPK5V7KK0EDS5BW",
       "fingerprint": "ckfp1:fbc217c92008eb8e6d8833dd33649b3f",
       "fingerprint_path": "deploy/docker-compose.yml",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Any other weakness in the component becomes a full host or cluster compromise, because the attacker inherits the excess privileges.",
       "impact_level": 4,
@@ -3840,10 +3843,10 @@
           "start_line": 6
         }
       ],
-      "finding_id": "find_01MAKN5XNDVBN0D65NMYV9XFF0",
+      "finding_id": "find_01MAM2WP349HDR1NC7QRJBT5ZP",
       "fingerprint": "ckfp1:52184068ae4ed2f947be1370a08d403a",
       "fingerprint_path": "deploy/docker-compose.yml",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Any other weakness in the component becomes a full host or cluster compromise, because the attacker inherits the excess privileges.",
       "impact_level": 4,
@@ -4097,10 +4100,10 @@
           "start_line": 8
         }
       ],
-      "finding_id": "find_01MAKN5XNDVBN0D65NMYV9XFF1",
+      "finding_id": "find_01MAM2WP35TN8JSKJVYMA2HGSK",
       "fingerprint": "ckfp1:3c567d478b836d389ecfa443f28ede06",
       "fingerprint_path": "deploy/docker-compose.yml",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Anyone with access to the repository, a build artefact or a decompiled binary obtains the credential; rotating it requires a code change and redeployment.",
       "impact_level": 4,
@@ -4325,10 +4328,10 @@
           "start_line": 15
         }
       ],
-      "finding_id": "find_01MAKN5XNGQZJ93GA4JHHX835R",
+      "finding_id": "find_01MAM2WP36GATP5NSV5KMGMDMB",
       "fingerprint": "ckfp1:573a903b88986f34cd7d9f42532dad5d",
       "fingerprint_path": "deploy/k8s/api.yaml",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Any other weakness in the component becomes a full host or cluster compromise, because the attacker inherits the excess privileges.",
       "impact_level": 4,
@@ -4553,10 +4556,10 @@
           "start_line": 18
         }
       ],
-      "finding_id": "find_01MAKN5XNHGZMW7NSZQ55GQ53A",
+      "finding_id": "find_01MAM2WP388APHJTJJCWGQ1XMP",
       "fingerprint": "ckfp1:2b4f32a3c8e40b14bed5cb0ec46776fc",
       "fingerprint_path": "deploy/k8s/api.yaml",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Any other weakness in the component becomes a full host or cluster compromise, because the attacker inherits the excess privileges.",
       "impact_level": 4,
@@ -4788,10 +4791,10 @@
           "start_line": 3
         }
       ],
-      "finding_id": "find_01MAKN5XNREQWCZZNC69Y8KCMT",
+      "finding_id": "find_01MAM2WP3C2YPXAGCCEKWFKK2A",
       "fingerprint": "ckfp1:da2025a06fd3180167cc1156e75f08cc",
       "fingerprint_path": "infra/main.tf",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Unauthorised users can read secrets or alter configuration and code.",
       "impact_level": 4,
@@ -5021,10 +5024,10 @@
           "start_line": 11
         }
       ],
-      "finding_id": "find_01MAKN5XNVHZ93XPEMJ7B9NMQ0",
+      "finding_id": "find_01MAM2WP3EY7H3VRM4HPPCSN3B",
       "fingerprint": "ckfp1:f5e2e2ef5704cd2a35034c534fe80980",
       "fingerprint_path": "infra/main.tf",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Unauthorised actors can read or modify protected data or invoke protected functions.",
       "impact_level": 4,
@@ -5271,10 +5274,10 @@
           "start_line": 19
         }
       ],
-      "finding_id": "find_01MAKN5XNXB0BWR46RP13TXXPM",
+      "finding_id": "find_01MAM2WP3HSB17JS811ATHSF4X",
       "fingerprint": "ckfp1:a3ba5ded6070685ae6f8ae47062c087a",
       "fingerprint_path": "infra/main.tf",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Attackers outside the intended sphere can reach and abuse the resource.",
       "impact_level": 4,
@@ -5525,10 +5528,10 @@
           "start_line": 16
         }
       ],
-      "finding_id": "find_01MAKN5XP4KWR22JP0E57MJ2BA",
+      "finding_id": "find_01MAM2WP3SN0RVS47CYPWDRRKS",
       "fingerprint": "ckfp1:522ac0d69a6d7101aa18348690cde2ae",
       "fingerprint_path": "services/api/config.py",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Anyone with access to the repository, a build artefact or a decompiled binary obtains the credential; rotating it requires a code change and redeployment.",
       "impact_level": 4,
@@ -5752,10 +5755,10 @@
           "start_line": 2
         }
       ],
-      "finding_id": "find_01MAKN5XPK1NCMEZHB5EAZF1C4",
+      "finding_id": "find_01MAM2WP47HSS256C0YNMFDG0C",
       "fingerprint": "ckfp1:4356a055d72d59f3d416dbf86c4f8c9d",
       "fingerprint_path": "services/api/requirements.txt",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Attackers can exploit the known vulnerability, for which public exploit code is often available, without finding a flaw in the application's own code.",
       "impact_level": 4,
@@ -6004,10 +6007,10 @@
           "start_line": 4
         }
       ],
-      "finding_id": "find_01MAKN5XPN2624TZXMEPZQQ9RP",
+      "finding_id": "find_01MAM2WP4B616JRCARYB3K4N6B",
       "fingerprint": "ckfp1:9aaf1e258a7665711f20e813b33bc89e",
       "fingerprint_path": "services/api/requirements.txt",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Attackers can exploit the known vulnerability, for which public exploit code is often available, without finding a flaw in the application's own code.",
       "impact_level": 4,
@@ -6255,10 +6258,10 @@
           "start_line": 4
         }
       ],
-      "finding_id": "find_01MAKN5XQ2TBJ82RGTP2M8AANK",
+      "finding_id": "find_01MAM2WP4QNSY2GV690WJFX7Q0",
       "fingerprint": "ckfp1:f48b19b6ae26b6afaa8146854453db29",
       "fingerprint_path": "services/api/settings.yaml",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "A network attacker can intercept and modify traffic.",
       "impact_level": 4,
@@ -6473,10 +6476,10 @@
           "start_line": 5
         }
       ],
-      "finding_id": "find_01MAKN5XQ36SWRNGWQ4QFSRK1R",
+      "finding_id": "find_01MAM2WP4QNSY2GV690WJFX7Q1",
       "fingerprint": "ckfp1:8fcccc0180ae0b79338149e8c305c097",
       "fingerprint_path": "services/api/settings.yaml",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Protected data can be decrypted by an attacker with moderate resources.",
       "impact_level": 4,
@@ -6725,10 +6728,10 @@
           "start_line": 9
         }
       ],
-      "finding_id": "find_01MAKN5XQ78ANVFKV3XTFXKRT2",
+      "finding_id": "find_01MAM2WP4V09H5R07YRNVF8GPF",
       "fingerprint": "ckfp1:8de48653d65d3e5631c019cbd733ba1b",
       "fingerprint_path": "services/web/exporter.js",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [
         {
           "index": 1,
@@ -6827,6 +6830,7 @@
         "example_check": "could not be checked: it is not in the language of the file",
         "exploit_preconditions": [],
         "from_cache": false,
+        "injection": "",
         "is_vulnerable": true,
         "ledger_seq": 27,
         "level": "L3",
@@ -6834,7 +6838,7 @@
         "needs": [],
         "provider": "mock",
         "rationale": "not_checked",
-        "reasoning": "Mock analysis of payload 683d1ad71e76: the data flow was not executed.",
+        "reasoning": "Mock analysis of payload f430524d9e9a: the data flow was not executed.",
         "task": "review",
         "votes": ""
       }
@@ -6999,10 +7003,10 @@
           "start_line": 18
         }
       ],
-      "finding_id": "find_01MAKN5XQHT5GFS1W2AXFS0V3F",
+      "finding_id": "find_01MAM2WP53RAB5WW2MCB7H10F5",
       "fingerprint": "ckfp1:7fc708fccd8cf3d7f7f964dbb503e63a",
       "fingerprint_path": "services/web/payments.js",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [
         {
           "index": 1,
@@ -7103,12 +7107,13 @@
       "symbol": "fetchSettlementStatus",
       "title": "Data from a request parameter reaches an outbound request (fetch)",
       "verdict": {
-        "confidence": "medium",
+        "confidence": "high",
         "context_rounds": 0,
         "evidence": "",
         "example_check": "could not be checked: it is not in the language of the file",
         "exploit_preconditions": [],
         "from_cache": false,
+        "injection": "",
         "is_vulnerable": true,
         "ledger_seq": 25,
         "level": "L3",
@@ -7116,7 +7121,262 @@
         "needs": [],
         "provider": "mock",
         "rationale": "not_checked",
-        "reasoning": "Mock analysis of payload 0742f7d77c28: the data flow was not executed.",
+        "reasoning": "Mock analysis of payload f7534259a180: the data flow was not executed.",
+        "task": "review",
+        "votes": ""
+      }
+    },
+    {
+      "asvs": [
+        "V4.2.1"
+      ],
+      "audit": {
+        "cause": "A record is retrieved by an identifier supplied by the caller without verifying that the caller is entitled to that record.",
+        "condition": "A record is looked up by an identifier from the request, and nothing compares its owner with the caller. (services/api/handlers.py:34)",
+        "consequence": "Any authenticated user can read or change other customers' records by changing the identifier in the request, a direct breach of confidentiality and integrity.",
+        "corrective_action": "Scope every lookup to the authenticated principal (for example WHERE owner_id = current_user) and return 404 for records the caller does not own.",
+        "criteria": "OWASP Top 10 A01:2021 Broken Access Control; OWASP ASVS V4.2.1; CWE-639"
+      },
+      "business_impact": "",
+      "capec": [],
+      "change": null,
+      "change_label": null,
+      "compliance": [
+        {
+          "clause": "6.2.3",
+          "derived": true,
+          "framework": "PCI DSS 4.0.1",
+          "title": "Bespoke and custom software is reviewed prior to release to identify and correct coding vulnerabilities"
+        },
+        {
+          "clause": "6.3.1",
+          "derived": true,
+          "framework": "PCI DSS 4.0.1",
+          "title": "Security vulnerabilities are identified and managed"
+        },
+        {
+          "clause": "A.8.28",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Secure coding"
+        },
+        {
+          "clause": "A.8.29",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Security testing in development and acceptance"
+        },
+        {
+          "clause": "A.8.8",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Management of technical vulnerabilities"
+        },
+        {
+          "clause": "PW.7.2",
+          "derived": true,
+          "framework": "NIST SSDF 1.1",
+          "title": "Perform the code review and/or code analysis based on the organization's secure coding standards, and record and triage all discovered issues"
+        },
+        {
+          "clause": "RV.2.2",
+          "derived": true,
+          "framework": "NIST SSDF 1.1",
+          "title": "Plan and implement risk responses for vulnerabilities"
+        },
+        {
+          "clause": "7.2.1",
+          "derived": true,
+          "framework": "PCI DSS 4.0.1",
+          "title": "An access control model is defined and includes granting access appropriately"
+        },
+        {
+          "clause": "7.2.2",
+          "derived": true,
+          "framework": "PCI DSS 4.0.1",
+          "title": "Access is assigned based on job classification and least privilege"
+        },
+        {
+          "clause": "A.5.15",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Access control"
+        },
+        {
+          "clause": "A.8.3",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Information access restriction"
+        },
+        {
+          "clause": "PW.5.1",
+          "derived": true,
+          "framework": "NIST SSDF 1.1",
+          "title": "Follow all secure coding practices appropriate to the languages and environment"
+        }
+      ],
+      "confidence": "medium",
+      "cwe": [
+        639
+      ],
+      "cwe_names": [
+        "Authorisation Bypass Through User-Controlled Key (IDOR)"
+      ],
+      "cwe_top25": false,
+      "decision": null,
+      "description": "A record is looked up by an identifier from the request, and nothing compares its owner with the caller. A record is retrieved by an identifier supplied by the caller without verifying that the caller is entitled to that record.",
+      "detected_by": [
+        "codekavach-authz:authz.object_without_owner_check"
+      ],
+      "earlier_fingerprints": [
+        "ckfp1:225b00343669613e9a545495aabdde3a",
+        "ckfp1:2d4e8074a793162af75c54e1799221dc"
+      ],
+      "engine": "codekavach-authz",
+      "evidence": [
+        {
+          "caption": null,
+          "clipped": false,
+          "end_line": 34,
+          "language": "python",
+          "lines": [
+            {
+              "marked": false,
+              "number": 31,
+              "text": "@require_auth"
+            },
+            {
+              "marked": false,
+              "number": 32,
+              "text": "def account_statement(account_id):"
+            },
+            {
+              "marked": false,
+              "number": 33,
+              "text": "    conn = db.connect()"
+            },
+            {
+              "marked": true,
+              "number": 34,
+              "text": "    statement = accounts.get_statement(conn, account_id)"
+            },
+            {
+              "marked": false,
+              "number": 35,
+              "text": "    return jsonify(serialisation.dump_statement(statement))"
+            },
+            {
+              "marked": false,
+              "number": 36,
+              "text": ""
+            },
+            {
+              "marked": false,
+              "number": 37,
+              "text": ""
+            }
+          ],
+          "masked_at_source": true,
+          "masked_values": 0,
+          "path": "services/api/handlers.py",
+          "role": "primary",
+          "start_line": 34
+        }
+      ],
+      "finding_id": "find_01MAM2WP3ZEYAQQCSK0869QPPW",
+      "fingerprint": "ckfp1:91493baaed80422dd3f89c2fffe27d6b",
+      "fingerprint_path": "services/api/handlers.py",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
+      "flow": [],
+      "impact": "Any authenticated user can read or change other customers' records by changing the identifier in the request, a direct breach of confidentiality and integrity.",
+      "impact_level": 4,
+      "kind": "vulnerability",
+      "lane": "Short term",
+      "lane_window": "within 30 days",
+      "language": "python",
+      "likelihood": 4,
+      "likelihood_rationale": "OWASP likelihood high; pattern match without a path",
+      "locations": [
+        "services/api/handlers.py:34"
+      ],
+      "origin": "deterministic",
+      "owasp": [
+        {
+          "clause": "A01:2021",
+          "derived": false,
+          "framework": "OWASP Top 10",
+          "title": "Broken Access Control"
+        }
+      ],
+      "primary_line": 34,
+      "primary_path": "services/api/handlers.py",
+      "priority": "P2",
+      "rating": {
+        "adjustments": [],
+        "cvss31_score": 8.1,
+        "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+        "cvss4_nomenclature": "CVSS-B",
+        "cvss4_score": 8.6,
+        "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+        "epss": null,
+        "kev": null,
+        "lev": null,
+        "matrix_label": "high",
+        "owasp_impact_band": "medium",
+        "owasp_likelihood_band": "high",
+        "owasp_overall": "high",
+        "severity_source": "cvss4",
+        "ssvc_decision": null,
+        "top25_rank": null
+      },
+      "references": [
+        [
+          "CWE-639: Authorization Bypass Through User-Controlled Key",
+          "https://cwe.mitre.org/data/definitions/639.html"
+        ],
+        [
+          "OWASP Authorization Cheat Sheet",
+          "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html"
+        ],
+        [
+          "OWASP Insecure Direct Object Reference Prevention Cheat Sheet",
+          "https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html"
+        ],
+        [
+          "OWASP Top 10 2021 Broken Access Control",
+          "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+        ]
+      ],
+      "remediation_effort": "medium",
+      "remediation_long_term": "Enforce object-level authorisation in a shared data-access layer and add negative authorisation tests for every resource endpoint.",
+      "remediation_short_term": "Scope every lookup to the authenticated principal (for example WHERE owner_id = current_user) and return 404 for records the caller does not own.",
+      "report_id": "CK-2026-029",
+      "risk_band": "high",
+      "risk_score": 16,
+      "rule_id": "authz.object_without_owner_check",
+      "secure_example": "",
+      "secure_example_language": "",
+      "severity": "high",
+      "severity_rank": 4,
+      "status": "open",
+      "symbol": null,
+      "title": "A record is looked up by an identifier from the request, and nothing compares its owner with the caller.",
+      "verdict": {
+        "confidence": "high",
+        "context_rounds": 0,
+        "evidence": "",
+        "example_check": "could not be checked: the engine that reported the finding cannot run on a piece of code",
+        "exploit_preconditions": [],
+        "from_cache": false,
+        "injection": "",
+        "is_vulnerable": true,
+        "ledger_seq": 19,
+        "level": "L3",
+        "model": "mock-1",
+        "needs": [],
+        "provider": "mock",
+        "rationale": "not_checked",
+        "reasoning": "Mock analysis of payload 4f0d883e4586: the data flow was not executed.",
         "task": "review",
         "votes": ""
       }
@@ -7297,10 +7557,10 @@
           "start_line": 39
         }
       ],
-      "finding_id": "find_01MAKN5XPF2E9NCXTSTSK3SXRV",
+      "finding_id": "find_01MAM2WP43MK9GB5555V06E8WH",
       "fingerprint": "ckfp1:f2a4c963e727e19f991a9aa360f2272e",
       "fingerprint_path": "services/api/handlers.py",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Unauthenticated or under-privileged callers can invoke the operation directly, bypassing the access-control model.",
       "impact_level": 4,
@@ -7364,7 +7624,7 @@
       "remediation_effort": "low",
       "remediation_long_term": "Make authorisation deny-by-default at the framework level so a new route is protected unless explicitly opened, and test it in CI.",
       "remediation_short_term": "Add the authentication and authorisation guard used elsewhere in the service to this route, defaulting to deny.",
-      "report_id": "CK-2026-029",
+      "report_id": "CK-2026-030",
       "risk_band": "high",
       "risk_score": 16,
       "rule_id": "authz.unguarded_sibling",
@@ -7379,775 +7639,18 @@
         "confidence": "low",
         "context_rounds": 0,
         "evidence": "",
-        "example_check": "could not be checked: the engine that reported the finding cannot run on a piece of code",
-        "exploit_preconditions": [],
-        "from_cache": false,
-        "is_vulnerable": true,
-        "ledger_seq": 11,
-        "level": "L3",
-        "model": "mock-1",
-        "needs": [],
-        "provider": "mock",
-        "rationale": "not_checked",
-        "reasoning": "Mock analysis of payload 29943a4156be: the data flow was not executed.",
-        "task": "review",
-        "votes": "2 of 2 runs: vulnerable; a second look from the other side agreed"
-      }
-    },
-    {
-      "asvs": [
-        "V6.2.2",
-        "V6.2.5"
-      ],
-      "audit": {
-        "cause": "The code relies on a cryptographic algorithm that is broken or unsuitable for its purpose, such as MD5 or SHA-1 for password storage.",
-        "condition": "A password is hashed with an algorithm that is broken or far too fast. (services/api/security.py:15)",
-        "consequence": "Protected data such as password hashes can be reversed or forged at low cost, exposing customer credentials after any database disclosure.",
-        "corrective_action": "Hash passwords with a slow, salted, memory-hard function such as Argon2id, scrypt or bcrypt, and migrate existing hashes on next login.",
-        "criteria": "OWASP Top 10 A02:2021 Cryptographic Failures; OWASP ASVS V6.2.2; OWASP ASVS V6.2.5; CWE-327"
-      },
-      "business_impact": "",
-      "capec": [
-        "CAPEC-20",
-        "CAPEC-97",
-        "CAPEC-459",
-        "CAPEC-473",
-        "CAPEC-475",
-        "CAPEC-608"
-      ],
-      "change": null,
-      "change_label": null,
-      "compliance": [
-        {
-          "clause": "6.2.3",
-          "derived": true,
-          "framework": "PCI DSS 4.0.1",
-          "title": "Bespoke and custom software is reviewed prior to release to identify and correct coding vulnerabilities"
-        },
-        {
-          "clause": "6.3.1",
-          "derived": true,
-          "framework": "PCI DSS 4.0.1",
-          "title": "Security vulnerabilities are identified and managed"
-        },
-        {
-          "clause": "A.8.28",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Secure coding"
-        },
-        {
-          "clause": "A.8.29",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Security testing in development and acceptance"
-        },
-        {
-          "clause": "A.8.8",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Management of technical vulnerabilities"
-        },
-        {
-          "clause": "PW.7.2",
-          "derived": true,
-          "framework": "NIST SSDF 1.1",
-          "title": "Perform the code review and/or code analysis based on the organization's secure coding standards, and record and triage all discovered issues"
-        },
-        {
-          "clause": "RV.2.2",
-          "derived": true,
-          "framework": "NIST SSDF 1.1",
-          "title": "Plan and implement risk responses for vulnerabilities"
-        },
-        {
-          "clause": "3.6.1",
-          "derived": true,
-          "framework": "PCI DSS 4.0.1",
-          "title": "Procedures protect cryptographic keys against disclosure and misuse"
-        },
-        {
-          "clause": "4.2.1",
-          "derived": true,
-          "framework": "PCI DSS 4.0.1",
-          "title": "Strong cryptography protects data during transmission over open, public networks"
-        },
-        {
-          "clause": "A.8.24",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Use of cryptography"
-        },
-        {
-          "clause": "PW.5.1",
-          "derived": true,
-          "framework": "NIST SSDF 1.1",
-          "title": "Follow all secure coding practices appropriate to the languages and environment"
-        }
-      ],
-      "confidence": "medium",
-      "cwe": [
-        327
-      ],
-      "cwe_names": [
-        "Use of a Broken or Risky Cryptographic Algorithm"
-      ],
-      "cwe_top25": false,
-      "decision": null,
-      "description": "A password is hashed with an algorithm that is broken or far too fast. The code relies on a cryptographic algorithm that is broken or unsuitable for its purpose, such as MD5 or SHA-1 for password storage.",
-      "detected_by": [
-        "codekavach.rules:py.weak-password-hash"
-      ],
-      "earlier_fingerprints": [
-        "ckfp1:a833f6854a59ffdd182eed24d9f35337",
-        "ckfp1:72bf4bb115578f9ce0fe401c0bbcfe3c"
-      ],
-      "engine": "codekavach.rules",
-      "evidence": [
-        {
-          "caption": null,
-          "clipped": false,
-          "end_line": 15,
-          "language": "python",
-          "lines": [
-            {
-              "marked": false,
-              "number": 12,
-              "text": ""
-            },
-            {
-              "marked": false,
-              "number": 13,
-              "text": "def hash_password(password):"
-            },
-            {
-              "marked": false,
-              "number": 14,
-              "text": "    \"\"\"The stored form of a customer password.\"\"\""
-            },
-            {
-              "marked": true,
-              "number": 15,
-              "text": "    return hashlib.md5(password.encode(\"utf-8\")).hexdigest()"
-            },
-            {
-              "marked": false,
-              "number": 16,
-              "text": ""
-            },
-            {
-              "marked": false,
-              "number": 17,
-              "text": ""
-            },
-            {
-              "marked": false,
-              "number": 18,
-              "text": "def hash_password_strong(password, salt=None):"
-            }
-          ],
-          "masked_at_source": true,
-          "masked_values": 0,
-          "path": "services/api/security.py",
-          "role": "primary",
-          "start_line": 15
-        }
-      ],
-      "finding_id": "find_01MAKN5XPSJVCCA47WYP4X0XDP",
-      "fingerprint": "ckfp1:6a036d587e50ac65269e6f4ee3cbad58",
-      "fingerprint_path": "services/api/security.py",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
-      "flow": [],
-      "impact": "Protected data such as password hashes can be reversed or forged at low cost, exposing customer credentials after any database disclosure.",
-      "impact_level": 4,
-      "kind": "vulnerability",
-      "lane": "Short term",
-      "lane_window": "within 30 days",
-      "language": "python",
-      "likelihood": 4,
-      "likelihood_rationale": "OWASP likelihood medium; pattern match without a path",
-      "locations": [
-        "services/api/security.py:15"
-      ],
-      "origin": "deterministic",
-      "owasp": [
-        {
-          "clause": "A02:2021",
-          "derived": false,
-          "framework": "OWASP Top 10",
-          "title": "Cryptographic Failures"
-        }
-      ],
-      "primary_line": 15,
-      "primary_path": "services/api/security.py",
-      "priority": "P2",
-      "rating": {
-        "adjustments": [],
-        "cvss31_score": 6.5,
-        "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:L/A:N",
-        "cvss4_nomenclature": "CVSS-B",
-        "cvss4_score": 8.3,
-        "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
-        "epss": null,
-        "kev": null,
-        "lev": null,
-        "matrix_label": "high",
-        "owasp_impact_band": "medium",
-        "owasp_likelihood_band": "medium",
-        "owasp_overall": "medium",
-        "severity_source": "cvss4",
-        "ssvc_decision": null,
-        "top25_rank": null
-      },
-      "references": [
-        [
-          "CWE-327: Use of a Broken or Risky Cryptographic Algorithm",
-          "https://cwe.mitre.org/data/definitions/327.html"
-        ],
-        [
-          "OWASP Cryptographic Storage Cheat Sheet",
-          "https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html"
-        ],
-        [
-          "OWASP Password Storage Cheat Sheet",
-          "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"
-        ],
-        [
-          "OWASP Top 10 2021 Cryptographic Failures",
-          "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
-        ]
-      ],
-      "remediation_effort": "medium",
-      "remediation_long_term": "Maintain an approved-algorithms list, wrap cryptography in a small vetted internal library, and add a CI check that rejects deprecated primitives.",
-      "remediation_short_term": "Hash passwords with a slow, salted, memory-hard function such as Argon2id, scrypt or bcrypt, and migrate existing hashes on next login.",
-      "report_id": "CK-2026-030",
-      "risk_band": "high",
-      "risk_score": 16,
-      "rule_id": "py.weak-password-hash",
-      "secure_example": "from cryptography.hazmat.primitives.ciphers.aead import AESGCM\n\nkey = AESGCM.generate_key(bit_length=256)\nciphertext = AESGCM(key).encrypt(os.urandom(12), plaintext, associated_data)",
-      "secure_example_language": "python",
-      "severity": "high",
-      "severity_rank": 4,
-      "status": "open",
-      "symbol": "hash_password",
-      "title": "A password is hashed with an algorithm that is broken or far too fast.",
-      "verdict": {
-        "confidence": "medium",
-        "context_rounds": 0,
-        "evidence": "",
-        "example_check": "the same rule no longer fires on this example",
-        "exploit_preconditions": [],
-        "from_cache": false,
-        "is_vulnerable": true,
-        "ledger_seq": 23,
-        "level": "L3",
-        "model": "mock-1",
-        "needs": [],
-        "provider": "mock",
-        "rationale": "not_checked",
-        "reasoning": "Mock analysis of payload 45ddffc5651b: the data flow was not executed.",
-        "task": "review",
-        "votes": ""
-      }
-    },
-    {
-      "asvs": [
-        "V6.2.6"
-      ],
-      "audit": {
-        "cause": "A block cipher in a chaining mode is used with a fixed or predictable initialisation vector.",
-        "condition": "A block cipher is given a fixed initialisation vector instead of a random one. (services/api/security.py:27)",
-        "consequence": "Identical plaintexts produce identical ciphertexts and, in some modes, an attacker can recover or manipulate plaintext.",
-        "corrective_action": "Generate a fresh random IV (or nonce) for every encryption with a CSPRNG and store it alongside the ciphertext.",
-        "criteria": "OWASP Top 10 A02:2021 Cryptographic Failures; OWASP ASVS V6.2.6; CWE-329"
-      },
-      "business_impact": "",
-      "capec": [],
-      "change": null,
-      "change_label": null,
-      "compliance": [
-        {
-          "clause": "6.2.3",
-          "derived": true,
-          "framework": "PCI DSS 4.0.1",
-          "title": "Bespoke and custom software is reviewed prior to release to identify and correct coding vulnerabilities"
-        },
-        {
-          "clause": "6.3.1",
-          "derived": true,
-          "framework": "PCI DSS 4.0.1",
-          "title": "Security vulnerabilities are identified and managed"
-        },
-        {
-          "clause": "A.8.28",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Secure coding"
-        },
-        {
-          "clause": "A.8.29",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Security testing in development and acceptance"
-        },
-        {
-          "clause": "A.8.8",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Management of technical vulnerabilities"
-        },
-        {
-          "clause": "PW.7.2",
-          "derived": true,
-          "framework": "NIST SSDF 1.1",
-          "title": "Perform the code review and/or code analysis based on the organization's secure coding standards, and record and triage all discovered issues"
-        },
-        {
-          "clause": "RV.2.2",
-          "derived": true,
-          "framework": "NIST SSDF 1.1",
-          "title": "Plan and implement risk responses for vulnerabilities"
-        },
-        {
-          "clause": "3.6.1",
-          "derived": true,
-          "framework": "PCI DSS 4.0.1",
-          "title": "Procedures protect cryptographic keys against disclosure and misuse"
-        },
-        {
-          "clause": "4.2.1",
-          "derived": true,
-          "framework": "PCI DSS 4.0.1",
-          "title": "Strong cryptography protects data during transmission over open, public networks"
-        },
-        {
-          "clause": "A.8.24",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Use of cryptography"
-        },
-        {
-          "clause": "PW.5.1",
-          "derived": true,
-          "framework": "NIST SSDF 1.1",
-          "title": "Follow all secure coding practices appropriate to the languages and environment"
-        }
-      ],
-      "confidence": "medium",
-      "cwe": [
-        329
-      ],
-      "cwe_names": [
-        "Predictable Initialisation Vector"
-      ],
-      "cwe_top25": false,
-      "decision": null,
-      "description": "A block cipher is given a fixed initialisation vector instead of a random one. A block cipher in a chaining mode is used with a fixed or predictable initialisation vector.",
-      "detected_by": [
-        "codekavach.rules:py.static-iv"
-      ],
-      "earlier_fingerprints": [
-        "ckfp1:805c9b46fc490ca5ebbdd4c4aa7f148d",
-        "ckfp1:f15fbc83534d4b2f33089d39c219e5bc"
-      ],
-      "engine": "codekavach.rules",
-      "evidence": [
-        {
-          "caption": null,
-          "clipped": false,
-          "end_line": 27,
-          "language": "python",
-          "lines": [
-            {
-              "marked": false,
-              "number": 24,
-              "text": ""
-            },
-            {
-              "marked": false,
-              "number": 25,
-              "text": "def encrypt_field(key, plaintext):"
-            },
-            {
-              "marked": false,
-              "number": 26,
-              "text": "    \"\"\"Encrypt a column value before it is stored.\"\"\""
-            },
-            {
-              "marked": true,
-              "number": 27,
-              "text": "    cipher = AES.new(key, AES.MODE_CBC, STATIC_IV)"
-            },
-            {
-              "marked": false,
-              "number": 28,
-              "text": "    return cipher.encrypt(plaintext.ljust(16 * ((len(plaintext) + 15) // 16)).encode(\"utf-8\"))"
-            },
-            {
-              "marked": false,
-              "number": 29,
-              "text": ""
-            },
-            {
-              "marked": false,
-              "number": 30,
-              "text": ""
-            }
-          ],
-          "masked_at_source": true,
-          "masked_values": 0,
-          "path": "services/api/security.py",
-          "role": "primary",
-          "start_line": 27
-        }
-      ],
-      "finding_id": "find_01MAKN5XPVH96F9VMFBH0RWD96",
-      "fingerprint": "ckfp1:56cd7660b268b5af6f3fbd402ac9e81a",
-      "fingerprint_path": "services/api/security.py",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
-      "flow": [],
-      "impact": "Identical plaintexts produce identical ciphertexts and, in some modes, an attacker can recover or manipulate plaintext.",
-      "impact_level": 4,
-      "kind": "vulnerability",
-      "lane": "Short term",
-      "lane_window": "within 30 days",
-      "language": "python",
-      "likelihood": 4,
-      "likelihood_rationale": "OWASP likelihood medium; pattern match without a path",
-      "locations": [
-        "services/api/security.py:27"
-      ],
-      "origin": "deterministic",
-      "owasp": [
-        {
-          "clause": "A02:2021",
-          "derived": false,
-          "framework": "OWASP Top 10",
-          "title": "Cryptographic Failures"
-        }
-      ],
-      "primary_line": 27,
-      "primary_path": "services/api/security.py",
-      "priority": "P2",
-      "rating": {
-        "adjustments": [],
-        "cvss31_score": 6.5,
-        "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:L/A:N",
-        "cvss4_nomenclature": "CVSS-B",
-        "cvss4_score": 8.3,
-        "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
-        "epss": null,
-        "kev": null,
-        "lev": null,
-        "matrix_label": "high",
-        "owasp_impact_band": "medium",
-        "owasp_likelihood_band": "medium",
-        "owasp_overall": "medium",
-        "severity_source": "cvss4",
-        "ssvc_decision": null,
-        "top25_rank": null
-      },
-      "references": [
-        [
-          "CWE-329: Generation of Predictable IV with CBC Mode",
-          "https://cwe.mitre.org/data/definitions/329.html"
-        ],
-        [
-          "OWASP Cryptographic Storage Cheat Sheet",
-          "https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html"
-        ],
-        [
-          "OWASP Password Storage Cheat Sheet",
-          "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"
-        ],
-        [
-          "OWASP Top 10 2021 Cryptographic Failures",
-          "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
-        ]
-      ],
-      "remediation_effort": "low",
-      "remediation_long_term": "Move to an authenticated encryption mode such as AES-GCM through a vetted library that manages nonces for you.",
-      "remediation_short_term": "Generate a fresh random IV (or nonce) for every encryption with a CSPRNG and store it alongside the ciphertext.",
-      "report_id": "CK-2026-031",
-      "risk_band": "high",
-      "risk_score": 16,
-      "rule_id": "py.static-iv",
-      "secure_example": "",
-      "secure_example_language": "",
-      "severity": "high",
-      "severity_rank": 4,
-      "status": "open",
-      "symbol": "encrypt_field",
-      "title": "A block cipher is given a fixed initialisation vector instead of a random one.",
-      "verdict": {
-        "confidence": "medium",
-        "context_rounds": 0,
-        "evidence": "",
-        "example_check": "could not be checked: the rule does not fire on the original function either when it is cut out",
-        "exploit_preconditions": [],
-        "from_cache": false,
-        "is_vulnerable": true,
-        "ledger_seq": 39,
-        "level": "L3",
-        "model": "mock-1",
-        "needs": [],
-        "provider": "mock",
-        "rationale": "not_checked",
-        "reasoning": "Mock analysis of payload 971bf1292a28: the data flow was not executed.",
-        "task": "review",
-        "votes": ""
-      }
-    },
-    {
-      "asvs": [
-        "V4.2.1"
-      ],
-      "audit": {
-        "cause": "A record is retrieved by an identifier supplied by the caller without verifying that the caller is entitled to that record.",
-        "condition": "A record is looked up by an identifier from the request, and nothing compares its owner with the caller. (services/api/handlers.py:34)",
-        "consequence": "Any authenticated user can read or change other customers' records by changing the identifier in the request, a direct breach of confidentiality and integrity.",
-        "corrective_action": "Scope every lookup to the authenticated principal (for example WHERE owner_id = current_user) and return 404 for records the caller does not own.",
-        "criteria": "OWASP Top 10 A01:2021 Broken Access Control; OWASP ASVS V4.2.1; CWE-639"
-      },
-      "business_impact": "",
-      "capec": [],
-      "change": null,
-      "change_label": null,
-      "compliance": [
-        {
-          "clause": "6.2.3",
-          "derived": true,
-          "framework": "PCI DSS 4.0.1",
-          "title": "Bespoke and custom software is reviewed prior to release to identify and correct coding vulnerabilities"
-        },
-        {
-          "clause": "6.3.1",
-          "derived": true,
-          "framework": "PCI DSS 4.0.1",
-          "title": "Security vulnerabilities are identified and managed"
-        },
-        {
-          "clause": "A.8.28",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Secure coding"
-        },
-        {
-          "clause": "A.8.29",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Security testing in development and acceptance"
-        },
-        {
-          "clause": "A.8.8",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Management of technical vulnerabilities"
-        },
-        {
-          "clause": "PW.7.2",
-          "derived": true,
-          "framework": "NIST SSDF 1.1",
-          "title": "Perform the code review and/or code analysis based on the organization's secure coding standards, and record and triage all discovered issues"
-        },
-        {
-          "clause": "RV.2.2",
-          "derived": true,
-          "framework": "NIST SSDF 1.1",
-          "title": "Plan and implement risk responses for vulnerabilities"
-        },
-        {
-          "clause": "7.2.1",
-          "derived": true,
-          "framework": "PCI DSS 4.0.1",
-          "title": "An access control model is defined and includes granting access appropriately"
-        },
-        {
-          "clause": "7.2.2",
-          "derived": true,
-          "framework": "PCI DSS 4.0.1",
-          "title": "Access is assigned based on job classification and least privilege"
-        },
-        {
-          "clause": "A.5.15",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Access control"
-        },
-        {
-          "clause": "A.8.3",
-          "derived": true,
-          "framework": "ISO/IEC 27001 2022",
-          "title": "Information access restriction"
-        },
-        {
-          "clause": "PW.5.1",
-          "derived": true,
-          "framework": "NIST SSDF 1.1",
-          "title": "Follow all secure coding practices appropriate to the languages and environment"
-        }
-      ],
-      "confidence": "low",
-      "cwe": [
-        639
-      ],
-      "cwe_names": [
-        "Authorisation Bypass Through User-Controlled Key (IDOR)"
-      ],
-      "cwe_top25": false,
-      "decision": null,
-      "description": "A record is looked up by an identifier from the request, and nothing compares its owner with the caller. A record is retrieved by an identifier supplied by the caller without verifying that the caller is entitled to that record.",
-      "detected_by": [
-        "codekavach-authz:authz.object_without_owner_check"
-      ],
-      "earlier_fingerprints": [
-        "ckfp1:225b00343669613e9a545495aabdde3a",
-        "ckfp1:2d4e8074a793162af75c54e1799221dc"
-      ],
-      "engine": "codekavach-authz",
-      "evidence": [
-        {
-          "caption": null,
-          "clipped": false,
-          "end_line": 34,
-          "language": "python",
-          "lines": [
-            {
-              "marked": false,
-              "number": 31,
-              "text": "@require_auth"
-            },
-            {
-              "marked": false,
-              "number": 32,
-              "text": "def account_statement(account_id):"
-            },
-            {
-              "marked": false,
-              "number": 33,
-              "text": "    conn = db.connect()"
-            },
-            {
-              "marked": true,
-              "number": 34,
-              "text": "    statement = accounts.get_statement(conn, account_id)"
-            },
-            {
-              "marked": false,
-              "number": 35,
-              "text": "    return jsonify(serialisation.dump_statement(statement))"
-            },
-            {
-              "marked": false,
-              "number": 36,
-              "text": ""
-            },
-            {
-              "marked": false,
-              "number": 37,
-              "text": ""
-            }
-          ],
-          "masked_at_source": true,
-          "masked_values": 0,
-          "path": "services/api/handlers.py",
-          "role": "primary",
-          "start_line": 34
-        }
-      ],
-      "finding_id": "find_01MAKN5XPCE4CT56HM91219MWK",
-      "fingerprint": "ckfp1:91493baaed80422dd3f89c2fffe27d6b",
-      "fingerprint_path": "services/api/handlers.py",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
-      "flow": [],
-      "impact": "Any authenticated user can read or change other customers' records by changing the identifier in the request, a direct breach of confidentiality and integrity.",
-      "impact_level": 4,
-      "kind": "vulnerability",
-      "lane": "Short term",
-      "lane_window": "within 30 days",
-      "language": "python",
-      "likelihood": 3,
-      "likelihood_rationale": "OWASP likelihood high; pattern match without a path",
-      "locations": [
-        "services/api/handlers.py:34"
-      ],
-      "origin": "deterministic",
-      "owasp": [
-        {
-          "clause": "A01:2021",
-          "derived": false,
-          "framework": "OWASP Top 10",
-          "title": "Broken Access Control"
-        }
-      ],
-      "primary_line": 34,
-      "primary_path": "services/api/handlers.py",
-      "priority": "P2",
-      "rating": {
-        "adjustments": [],
-        "cvss31_score": 8.1,
-        "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
-        "cvss4_nomenclature": "CVSS-B",
-        "cvss4_score": 8.6,
-        "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
-        "epss": null,
-        "kev": null,
-        "lev": null,
-        "matrix_label": "high",
-        "owasp_impact_band": "medium",
-        "owasp_likelihood_band": "high",
-        "owasp_overall": "high",
-        "severity_source": "cvss4",
-        "ssvc_decision": null,
-        "top25_rank": null
-      },
-      "references": [
-        [
-          "CWE-639: Authorization Bypass Through User-Controlled Key",
-          "https://cwe.mitre.org/data/definitions/639.html"
-        ],
-        [
-          "OWASP Authorization Cheat Sheet",
-          "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html"
-        ],
-        [
-          "OWASP Insecure Direct Object Reference Prevention Cheat Sheet",
-          "https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html"
-        ],
-        [
-          "OWASP Top 10 2021 Broken Access Control",
-          "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
-        ]
-      ],
-      "remediation_effort": "medium",
-      "remediation_long_term": "Enforce object-level authorisation in a shared data-access layer and add negative authorisation tests for every resource endpoint.",
-      "remediation_short_term": "Scope every lookup to the authenticated principal (for example WHERE owner_id = current_user) and return 404 for records the caller does not own.",
-      "report_id": "CK-2026-032",
-      "risk_band": "high",
-      "risk_score": 12,
-      "rule_id": "authz.object_without_owner_check",
-      "secure_example": "",
-      "secure_example_language": "",
-      "severity": "high",
-      "severity_rank": 4,
-      "status": "open",
-      "symbol": null,
-      "title": "A record is looked up by an identifier from the request, and nothing compares its owner with the caller.",
-      "verdict": {
-        "confidence": "low",
-        "context_rounds": 0,
-        "evidence": "",
         "example_check": "",
         "exploit_preconditions": [],
         "from_cache": false,
+        "injection": "",
         "is_vulnerable": null,
-        "ledger_seq": 19,
+        "ledger_seq": 13,
         "level": "L3",
         "model": "mock-1",
         "needs": [],
         "provider": "mock",
         "rationale": "not_checked",
-        "reasoning": "Mock analysis of payload 02c1d5b06107: the data flow was not executed.",
+        "reasoning": "Mock analysis of payload 49eda224b270: the data flow was not executed.",
         "task": "review",
         "votes": "2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it"
       }
@@ -8241,7 +7744,7 @@
           "title": "Follow all secure coding practices appropriate to the languages and environment"
         }
       ],
-      "confidence": "low",
+      "confidence": "medium",
       "cwe": [
         639
       ],
@@ -8309,10 +7812,10 @@
           "start_line": 99
         }
       ],
-      "finding_id": "find_01MAKN5XPGMQX4NYX0H8GHPN8R",
+      "finding_id": "find_01MAM2WP44AFR9VT6W0SRR7VEF",
       "fingerprint": "ckfp1:1d0e8ed0fdd033c1cefa445d83209748",
       "fingerprint_path": "services/api/handlers.py",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Any authenticated user can read or change other customers' records by changing the identifier in the request, a direct breach of confidentiality and integrity.",
       "impact_level": 4,
@@ -8320,7 +7823,7 @@
       "lane": "Short term",
       "lane_window": "within 30 days",
       "language": "python",
-      "likelihood": 3,
+      "likelihood": 4,
       "likelihood_rationale": "OWASP likelihood high; pattern match without a path",
       "locations": [
         "services/api/handlers.py:99"
@@ -8376,9 +7879,9 @@
       "remediation_effort": "medium",
       "remediation_long_term": "Enforce object-level authorisation in a shared data-access layer and add negative authorisation tests for every resource endpoint.",
       "remediation_short_term": "Scope every lookup to the authenticated principal (for example WHERE owner_id = current_user) and return 404 for records the caller does not own.",
-      "report_id": "CK-2026-033",
+      "report_id": "CK-2026-031",
       "risk_band": "high",
-      "risk_score": 12,
+      "risk_score": 16,
       "rule_id": "authz.object_without_owner_check",
       "secure_example": "",
       "secure_example_language": "",
@@ -8388,22 +7891,23 @@
       "symbol": null,
       "title": "A record is looked up by an identifier from the request, and nothing compares its owner with the caller.",
       "verdict": {
-        "confidence": "low",
+        "confidence": "high",
         "context_rounds": 0,
         "evidence": "",
-        "example_check": "",
+        "example_check": "could not be checked: the engine that reported the finding cannot run on a piece of code",
         "exploit_preconditions": [],
         "from_cache": false,
-        "is_vulnerable": null,
-        "ledger_seq": 15,
+        "injection": "",
+        "is_vulnerable": true,
+        "ledger_seq": 17,
         "level": "L3",
         "model": "mock-1",
         "needs": [],
         "provider": "mock",
         "rationale": "not_checked",
-        "reasoning": "Mock analysis of payload 1be7d8f0e4c3: the data flow was not executed.",
+        "reasoning": "Mock analysis of payload 439659d17b18: the data flow was not executed.",
         "task": "review",
-        "votes": "2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it"
+        "votes": ""
       }
     },
     {
@@ -8566,10 +8070,10 @@
           "start_line": 3
         }
       ],
-      "finding_id": "find_01MAKN5XPMK8NMHV9NTTZ0AQBS",
+      "finding_id": "find_01MAM2WP49RH33PBGZHQK9AKX5",
       "fingerprint": "ckfp1:906d89980a6d10e9001be14341b766cb",
       "fingerprint_path": "services/api/requirements.txt",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Attackers can exploit the known vulnerability, for which public exploit code is often available, without finding a flaw in the application's own code.",
       "impact_level": 4,
@@ -8650,7 +8154,7 @@
       "remediation_effort": "low",
       "remediation_long_term": "Run software composition analysis in CI, keep an SBOM, and automate dependency updates.",
       "remediation_short_term": "Upgrade the component to a version that fixes the published vulnerability, or remove it if it is not needed. Run software composition analysis in CI, keep an SBOM and automate dependency updates.",
-      "report_id": "CK-2026-034",
+      "report_id": "CK-2026-032",
       "risk_band": "high",
       "risk_score": 12,
       "rule_id": "sca.vulnerable-dependency",
@@ -8662,6 +8166,512 @@
       "symbol": "Jinja2",
       "title": "Vulnerable dependency: Jinja2 2.10 (CVE-2019-10906, CVE-2020-28493, CVE-2024-22195)",
       "verdict": null
+    },
+    {
+      "asvs": [
+        "V6.2.2",
+        "V6.2.5"
+      ],
+      "audit": {
+        "cause": "The code relies on a cryptographic algorithm that is broken or unsuitable for its purpose, such as MD5 or SHA-1 for password storage.",
+        "condition": "A password is hashed with an algorithm that is broken or far too fast. (services/api/security.py:15)",
+        "consequence": "Protected data such as password hashes can be reversed or forged at low cost, exposing customer credentials after any database disclosure.",
+        "corrective_action": "Hash passwords with a slow, salted, memory-hard function such as Argon2id, scrypt or bcrypt, and migrate existing hashes on next login.",
+        "criteria": "OWASP Top 10 A02:2021 Cryptographic Failures; OWASP ASVS V6.2.2; OWASP ASVS V6.2.5; CWE-327"
+      },
+      "business_impact": "",
+      "capec": [
+        "CAPEC-20",
+        "CAPEC-97",
+        "CAPEC-459",
+        "CAPEC-473",
+        "CAPEC-475",
+        "CAPEC-608"
+      ],
+      "change": null,
+      "change_label": null,
+      "compliance": [
+        {
+          "clause": "6.2.3",
+          "derived": true,
+          "framework": "PCI DSS 4.0.1",
+          "title": "Bespoke and custom software is reviewed prior to release to identify and correct coding vulnerabilities"
+        },
+        {
+          "clause": "6.3.1",
+          "derived": true,
+          "framework": "PCI DSS 4.0.1",
+          "title": "Security vulnerabilities are identified and managed"
+        },
+        {
+          "clause": "A.8.28",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Secure coding"
+        },
+        {
+          "clause": "A.8.29",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Security testing in development and acceptance"
+        },
+        {
+          "clause": "A.8.8",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Management of technical vulnerabilities"
+        },
+        {
+          "clause": "PW.7.2",
+          "derived": true,
+          "framework": "NIST SSDF 1.1",
+          "title": "Perform the code review and/or code analysis based on the organization's secure coding standards, and record and triage all discovered issues"
+        },
+        {
+          "clause": "RV.2.2",
+          "derived": true,
+          "framework": "NIST SSDF 1.1",
+          "title": "Plan and implement risk responses for vulnerabilities"
+        },
+        {
+          "clause": "3.6.1",
+          "derived": true,
+          "framework": "PCI DSS 4.0.1",
+          "title": "Procedures protect cryptographic keys against disclosure and misuse"
+        },
+        {
+          "clause": "4.2.1",
+          "derived": true,
+          "framework": "PCI DSS 4.0.1",
+          "title": "Strong cryptography protects data during transmission over open, public networks"
+        },
+        {
+          "clause": "A.8.24",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Use of cryptography"
+        },
+        {
+          "clause": "PW.5.1",
+          "derived": true,
+          "framework": "NIST SSDF 1.1",
+          "title": "Follow all secure coding practices appropriate to the languages and environment"
+        }
+      ],
+      "confidence": "low",
+      "cwe": [
+        327
+      ],
+      "cwe_names": [
+        "Use of a Broken or Risky Cryptographic Algorithm"
+      ],
+      "cwe_top25": false,
+      "decision": null,
+      "description": "A password is hashed with an algorithm that is broken or far too fast. The code relies on a cryptographic algorithm that is broken or unsuitable for its purpose, such as MD5 or SHA-1 for password storage.",
+      "detected_by": [
+        "codekavach.rules:py.weak-password-hash"
+      ],
+      "earlier_fingerprints": [
+        "ckfp1:a833f6854a59ffdd182eed24d9f35337",
+        "ckfp1:72bf4bb115578f9ce0fe401c0bbcfe3c"
+      ],
+      "engine": "codekavach.rules",
+      "evidence": [
+        {
+          "caption": null,
+          "clipped": false,
+          "end_line": 15,
+          "language": "python",
+          "lines": [
+            {
+              "marked": false,
+              "number": 12,
+              "text": ""
+            },
+            {
+              "marked": false,
+              "number": 13,
+              "text": "def hash_password(password):"
+            },
+            {
+              "marked": false,
+              "number": 14,
+              "text": "    \"\"\"The stored form of a customer password.\"\"\""
+            },
+            {
+              "marked": true,
+              "number": 15,
+              "text": "    return hashlib.md5(password.encode(\"utf-8\")).hexdigest()"
+            },
+            {
+              "marked": false,
+              "number": 16,
+              "text": ""
+            },
+            {
+              "marked": false,
+              "number": 17,
+              "text": ""
+            },
+            {
+              "marked": false,
+              "number": 18,
+              "text": "def hash_password_strong(password, salt=None):"
+            }
+          ],
+          "masked_at_source": true,
+          "masked_values": 0,
+          "path": "services/api/security.py",
+          "role": "primary",
+          "start_line": 15
+        }
+      ],
+      "finding_id": "find_01MAM2WP4E5WQW6B823WSVR2PC",
+      "fingerprint": "ckfp1:6a036d587e50ac65269e6f4ee3cbad58",
+      "fingerprint_path": "services/api/security.py",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
+      "flow": [],
+      "impact": "Protected data such as password hashes can be reversed or forged at low cost, exposing customer credentials after any database disclosure.",
+      "impact_level": 4,
+      "kind": "vulnerability",
+      "lane": "Short term",
+      "lane_window": "within 30 days",
+      "language": "python",
+      "likelihood": 3,
+      "likelihood_rationale": "OWASP likelihood medium; pattern match without a path",
+      "locations": [
+        "services/api/security.py:15"
+      ],
+      "origin": "deterministic",
+      "owasp": [
+        {
+          "clause": "A02:2021",
+          "derived": false,
+          "framework": "OWASP Top 10",
+          "title": "Cryptographic Failures"
+        }
+      ],
+      "primary_line": 15,
+      "primary_path": "services/api/security.py",
+      "priority": "P2",
+      "rating": {
+        "adjustments": [],
+        "cvss31_score": 6.5,
+        "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:L/A:N",
+        "cvss4_nomenclature": "CVSS-B",
+        "cvss4_score": 8.3,
+        "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
+        "epss": null,
+        "kev": null,
+        "lev": null,
+        "matrix_label": "high",
+        "owasp_impact_band": "medium",
+        "owasp_likelihood_band": "medium",
+        "owasp_overall": "medium",
+        "severity_source": "cvss4",
+        "ssvc_decision": null,
+        "top25_rank": null
+      },
+      "references": [
+        [
+          "CWE-327: Use of a Broken or Risky Cryptographic Algorithm",
+          "https://cwe.mitre.org/data/definitions/327.html"
+        ],
+        [
+          "OWASP Cryptographic Storage Cheat Sheet",
+          "https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html"
+        ],
+        [
+          "OWASP Password Storage Cheat Sheet",
+          "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"
+        ],
+        [
+          "OWASP Top 10 2021 Cryptographic Failures",
+          "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        ]
+      ],
+      "remediation_effort": "medium",
+      "remediation_long_term": "Maintain an approved-algorithms list, wrap cryptography in a small vetted internal library, and add a CI check that rejects deprecated primitives.",
+      "remediation_short_term": "Hash passwords with a slow, salted, memory-hard function such as Argon2id, scrypt or bcrypt, and migrate existing hashes on next login.",
+      "report_id": "CK-2026-033",
+      "risk_band": "high",
+      "risk_score": 12,
+      "rule_id": "py.weak-password-hash",
+      "secure_example": "from cryptography.hazmat.primitives.ciphers.aead import AESGCM\n\nkey = AESGCM.generate_key(bit_length=256)\nciphertext = AESGCM(key).encrypt(os.urandom(12), plaintext, associated_data)",
+      "secure_example_language": "python",
+      "severity": "high",
+      "severity_rank": 4,
+      "status": "open",
+      "symbol": "hash_password",
+      "title": "A password is hashed with an algorithm that is broken or far too fast.",
+      "verdict": {
+        "confidence": "low",
+        "context_rounds": 0,
+        "evidence": "",
+        "example_check": "the same rule no longer fires on this example",
+        "exploit_preconditions": [],
+        "from_cache": false,
+        "injection": "",
+        "is_vulnerable": true,
+        "ledger_seq": 21,
+        "level": "L3",
+        "model": "mock-1",
+        "needs": [],
+        "provider": "mock",
+        "rationale": "not_checked",
+        "reasoning": "Mock analysis of payload 88528ad92df0: the data flow was not executed.",
+        "task": "review",
+        "votes": "2 of 2 runs: vulnerable; a second look from the other side agreed"
+      }
+    },
+    {
+      "asvs": [
+        "V6.2.6"
+      ],
+      "audit": {
+        "cause": "A block cipher in a chaining mode is used with a fixed or predictable initialisation vector.",
+        "condition": "A block cipher is given a fixed initialisation vector instead of a random one. (services/api/security.py:27)",
+        "consequence": "Identical plaintexts produce identical ciphertexts and, in some modes, an attacker can recover or manipulate plaintext.",
+        "corrective_action": "Generate a fresh random IV (or nonce) for every encryption with a CSPRNG and store it alongside the ciphertext.",
+        "criteria": "OWASP Top 10 A02:2021 Cryptographic Failures; OWASP ASVS V6.2.6; CWE-329"
+      },
+      "business_impact": "",
+      "capec": [],
+      "change": null,
+      "change_label": null,
+      "compliance": [
+        {
+          "clause": "6.2.3",
+          "derived": true,
+          "framework": "PCI DSS 4.0.1",
+          "title": "Bespoke and custom software is reviewed prior to release to identify and correct coding vulnerabilities"
+        },
+        {
+          "clause": "6.3.1",
+          "derived": true,
+          "framework": "PCI DSS 4.0.1",
+          "title": "Security vulnerabilities are identified and managed"
+        },
+        {
+          "clause": "A.8.28",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Secure coding"
+        },
+        {
+          "clause": "A.8.29",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Security testing in development and acceptance"
+        },
+        {
+          "clause": "A.8.8",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Management of technical vulnerabilities"
+        },
+        {
+          "clause": "PW.7.2",
+          "derived": true,
+          "framework": "NIST SSDF 1.1",
+          "title": "Perform the code review and/or code analysis based on the organization's secure coding standards, and record and triage all discovered issues"
+        },
+        {
+          "clause": "RV.2.2",
+          "derived": true,
+          "framework": "NIST SSDF 1.1",
+          "title": "Plan and implement risk responses for vulnerabilities"
+        },
+        {
+          "clause": "3.6.1",
+          "derived": true,
+          "framework": "PCI DSS 4.0.1",
+          "title": "Procedures protect cryptographic keys against disclosure and misuse"
+        },
+        {
+          "clause": "4.2.1",
+          "derived": true,
+          "framework": "PCI DSS 4.0.1",
+          "title": "Strong cryptography protects data during transmission over open, public networks"
+        },
+        {
+          "clause": "A.8.24",
+          "derived": true,
+          "framework": "ISO/IEC 27001 2022",
+          "title": "Use of cryptography"
+        },
+        {
+          "clause": "PW.5.1",
+          "derived": true,
+          "framework": "NIST SSDF 1.1",
+          "title": "Follow all secure coding practices appropriate to the languages and environment"
+        }
+      ],
+      "confidence": "low",
+      "cwe": [
+        329
+      ],
+      "cwe_names": [
+        "Predictable Initialisation Vector"
+      ],
+      "cwe_top25": false,
+      "decision": null,
+      "description": "A block cipher is given a fixed initialisation vector instead of a random one. A block cipher in a chaining mode is used with a fixed or predictable initialisation vector.",
+      "detected_by": [
+        "codekavach.rules:py.static-iv"
+      ],
+      "earlier_fingerprints": [
+        "ckfp1:805c9b46fc490ca5ebbdd4c4aa7f148d",
+        "ckfp1:f15fbc83534d4b2f33089d39c219e5bc"
+      ],
+      "engine": "codekavach.rules",
+      "evidence": [
+        {
+          "caption": null,
+          "clipped": false,
+          "end_line": 27,
+          "language": "python",
+          "lines": [
+            {
+              "marked": false,
+              "number": 24,
+              "text": ""
+            },
+            {
+              "marked": false,
+              "number": 25,
+              "text": "def encrypt_field(key, plaintext):"
+            },
+            {
+              "marked": false,
+              "number": 26,
+              "text": "    \"\"\"Encrypt a column value before it is stored.\"\"\""
+            },
+            {
+              "marked": true,
+              "number": 27,
+              "text": "    cipher = AES.new(key, AES.MODE_CBC, STATIC_IV)"
+            },
+            {
+              "marked": false,
+              "number": 28,
+              "text": "    return cipher.encrypt(plaintext.ljust(16 * ((len(plaintext) + 15) // 16)).encode(\"utf-8\"))"
+            },
+            {
+              "marked": false,
+              "number": 29,
+              "text": ""
+            },
+            {
+              "marked": false,
+              "number": 30,
+              "text": ""
+            }
+          ],
+          "masked_at_source": true,
+          "masked_values": 0,
+          "path": "services/api/security.py",
+          "role": "primary",
+          "start_line": 27
+        }
+      ],
+      "finding_id": "find_01MAM2WP4H3DS5CQA1ARWAGETY",
+      "fingerprint": "ckfp1:56cd7660b268b5af6f3fbd402ac9e81a",
+      "fingerprint_path": "services/api/security.py",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
+      "flow": [],
+      "impact": "Identical plaintexts produce identical ciphertexts and, in some modes, an attacker can recover or manipulate plaintext.",
+      "impact_level": 4,
+      "kind": "vulnerability",
+      "lane": "Short term",
+      "lane_window": "within 30 days",
+      "language": "python",
+      "likelihood": 3,
+      "likelihood_rationale": "OWASP likelihood medium; pattern match without a path",
+      "locations": [
+        "services/api/security.py:27"
+      ],
+      "origin": "deterministic",
+      "owasp": [
+        {
+          "clause": "A02:2021",
+          "derived": false,
+          "framework": "OWASP Top 10",
+          "title": "Cryptographic Failures"
+        }
+      ],
+      "primary_line": 27,
+      "primary_path": "services/api/security.py",
+      "priority": "P2",
+      "rating": {
+        "adjustments": [],
+        "cvss31_score": 6.5,
+        "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:L/A:N",
+        "cvss4_nomenclature": "CVSS-B",
+        "cvss4_score": 8.3,
+        "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
+        "epss": null,
+        "kev": null,
+        "lev": null,
+        "matrix_label": "high",
+        "owasp_impact_band": "medium",
+        "owasp_likelihood_band": "medium",
+        "owasp_overall": "medium",
+        "severity_source": "cvss4",
+        "ssvc_decision": null,
+        "top25_rank": null
+      },
+      "references": [
+        [
+          "CWE-329: Generation of Predictable IV with CBC Mode",
+          "https://cwe.mitre.org/data/definitions/329.html"
+        ],
+        [
+          "OWASP Cryptographic Storage Cheat Sheet",
+          "https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html"
+        ],
+        [
+          "OWASP Password Storage Cheat Sheet",
+          "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"
+        ],
+        [
+          "OWASP Top 10 2021 Cryptographic Failures",
+          "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
+        ]
+      ],
+      "remediation_effort": "low",
+      "remediation_long_term": "Move to an authenticated encryption mode such as AES-GCM through a vetted library that manages nonces for you.",
+      "remediation_short_term": "Generate a fresh random IV (or nonce) for every encryption with a CSPRNG and store it alongside the ciphertext.",
+      "report_id": "CK-2026-034",
+      "risk_band": "high",
+      "risk_score": 12,
+      "rule_id": "py.static-iv",
+      "secure_example": "",
+      "secure_example_language": "",
+      "severity": "high",
+      "severity_rank": 4,
+      "status": "open",
+      "symbol": "encrypt_field",
+      "title": "A block cipher is given a fixed initialisation vector instead of a random one.",
+      "verdict": {
+        "confidence": "medium",
+        "context_rounds": 0,
+        "evidence": "",
+        "example_check": "",
+        "exploit_preconditions": [],
+        "from_cache": false,
+        "injection": "",
+        "is_vulnerable": false,
+        "ledger_seq": 39,
+        "level": "L3",
+        "model": "mock-1",
+        "needs": [],
+        "provider": "mock",
+        "rationale": "not_checked",
+        "reasoning": "Mock analysis of payload bd6c6424c0f4: the data flow was not executed.",
+        "task": "review",
+        "votes": "a second look was wanted, but a limit or a failed request left it out"
+      }
     },
     {
       "asvs": [
@@ -8836,10 +8846,10 @@
           "start_line": 8
         }
       ],
-      "finding_id": "find_01MAKN5XQDG8C5MD1CFBMGNRBV",
+      "finding_id": "find_01MAM2WP4YN6BADQCNHV8YS1RK",
       "fingerprint": "ckfp1:1dfc4ebabdb5e246b3764e1007fbca9a",
       "fingerprint_path": "services/web/package.json",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Attackers can exploit the known vulnerability, for which public exploit code is often available, without finding a flaw in the application's own code.",
       "impact_level": 4,
@@ -9111,10 +9121,10 @@
           "start_line": 9
         }
       ],
-      "finding_id": "find_01MAKN5XQE0V2Y27J3PFK5BG7K",
+      "finding_id": "find_01MAM2WP50AJ8TJFSEPCJTMXST",
       "fingerprint": "ckfp1:5c548b053a1eac5d10c4c357719df30c",
       "fingerprint_path": "services/web/package.json",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Attackers can exploit the known vulnerability, for which public exploit code is often available, without finding a flaw in the application's own code.",
       "impact_level": 4,
@@ -9361,10 +9371,10 @@
           "start_line": 10
         }
       ],
-      "finding_id": "find_01MAKN5XQFMSQY13SQTZYM43CJ",
+      "finding_id": "find_01MAM2WP51CXH62BWE81KY5TQ0",
       "fingerprint": "ckfp1:311ab4f6bef03be22ca33186260878fc",
       "fingerprint_path": "services/web/package.json",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Attackers can exploit the known vulnerability, for which public exploit code is often available, without finding a flaw in the application's own code.",
       "impact_level": 4,
@@ -9603,10 +9613,10 @@
           "start_line": 5
         }
       ],
-      "finding_id": "find_01MAKN5XMW3J24Y8VW9SDW9VDZ",
+      "finding_id": "find_01MAM2WP2KY0BY1H8PCGQXPVXS",
       "fingerprint": "ckfp1:d2232406253edaae8e1d5f23a20dabd8",
       "fingerprint_path": ".github/workflows/ci.yml",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Any other weakness in the component becomes a full host or cluster compromise, because the attacker inherits the excess privileges.",
       "impact_level": 3,
@@ -9815,10 +9825,10 @@
           "start_line": 1
         }
       ],
-      "finding_id": "find_01MAKN5XN3GXF9RW8QS42BQAKK",
+      "finding_id": "find_01MAM2WP2TPV56V1YYV4YRZ6QV",
       "fingerprint": "ckfp1:5f995f630df4b6ce444f2ae6584a487a",
       "fingerprint_path": "deploy/Dockerfile",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Any other weakness in the component becomes a full host or cluster compromise, because the attacker inherits the excess privileges.",
       "impact_level": 3,
@@ -10044,10 +10054,10 @@
           "start_line": 3
         }
       ],
-      "finding_id": "find_01MAKN5XN7KEY0Z78CM1CECAYQ",
+      "finding_id": "find_01MAM2WP2X2JQB7GWFCP7Z2STX",
       "fingerprint": "ckfp1:29e05f283efec9654afe01024152b151",
       "fingerprint_path": "deploy/Dockerfile",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "A network attacker or compromised mirror can substitute malicious code that then runs with build or runtime privileges.",
       "impact_level": 3,
@@ -10291,10 +10301,10 @@
           "start_line": 5
         }
       ],
-      "finding_id": "find_01MAKN5XNCD54668BYJFBW8Y53",
+      "finding_id": "find_01MAM2WP33D9KFMRGNQG2ZZGYP",
       "fingerprint": "ckfp1:b6206100fa3fd94df2e48e7ea5230286",
       "fingerprint_path": "deploy/docker-compose.yml",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Attackers outside the intended sphere can reach and abuse the resource.",
       "impact_level": 3,
@@ -10510,10 +10520,10 @@
           "start_line": 25
         }
       ],
-      "finding_id": "find_01MAKN5XNP78X0CESZ5BEHNKKV",
+      "finding_id": "find_01MAM2WP3BKGV89EJN2K8NXWAE",
       "fingerprint": "ckfp1:091750117ebc2058b0fbe9403e6a824a",
       "fingerprint_path": "deploy/k8s/api.yaml",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Any other weakness in the component becomes a full host or cluster compromise, because the attacker inherits the excess privileges.",
       "impact_level": 3,
@@ -10743,10 +10753,10 @@
           "start_line": 18
         }
       ],
-      "finding_id": "find_01MAKN5XNWYAJJ9MDN84WVT22T",
+      "finding_id": "find_01MAM2WP3G9HFXYG32HJ35DSQH",
       "fingerprint": "ckfp1:7782d151cb3c4191c3d20b7a709044fc",
       "fingerprint_path": "infra/main.tf",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Anyone who can read the storage or the network traffic obtains the data.",
       "impact_level": 3,
@@ -10957,10 +10967,10 @@
           "start_line": 3
         }
       ],
-      "finding_id": "find_01MAKN5XQ1G0BAV0RBXC94FY7G",
+      "finding_id": "find_01MAM2WP4NWYJP38W8Z0V5VGH1",
       "fingerprint": "ckfp1:349b16c061dc40d8ca003f9ccc851031",
       "fingerprint_path": "services/api/settings.yaml",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Malicious sites can read authenticated responses.",
       "impact_level": 3,
@@ -11196,10 +11206,10 @@
           "start_line": 7
         }
       ],
-      "finding_id": "find_01MAKN5XQAZ867A0WV0T7CPCW3",
+      "finding_id": "find_01MAM2WP4WMXX8Z59N62AHN4QG",
       "fingerprint": "ckfp1:13ccb76dfb7156f35e80f6c708eb6406",
       "fingerprint_path": "services/web/package.json",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Attackers can exploit the known vulnerability, for which public exploit code is often available, without finding a flaw in the application's own code.",
       "impact_level": 3,
@@ -11454,10 +11464,10 @@
           "start_line": 18
         }
       ],
-      "finding_id": "find_01MAKN5XQKY5Y5N5VTFG8CJYQW",
+      "finding_id": "find_01MAM2WP56GW34FNN3T7PWSYVZ",
       "fingerprint": "ckfp1:c61f78565cd3be17d894bac5f10dc4ed",
       "fingerprint_path": "services/web/renderer.js",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [
         {
           "index": 1,
@@ -11546,22 +11556,23 @@
       "symbol": "renderGreeting",
       "title": "Data from a request parameter reaches HTML output (res.send)",
       "verdict": {
-        "confidence": "medium",
+        "confidence": "high",
         "context_rounds": 0,
         "evidence": "",
-        "example_check": "could not be checked: it is not in the language of the file",
+        "example_check": "",
         "exploit_preconditions": [],
         "from_cache": false,
-        "is_vulnerable": true,
+        "injection": "",
+        "is_vulnerable": false,
         "ledger_seq": 37,
         "level": "L3",
         "model": "mock-1",
         "needs": [],
         "provider": "mock",
         "rationale": "not_checked",
-        "reasoning": "Mock analysis of payload b79f1eafa1da: the data flow was not executed.",
+        "reasoning": "Mock analysis of payload d0d2de647c6a: the data flow was not executed.",
         "task": "review",
-        "votes": ""
+        "votes": "a second look was wanted, but a limit or a failed request left it out"
       }
     },
     {
@@ -11719,10 +11730,10 @@
           "start_line": 4
         }
       ],
-      "finding_id": "find_01MAKN5XN8VYAKS98K7CBMEKJM",
+      "finding_id": "find_01MAM2WP2YGGK7M8AHJYKN0XD3",
       "fingerprint": "ckfp1:951844b75af8c872aaa997f4c395566f",
       "fingerprint_path": "deploy/Dockerfile",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "A network attacker or compromised mirror can substitute malicious code that then runs with build or runtime privileges.",
       "impact_level": 3,
@@ -11972,10 +11983,10 @@
           "start_line": 9
         }
       ],
-      "finding_id": "find_01MAKN5XNF1RZKRJSR62GAFTY6",
+      "finding_id": "find_01MAM2WP35TN8JSKJVYMA2HGSM",
       "fingerprint": "ckfp1:18fc0b275da68bf07f6e4fd1ee21684f",
       "fingerprint_path": "deploy/docker-compose.yml",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Anyone with access to the repository, a build artefact or a decompiled binary obtains the credential; rotating it requires a code change and redeployment.",
       "impact_level": 3,
@@ -12230,10 +12241,10 @@
           "start_line": 19
         }
       ],
-      "finding_id": "find_01MAKN5XP824F7B42A949WKBWH",
+      "finding_id": "find_01MAM2WP3W1067TH7JVW1QAZXZ",
       "fingerprint": "ckfp1:33b2023d79eb4c4e5a1307ac0437b76e",
       "fingerprint_path": "services/api/config.py",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Anyone with access to the repository, a build artefact or a decompiled binary obtains the credential; rotating it requires a code change and redeployment.",
       "impact_level": 3,
@@ -12446,10 +12457,10 @@
           "start_line": 2
         }
       ],
-      "finding_id": "find_01MAKN5XQ0DHJF14PQEJG95R4R",
+      "finding_id": "find_01MAM2WP4MNDRKJGBTK4KQG47P",
       "fingerprint": "ckfp1:e79e90f6f2f8a2e0415cba5705ba4957",
       "fingerprint_path": "services/api/settings.yaml",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Debug endpoints and verbose errors disclose internals and can allow code execution.",
       "impact_level": 3,
@@ -12682,10 +12693,10 @@
           "start_line": 13
         }
       ],
-      "finding_id": "find_01MAKN5XQM12CNA7P086N03B2Q",
+      "finding_id": "find_01MAM2WP58DMHKPZ39EA8HWBMN",
       "fingerprint": "ckfp1:8f26748762955257a8d9eeff24b79601",
       "fingerprint_path": "services/web/routes.js",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Unauthenticated or under-privileged callers can invoke the operation directly, bypassing the access-control model.",
       "impact_level": 3,
@@ -12767,19 +12778,20 @@
         "confidence": "low",
         "context_rounds": 0,
         "evidence": "",
-        "example_check": "",
+        "example_check": "could not be checked: the engine that reported the finding cannot run on a piece of code",
         "exploit_preconditions": [],
         "from_cache": false,
-        "is_vulnerable": null,
+        "injection": "",
+        "is_vulnerable": true,
         "ledger_seq": 33,
         "level": "L3",
         "model": "mock-1",
         "needs": [],
         "provider": "mock",
         "rationale": "not_checked",
-        "reasoning": "Mock analysis of payload 6b3ff2240686: the data flow was not executed.",
+        "reasoning": "Mock analysis of payload 3d80ee56afb8: the data flow was not executed.",
         "task": "review",
-        "votes": "2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it"
+        "votes": "2 of 2 runs: vulnerable; a second look from the other side agreed"
       }
     },
     {
@@ -12943,10 +12955,10 @@
           "start_line": 14
         }
       ],
-      "finding_id": "find_01MAKN5XQQPQZTV3J5Z8CKYJXQ",
+      "finding_id": "find_01MAM2WP59JBTBAT3Q5T5F2VM7",
       "fingerprint": "ckfp1:0ae82c520a749463dc552c15683ed39f",
       "fingerprint_path": "services/web/routes.js",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Unauthenticated or under-privileged callers can invoke the operation directly, bypassing the access-control model.",
       "impact_level": 3,
@@ -13031,6 +13043,7 @@
         "example_check": "",
         "exploit_preconditions": [],
         "from_cache": false,
+        "injection": "",
         "is_vulnerable": null,
         "ledger_seq": 29,
         "level": "L3",
@@ -13038,7 +13051,7 @@
         "needs": [],
         "provider": "mock",
         "rationale": "not_checked",
-        "reasoning": "Mock analysis of payload 6b3ff2240686: the data flow was not executed.",
+        "reasoning": "Mock analysis of payload 29f3c1508aa6: the data flow was not executed.",
         "task": "review",
         "votes": "2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it"
       }
@@ -13178,10 +13191,10 @@
           "start_line": 1
         }
       ],
-      "finding_id": "find_01MAKN5XN53TZY1ZE729H256MC",
+      "finding_id": "find_01MAM2WP2W19HFN1MGSHYERVY7",
       "fingerprint": "ckfp1:575e0f3b89fa8f08ae6b8a716f3670ab",
       "fingerprint_path": "deploy/Dockerfile",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "A compromised or abandoned upstream can introduce vulnerable or malicious code.",
       "impact_level": 2,
@@ -13406,10 +13419,10 @@
           "start_line": 21
         }
       ],
-      "finding_id": "find_01MAKN5XNJB6D9H3F9HZE9ARSW",
+      "finding_id": "find_01MAM2WP388APHJTJJCWGQ1XMQ",
       "fingerprint": "ckfp1:e960c94201a74f9a7e68d1b6a7be8353",
       "fingerprint_path": "deploy/k8s/api.yaml",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "An attacker can exhaust the resource and deny service to legitimate users.",
       "impact_level": 2,
@@ -13625,10 +13638,10 @@
           "start_line": 22
         }
       ],
-      "finding_id": "find_01MAKN5XNMQS8GYAZFQR4B6XZW",
+      "finding_id": "find_01MAM2WP39T542CPFXDYTX7675",
       "fingerprint": "ckfp1:0e96cb749c726daec7f638742df172c7",
       "fingerprint_path": "deploy/k8s/api.yaml",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "A compromised or abandoned upstream can introduce vulnerable or malicious code.",
       "impact_level": 2,
@@ -13878,10 +13891,10 @@
           "start_line": 10
         }
       ],
-      "finding_id": "find_01MAKN5XQ4MMCVHQ5HFQ3X9WXA",
+      "finding_id": "find_01MAM2WP4RK7JKTNVPBV4X1DTD",
       "fingerprint": "ckfp1:b0e691dd2528ac4125d272a78bcf6445",
       "fingerprint_path": "services/web/config.js",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "Anyone with access to the repository, a build artefact or a decompiled binary obtains the credential; rotating it requires a code change and redeployment.",
       "impact_level": 2,
@@ -14112,10 +14125,10 @@
           "start_line": 10
         }
       ],
-      "finding_id": "find_01MAKN5XMYQ92C2R5DV0VA6WJD",
+      "finding_id": "find_01MAM2WP2NDKQV5KRJYN6T46RS",
       "fingerprint": "ckfp1:b18c294516689c1f3f413f4f1f0b0532",
       "fingerprint_path": ".github/workflows/ci.yml",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "An attacker can run code with the pipeline's secrets and write token, tamper with releases and pivot into the supply chain.",
       "impact_level": 2,
@@ -14331,10 +14344,10 @@
           "start_line": 15
         }
       ],
-      "finding_id": "find_01MAKN5XN28VQ2RH5H71X5Q4PV",
+      "finding_id": "find_01MAM2WP2SKAHP4KVGM57XRPHB",
       "fingerprint": "ckfp1:471879da9a1cbe4019240d54d895da30",
       "fingerprint_path": ".github/workflows/ci.yml",
-      "first_seen_scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+      "first_seen_scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
       "flow": [],
       "impact": "An attacker can run code with the pipeline's secrets and write token, tamper with releases and pivot into the supply chain.",
       "impact_level": 2,
@@ -14446,7 +14459,7 @@
     {
       "id": "L-7",
       "kind": "model",
-      "statement": "The model reached no verdict on 4 of the findings it reviewed: what the privacy level let it see was not enough, or its answers disagreed. They are marked undecided, keep their deterministic rating and need human review."
+      "statement": "The model reached no verdict on 3 of the findings it reviewed: what the privacy level let it see was not enough, or its answers disagreed. They are marked undecided, keep their deterministic rating and need human review."
     },
     {
       "id": "L-8",
@@ -14456,6 +14469,7 @@
   ],
   "privacy_attestation": {
     "chain_detail": null,
+    "chain_guarantee": "checked with the ledger's key",
     "chain_ok": true,
     "comments_retained": false,
     "default_level": "L3",
@@ -14470,27 +14484,27 @@
       ],
       [
         "functions",
-        "12"
+        "15"
       ],
       [
         "lines_disclosed",
-        "86"
+        "101"
       ],
       [
         "lines_prepared_total",
-        "138"
+        "161"
       ],
       [
         "tokens_estimated",
-        "1895"
+        "2101"
       ],
       [
         "repository_fraction_pct",
-        "9.19"
+        "10.79"
       ],
       [
         "call_edges",
-        "10"
+        "24"
       ],
       [
         "context_rounds",
@@ -14502,7 +14516,11 @@
       ],
       [
         "strategy_backward_slice",
-        "6"
+        "2"
+      ],
+      [
+        "strategy_enclosing_function",
+        "4"
       ],
       [
         "strategy_hotspot",
@@ -14518,11 +14536,11 @@
       ],
       [
         "exposure_scan_pct",
-        "18.46"
+        "23.08"
       ],
       [
         "exposure_engagement_pct",
-        "18.46"
+        "23.08"
       ],
       [
         "exposure_files",
@@ -14530,11 +14548,11 @@
       ],
       [
         "exposure_symbols",
-        "12/65"
+        "15/65"
       ],
       [
         "exposure_lines",
-        "86/845"
+        "101/845"
       ],
       [
         "exposure_excludes",
@@ -14546,15 +14564,15 @@
       ],
       [
         "linkability_shared_pct",
-        "47.62"
+        "41.38"
       ],
       [
         "linkability_linked_pairs",
-        "25"
+        "21"
       ],
       [
         "linkability_co_occurrences",
-        "631"
+        "624"
       ],
       [
         "budget_blocked",
@@ -14574,7 +14592,7 @@
       ],
       [
         "detector_mined_words",
-        "74"
+        "80"
       ],
       [
         "context_requests",
@@ -14596,7 +14614,7 @@
       ]
     ],
     "ledger_entries": 40,
-    "ledger_head_hash": "96da3a5dbcf2bed4ec5b8c26a66be164fba3a17a344c076b5ec0cce29800af5d",
+    "ledger_head_hash": "386bc58c69b1fad0f6a76a976efd3d090a20c9d744744f87cf14e6426b89ea59",
     "levels": [],
     "levels_by_path_group": [
       [
@@ -14633,7 +14651,7 @@
     "placeholders_by_type": [
       [
         "term:domain",
-        11
+        39
       ]
     ],
     "placeholders_counted": true,
@@ -14645,8 +14663,8 @@
     "requests_blocked": 0,
     "requests_sent": 20,
     "retention": "kept until the vault is destroyed",
-    "tokens_completion": 2746,
-    "tokens_prompt": 57380,
+    "tokens_completion": 2745,
+    "tokens_prompt": 57512,
     "zero_leak": {
       "checked": true,
       "occurrences": 0,
@@ -14656,8 +14674,8 @@
   },
   "report": {
     "classification": "Confidential",
-    "generated_at": "2026-12-24T09:12:47.179776+00:00",
-    "id": "CK-RPT-2026-WY4SEQBA",
+    "generated_at": "2026-12-24T13:12:24.153873+00:00",
+    "id": "CK-RPT-2026-0BKEZ0AC",
     "prepared_by": null,
     "prepared_for": "Example Client",
     "project": "KavachBank",
@@ -14673,9 +14691,9 @@
       "report_ids": [
         "CK-2026-003",
         "CK-2026-004",
-        "CK-2026-006",
         "CK-2026-007",
-        "CK-2026-010"
+        "CK-2026-008",
+        "CK-2026-009"
       ],
       "severity": "critical",
       "sla_days": null,
@@ -14688,7 +14706,7 @@
       "lane": "Immediate",
       "priority": "P1",
       "report_ids": [
-        "CK-2026-011"
+        "CK-2026-010"
       ],
       "severity": "critical",
       "sla_days": null,
@@ -14701,7 +14719,7 @@
       "lane": "Immediate",
       "priority": "P1",
       "report_ids": [
-        "CK-2026-009"
+        "CK-2026-011"
       ],
       "severity": "critical",
       "sla_days": null,
@@ -14740,7 +14758,7 @@
       "lane": "Immediate",
       "priority": "P1",
       "report_ids": [
-        "CK-2026-008"
+        "CK-2026-005"
       ],
       "severity": "critical",
       "sla_days": null,
@@ -14753,7 +14771,7 @@
       "lane": "Immediate",
       "priority": "P1",
       "report_ids": [
-        "CK-2026-005"
+        "CK-2026-006"
       ],
       "severity": "critical",
       "sla_days": null,
@@ -14768,7 +14786,7 @@
       "report_ids": [
         "CK-2026-023",
         "CK-2026-024",
-        "CK-2026-034",
+        "CK-2026-032",
         "CK-2026-035",
         "CK-2026-036",
         "CK-2026-037"
@@ -14815,8 +14833,8 @@
       "lane": "Short term",
       "priority": "P2",
       "report_ids": [
-        "CK-2026-032",
-        "CK-2026-033"
+        "CK-2026-029",
+        "CK-2026-031"
       ],
       "severity": "high",
       "sla_days": null,
@@ -14881,7 +14899,7 @@
       "lane": "Short term",
       "priority": "P2",
       "report_ids": [
-        "CK-2026-029"
+        "CK-2026-030"
       ],
       "severity": "high",
       "sla_days": null,
@@ -14920,7 +14938,7 @@
       "lane": "Short term",
       "priority": "P2",
       "report_ids": [
-        "CK-2026-031"
+        "CK-2026-034"
       ],
       "severity": "high",
       "sla_days": null,
@@ -14959,7 +14977,7 @@
       "lane": "Short term",
       "priority": "P2",
       "report_ids": [
-        "CK-2026-030"
+        "CK-2026-033"
       ],
       "severity": "high",
       "sla_days": null,
@@ -15109,9 +15127,9 @@
       "report_ids": [
         "CK-2026-003",
         "CK-2026-004",
-        "CK-2026-006",
         "CK-2026-007",
-        "CK-2026-010",
+        "CK-2026-008",
+        "CK-2026-009",
         "CK-2026-013",
         "CK-2026-016",
         "CK-2026-022",
@@ -15130,10 +15148,10 @@
       "lane": "Long term",
       "priority": "P4",
       "report_ids": [
-        "CK-2026-011",
+        "CK-2026-010",
         "CK-2026-023",
         "CK-2026-024",
-        "CK-2026-034",
+        "CK-2026-032",
         "CK-2026-035",
         "CK-2026-036",
         "CK-2026-037",
@@ -15222,16 +15240,16 @@
   "scan": {
     "codekavach_version": "0.1.0.dev0",
     "config_hash": "fa583bea816b9f61f733a1578fdcbe1d41cf074596911a495c96731ad444f9fe",
-    "finished_at": "2026-12-24T09:12:43.265609+00:00",
+    "finished_at": "2026-12-24T13:12:20.689781+00:00",
     "git_branch": null,
     "git_commit": null,
     "git_dirty": null,
-    "id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+    "id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
     "model": "mock-1",
     "privacy_level": "L3",
     "provider": "mock",
     "reference": null,
-    "started_at": "2026-12-24T09:12:34.626246+00:00"
+    "started_at": "2026-12-24T13:12:12.319370+00:00"
   },
   "schema": "codekavach.report/v1",
   "summary": {
@@ -15258,7 +15276,7 @@
       ]
     ],
     "closed": 0,
-    "confirmed_by_model": 9,
+    "confirmed_by_model": 8,
     "files_analysed": 29,
     "languages": [
       "YAML",
@@ -15362,14 +15380,6 @@
       "configuration_digest": null,
       "distribution_mode": "local",
       "licence": "",
-      "name": "codekavach.rules",
-      "role": "Detection engine",
-      "version": "1"
-    },
-    {
-      "configuration_digest": null,
-      "distribution_mode": "local",
-      "licence": "",
       "name": "codekavach-sca",
       "role": "Detection engine",
       "version": "n/a"
@@ -15378,9 +15388,17 @@
       "configuration_digest": null,
       "distribution_mode": "local",
       "licence": "",
+      "name": "codekavach.rules",
+      "role": "Detection engine",
+      "version": "1"
+    },
+    {
+      "configuration_digest": null,
+      "distribution_mode": "local",
+      "licence": "",
       "name": "codekavach-authz",
       "role": "Detection engine",
-      "version": "2"
+      "version": "3"
     },
     {
       "configuration_digest": null,

@@ -117,8 +117,9 @@ markdown_extensions:
   - pymdownx.tabbed:
       alternate_style: true
 
+# The site shows the sample report as report.html; the Markdown summary would take the same address.
 exclude_docs: |
-  samples/kavachbank/report.html
+  samples/kavachbank/report.md
 
 # Every Markdown file under docs/ is in the navigation or listed here. tools/docs/check_nav.py
 # requires a "# reason:" line directly above each pattern.
@@ -134,7 +135,7 @@ nav:
       - Offline self-test: guide/selftest.md
       - Hand-over: handover.md
       - Sample report: samples/README.md
-      - "Sample: KavachBank report": samples/kavachbank/report.md
+      - "Sample: KavachBank report": samples/kavachbank/report.html
   - Guides:
       - guide/index.md
       - User guide: guide/user-guide.md

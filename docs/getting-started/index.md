@@ -9,7 +9,7 @@ network access.
 2. Run `./setup.sh --check`. It includes the [offline self-test](../guide/selftest.md), which scans
    the bundled sample project at the default privacy level with a [stub](../glossary.md#stub)
    provider.
-3. Read the sample report in [KavachBank sample](../samples/kavachbank/report.md) to see what a
+3. Read the sample report in [`docs/samples`](../samples/README.md) to see what a
    finding, its evidence and the [privacy attestation](../glossary.md#privacy-attestation) look
    like.
 

@@ -194,6 +194,48 @@
               ]
             },
             {
+              "id": "taint.http_body.shell",
+              "name": "OsCommandInjection",
+              "shortDescription": {
+                "text": "Data from the request body reaches a shell command (subprocess.run)"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/78.html",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "CWE-78",
+                  "OWASP-A03:2021",
+                  "security"
+                ],
+                "security-severity": "9.3",
+                "precision": "high"
+              },
+              "fullDescription": {
+                "text": "Data from the request body reaches a shell command (subprocess.run). The application builds an operating-system command from data that an external party can influence and runs it through a shell. Shell metacharacters in that data change the command that is executed."
+              },
+              "help": {
+                "text": "Stop passing the command to a shell: call the program with an argument list (shell=False) and validate each argument against a strict allow-list.\n\nReplace shell invocations with native library calls where possible, run the service with least privilege, and add a static-analysis gate that blocks shell=True and string-built commands.",
+                "markdown": "**Fix now.** Stop passing the command to a shell: call the program with an argument list (shell=False) and validate each argument against a strict allow-list.\n\n**Prevent recurrence.** Replace shell invocations with native library calls where possible, run the service with least privilege, and add a static-analysis gate that blocks shell=True and string-built commands."
+              },
+              "relationships": [
+                {
+                  "target": {
+                    "id": "CWE-78",
+                    "index": 3,
+                    "toolComponent": {
+                      "name": "CWE",
+                      "index": 0
+                    }
+                  },
+                  "kinds": [
+                    "superset"
+                  ]
+                }
+              ]
+            },
+            {
               "id": "taint.http_param.sql",
               "name": "SqlInjection",
               "shortDescription": {
@@ -320,90 +362,6 @@
               ]
             },
             {
-              "id": "taint.http_body.shell",
-              "name": "OsCommandInjection",
-              "shortDescription": {
-                "text": "Data from the request body reaches a shell command (subprocess.run)"
-              },
-              "helpUri": "https://cwe.mitre.org/data/definitions/78.html",
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "properties": {
-                "tags": [
-                  "CWE-78",
-                  "OWASP-A03:2021",
-                  "security"
-                ],
-                "security-severity": "9.3",
-                "precision": "medium"
-              },
-              "fullDescription": {
-                "text": "Data from the request body reaches a shell command (subprocess.run). The application builds an operating-system command from data that an external party can influence and runs it through a shell. Shell metacharacters in that data change the command that is executed."
-              },
-              "help": {
-                "text": "Stop passing the command to a shell: call the program with an argument list (shell=False) and validate each argument against a strict allow-list.\n\nReplace shell invocations with native library calls where possible, run the service with least privilege, and add a static-analysis gate that blocks shell=True and string-built commands.",
-                "markdown": "**Fix now.** Stop passing the command to a shell: call the program with an argument list (shell=False) and validate each argument against a strict allow-list.\n\n**Prevent recurrence.** Replace shell invocations with native library calls where possible, run the service with least privilege, and add a static-analysis gate that blocks shell=True and string-built commands."
-              },
-              "relationships": [
-                {
-                  "target": {
-                    "id": "CWE-78",
-                    "index": 3,
-                    "toolComponent": {
-                      "name": "CWE",
-                      "index": 0
-                    }
-                  },
-                  "kinds": [
-                    "superset"
-                  ]
-                }
-              ]
-            },
-            {
-              "id": "py.insecure-deserialisation",
-              "name": "DeserialisationOfUntrustedData",
-              "shortDescription": {
-                "text": "Data is deserialised with a loader that can construct arbitrary objects."
-              },
-              "helpUri": "https://cwe.mitre.org/data/definitions/502.html",
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "properties": {
-                "tags": [
-                  "CWE-502",
-                  "OWASP-A08:2021",
-                  "security"
-                ],
-                "security-severity": "9.3",
-                "precision": "medium"
-              },
-              "fullDescription": {
-                "text": "Data is deserialised with a loader that can construct arbitrary objects. Data from outside the trust boundary is deserialised with a loader that can instantiate arbitrary types or invoke code during loading."
-              },
-              "help": {
-                "text": "Use a safe loader (for example yaml.safe_load or JSON) that builds plain data only; never unpickle data from an untrusted source.\n\nAdopt data-only formats with schema validation at trust boundaries, and sign serialised objects that must round-trip through clients.",
-                "markdown": "**Fix now.** Use a safe loader (for example yaml.safe_load or JSON) that builds plain data only; never unpickle data from an untrusted source.\n\n**Prevent recurrence.** Adopt data-only formats with schema validation at trust boundaries, and sign serialised objects that must round-trip through clients."
-              },
-              "relationships": [
-                {
-                  "target": {
-                    "id": "CWE-502",
-                    "index": 20,
-                    "toolComponent": {
-                      "name": "CWE",
-                      "index": 0
-                    }
-                  },
-                  "kinds": [
-                    "superset"
-                  ]
-                }
-              ]
-            },
-            {
               "id": "sca.vulnerable-dependency",
               "name": "DependencyOnVulnerableThirdPartyComponent",
               "shortDescription": {
@@ -449,6 +407,48 @@
                   "target": {
                     "id": "CWE-20",
                     "index": 0,
+                    "toolComponent": {
+                      "name": "CWE",
+                      "index": 0
+                    }
+                  },
+                  "kinds": [
+                    "superset"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "py.insecure-deserialisation",
+              "name": "DeserialisationOfUntrustedData",
+              "shortDescription": {
+                "text": "Data is deserialised with a loader that can construct arbitrary objects."
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/502.html",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "CWE-502",
+                  "OWASP-A08:2021",
+                  "security"
+                ],
+                "security-severity": "9.3",
+                "precision": "low"
+              },
+              "fullDescription": {
+                "text": "Data is deserialised with a loader that can construct arbitrary objects. Data from outside the trust boundary is deserialised with a loader that can instantiate arbitrary types or invoke code during loading."
+              },
+              "help": {
+                "text": "Use a safe loader (for example yaml.safe_load or JSON) that builds plain data only; never unpickle data from an untrusted source.\n\nAdopt data-only formats with schema validation at trust boundaries, and sign serialised objects that must round-trip through clients.",
+                "markdown": "**Fix now.** Use a safe loader (for example yaml.safe_load or JSON) that builds plain data only; never unpickle data from an untrusted source.\n\n**Prevent recurrence.** Adopt data-only formats with schema validation at trust boundaries, and sign serialised objects that must round-trip through clients."
+              },
+              "relationships": [
+                {
+                  "target": {
+                    "id": "CWE-502",
+                    "index": 20,
                     "toolComponent": {
                       "name": "CWE",
                       "index": 0
@@ -1091,6 +1091,48 @@
               ]
             },
             {
+              "id": "authz.object_without_owner_check",
+              "name": "AuthorisationBypassThroughUserControlledKeyIdor",
+              "shortDescription": {
+                "text": "A record is looked up by an identifier from the request, and nothing compares its owner with the caller."
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/639.html",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "CWE-639",
+                  "OWASP-A01:2021",
+                  "security"
+                ],
+                "security-severity": "8.6",
+                "precision": "medium"
+              },
+              "fullDescription": {
+                "text": "A record is looked up by an identifier from the request, and nothing compares its owner with the caller. A record is retrieved by an identifier supplied by the caller without verifying that the caller is entitled to that record."
+              },
+              "help": {
+                "text": "Scope every lookup to the authenticated principal (for example WHERE owner_id = current_user) and return 404 for records the caller does not own.\n\nEnforce object-level authorisation in a shared data-access layer and add negative authorisation tests for every resource endpoint.",
+                "markdown": "**Fix now.** Scope every lookup to the authenticated principal (for example WHERE owner_id = current_user) and return 404 for records the caller does not own.\n\n**Prevent recurrence.** Enforce object-level authorisation in a shared data-access layer and add negative authorisation tests for every resource endpoint."
+              },
+              "relationships": [
+                {
+                  "target": {
+                    "id": "CWE-639",
+                    "index": 24,
+                    "toolComponent": {
+                      "name": "CWE",
+                      "index": 0
+                    }
+                  },
+                  "kinds": [
+                    "superset"
+                  ]
+                }
+              ]
+            },
+            {
               "id": "authz.unguarded_sibling",
               "name": "MissingAuthorisation",
               "shortDescription": {
@@ -1149,7 +1191,7 @@
                   "security"
                 ],
                 "security-severity": "8.3",
-                "precision": "medium"
+                "precision": "low"
               },
               "fullDescription": {
                 "text": "A password is hashed with an algorithm that is broken or far too fast. The code relies on a cryptographic algorithm that is broken or unsuitable for its purpose, such as MD5 or SHA-1 for password storage."
@@ -1191,7 +1233,7 @@
                   "security"
                 ],
                 "security-severity": "8.3",
-                "precision": "medium"
+                "precision": "low"
               },
               "fullDescription": {
                 "text": "A block cipher is given a fixed initialisation vector instead of a random one. A block cipher in a chaining mode is used with a fixed or predictable initialisation vector."
@@ -1205,48 +1247,6 @@
                   "target": {
                     "id": "CWE-329",
                     "index": 16,
-                    "toolComponent": {
-                      "name": "CWE",
-                      "index": 0
-                    }
-                  },
-                  "kinds": [
-                    "superset"
-                  ]
-                }
-              ]
-            },
-            {
-              "id": "authz.object_without_owner_check",
-              "name": "AuthorisationBypassThroughUserControlledKeyIdor",
-              "shortDescription": {
-                "text": "A record is looked up by an identifier from the request, and nothing compares its owner with the caller."
-              },
-              "helpUri": "https://cwe.mitre.org/data/definitions/639.html",
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "properties": {
-                "tags": [
-                  "CWE-639",
-                  "OWASP-A01:2021",
-                  "security"
-                ],
-                "security-severity": "8.6",
-                "precision": "low"
-              },
-              "fullDescription": {
-                "text": "A record is looked up by an identifier from the request, and nothing compares its owner with the caller. A record is retrieved by an identifier supplied by the caller without verifying that the caller is entitled to that record."
-              },
-              "help": {
-                "text": "Scope every lookup to the authenticated principal (for example WHERE owner_id = current_user) and return 404 for records the caller does not own.\n\nEnforce object-level authorisation in a shared data-access layer and add negative authorisation tests for every resource endpoint.",
-                "markdown": "**Fix now.** Scope every lookup to the authenticated principal (for example WHERE owner_id = current_user) and return 404 for records the caller does not own.\n\n**Prevent recurrence.** Enforce object-level authorisation in a shared data-access layer and add negative authorisation tests for every resource endpoint."
-              },
-              "relationships": [
-                {
-                  "target": {
-                    "id": "CWE-639",
-                    "index": 24,
                     "toolComponent": {
                       "name": "CWE",
                       "index": 0
@@ -2188,7 +2188,7 @@
         }
       ],
       "automationDetails": {
-        "id": "codekavach/scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA/"
+        "id": "codekavach/scan_01MAM2WEMRJ0RP5BS90BKEZ0AC/"
       },
       "originalUriBaseIds": {
         "%SRCROOT%": {
@@ -2475,283 +2475,11 @@
           ]
         },
         {
-          "ruleId": "taint.http_param.sql",
+          "ruleId": "taint.http_body.shell",
           "ruleIndex": 4,
           "level": "error",
           "message": {
-            "text": "CK-2026-005: Data from a request parameter reaches an SQL query (cur.execute)"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "services/api/accounts.py",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 11,
-                  "endLine": 11,
-                  "snippet": {
-                    "text": "    cur.execute(\"SELECT * FROM premium_accounts WHERE id = '%s'\" % account_id)\n"
-                  }
-                }
-              },
-              "logicalLocations": [
-                {
-                  "name": "find_premium_account",
-                  "kind": "function"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:f857210f295a9ffb9c2b0792e266d1f5",
-            "codekavachReportId/v1": "CK-2026-005"
-          },
-          "properties": {
-            "report_id": "CK-2026-005",
-            "severity": "critical",
-            "security-severity": "9.3",
-            "confidence": "medium",
-            "status": "open",
-            "likelihood": 5,
-            "impact": 5,
-            "risk_score": 25,
-            "detected_by": [
-              "codekavach-taint:taint.http_param.sql"
-            ],
-            "privacy_level": "L3",
-            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:L/SC:N/SI:N/SA:N",
-            "cvss4_score": 9.3,
-            "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:L",
-            "llm_provider": "mock",
-            "llm_model": "mock-1",
-            "llm_is_vulnerable": true,
-            "llm_verdict": "Confirmed vulnerable",
-            "llm_votes": "2 of 2 runs: vulnerable; a second look from the other side agreed",
-            "llm_rationale": "not_checked",
-            "llm_example_check": "the same rule no longer fires on this example"
-          },
-          "taxa": [
-            {
-              "id": "CWE-89",
-              "index": 5,
-              "toolComponent": {
-                "name": "CWE",
-                "index": 0
-              }
-            },
-            {
-              "id": "A03:2021",
-              "index": 2,
-              "toolComponent": {
-                "name": "OWASP Top 10",
-                "index": 1
-              }
-            }
-          ],
-          "codeFlows": [
-            {
-              "threadFlows": [
-                {
-                  "locations": [
-                    {
-                      "location": {
-                        "physicalLocation": {
-                          "artifactLocation": {
-                            "uri": "services/api/handlers.py",
-                            "uriBaseId": "%SRCROOT%"
-                          },
-                          "region": {
-                            "startLine": 97
-                          }
-                        },
-                        "message": {
-                          "text": "source: route parameter account_id; from the route handler at line 97"
-                        }
-                      },
-                      "nestingLevel": 0,
-                      "importance": "essential"
-                    },
-                    {
-                      "location": {
-                        "physicalLocation": {
-                          "artifactLocation": {
-                            "uri": "services/api/handlers.py",
-                            "uriBaseId": "%SRCROOT%"
-                          },
-                          "region": {
-                            "startLine": 99
-                          }
-                        },
-                        "message": {
-                          "text": "propagator: call find_premium_account arg 1"
-                        }
-                      },
-                      "nestingLevel": 0,
-                      "importance": "unimportant"
-                    },
-                    {
-                      "location": {
-                        "physicalLocation": {
-                          "artifactLocation": {
-                            "uri": "services/api/accounts.py",
-                            "uriBaseId": "%SRCROOT%"
-                          },
-                          "region": {
-                            "startLine": 11
-                          }
-                        },
-                        "message": {
-                          "text": "sink: cur.execute arg 0"
-                        }
-                      },
-                      "nestingLevel": 0,
-                      "importance": "essential"
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "ruleId": "secret.aws_secret_key",
-          "ruleIndex": 5,
-          "level": "error",
-          "message": {
-            "text": "CK-2026-006: Hard-coded credential: AWS secret key (masked preview wJ****** (40 chars), entropy 4.66 bits per character)."
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "services/api/config.py",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 17,
-                  "endLine": 17,
-                  "snippet": {
-                    "text": "AWS_SECRET_ACCESS_KEY = \"<SECRET:aws_secret_key>\"\n"
-                  }
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:7ba0b3646c996dfc3ff754e7774f3422",
-            "codekavachReportId/v1": "CK-2026-006"
-          },
-          "properties": {
-            "report_id": "CK-2026-006",
-            "severity": "critical",
-            "security-severity": "9.3",
-            "confidence": "medium",
-            "status": "open",
-            "likelihood": 4,
-            "impact": 5,
-            "risk_score": 20,
-            "detected_by": [
-              "codekavach-secrets:secret.aws_secret_key"
-            ],
-            "privacy_level": "L3",
-            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
-            "cvss4_score": 9.3,
-            "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
-          },
-          "taxa": [
-            {
-              "id": "CWE-798",
-              "index": 28,
-              "toolComponent": {
-                "name": "CWE",
-                "index": 0
-              }
-            },
-            {
-              "id": "A07:2021",
-              "index": 6,
-              "toolComponent": {
-                "name": "OWASP Top 10",
-                "index": 1
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "secret.razorpay_key_secret",
-          "ruleIndex": 6,
-          "level": "error",
-          "message": {
-            "text": "CK-2026-007: Hard-coded credential: Razorpay key secret (masked preview ab****** (24 chars), entropy 4.58 bits per character)."
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "services/api/config.py",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 18,
-                  "endLine": 18,
-                  "snippet": {
-                    "text": "RAZORPAY_KEY_SECRET = \"<SECRET:razorpay_key_secret>\"\n"
-                  }
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:bfc6d200d406cd01e9c432939bbc3e5c",
-            "codekavachReportId/v1": "CK-2026-007"
-          },
-          "properties": {
-            "report_id": "CK-2026-007",
-            "severity": "critical",
-            "security-severity": "9.3",
-            "confidence": "medium",
-            "status": "open",
-            "likelihood": 4,
-            "impact": 5,
-            "risk_score": 20,
-            "detected_by": [
-              "codekavach-secrets:secret.razorpay_key_secret"
-            ],
-            "privacy_level": "L3",
-            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
-            "cvss4_score": 9.3,
-            "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
-          },
-          "taxa": [
-            {
-              "id": "CWE-798",
-              "index": 28,
-              "toolComponent": {
-                "name": "CWE",
-                "index": 0
-              }
-            },
-            {
-              "id": "A07:2021",
-              "index": 6,
-              "toolComponent": {
-                "name": "OWASP Top 10",
-                "index": 1
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "taint.http_body.shell",
-          "ruleIndex": 7,
-          "level": "error",
-          "message": {
-            "text": "CK-2026-008: Data from the request body reaches a shell command (subprocess.run)"
+            "text": "CK-2026-005: Data from the request body reaches a shell command (subprocess.run)"
           },
           "locations": [
             {
@@ -2778,13 +2506,13 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:78658ba65989044b5c126abbb3914070",
-            "codekavachReportId/v1": "CK-2026-008"
+            "codekavachReportId/v1": "CK-2026-005"
           },
           "properties": {
-            "report_id": "CK-2026-008",
+            "report_id": "CK-2026-005",
             "severity": "critical",
             "security-severity": "9.3",
-            "confidence": "medium",
+            "confidence": "high",
             "status": "open",
             "likelihood": 5,
             "impact": 5,
@@ -2799,11 +2527,11 @@
             "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
             "llm_provider": "mock",
             "llm_model": "mock-1",
-            "llm_is_vulnerable": true,
-            "llm_verdict": "Confirmed vulnerable",
-            "llm_votes": "2 of 2 runs: vulnerable; a second look from the other side agreed",
-            "llm_rationale": "not_checked",
-            "llm_example_check": "the same rule no longer fires on this example"
+            "llm_is_vulnerable": null,
+            "llm_verdict": "Undecided, needs human review",
+            "llm_injection_suspected": false,
+            "llm_votes": "2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it",
+            "llm_rationale": "not_checked"
           },
           "taxa": [
             {
@@ -2907,41 +2635,178 @@
           ]
         },
         {
-          "ruleId": "py.insecure-deserialisation",
-          "ruleIndex": 8,
+          "ruleId": "taint.http_param.sql",
+          "ruleIndex": 5,
           "level": "error",
           "message": {
-            "text": "CK-2026-009: Data is deserialised with a loader that can construct arbitrary objects."
+            "text": "CK-2026-006: Data from a request parameter reaches an SQL query (cur.execute)"
           },
           "locations": [
             {
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": "services/api/serialisation.py",
+                  "uri": "services/api/accounts.py",
                   "uriBaseId": "%SRCROOT%"
                 },
                 "region": {
-                  "startLine": 14,
-                  "endLine": 14,
+                  "startLine": 11,
+                  "endLine": 11,
                   "snippet": {
-                    "text": "    return pickle.loads(blob)\n"
+                    "text": "    cur.execute(\"SELECT * FROM premium_accounts WHERE id = '%s'\" % account_id)\n"
                   }
                 }
               },
               "logicalLocations": [
                 {
-                  "name": "load_cached_profile",
+                  "name": "find_premium_account",
                   "kind": "function"
                 }
               ]
             }
           ],
           "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:3d0bd0d24106e265c2408010a236fac2",
-            "codekavachReportId/v1": "CK-2026-009"
+            "codekavachFingerprint/v1": "ckfp1:f857210f295a9ffb9c2b0792e266d1f5",
+            "codekavachReportId/v1": "CK-2026-006"
           },
           "properties": {
-            "report_id": "CK-2026-009",
+            "report_id": "CK-2026-006",
+            "severity": "critical",
+            "security-severity": "9.3",
+            "confidence": "medium",
+            "status": "open",
+            "likelihood": 5,
+            "impact": 5,
+            "risk_score": 25,
+            "detected_by": [
+              "codekavach-taint:taint.http_param.sql"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:L/SC:N/SI:N/SA:N",
+            "cvss4_score": 9.3,
+            "cvss4_nomenclature": "CVSS-B",
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:L",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_votes": "2 of 2 runs: vulnerable; a second look from the other side agreed",
+            "llm_rationale": "not_checked",
+            "llm_example_check": "the same rule no longer fires on this example"
+          },
+          "taxa": [
+            {
+              "id": "CWE-89",
+              "index": 5,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A03:2021",
+              "index": 2,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ],
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "services/api/handlers.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 97
+                          }
+                        },
+                        "message": {
+                          "text": "source: route parameter account_id; from the route handler at line 97"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "services/api/handlers.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 99
+                          }
+                        },
+                        "message": {
+                          "text": "propagator: call find_premium_account arg 1"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "unimportant"
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "services/api/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 11
+                          }
+                        },
+                        "message": {
+                          "text": "sink: cur.execute arg 0"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ruleId": "secret.aws_secret_key",
+          "ruleIndex": 6,
+          "level": "error",
+          "message": {
+            "text": "CK-2026-007: Hard-coded credential: AWS secret key (masked preview wJ****** (40 chars), entropy 4.66 bits per character)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "services/api/config.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 17,
+                  "endLine": 17,
+                  "snippet": {
+                    "text": "AWS_SECRET_ACCESS_KEY = \"<SECRET:aws_secret_key>\"\n"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:7ba0b3646c996dfc3ff754e7774f3422",
+            "codekavachReportId/v1": "CK-2026-007"
+          },
+          "properties": {
+            "report_id": "CK-2026-007",
             "severity": "critical",
             "security-severity": "9.3",
             "confidence": "medium",
@@ -2950,32 +2815,26 @@
             "impact": 5,
             "risk_score": 20,
             "detected_by": [
-              "codekavach.rules:py.insecure-deserialisation"
+              "codekavach-secrets:secret.aws_secret_key"
             ],
             "privacy_level": "L3",
             "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
             "cvss4_score": 9.3,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
-            "llm_provider": "mock",
-            "llm_model": "mock-1",
-            "llm_is_vulnerable": true,
-            "llm_verdict": "Confirmed vulnerable",
-            "llm_rationale": "not_checked",
-            "llm_example_check": "the same rule no longer fires on this example"
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
           },
           "taxa": [
             {
-              "id": "CWE-502",
-              "index": 20,
+              "id": "CWE-798",
+              "index": 28,
               "toolComponent": {
                 "name": "CWE",
                 "index": 0
               }
             },
             {
-              "id": "A08:2021",
-              "index": 7,
+              "id": "A07:2021",
+              "index": 6,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -2985,10 +2844,75 @@
         },
         {
           "ruleId": "secret.razorpay_key_secret",
-          "ruleIndex": 6,
+          "ruleIndex": 7,
           "level": "error",
           "message": {
-            "text": "CK-2026-010: Hard-coded credential: Razorpay key secret (masked preview ab****** (24 chars), entropy 4.58 bits per character)."
+            "text": "CK-2026-008: Hard-coded credential: Razorpay key secret (masked preview ab****** (24 chars), entropy 4.58 bits per character)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "services/api/config.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 18,
+                  "endLine": 18,
+                  "snippet": {
+                    "text": "RAZORPAY_KEY_SECRET = \"<SECRET:razorpay_key_secret>\"\n"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:bfc6d200d406cd01e9c432939bbc3e5c",
+            "codekavachReportId/v1": "CK-2026-008"
+          },
+          "properties": {
+            "report_id": "CK-2026-008",
+            "severity": "critical",
+            "security-severity": "9.3",
+            "confidence": "medium",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 5,
+            "risk_score": 20,
+            "detected_by": [
+              "codekavach-secrets:secret.razorpay_key_secret"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+            "cvss4_score": 9.3,
+            "cvss4_nomenclature": "CVSS-B",
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+          },
+          "taxa": [
+            {
+              "id": "CWE-798",
+              "index": 28,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A07:2021",
+              "index": 6,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "secret.razorpay_key_secret",
+          "ruleIndex": 7,
+          "level": "error",
+          "message": {
+            "text": "CK-2026-009: Hard-coded credential: Razorpay key secret (masked preview ab****** (24 chars), entropy 4.58 bits per character)."
           },
           "locations": [
             {
@@ -3009,10 +2933,10 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:9385f205a086ca306373f320f3475c6b",
-            "codekavachReportId/v1": "CK-2026-010"
+            "codekavachReportId/v1": "CK-2026-009"
           },
           "properties": {
-            "report_id": "CK-2026-010",
+            "report_id": "CK-2026-009",
             "severity": "critical",
             "security-severity": "9.3",
             "confidence": "medium",
@@ -3050,10 +2974,10 @@
         },
         {
           "ruleId": "sca.vulnerable-dependency",
-          "ruleIndex": 9,
+          "ruleIndex": 8,
           "level": "error",
           "message": {
-            "text": "CK-2026-011: Vulnerable dependency: PyYAML 5.3 (CVE-2020-14343)"
+            "text": "CK-2026-010: Vulnerable dependency: PyYAML 5.3 (CVE-2020-14343)"
           },
           "locations": [
             {
@@ -3080,10 +3004,10 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:7eccdf154302e27ea8a506b08ceebbe1",
-            "codekavachReportId/v1": "CK-2026-011"
+            "codekavachReportId/v1": "CK-2026-010"
           },
           "properties": {
-            "report_id": "CK-2026-011",
+            "report_id": "CK-2026-010",
             "severity": "critical",
             "security-severity": "9.3",
             "confidence": "low",
@@ -3128,6 +3052,85 @@
             {
               "id": "A03:2021",
               "index": 2,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "py.insecure-deserialisation",
+          "ruleIndex": 9,
+          "level": "error",
+          "message": {
+            "text": "CK-2026-011: Data is deserialised with a loader that can construct arbitrary objects."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "services/api/serialisation.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 14,
+                  "endLine": 14,
+                  "snippet": {
+                    "text": "    return pickle.loads(blob)\n"
+                  }
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "load_cached_profile",
+                  "kind": "function"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:3d0bd0d24106e265c2408010a236fac2",
+            "codekavachReportId/v1": "CK-2026-011"
+          },
+          "properties": {
+            "report_id": "CK-2026-011",
+            "severity": "critical",
+            "security-severity": "9.3",
+            "confidence": "low",
+            "status": "open",
+            "likelihood": 3,
+            "impact": 5,
+            "risk_score": 15,
+            "detected_by": [
+              "codekavach.rules:py.insecure-deserialisation"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+            "cvss4_score": 9.3,
+            "cvss4_nomenclature": "CVSS-B",
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_votes": "2 of 2 runs: vulnerable; a second look from the other side agreed",
+            "llm_rationale": "not_checked",
+            "llm_example_check": "the same rule no longer fires on this example"
+          },
+          "taxa": [
+            {
+              "id": "CWE-502",
+              "index": 20,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A08:2021",
+              "index": 7,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -3852,7 +3855,7 @@
         },
         {
           "ruleId": "sca.vulnerable-dependency",
-          "ruleIndex": 9,
+          "ruleIndex": 8,
           "level": "error",
           "message": {
             "text": "CK-2026-023: Vulnerable dependency: Flask 2.2.3 (CVE-2023-30861)"
@@ -3939,7 +3942,7 @@
         },
         {
           "ruleId": "sca.vulnerable-dependency",
-          "ruleIndex": 9,
+          "ruleIndex": 8,
           "level": "error",
           "message": {
             "text": "CK-2026-024: Vulnerable dependency: requests 2.19.1 (CVE-2018-18074, CVE-2023-32681)"
@@ -4225,6 +4228,7 @@
             "llm_model": "mock-1",
             "llm_is_vulnerable": true,
             "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
             "llm_rationale": "not_checked",
             "llm_example_check": "could not be checked: it is not in the language of the file"
           },
@@ -4348,6 +4352,7 @@
             "llm_model": "mock-1",
             "llm_is_vulnerable": true,
             "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
             "llm_rationale": "not_checked",
             "llm_example_check": "could not be checked: it is not in the language of the file"
           },
@@ -4435,237 +4440,11 @@
           ]
         },
         {
-          "ruleId": "authz.unguarded_sibling",
+          "ruleId": "authz.object_without_owner_check",
           "ruleIndex": 25,
           "level": "error",
           "message": {
-            "text": "CK-2026-029: Nothing checks who is calling this route, although most routes registered with it have such a check."
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "services/api/handlers.py",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 39,
-                  "endLine": 42,
-                  "snippet": {
-                    "text": "def close_account(account_id):\n    conn = db.connect()\n    accounts.close(conn, account_id)\n    return jsonify(status=\"closed\")\n"
-                  }
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:f2a4c963e727e19f991a9aa360f2272e",
-            "codekavachReportId/v1": "CK-2026-029"
-          },
-          "properties": {
-            "report_id": "CK-2026-029",
-            "severity": "high",
-            "security-severity": "8.6",
-            "confidence": "medium",
-            "status": "open",
-            "likelihood": 4,
-            "impact": 4,
-            "risk_score": 16,
-            "detected_by": [
-              "codekavach-authz:authz.unguarded_sibling"
-            ],
-            "privacy_level": "L3",
-            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
-            "cvss4_score": 8.6,
-            "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
-            "llm_provider": "mock",
-            "llm_model": "mock-1",
-            "llm_is_vulnerable": true,
-            "llm_verdict": "Confirmed vulnerable",
-            "llm_votes": "2 of 2 runs: vulnerable; a second look from the other side agreed",
-            "llm_rationale": "not_checked",
-            "llm_example_check": "could not be checked: the engine that reported the finding cannot run on a piece of code"
-          },
-          "taxa": [
-            {
-              "id": "CWE-862",
-              "index": 30,
-              "toolComponent": {
-                "name": "CWE",
-                "index": 0
-              }
-            },
-            {
-              "id": "A01:2021",
-              "index": 0,
-              "toolComponent": {
-                "name": "OWASP Top 10",
-                "index": 1
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "py.weak-password-hash",
-          "ruleIndex": 26,
-          "level": "error",
-          "message": {
-            "text": "CK-2026-030: A password is hashed with an algorithm that is broken or far too fast."
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "services/api/security.py",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 15,
-                  "endLine": 15,
-                  "snippet": {
-                    "text": "    return hashlib.md5(password.encode(\"utf-8\")).hexdigest()\n"
-                  }
-                }
-              },
-              "logicalLocations": [
-                {
-                  "name": "hash_password",
-                  "kind": "function"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:6a036d587e50ac65269e6f4ee3cbad58",
-            "codekavachReportId/v1": "CK-2026-030"
-          },
-          "properties": {
-            "report_id": "CK-2026-030",
-            "severity": "high",
-            "security-severity": "8.3",
-            "confidence": "medium",
-            "status": "open",
-            "likelihood": 4,
-            "impact": 4,
-            "risk_score": 16,
-            "detected_by": [
-              "codekavach.rules:py.weak-password-hash"
-            ],
-            "privacy_level": "L3",
-            "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
-            "cvss4_score": 8.3,
-            "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:L/A:N",
-            "llm_provider": "mock",
-            "llm_model": "mock-1",
-            "llm_is_vulnerable": true,
-            "llm_verdict": "Confirmed vulnerable",
-            "llm_rationale": "not_checked",
-            "llm_example_check": "the same rule no longer fires on this example"
-          },
-          "taxa": [
-            {
-              "id": "CWE-327",
-              "index": 15,
-              "toolComponent": {
-                "name": "CWE",
-                "index": 0
-              }
-            },
-            {
-              "id": "A02:2021",
-              "index": 1,
-              "toolComponent": {
-                "name": "OWASP Top 10",
-                "index": 1
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "py.static-iv",
-          "ruleIndex": 27,
-          "level": "error",
-          "message": {
-            "text": "CK-2026-031: A block cipher is given a fixed initialisation vector instead of a random one."
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "services/api/security.py",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 27,
-                  "endLine": 27,
-                  "snippet": {
-                    "text": "    cipher = AES.new(key, AES.MODE_CBC, STATIC_IV)\n"
-                  }
-                }
-              },
-              "logicalLocations": [
-                {
-                  "name": "encrypt_field",
-                  "kind": "function"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:56cd7660b268b5af6f3fbd402ac9e81a",
-            "codekavachReportId/v1": "CK-2026-031"
-          },
-          "properties": {
-            "report_id": "CK-2026-031",
-            "severity": "high",
-            "security-severity": "8.3",
-            "confidence": "medium",
-            "status": "open",
-            "likelihood": 4,
-            "impact": 4,
-            "risk_score": 16,
-            "detected_by": [
-              "codekavach.rules:py.static-iv"
-            ],
-            "privacy_level": "L3",
-            "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
-            "cvss4_score": 8.3,
-            "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:L/A:N",
-            "llm_provider": "mock",
-            "llm_model": "mock-1",
-            "llm_is_vulnerable": true,
-            "llm_verdict": "Confirmed vulnerable",
-            "llm_rationale": "not_checked",
-            "llm_example_check": "could not be checked: the rule does not fire on the original function either when it is cut out"
-          },
-          "taxa": [
-            {
-              "id": "CWE-329",
-              "index": 16,
-              "toolComponent": {
-                "name": "CWE",
-                "index": 0
-              }
-            },
-            {
-              "id": "A02:2021",
-              "index": 1,
-              "toolComponent": {
-                "name": "OWASP Top 10",
-                "index": 1
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "authz.object_without_owner_check",
-          "ruleIndex": 28,
-          "level": "error",
-          "message": {
-            "text": "CK-2026-032: A record is looked up by an identifier from the request, and nothing compares its owner with the caller."
+            "text": "CK-2026-029: A record is looked up by an identifier from the request, and nothing compares its owner with the caller."
           },
           "locations": [
             {
@@ -4686,17 +4465,17 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:91493baaed80422dd3f89c2fffe27d6b",
-            "codekavachReportId/v1": "CK-2026-032"
+            "codekavachReportId/v1": "CK-2026-029"
           },
           "properties": {
-            "report_id": "CK-2026-032",
+            "report_id": "CK-2026-029",
             "severity": "high",
             "security-severity": "8.6",
-            "confidence": "low",
+            "confidence": "medium",
             "status": "open",
-            "likelihood": 3,
+            "likelihood": 4,
             "impact": 4,
-            "risk_score": 12,
+            "risk_score": 16,
             "detected_by": [
               "codekavach-authz:authz.object_without_owner_check"
             ],
@@ -4707,10 +4486,11 @@
             "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
             "llm_provider": "mock",
             "llm_model": "mock-1",
-            "llm_is_vulnerable": null,
-            "llm_verdict": "Undecided, needs human review",
-            "llm_votes": "2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it",
-            "llm_rationale": "not_checked"
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the engine that reported the finding cannot run on a piece of code"
           },
           "taxa": [
             {
@@ -4732,11 +4512,83 @@
           ]
         },
         {
-          "ruleId": "authz.object_without_owner_check",
-          "ruleIndex": 28,
+          "ruleId": "authz.unguarded_sibling",
+          "ruleIndex": 26,
           "level": "error",
           "message": {
-            "text": "CK-2026-033: A record is looked up by an identifier from the request, and nothing compares its owner with the caller."
+            "text": "CK-2026-030: Nothing checks who is calling this route, although most routes registered with it have such a check."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "services/api/handlers.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 39,
+                  "endLine": 42,
+                  "snippet": {
+                    "text": "def close_account(account_id):\n    conn = db.connect()\n    accounts.close(conn, account_id)\n    return jsonify(status=\"closed\")\n"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:f2a4c963e727e19f991a9aa360f2272e",
+            "codekavachReportId/v1": "CK-2026-030"
+          },
+          "properties": {
+            "report_id": "CK-2026-030",
+            "severity": "high",
+            "security-severity": "8.6",
+            "confidence": "medium",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 4,
+            "risk_score": 16,
+            "detected_by": [
+              "codekavach-authz:authz.unguarded_sibling"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 8.6,
+            "cvss4_nomenclature": "CVSS-B",
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": null,
+            "llm_verdict": "Undecided, needs human review",
+            "llm_injection_suspected": false,
+            "llm_votes": "2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it",
+            "llm_rationale": "not_checked"
+          },
+          "taxa": [
+            {
+              "id": "CWE-862",
+              "index": 30,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A01:2021",
+              "index": 0,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "authz.object_without_owner_check",
+          "ruleIndex": 25,
+          "level": "error",
+          "message": {
+            "text": "CK-2026-031: A record is looked up by an identifier from the request, and nothing compares its owner with the caller."
           },
           "locations": [
             {
@@ -4757,17 +4609,17 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:1d0e8ed0fdd033c1cefa445d83209748",
-            "codekavachReportId/v1": "CK-2026-033"
+            "codekavachReportId/v1": "CK-2026-031"
           },
           "properties": {
-            "report_id": "CK-2026-033",
+            "report_id": "CK-2026-031",
             "severity": "high",
             "security-severity": "8.6",
-            "confidence": "low",
+            "confidence": "medium",
             "status": "open",
-            "likelihood": 3,
+            "likelihood": 4,
             "impact": 4,
-            "risk_score": 12,
+            "risk_score": 16,
             "detected_by": [
               "codekavach-authz:authz.object_without_owner_check"
             ],
@@ -4778,10 +4630,11 @@
             "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
             "llm_provider": "mock",
             "llm_model": "mock-1",
-            "llm_is_vulnerable": null,
-            "llm_verdict": "Undecided, needs human review",
-            "llm_votes": "2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it",
-            "llm_rationale": "not_checked"
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the engine that reported the finding cannot run on a piece of code"
           },
           "taxa": [
             {
@@ -4804,10 +4657,10 @@
         },
         {
           "ruleId": "sca.vulnerable-dependency",
-          "ruleIndex": 9,
+          "ruleIndex": 8,
           "level": "error",
           "message": {
-            "text": "CK-2026-034: Vulnerable dependency: Jinja2 2.10 (CVE-2019-10906, CVE-2020-28493, CVE-2024-22195)"
+            "text": "CK-2026-032: Vulnerable dependency: Jinja2 2.10 (CVE-2019-10906, CVE-2020-28493, CVE-2024-22195)"
           },
           "locations": [
             {
@@ -4834,10 +4687,10 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:906d89980a6d10e9001be14341b766cb",
-            "codekavachReportId/v1": "CK-2026-034"
+            "codekavachReportId/v1": "CK-2026-032"
           },
           "properties": {
-            "report_id": "CK-2026-034",
+            "report_id": "CK-2026-032",
             "severity": "high",
             "security-severity": "8.3",
             "confidence": "low",
@@ -4898,8 +4751,165 @@
           ]
         },
         {
+          "ruleId": "py.weak-password-hash",
+          "ruleIndex": 27,
+          "level": "error",
+          "message": {
+            "text": "CK-2026-033: A password is hashed with an algorithm that is broken or far too fast."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "services/api/security.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 15,
+                  "endLine": 15,
+                  "snippet": {
+                    "text": "    return hashlib.md5(password.encode(\"utf-8\")).hexdigest()\n"
+                  }
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "hash_password",
+                  "kind": "function"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:6a036d587e50ac65269e6f4ee3cbad58",
+            "codekavachReportId/v1": "CK-2026-033"
+          },
+          "properties": {
+            "report_id": "CK-2026-033",
+            "severity": "high",
+            "security-severity": "8.3",
+            "confidence": "low",
+            "status": "open",
+            "likelihood": 3,
+            "impact": 4,
+            "risk_score": 12,
+            "detected_by": [
+              "codekavach.rules:py.weak-password-hash"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 8.3,
+            "cvss4_nomenclature": "CVSS-B",
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_votes": "2 of 2 runs: vulnerable; a second look from the other side agreed",
+            "llm_rationale": "not_checked",
+            "llm_example_check": "the same rule no longer fires on this example"
+          },
+          "taxa": [
+            {
+              "id": "CWE-327",
+              "index": 15,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A02:2021",
+              "index": 1,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "py.static-iv",
+          "ruleIndex": 28,
+          "level": "error",
+          "message": {
+            "text": "CK-2026-034: A block cipher is given a fixed initialisation vector instead of a random one."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "services/api/security.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 27,
+                  "endLine": 27,
+                  "snippet": {
+                    "text": "    cipher = AES.new(key, AES.MODE_CBC, STATIC_IV)\n"
+                  }
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "encrypt_field",
+                  "kind": "function"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:56cd7660b268b5af6f3fbd402ac9e81a",
+            "codekavachReportId/v1": "CK-2026-034"
+          },
+          "properties": {
+            "report_id": "CK-2026-034",
+            "severity": "high",
+            "security-severity": "8.3",
+            "confidence": "low",
+            "status": "open",
+            "likelihood": 3,
+            "impact": 4,
+            "risk_score": 12,
+            "detected_by": [
+              "codekavach.rules:py.static-iv"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 8.3,
+            "cvss4_nomenclature": "CVSS-B",
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": false,
+            "llm_verdict": "Assessed not vulnerable",
+            "llm_injection_suspected": false,
+            "llm_votes": "a second look was wanted, but a limit or a failed request left it out",
+            "llm_rationale": "not_checked"
+          },
+          "taxa": [
+            {
+              "id": "CWE-329",
+              "index": 16,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A02:2021",
+              "index": 1,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ]
+        },
+        {
           "ruleId": "sca.vulnerable-dependency",
-          "ruleIndex": 9,
+          "ruleIndex": 8,
           "level": "error",
           "message": {
             "text": "CK-2026-035: Vulnerable dependency: lodash 4.17.15 (CVE-2021-23337, CVE-2020-8203, CVE-2020-28500)"
@@ -5018,7 +5028,7 @@
         },
         {
           "ruleId": "sca.vulnerable-dependency",
-          "ruleIndex": 9,
+          "ruleIndex": 8,
           "level": "error",
           "message": {
             "text": "CK-2026-036: Vulnerable dependency: axios 0.21.0 (CVE-2021-3749, CVE-2020-28168)"
@@ -5113,7 +5123,7 @@
         },
         {
           "ruleId": "sca.vulnerable-dependency",
-          "ruleIndex": 9,
+          "ruleIndex": 8,
           "level": "error",
           "message": {
             "text": "CK-2026-037: Vulnerable dependency: jsonwebtoken 8.5.1 (CVE-2022-23529)"
@@ -5655,7 +5665,7 @@
         },
         {
           "ruleId": "sca.vulnerable-dependency",
-          "ruleIndex": 9,
+          "ruleIndex": 8,
           "level": "warning",
           "message": {
             "text": "CK-2026-045: Vulnerable dependency: express 4.16.0 (CVE-2024-29041, CVE-2024-43796)"
@@ -5809,10 +5819,11 @@
             "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
             "llm_provider": "mock",
             "llm_model": "mock-1",
-            "llm_is_vulnerable": true,
-            "llm_verdict": "Confirmed vulnerable",
-            "llm_rationale": "not_checked",
-            "llm_example_check": "could not be checked: it is not in the language of the file"
+            "llm_is_vulnerable": false,
+            "llm_verdict": "Assessed not vulnerable",
+            "llm_injection_suspected": false,
+            "llm_votes": "a second look was wanted, but a limit or a failed request left it out",
+            "llm_rationale": "not_checked"
           },
           "taxa": [
             {
@@ -6141,7 +6152,7 @@
         },
         {
           "ruleId": "authz.unguarded_sibling",
-          "ruleIndex": 25,
+          "ruleIndex": 26,
           "level": "warning",
           "message": {
             "text": "CK-2026-051: Nothing checks who is calling this route, although most routes registered with it have such a check."
@@ -6186,10 +6197,12 @@
             "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
             "llm_provider": "mock",
             "llm_model": "mock-1",
-            "llm_is_vulnerable": null,
-            "llm_verdict": "Undecided, needs human review",
-            "llm_votes": "2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it",
-            "llm_rationale": "not_checked"
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_votes": "2 of 2 runs: vulnerable; a second look from the other side agreed",
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the engine that reported the finding cannot run on a piece of code"
           },
           "taxa": [
             {
@@ -6212,7 +6225,7 @@
         },
         {
           "ruleId": "authz.unguarded_sibling",
-          "ruleIndex": 25,
+          "ruleIndex": 26,
           "level": "warning",
           "message": {
             "text": "CK-2026-052: Nothing checks who is calling this route, although most routes registered with it have such a check."
@@ -6259,6 +6272,7 @@
             "llm_model": "mock-1",
             "llm_is_vulnerable": null,
             "llm_verdict": "Undecided, needs human review",
+            "llm_injection_suspected": false,
             "llm_votes": "2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it",
             "llm_rationale": "not_checked"
           },
@@ -6665,8 +6679,8 @@
         }
       ],
       "properties": {
-        "report_id": "CK-RPT-2026-WY4SEQBA",
-        "scan_id": "scan_01MAKN5NKZ1SMQ9GPDWY4SEQBA",
+        "report_id": "CK-RPT-2026-0BKEZ0AC",
+        "scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
         "scan_reference": null,
         "truncated": false,
         "limitations": []
