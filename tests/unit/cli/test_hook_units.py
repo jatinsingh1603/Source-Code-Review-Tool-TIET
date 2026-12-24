@@ -101,7 +101,7 @@ def test_a_name_is_taken_only_for_a_place_in_the_project(tmp_path: Path) -> None
     assert files_of(root, ["app/a.py", "app/a.py"], root) == ("app/a.py",)
     for name, code in {
         "../other.py": "path_outside_project",
-        "/etc/passwd": "path_outside_project",
+        "/etc/passwd": "path_outside_project",  # pragma: allowlist secret
         "link/a.py": "path_is_a_link",
         "app": "path_not_a_file",
         ".": "path_not_a_file",

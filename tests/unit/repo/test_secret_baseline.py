@@ -32,6 +32,12 @@ def test_every_entry_was_looked_at_and_is_no_secret() -> None:
     assert [entry for entry in entries if entry.get("is_secret") is not False] == []
 
 
+def test_an_entry_names_no_line() -> None:
+    """The hook compares hashes. A line number would only make it fail when the line moves."""
+    entries = [entry for found in BASELINE["results"].values() for entry in found]
+    assert [entry for entry in entries if "line_number" in entry] == []
+
+
 @pytest.mark.parametrize(
     "line",
     [

@@ -239,7 +239,7 @@ def test_an_upload_writes_only_its_own_file(client: TestClient, tmp_path: Path) 
         "http://169.254.169.254/latest", "https://169.254.169.254/v1", "http://localhost:11434",
         "https://127.0.0.1/v1", "https://[::1]/v1", "https://2130706433/v1", "file:///etc/passwd",
         "https://not-on-the-list.example/v1", "https://api.openai.com@evil.example/v1",
-        "https://user:pw@api.openai.com/v1",
+        "https://user:pw@api.openai.com/v1",  # pragma: allowlist secret
     ],
 )  # fmt: skip
 def test_a_provider_address_inside_is_refused(client: TestClient, endpoint: str) -> None:

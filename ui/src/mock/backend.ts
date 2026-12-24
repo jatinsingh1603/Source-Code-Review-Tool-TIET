@@ -273,7 +273,7 @@ function delay<T>(v: T, ms = 120 + Math.random() * 180): Promise<T> {
 }
 
 /** The account the preview is signed in as; kept for this tab so that a reload stays signed in. */
-const PREVIEW_ACCOUNT_KEY = "ck-preview-account";
+const PREVIEW_ACCOUNT_KEY = "ck-preview-account"; // pragma: allowlist secret
 let currentAccount: string | null = null;
 
 function signInPreview(id: string | null): void {

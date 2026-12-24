@@ -25,7 +25,8 @@ class IdentityMethod(StrEnum):
 
     SERVICE_ACCOUNT = "service_account"  # Vertex: a service-account key file
     METADATA_SERVER = "metadata_server"  # Vertex: the account of the machine
-    CLIENT_SECRET = "client_secret"  # noqa: S105 - Azure: an application and its secret
+    # Azure: an application and its secret
+    CLIENT_SECRET = "client_secret"  # noqa: S105 - a name  # pragma: allowlist secret
     WORKLOAD_IDENTITY = "workload_identity"  # Azure: an application and a federated token
     ASSUME_ROLE = "assume_role"  # Bedrock: a role, with the keys of the profile or the variables
     SSO = "sso"  # Bedrock: the login of ``aws sso login``

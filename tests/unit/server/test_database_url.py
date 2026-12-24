@@ -45,5 +45,5 @@ def test_a_missing_authority_file_is_refused(tmp_path: Path) -> None:
 
 def test_an_unknown_database_is_refused_without_naming_the_password() -> None:
     with pytest.raises(ValueError, match="must start with") as error:
-        server_engine("mysql://ck:secret-word@db/ck")
+        server_engine("mysql://ck:secret-word@db/ck")  # pragma: allowlist secret
     assert "secret-word" not in str(error.value)
