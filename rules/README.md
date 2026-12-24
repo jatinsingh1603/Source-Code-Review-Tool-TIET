@@ -129,7 +129,7 @@ Authoring helpers beyond E16-02: a catalogue id ending in `.*` selects every ent
 prefix (`python.sink.shell.*`); the kinds `parameter`, `request_derived`, `dynamic_string` and
 `constant_binding` (a literal, or a name assigned exactly one literal); `function_regex` on a
 clause requires its regular expression to match the text of the enclosing function including its
-decorators, which is how a `none` clause says "this handler already checks"; `regex` and
+decorators and without its comments, which is how a `none` clause says "this handler already checks"; `regex` and
 `not_regex` also test the value a lone local name was assigned. A rule with `kind: hotspot` yields
 a `CandidateKind.HOTSPOT` candidate: an observation for the reasoning step, not a finding.
 

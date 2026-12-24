@@ -18,6 +18,8 @@ EXTENSIONS = {
     Language.TYPESCRIPT: "ts",
     Language.JAVA: "java",
     Language.GO: "go",
+    Language.PHP: "php",
+    Language.CSHARP: "cs",
 }
 
 

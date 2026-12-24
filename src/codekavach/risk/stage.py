@@ -198,6 +198,10 @@ def _taint_coverage(ctx: RunContext) -> TaintCoverage:
     return ctx.artefacts.get(keys.TAINT_COVERAGE, TaintCoverage)
 
 
+CODE_STAGES: Final = frozenset({"analyse-rules", "analyse-taint", "analyse-secrets", "analyse-iac"})
+"""The stages that read the code itself and record what they could not finish by file or rule."""
+
+
 def _left_out(ctx: RunContext) -> tuple[tuple[str, int], ...]:
     """Files and directories nothing looked at, by reason, as ingest and parse recorded them."""
     counts: Counter[str] = Counter()
@@ -209,9 +213,15 @@ def _left_out(ctx: RunContext) -> tuple[tuple[str, int], ...]:
     counts["outside_subproject"] = int(str(record.get("subproject_excluded") or 0))
     submodules = record.get("submodules_not_scanned")
     counts["submodule"] = len(submodules) if isinstance(submodules, list) else 0
-    counts["not_parsed"] = len(
-        {item.item_id for item in ctx.item_failures.snapshot() if item.stage == "parse"}
-    )
+    failures = ctx.item_failures.snapshot()
+    counts["not_parsed"] = len({item.item_id for item in failures if item.stage == "parse"})
+    files, rules = set[str](), set[str]()
+    for item in failures:
+        if item.stage in CODE_STAGES:  # ``file:<hash>``, ``file:<hash>:<function>`` or a rule id
+            kind, _, rest = item.item_id.partition(":")
+            files.update({rest.partition(":")[0]} if kind == "file" else ())
+            rules.update({item.item_id} if kind != "file" else ())
+    counts["partly_analysed"], counts["rule_failed"] = len(files), len(rules)
     return tuple(sorted((key, count) for key, count in counts.items() if count))
 
 

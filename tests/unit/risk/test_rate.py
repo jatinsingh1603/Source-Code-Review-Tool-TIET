@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from codekavach.core.coverage import warning_notes
 from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.check import EvidenceCheck, VerdictCheck
 from codekavach.core.models.disclosure import DisclosureRows
@@ -316,3 +317,23 @@ def test_the_summary_counts_the_context_rounds_of_the_scan(tmp_path: Path) -> No
     RateStage().run(make_run_context(store=store, project_root=tmp_path).for_stage("rate"))
     summary = store.get(keys.SCAN_SUMMARY, ScanSummary)
     assert (summary.context_rounds, summary.context_expansions) == (3, 4)
+
+
+def test_analyses_that_failed_or_ran_out_of_time_are_counted_by_file_and_by_rule(
+    tmp_path: Path,
+) -> None:
+    store = InMemoryArtefactStore()
+    store.put(keys.CANDIDATES, [])
+    ctx = make_run_context(store=store, project_root=tmp_path)
+    taint, rules = ctx.for_stage("analyse-taint"), ctx.for_stage("analyse-rules")
+    taint.fail_item("file:aa11:fn0", "taint_timeout")
+    taint.fail_item("file:aa11:fn7", "taint_timeout")
+    rules.fail_item("file:bb22", "matcher_failed")
+    rules.fail_item("java.sqli.statement-concat", "rule_timeout")
+    ctx.for_stage("analyse-engines").fail_item("gosec", "engine_error")  # stated as an engine
+    RateStage().run(ctx.for_stage("rate"))
+    summary = store.get(keys.SCAN_SUMMARY, ScanSummary)
+    assert summary.files_left_out == (("partly_analysed", 2), ("rule_failed", 1))
+    (note, *_) = warning_notes(summary, None)
+    assert "2 on which an analysis failed or ran out of time" in note
+    assert "1 rules that failed or ran out of time on some file" in note

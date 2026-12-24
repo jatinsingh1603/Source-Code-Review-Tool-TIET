@@ -396,7 +396,7 @@ _GO_VERSION_SUFFIX: Final = re.compile(r"v\d+")
 _GOPKG_VERSION: Final = re.compile(r"\.v\d+(?:-unstable)?\Z")
 
 
-def _go_default_name(path: str) -> str | None:
+def go_default_name(path: str) -> str | None:
     """The package name an import without an alias binds: the last path element, without a version.
 
     ``example.com/x/v2`` is ``x`` and ``gopkg.in/yaml.v3`` is ``yaml``.
@@ -425,7 +425,7 @@ def _go_import_spec(node: Node) -> list[RawImport]:
         return [_import_of(path, imported="*", span=node)]
     if name is not None:
         return [_import_of(path, span=node)]  # imported for its side effects: binds nothing
-    default = _go_default_name(path)
+    default = go_default_name(path)
     return [RawImport(path, None, None, default, None, node.start_byte, node.end_byte)]
 
 

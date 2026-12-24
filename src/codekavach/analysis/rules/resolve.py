@@ -22,11 +22,14 @@ imported module that differs from the symbol's module is never a partial match: 
 pattern engine earns a reputation for noise.
 """
 
+import re
+from types import MappingProxyType
 from typing import Final, Literal
 
 from tree_sitter import Node
 
 from codekavach.core.models import Language
+from codekavach.parsing.imports import go_default_name
 
 Resolution = Literal["exact", "partial"]
 PYTHON_BUILTINS: Final = "builtins"
@@ -50,6 +53,9 @@ def chain(node: Node) -> list[str] | None:
     while current is not None:
         if current.type in _NAME_TYPES:
             parts.append(_text(current))
+            return parts[::-1]
+        if current.type == "qualified_name" and _text(current).rfind("\\") == 0:  # PHP \exec
+            parts.append(_text(current)[1:])
             return parts[::-1]
         if current.type in {"this", "self"}:
             parts.append(_text(current))
@@ -187,6 +193,65 @@ def import_aliases(root: Node, language: Language) -> dict[str, str]:
     if language in {Language.JAVASCRIPT, Language.TYPESCRIPT}:
         return _js_aliases(root)
     return {}
+
+
+def go_local_names(root: Node) -> dict[bytes, bytes]:
+    """The local names a Go file gives to its imports, to the names the packages have.
+
+    ``import mrand "math/rand"`` gives ``mrand`` to ``rand``; an import without a new name is left
+    out. Rules are written with the names of the packages.
+    """
+    found: dict[bytes, bytes] = {}
+    for declaration in root.named_children:
+        if declaration.type != "import_declaration":
+            continue
+        stack = list(declaration.named_children)
+        while stack:
+            node = stack.pop()
+            if node.type != "import_spec":
+                stack.extend(node.named_children)
+                continue
+            name, path = node.child_by_field_name("name"), node.child_by_field_name("path")
+            if name is None or path is None or name.type != "package_identifier":
+                continue
+            package = go_default_name(_text(path).strip('"`'))
+            if package is not None and package != _text(name):
+                found[name.text or b""] = package.encode("utf-8")
+    return found
+
+
+_JAVA_PACKAGE: Final = re.compile(rb"(?!this\.|super\.)(?:[a-z_][a-z0-9_]{0,99}\.){1,20}")
+_CSHARP_NAMESPACE: Final = re.compile(
+    rb"(?:global::)?(?:System|Microsoft|Newtonsoft)\.(?:\w{1,99}\.){0,20}"
+)
+_PHP_NAMESPACE: Final = re.compile(rb"\\(?:Illuminate\\(?:\w{1,99}\\){0,10})?")
+_QUALIFIED: Final = MappingProxyType(
+    {
+        Language.JAVA: (frozenset({"field_access", "scoped_type_identifier"}), _JAVA_PACKAGE),
+        Language.CSHARP: (
+            frozenset({"member_access_expression", "qualified_name"}),
+            _CSHARP_NAMESPACE,
+        ),
+        Language.PHP: (frozenset({"qualified_name"}), _PHP_NAMESPACE),
+    }
+)
+
+
+def is_qualified_form(name: bytes, node: Node, language: Language) -> bool:
+    r"""Whether ``node`` writes the public name ``name`` with its package or its type arguments.
+
+    ``java.security.MessageDigest`` for ``MessageDigest``, ``System.IO.File`` for ``File``,
+    ``\exec`` for ``exec`` and ``Query<User>`` for ``Query``.
+    """
+    if node.type == "generic_name":
+        return bool(node.named_children) and node.named_children[0].text == name
+    if language not in _QUALIFIED:
+        return False
+    types, before = _QUALIFIED[language]
+    text = node.text or b""
+    if node.type not in types or not text.endswith(name):
+        return False
+    return before.fullmatch(text[: len(text) - len(name)]) is not None
 
 
 def symbol_match(  # noqa: PLR0911 - one exit per way a name can resolve

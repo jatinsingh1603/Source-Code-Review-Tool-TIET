@@ -23,6 +23,8 @@ UNREAD: Final[Mapping[str, str]] = MappingProxyType(
         "undecodable": "in an unknown text encoding",
         "binary_source": "with the name of a source file and binary content",
         "not_parsed": "not parsed (too large, too many syntax errors or out of time)",
+        "partly_analysed": "on which an analysis failed or ran out of time",
+        "rule_failed": "rules that failed or ran out of time on some file",
         "submodule": "Git submodules that are not checked out",
     }
 )

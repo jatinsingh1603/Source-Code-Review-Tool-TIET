@@ -58,20 +58,31 @@ from codekavach.analysis.rules.compile import (
 from codekavach.analysis.rules.constraints import holds, normalised
 from codekavach.analysis.rules.dsl import PatternClause, RuleDef
 from codekavach.analysis.rules.pack import CatalogueEntry, CatalogueKind, RulePack
-from codekavach.analysis.rules.resolve import chain, import_aliases, symbol_match
-from codekavach.analysis.rules.syntax import FUNCTION_TYPES, enclosing_function
+from codekavach.analysis.rules.resolve import (
+    chain,
+    go_local_names,
+    import_aliases,
+    is_qualified_form,
+    symbol_match,
+)
+from codekavach.analysis.rules.syntax import (
+    FUNCTION_TYPES,
+    enclosing_function,
+    forget_functions,
+)
 from codekavach.core.log import get_logger
 from codekavach.core.models import Language
 from codekavach.core.models.taint import TaintPath
 from codekavach.parsing.models import ParsedFile
 
-MATCHER_VERSION: Final = "3"
+MATCHER_VERSION: Final = "4"
 _CATALOGUE_LANGUAGE: Final = {Language.TYPESCRIPT: Language.JAVASCRIPT}
 """TypeScript code calls the APIs of the JavaScript catalogues."""
 CALL_NODES: Final = frozenset({"call", "call_expression"})
 DEFAULT_RULE_SECONDS: Final = 2.0
 MAX_STEPS_PER_CLOCK_CHECK: Final = 512
 _TRIVIA: Final = frozenset({"comment"})
+_COMMENTS: Final = frozenset({"comment", "line_comment", "block_comment"})
 _WRAPPERS: Final = frozenset({"expression_statement"})
 _EMPTY_STRING: Final = re.compile(rb"[A-Za-z]{0,2}(\"\"\"|'''|\"|'|`)\.\.\.\1")
 _log = get_logger("codekavach.analysis.rules.matcher")
@@ -185,6 +196,8 @@ class Matcher:
         self._text = b""  # the file being matched
         self._possible: dict[str, bool] = {}
         self._aliases: dict[str, str] = {}
+        self._local_names: dict[bytes, bytes] = {}
+        self._code: dict[int, str] = {}
         self._prefixes: dict[
             tuple[str, Language], tuple[dict[str, list[CatalogueEntry]], list[str]]
         ] = {}
@@ -267,10 +280,23 @@ class Matcher:
         if kind == ANY_STRING:
             return env if target.type in STRING_KINDS else None
         if pattern.type != target.type:
-            return None
+            qualified = kind == LEAF and is_qualified_form(pattern.text, target, self._language)
+            return env if qualified else None
         if kind == LEAF:
-            return env if target.text == pattern.text else None
+            same = target.text == pattern.text or self._is_renamed(pattern, target)
+            return env if same else None
         return self._match_sequence(pattern.items, 0, significant(target.children), 0, env, True)
+
+    def _is_renamed(self, pattern: PNode, target: Node) -> bool:
+        """Whether a Go file imports the package ``pattern`` names under the name in ``target``."""
+        if not self._local_names or self._local_names.get(target.text or b"") != pattern.text:
+            return False
+        parent = target.parent
+        return (
+            parent is not None
+            and parent.type in {"selector_expression", "qualified_type"}
+            and parent.start_byte == target.start_byte
+        )
 
     def _match_sequence(  # noqa: PLR0917 - the recursion state is all positional
         self,
@@ -317,7 +343,8 @@ class Matcher:
         if not pattern.is_sequence:
             if pattern.required:
                 text = node.text or b""
-                if any(word not in text for word in pattern.required):
+                renamed = self._local_names.values()
+                if any(word not in text and word not in renamed for word in pattern.required):
                     return None
             return self.match_node(pattern.root, node, env or {})
         unit = node.parent if node.parent is not None and node.parent.type in _WRAPPERS else node
@@ -434,6 +461,8 @@ class Matcher:
                 binding = scope.get(constraint.metavariable.replace("...", ""))
             if binding is None:
                 return False
+            if time.monotonic() > self._deadline:
+                raise RuleTimeoutError
             ok = holds(
                 constraint,
                 binding.nodes,
@@ -448,11 +477,29 @@ class Matcher:
     def _clause(self, rule: RuleDef, clause: PatternClause, node: Node, shared: Env) -> Env | None:
         env = self._clause_core(rule, clause, node, shared)
         if env is not None and clause.function_regex is not None:
-            scope = _scope_of(node)
-            text = (scope.text or b"").decode("utf-8", errors="replace")
-            if rule.compiled_regexes[clause.function_regex].search(text) is None:
+            code = self._code_of(_scope_of(node))
+            if rule.compiled_regexes[clause.function_regex].search(code) is None:
                 return None
         return env
+
+    def _code_of(self, scope: Node) -> str:
+        """The text of ``scope`` without its comments: a remark is no check."""
+        found = self._code.get(scope.id)
+        if found is None:
+            text, pieces, position = scope.text or b"", [], scope.start_byte
+            stack = [scope]
+            while stack:
+                node = stack.pop()
+                if node.type in _COMMENTS:
+                    pieces.append(
+                        text[position - scope.start_byte : node.start_byte - scope.start_byte]
+                    )
+                    position = node.end_byte
+                else:
+                    stack.extend(reversed(node.children))
+            pieces.append(text[position - scope.start_byte :])
+            found = self._code[scope.id] = b" ".join(pieces).decode("utf-8", errors="replace")
+        return found
 
     def _clause_core(
         self, rule: RuleDef, clause: PatternClause, node: Node, shared: Env
@@ -555,7 +602,10 @@ class Matcher:
         self._language = parsed.language
         self._catalogue_language = _CATALOGUE_LANGUAGE.get(parsed.language, parsed.language)
         self._aliases = import_aliases(parsed.tree.root_node, parsed.language)
+        is_go = parsed.language is Language.GO
+        self._local_names = go_local_names(parsed.tree.root_node) if is_go else {}
         self._text = parsed.tree.root_node.text or b""
+        self._code = {}
         self._possible = {}
         self._rules = {rule.id: rule for rule in rules}
         applicable = [rule for rule in rules if parsed.language.value in rule.languages]
@@ -573,6 +623,7 @@ class Matcher:
             except Exception:  # noqa: BLE001 - one bad rule must not lose the others
                 _log.warning("rule_failed", rule=rule.id)
                 failures.append(RuleFailure(rule.id, "rule_error"))
+        forget_functions()
         matches.sort(key=lambda m: (m.start_byte, m.end_byte, m.rule.id))
         return FileResult(matches, failures)
 
