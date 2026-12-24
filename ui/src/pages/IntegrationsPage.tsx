@@ -21,6 +21,10 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A pull request is compared with its base, which needs the history.
+          fetch-depth: 0
+          persist-credentials: false
       - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@fa9bdc122d6f5151f71c2996e6f8e28c0014e9e3 # main, 2026-12-24
         id: ck
         with:

@@ -22,7 +22,6 @@ target="${CK_TARGET:-.}"
 level="${CK_LEVEL:-L3}"
 provider="${CK_PROVIDER:-none}"
 fail_on="${CK_FAIL_ON:-high}"
-sync_issues="${CK_SYNC_ISSUES:-false}"
 base="${CK_BASE:-auto}"
 
 case "$fail_on" in
@@ -33,17 +32,45 @@ case "$level" in
   L0 | L1 | L2 | L3 | L4) ;;
   *) fail "The input privacy-level must be L0, L1, L2, L3 or L4." ;;
 esac
-case "$sync_issues" in
-  true | false) ;;
-  *) fail "The input sync-issues must be true or false." ;;
-esac
+sync_issues="${CK_SYNC_ISSUES:-false}"
+comment="${CK_COMMENT:-false}"
+checks="${CK_CHECKS:-false}"
+offline="${CK_OFFLINE:-false}"
+upload="${CK_UPLOAD_SARIF:-false}"
+for input in "sync-issues:$sync_issues" "comment:$comment" "checks:$checks" "offline:$offline" \
+  "upload-sarif:$upload"; do
+  case "${input#*:}" in
+    true | false) ;;
+    *) fail "The input ${input%%:*} must be true or false." ;;
+  esac
+done
+[[ "${CK_MAX_ISSUES:-1}" =~ ^[1-9][0-9]{0,3}$ ]] || fail "The input max-issues must be a number from 1."
+[[ "${CK_ENGINES:-native}" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*([[:space:]]*,[[:space:]]*[A-Za-z0-9][A-Za-z0-9_.-]*)*$ ]] \
+  || fail "The input engines must be engine names separated by commas."
+[ -z "${CK_CONFIG:-}" ] || [ -f "$CK_CONFIG" ] || fail "The input config is not a file."
+if [ -n "${CK_BOARD:-}${CK_MAX_ISSUES:-}" ] && [ "$sync_issues" = "false" ]; then
+  fail "The inputs board and max-issues have an effect only with sync-issues: true."
+fi
+if [ "$offline" = "true" ] && [[ "$sync_issues$comment$checks$upload${CK_PUBLISH:-}" != falsefalsefalsefalse ]]; then
+  fail "With offline: true nothing can be sent to GitHub: leave out sync-issues, comment, checks, upload-sarif and publish-report."
+fi
 [[ "$base" =~ ^[A-Za-z0-9][A-Za-z0-9._/~^-]*$ ]] || fail "The input base must be auto, none or a git ref."
 [[ "$provider" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || fail "The input provider is not a provider id."
 [ -d "$target" ] || fail "The input target is not a directory of the checkout."
 case "$target" in -*) target="./$target" ;; esac
 
+# For every command below, so that all of them read the same configuration.
+[ -z "${CK_CONFIG:-}" ] || export CODEKAVACH_CONFIG="$CK_CONFIG"
+[ -z "${CK_PROFILE:-}" ] || export CODEKAVACH_PROFILE="$CK_PROFILE"
+
 out="${RUNNER_TEMP:-/tmp}/codekavach"
-mkdir -p "$out"
+results="$out"
+case "${CK_OUTPUT_DIR:-}" in
+  "") ;;
+  /* | [A-Za-z]:*) results="$CK_OUTPUT_DIR" ;;
+  *) results="$PWD/$CK_OUTPUT_DIR" ;;
+esac
+mkdir -p "$out" "$results"
 
 # Refuse the pull-request-hijack pattern: pull_request_target runs with the base repository's
 # secrets while the scanned code is attacker-controlled. A key in the environment is refused also
@@ -62,6 +89,58 @@ KEYS
   if [ "$provider" != "none" ] || [ -n "$key" ]; then
     fail "Refusing to run on a pull_request_target trigger with an LLM provider or a provider key${key:+ ($key)}: secrets would be reachable from untrusted code. Analyse on pull_request with provider 'none' and publish from a workflow_run job (see action/examples/codekavach-pr.yml)."
   fi
+fi
+
+# run_codekavach NAME FILE ARGS...: runs codekavach with its output in FILE. On failure prints the
+# error of the JSON result, on one line, and ends the script.
+run_codekavach() {
+  local name="$1" into="$2" status=0
+  shift 2
+  codekavach "$@" > "$into" || status=$?
+  [ "$status" -eq 0 ] && [ -s "$into" ] && return
+  py - "$into" <<'ERRORS'
+import json, sys
+
+try:
+    errors = json.load(open(sys.argv[1], encoding="utf-8")).get("errors", [])
+except ValueError:
+    errors = []  # no JSON result: the message is on stderr, which the log shows already
+for error in errors:
+    text = " ".join(str(error.get(name) or "") for name in ("code", "message", "hint"))
+    print("codekavach: " + " ".join(text.split()))
+ERRORS
+  fail "CodeKavach: $name failed with exit code $status."
+}
+
+# github NAME FILE ARGS...: a command that writes to GitHub. The input is the operator's decision to
+# write, so it switches the integration on for this run. An organisation policy that forbids GitHub
+# still wins. What it did not do is said as a warning.
+github() {
+  local file="$2"
+  CODEKAVACH_INTEGRATIONS__GITHUB__ENABLED="${CODEKAVACH_INTEGRATIONS__GITHUB__ENABLED:-true}" \
+    run_codekavach "$1" "$file" --json sync "${@:3}" --repo "${GITHUB_REPOSITORY:?}" --apply
+  py - "$file" "$1" <<'SAID'
+import json, sys
+
+data = json.load(open(sys.argv[1], encoding="utf-8"))["data"]
+status = str(data.get("status"))
+print(f"codekavach: {sys.argv[2]}: {status}")
+if status != "complete":
+    for note in data.get("notes") or [status]:
+        print("::warning::" + " ".join(str(note).replace("%", "%25").split()))
+SAID
+}
+
+# A workflow_run job publishes what the run of the pull request wrote. The file may come from a
+# stranger, so the commit it must be about is the one GitHub names, and nothing else is run on it.
+if [ -n "${CK_PUBLISH:-}" ]; then
+  [ "${GITHUB_EVENT_NAME:-}" = "workflow_run" ] || fail "The input publish-report is for a workflow that runs on workflow_run."
+  [[ "${CK_HEAD:-}" =~ ^[0-9a-f]{40}$ ]] || fail "The event names no usable commit."
+  want=--no-checks
+  [ "$checks" = "false" ] || want=--checks
+  github "publishing the report" "$out/published.json" pull-request --from "$CK_PUBLISH" --commit "$CK_HEAD" "$want"
+  echo "outcome=passed" >> "${GITHUB_OUTPUT:-/dev/null}"
+  exit 0
 fi
 
 # The base of the change. The merge commit GitHub makes for a pull request has the current base as its
@@ -115,34 +194,20 @@ fi
 
 # The severity gate is applied below, after the results are written, so the scan itself ends with
 # 0 or with an error.
-args=(--json scan "$target" --privacy-level "$level" --fail-on none)
+args=(--json)
+[ "$offline" = "false" ] || args+=(--offline)
+args+=(scan "$target" --privacy-level "$level" --fail-on none)
 case "$provider" in
   none) args+=(--no-llm) ;;
   *) args+=(--provider "$provider") ;;
 esac
 [ -z "$base" ] || args+=(--diff-since "$base")
 [ -z "${CK_MODEL:-}" ] || args+=(--model "$CK_MODEL")
-
-# run_codekavach NAME FILE ARGS...: runs codekavach with its output in FILE. On failure prints the
-# error of the JSON result, on one line, and ends the script.
-run_codekavach() {
-  local name="$1" into="$2" status=0
-  shift 2
-  codekavach "$@" > "$into" || status=$?
-  [ "$status" -eq 0 ] && [ -s "$into" ] && return
-  py - "$into" <<'ERRORS'
-import json, sys
-
-try:
-    errors = json.load(open(sys.argv[1], encoding="utf-8")).get("errors", [])
-except ValueError:
-    errors = []  # no JSON result: the message is on stderr, which the log shows already
-for error in errors:
-    text = " ".join(str(error.get(name) or "") for name in ("code", "message", "hint"))
-    print("codekavach: " + " ".join(text.split()))
-ERRORS
-  fail "CodeKavach: $name failed with exit code $status."
-}
+[ -z "${CK_OUTPUT_DIR:-}" ] || args+=(--output-dir "$results")
+if [ -n "${CK_ENGINES:-}" ]; then
+  IFS=, read -r -a engines <<< "${CK_ENGINES//[[:space:]]/}"
+  for engine in "${engines[@]}"; do args+=(--engine "$engine"); done
+fi
 
 # The scan says it too, but in the JSON result, which is read after the code was sent.
 case "$level:$provider" in
@@ -153,9 +218,18 @@ esac
 run_codekavach "the scan" "$out/scan.json" "${args[@]}"
 scan_id="$(py -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["data"]["scan_id"])' "$out/scan.json")"
 run_codekavach "reading the findings" "$out/findings.json" --json findings "$target" --scan "$scan_id"
-run_codekavach "writing the SARIF file" "$out/codekavach.sarif" findings "$target" --scan "$scan_id" --format sarif
+run_codekavach "writing the SARIF file" "$results/codekavach.sarif" findings "$target" --scan "$scan_id" --format sarif
 
-py - "$out/findings.json" "$fail_on" "$out/scan.json" <<'PY'
+# In a pull request also the report that a workflow_run job can publish (input publish-report).
+pull_report=""
+if [[ "${CK_PULL:-}" =~ ^[0-9]+$ ]] && [[ "${CK_HEAD:-}" =~ ^[0-9a-f]{40}$ ]]; then
+  pull_report="$results/pull-request.json"
+  run_codekavach "writing the report for the pull request" "$out/exported.json" \
+    --json sync pull-request "$target" --scan "$scan_id" --repo "${GITHUB_REPOSITORY:?}" \
+    --pull "$CK_PULL" --commit "$CK_HEAD" --export "$pull_report"
+fi
+
+py - "$out/findings.json" "$fail_on" "$out/scan.json" "$results/codekavach.sarif" "$pull_report" <<'PY'
 import json, os, re, sys
 from pathlib import Path
 
@@ -199,7 +273,8 @@ lines = {
     "findings-count": str(len(data["findings"])),
     "counted-findings": str(len(counted)),
     "highest-severity": top,
-    "sarif-path": os.path.join(os.path.dirname(sys.argv[1]), "codekavach.sarif"),
+    "sarif-path": sys.argv[4],
+    "pull-request-report": sys.argv[5],
     "report-path": reports[0] if reports else "",
     "complete": "false" if degraded else "true",
     "outcome": "failed" if failed else "incomplete" if degraded else "passed",
@@ -294,11 +369,28 @@ if degraded:
     print(f"::error::The scan is incomplete: {', '.join(degraded)} failed.")
 PY
 
+# The token of a pull request from a fork can write nothing, whatever the workflow asks for.
+if [ -n "$pull_report" ] && [ "$comment$checks" != falsefalse ] \
+  && [ "${CK_HEAD_REPO:-}" != "$GITHUB_REPOSITORY" ]; then
+  echo "::notice::This pull request comes from a fork, so nothing is written to it here. A workflow_run job can publish the output pull-request-report (see action/examples/codekavach-publish.yml)."
+  comment=false checks=false
+fi
+if [ "$comment" = "true" ] && [ -n "$pull_report" ]; then
+  want=--no-checks
+  [ "$checks" = "false" ] || want=--checks
+  github "commenting on the pull request" "$out/commented.json" pull-request "$target" \
+    --scan "$scan_id" --pull "$CK_PULL" --commit "$CK_HEAD" "$want"
+elif [ "$checks" = "true" ]; then
+  # In a pull request GitHub shows checks on its newest commit, not on the merge that was scanned.
+  on=()
+  [ -z "$pull_report" ] || on=(--commit "$CK_HEAD")
+  github "creating the check run" "$out/checked.json" github "$target" --scan "$scan_id" \
+    --checks --no-issues --no-sarif ${on[@]+"${on[@]}"}
+fi
+
 if [ "$sync_issues" = "true" ]; then
-  # The input is the operator's decision to write, so it switches the integration on for this run
-  # and applies the sync. An organisation policy that forbids GitHub still wins.
-  CODEKAVACH_INTEGRATIONS__GITHUB__ENABLED="${CODEKAVACH_INTEGRATIONS__GITHUB__ENABLED:-true}" \
-    codekavach sync github "$target" --scan "$scan_id" --repo "${GITHUB_REPOSITORY:?}" \
-    --issues --apply \
-    || fail "The issue sync failed; the scan and its results stand."
+  issues=(--issues --no-checks --no-sarif)
+  [ -z "${CK_BOARD:-}" ] || issues+=(--project "$CK_BOARD")
+  [ -z "${CK_MAX_ISSUES:-}" ] || issues+=(--max-issues "$CK_MAX_ISSUES")
+  github "the issue sync" "$out/issues.json" github "$target" --scan "$scan_id" "${issues[@]}"
 fi

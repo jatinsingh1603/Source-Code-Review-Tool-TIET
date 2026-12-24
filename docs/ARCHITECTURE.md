@@ -105,7 +105,9 @@ src/codekavach/
     templates/
     signature.py       Ed25519 signatures of the integrity manifest and the attestation
   integrations/
-    github/            REST and GraphQL client, issue sync, Projects v2 sync, checks, SARIF upload, App webhooks
+    conversation.py    what is said on a pull request, without knowledge of the host
+    github/            REST and GraphQL client, issue sync, Projects v2 sync, comments on pull requests, checks,
+                       SARIF upload, App webhooks
     mcp/               MCP server
   server/              FastAPI app, routers, auth, RBAC, workers, DB models, migrations
   eval/                detection harness, leakage harness, datasets, metrics, attacker models
@@ -276,7 +278,7 @@ The report model follows the structure used by professional audit firms: cover a
 
 `integrations.github` offers: SARIF upload to code scanning, check runs and pull-request annotations, **issue sync** (one issue per finding, fingerprint marker for idempotency, labels for severity and CWE, closed automatically when a later scan no longer reports it) and **Projects v2 sync** (add items, set Status, Severity and Sprint fields). Issue creation is rate-limited and resumable. There is no automatic code fixing.
 
-The GitHub Action wraps the CLI in a container. The GitHub App adds webhooks, installation authentication and scheduled scans. The VS Code extension and the MCP server call the CLI on the same machine. What the MCP server tells a coding assistant may reach another model, so it relays only the recorded answers of `findings --audience assistant` ([ADR-0034](adr/0034-an-answer-to-a-coding-assistant-is-a-disclosure.md)).
+The GitHub Action installs the CLI on the runner (ADR-0041). The GitHub App adds webhooks, installation authentication and scheduled scans. The VS Code extension and the MCP server call the CLI on the same machine. What the MCP server tells a coding assistant may reach another model, so it relays only the recorded answers of `findings --audience assistant` ([ADR-0034](adr/0034-an-answer-to-a-coding-assistant-is-a-disclosure.md)).
 
 ### 9.1 Command line contract
 

@@ -110,7 +110,24 @@ What leaves the runner at L3 is a minimal slice of code with your identifiers, l
 replaced. Its control flow and the public library calls in it remain readable. The
 [whitepaper](whitepaper.md) says what was measured.
 
-## Step 3: a weekly scan that opens issues
+## Step 3: comments on the pull request
+
+Add `comment: "true"` to the scan step, `GITHUB_TOKEN: ${{ github.token }}` to its `env` and
+`pull-requests: write` to the permissions of the job. Each finding the pull request introduced or
+exposed then becomes a comment on its line, beside one summary comment. The next push updates them
+and resolves the threads of findings that are gone. `checks: "true"` with `checks: write` adds a
+check run.
+
+Pull requests from forks have a token that can only read, and must keep it. To comment on them too,
+use the two workflows
+[`codekavach-pr.yml`](../../action/examples/codekavach-pr.yml) and
+[`codekavach-publish.yml`](../../action/examples/codekavach-publish.yml): the first scans without
+any secret, the second writes and runs nothing from the pull request. A public repository gets
+comments only with `CODEKAVACH_INTEGRATIONS__GITHUB__PUBLIC_REPO_ACK: "true"`, because everyone can
+read them. [Comments on a pull request](../reference/integrations-github.md#comments-on-a-pull-request)
+has the rules.
+
+## Step 4: a weekly scan that opens issues
 
 [`action/examples/codekavach-weekly.yml`](../../action/examples/codekavach-weekly.yml) scans the
 default branch every Monday, uploads the findings and opens one issue per finding with
@@ -142,5 +159,7 @@ yourself at job level; every step then uses the same one:
 | "The CodeKavach scan is incomplete" | A stage of the scan failed, or an engine that `engines.enabled` names did not run, so its findings are missing; the job fails whatever `fail-on` says | The job summary names the stage; its reason is in the log of the scan step |
 | "The input ... must be" | An input has a value that does not exist, for example a misspelt `fail-on` | Correct the workflow; the job fails instead of running without a gate |
 | "Refusing to run" on `pull_request_target` | That trigger gives untrusted code access to your secrets, so a provider or a provider key is refused | Use `pull_request`, as above |
+| "This pull request comes from a fork" | Its token can write nothing | Add the publishing workflow of step 3 |
+| "is public: nothing was written" | Findings in a public repository need your acknowledgement | Set the variable of step 3 if everyone may read the findings |
 | No alerts in the Security tab | The token lacks `security-events: write`, code scanning is off, or the pull request comes from a fork | Check the permission block and the repository's code security settings |
 | "consent" error with a hosted provider | `CODEKAVACH_ACCEPT_EGRESS` is not set | Set it in the workflow once you accept that sanitised payloads are sent to that provider |

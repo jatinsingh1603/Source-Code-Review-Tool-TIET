@@ -1,6 +1,7 @@
 # Pull-request review in two steps of trust. Analysis runs on `pull_request` with a read-only
-# token and no secrets, so an untrusted fork cannot reach anything. Publish results from a
-# separate `workflow_run` job that treats the artifact as data. Every action, CodeKavach's
+# token and no secrets, so an untrusted fork cannot reach anything. The comments on the pull request
+# are written by codekavach-publish.yml, a separate `workflow_run` workflow that treats the
+# artifact as data; copy both files and keep the name of this one. Every action, CodeKavach's
 # included, is pinned to a commit hash; move a pin only after reviewing the new commit.
 name: CodeKavach
 on:
@@ -23,5 +24,8 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
-          name: codekavach-sarif
-          path: ${{ steps.ck.outputs.sarif-path }}
+          name: codekavach
+          if-no-files-found: ignore   # the scan did not finish; the job says so
+          path: |
+            ${{ steps.ck.outputs.sarif-path }}
+            ${{ steps.ck.outputs.pull-request-report }}

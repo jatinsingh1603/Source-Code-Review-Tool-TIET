@@ -14,6 +14,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 PUBLISHED = ("action/README.md", "action/examples/codekavach-pr.yml",
+             "action/examples/codekavach-publish.yml",
              "action/examples/codekavach-weekly.yml", "docs/guide/github-action.md",
              "ui/src/pages/IntegrationsPage.tsx")  # fmt: skip
 HOOK = (".pre-commit-hooks.yaml", "ui/src/pages/IntegrationsPage.tsx")
@@ -91,3 +92,10 @@ def test_the_pin_runs_the_current_action_or_that_of_the_latest_release(pin: str)
     assert pinned in accepted, (
         "the pinned action is outdated: move the pins as docs/process/releasing.md describes"
     )
+
+
+@pytest.mark.parametrize("name", PUBLISHED)
+def test_every_checkout_a_client_copies_leaves_no_token_behind(name: str) -> None:
+    text = (ROOT / name).read_text(encoding="utf-8")
+    steps = text.split("uses: actions/checkout@")[1:]
+    assert all("persist-credentials: false" in step.split("- uses:")[0] for step in steps)

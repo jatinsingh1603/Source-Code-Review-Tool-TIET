@@ -24,6 +24,30 @@ inputs:
   base:
     description: "What the change is compared with: auto (the base of the pull request or merge group; every other event has none), none (every finding counts), or a git ref. Needs the history: actions/checkout with fetch-depth 0."
     default: "auto"
+  config:
+    description: "Configuration file to use instead of the codekavach.toml of the target. Inside the project it may not set providers, endpoints or executables; a file outside is trusted."
+    default: ""
+  profile:
+    description: "Profile to apply, for example ci, bank-strict or one of your configuration."
+    default: ""
+  engines:
+    description: "Engines to run instead of the configured ones, separated by commas, for example native,secrets,sca."
+    default: ""
+  offline:
+    description: "true opens no connection outside the runner: no hosted provider, and none of upload-sarif, comment, checks and sync-issues."
+    default: "false"
+  output-dir:
+    description: "Directory of the report, the SARIF file and the report for a pull request. Empty: a temporary directory for the results and output.output_dir of the configuration for the report."
+    default: ""
+  comment:
+    description: "Comment on the lines of the pull request and write one summary comment (needs pull-requests: write and GITHUB_TOKEN). A pull request from a fork has no such token: see publish-report."
+    default: "false"
+  checks:
+    description: "Create a check run with annotations (needs checks: write and GITHUB_TOKEN)."
+    default: "false"
+  publish-report:
+    description: "Scan nothing and publish the pull-request-report of an earlier run, in a workflow_run job. The file is treated as untrusted data."
+    default: ""
   upload-sarif:
     description: "Upload findings to GitHub code scanning (needs security-events: write)."
     default: "false"
@@ -33,6 +57,12 @@ inputs:
   sync-issues:
     description: "Create one issue per finding (needs issues: write). Honours the minimum severity of codekavach.toml."
     default: "false"
+  board:
+    description: "Projects v2 board, by number or address, where sync-issues places the issues."
+    default: ""
+  max-issues:
+    description: "Create or update at most this many issues in one run; empty: integrations.github.max_issues_per_run."
+    default: ""
   python-version:
     description: "Python version used to run CodeKavach (3.12 or newer)."
     default: "3.12"
@@ -56,6 +86,9 @@ outputs:
   report-path:
     description: "Path of the HTML report on the runner; empty when the project's configuration writes none."
     value: ${{ steps.scan.outputs.report-path }}
+  pull-request-report:
+    description: "Path of the report that publish-report publishes; empty outside a pull request."
+    value: ${{ steps.scan.outputs.pull-request-report }}
   complete:
     description: "true when every stage of the scan worked. While it is not, the SARIF file is not uploaded."
     value: ${{ steps.scan.outputs.complete }}
@@ -84,7 +117,21 @@ runs:
         CK_FAIL_ON: ${{ inputs.fail-on }}
         CK_BASE: ${{ inputs.base }}
         CK_EVENT_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        CK_CONFIG: ${{ inputs.config }}
+        CK_PROFILE: ${{ inputs.profile }}
+        CK_ENGINES: ${{ inputs.engines }}
+        CK_OFFLINE: ${{ inputs.offline }}
+        CK_OUTPUT_DIR: ${{ inputs.output-dir }}
+        CK_UPLOAD_SARIF: ${{ inputs.upload-sarif }}
+        CK_COMMENT: ${{ inputs.comment }}
+        CK_CHECKS: ${{ inputs.checks }}
+        CK_PUBLISH: ${{ inputs.publish-report }}
         CK_SYNC_ISSUES: ${{ inputs.sync-issues }}
+        CK_BOARD: ${{ inputs.board }}
+        CK_MAX_ISSUES: ${{ inputs.max-issues }}
+        CK_PULL: ${{ github.event.pull_request.number }}
+        CK_HEAD: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}
+        CK_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
       run: bash "${{ github.action_path }}/run.sh"
     # Code scanning closes every alert an upload does not repeat, so the result of an incomplete scan
     # would mark flaws as fixed that nobody looked for.

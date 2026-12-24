@@ -57,7 +57,7 @@ The offline run prints the date of the copy, which is that of its newest advisor
 copy that is older than 30 days. To use a copy on another machine, move `build/osv` and
 `build/tools` there.
 
-[zizmor](https://docs.zizmor.sh/) reads the workflow files and the composite action for injected
+[zizmor](https://docs.zizmor.sh/) reads the workflow files, the composite action and its examples for injected
 expressions, credentials left behind, permissions that are too wide and caches that could carry
 something into a release.
 

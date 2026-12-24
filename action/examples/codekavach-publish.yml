@@ -1,0 +1,32 @@
+# Comments on pull requests, also on those from forks. It runs on the default branch after
+# codekavach-pr.yml has ended, with a token that may write. It checks out nothing and runs nothing
+# from the pull request: it downloads one file and gives it to CodeKavach, which reads it as
+# untrusted data and accepts it only for the commit that GitHub names here.
+name: CodeKavach publish
+on:
+  # The usual danger of this trigger is running or trusting what the pull request made. This
+  # workflow does neither.
+  workflow_run:  # zizmor: ignore[dangerous-triggers]
+    workflows: [CodeKavach]
+    types: [completed]
+permissions: {}
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read           # download the artifact of the other run
+      contents: read
+      pull-requests: write    # the comments
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: codekavach
+          path: ${{ runner.temp }}/report
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@fa9bdc122d6f5151f71c2996e6f8e28c0014e9e3 # main, 2026-12-24
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          publish-report: ${{ runner.temp }}/report/pull-request.json

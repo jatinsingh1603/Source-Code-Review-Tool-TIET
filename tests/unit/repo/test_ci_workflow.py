@@ -54,7 +54,12 @@ def test_the_security_job_runs_the_same_audit_as_make_security() -> None:
     assert any(s.get("run") == "make security-tools security" for s in jobs["security"]["steps"])
     makefile = (REPO_ROOT / "Makefile").read_text()
     recipe = makefile.split("\nsecurity: ", 1)[1].split("\n\n", 1)[0]
-    for part in ("check_pins.py", "$(MAKE) licences", "audit_dependencies.py", "zizmor"):
+    for part in (
+        "check_pins.py",
+        "$(MAKE) licences",
+        "audit_dependencies.py",
+        "action/examples/*.yml",
+    ):
         assert part in recipe, part
 
 

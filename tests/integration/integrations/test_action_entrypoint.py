@@ -4,6 +4,7 @@ The script ran on after a failed command and ended with 0, and the Gate step loo
 "failed", so a scan whose findings could not be read made the job pass.
 """
 
+import json
 import os
 import re
 import subprocess
@@ -54,8 +55,11 @@ def action(tmp_path: Path, checkout: Path) -> Callable[..., Run]:
     wrapper = tools / "codekavach"
     wrapper.write_text(
         "#!/usr/bin/env bash\n"
-        'case " $* " in *" sync "*) echo "$CODEKAVACH_INTEGRATIONS__GITHUB__ENABLED $*" '
-        f'>> "{tmp_path}/sync"; [ "${{CK_TEST_BREAK:-}}" != sync ]; exit ;; esac\n'
+        # What would go to GitHub is written down instead.
+        'case " $* " in *" --apply"*) echo "$CODEKAVACH_INTEGRATIONS__GITHUB__ENABLED $*" '
+        f'>> "{tmp_path}/sync"; [ "${{CK_TEST_BREAK:-}}" != sync ] || exit 1; '
+        'echo "{\\"data\\": {\\"status\\": \\"${CK_TEST_STATUS:-complete}\\", '
+        '\\"notes\\": [\\"a note\\"]}}"; exit ;; esac\n'
         'case " $* " in *" ${CK_TEST_BREAK:-nothing} "*) echo broken >&2; exit 4 ;; esac\n'
         f'exec "{real}/codekavach" "$@"\n',
         encoding="utf-8",
@@ -262,6 +266,18 @@ def test_a_checkout_without_the_base_counts_everything_and_says_why(
         ({"CK_TARGET": "missing"}, "input target"),
         ({"CK_PROVIDER": "--no-llm"}, "input provider"),
         ({"CK_SYNC_ISSUES": "yes"}, "input sync-issues"),
+        ({"CK_COMMENT": "1"}, "input comment"),
+        ({"CK_CHECKS": "on"}, "input checks"),
+        ({"CK_OFFLINE": "TRUE"}, "input offline"),
+        ({"CK_OFFLINE": "true", "CK_COMMENT": "true"}, "With offline: true"),
+        ({"CK_OFFLINE": "true", "CK_UPLOAD_SARIF": "true"}, "With offline: true"),
+        ({"CK_OFFLINE": "true", "CK_PROVIDER": "openai"}, "the scan failed"),
+        ({"CK_ENGINES": "native; id"}, "input engines"),
+        ({"CK_CONFIG": "missing.toml"}, "input config"),
+        ({"CK_PROFILE": "no-such-profile"}, "the scan failed"),
+        ({"CK_MAX_ISSUES": "0", "CK_SYNC_ISSUES": "true"}, "input max-issues"),
+        ({"CK_BOARD": "3"}, "only with sync-issues"),
+        ({"CK_PUBLISH": "report.json"}, "runs on workflow_run"),
         ({"CK_BASE": "--output=x"}, "input base"),
         ({"CK_EVENT_BASE": "$(id)"}, "no usable base commit"),
         ({"CK_TEST_BREAK": "scan"}, "the scan failed with exit code 4"),
@@ -283,7 +299,7 @@ def test_an_issue_sync_that_fails_is_reported_after_the_results(
     action: Callable[..., Run],
 ) -> None:
     result = action(CK_TARGET="docs", CK_SYNC_ISSUES="true", CK_TEST_BREAK="sync")
-    assert result.code == 2 and "The issue sync failed" in result.log
+    assert result.code == 2 and "the issue sync failed" in result.log
     assert result.outputs["outcome"] == "passed"
 
 
@@ -296,8 +312,107 @@ def test_the_issue_sync_is_switched_on_and_applied_by_the_input(
     result = action(CK_TARGET="docs", CK_SYNC_ISSUES="true")
     assert result.code == 0, result.log
     called = (tmp_path / "sync").read_text(encoding="utf-8").split()
-    assert called[:4] == ["true", "sync", "github", "docs"]
+    assert called[:5] == ["true", "--json", "sync", "github", "docs"]
     assert {"--apply", "--issues", result.outputs["scan-id"], "o/r"} <= set(called)
+    assert "--project" not in called and "--max-issues" not in called
+    action(CK_TARGET="docs", CK_SYNC_ISSUES="true", CK_BOARD="3", CK_MAX_ISSUES="9")
+    assert "--project 3 --max-issues 9" in (tmp_path / "sync").read_text(encoding="utf-8")
+
+
+@pytest.fixture
+def ours(pull_request: dict[str, str]) -> dict[str, str]:
+    """The pull request again, with its number and its own newest commit, from this repository."""
+    return {**pull_request, "CK_PULL": "7", "CK_HEAD": "c" * 40, "CK_HEAD_REPO": "o/r"}
+
+
+def test_a_pull_request_is_commented_on_when_it_is_asked_for(
+    tmp_path: Path, action: Callable[..., Run], ours: dict[str, str]
+) -> None:
+    quiet = action(**ours)
+    assert quiet.code == 0, quiet.log
+    assert not (tmp_path / "sync").exists()
+    exported = json.loads(Path(quiet.outputs["pull-request-report"]).read_text(encoding="utf-8"))
+    assert (exported["pull"], exported["head_sha"]) == (7, "c" * 40)
+    assert exported["scan_id"] == quiet.outputs["scan-id"]
+
+    done = action(CK_COMMENT="true", CK_CHECKS="true", CK_TEST_STATUS="outdated", **ours)
+    assert (done.code, done.outputs["outcome"]) == (0, "failed"), done.log
+    (called,) = (tmp_path / "sync").read_text(encoding="utf-8").splitlines()
+    assert called.startswith("true --json sync pull-request . --scan ")
+    assert f"--pull 7 --commit {'c' * 40} --checks --repo o/r --apply" in called
+    assert "::warning::a note" in done.log
+
+
+def test_a_check_run_without_comments_is_on_the_commit_of_the_pull_request(
+    tmp_path: Path, action: Callable[..., Run], ours: dict[str, str]
+) -> None:
+    assert action(CK_CHECKS="true", **ours).code == 0
+    (called,) = (tmp_path / "sync").read_text(encoding="utf-8").splitlines()
+    assert "sync github ." in called and f"--commit {'c' * 40}" in called
+    assert "--checks --no-issues --no-sarif" in called
+
+
+def test_a_fork_gets_the_report_and_no_attempt_to_write(
+    tmp_path: Path, action: Callable[..., Run], ours: dict[str, str]
+) -> None:
+    fork = {**ours, "CK_HEAD_REPO": "stranger/r"}
+    done = action(CK_COMMENT="true", CK_CHECKS="true", **fork)
+    assert done.code == 0 and "::notice::This pull request comes from a fork" in done.log
+    assert not (tmp_path / "sync").exists()
+    assert Path(done.outputs["pull-request-report"]).is_file()
+
+
+def test_the_publishing_run_scans_nothing(tmp_path: Path, action: Callable[..., Run]) -> None:
+    event = {"GITHUB_EVENT_NAME": "workflow_run", "CK_PUBLISH": "report.json"}
+    refused = action(**event, CK_HEAD="main")
+    assert refused.code == 2 and "no usable commit" in refused.log and refused.outputs == {}
+    done = action(**event, CK_HEAD="d" * 40, CK_TEST_BREAK="scan")
+    assert done.code == 0, done.log
+    assert done.outputs == {"outcome": "passed"}
+    (called,) = (tmp_path / "sync").read_text(encoding="utf-8").splitlines()
+    assert f"sync pull-request --from report.json --commit {'d' * 40} --no-checks" in called
+
+
+def test_the_inputs_of_the_scan_reach_it(
+    tmp_path: Path, checkout: Path, action: Callable[..., Run]
+) -> None:
+    (tmp_path / "ours.toml").write_text('[scan]\nexclude = ["services/**"]\n', encoding="utf-8")
+    done = action(CK_CONFIG=str(tmp_path / "ours.toml"), CK_FAIL_ON="info")
+    assert done.outputs["outcome"] == "passed", done.log
+    done = action(CK_ENGINES="native, secrets", CK_OFFLINE="true", CK_OUTPUT_DIR="out/ck",
+                  CK_PROFILE="ci")  # fmt: skip
+    assert (done.code, done.outputs["outcome"]) == (0, "failed"), done.log
+    assert Path(done.outputs["sarif-path"]) == checkout / "out/ck/codekavach.sarif"
+    assert Path(done.outputs["sarif-path"]).is_file()
+    assert Path(done.outputs["report-path"]).resolve().is_relative_to(checkout / "out/ck")
+
+
+def test_every_input_reaches_the_script_and_the_readme_lists_all() -> None:
+    data = yaml.safe_load((ACTION / "action.yml").read_text(encoding="utf-8"))
+    readme = (ACTION / "README.md").read_text(encoding="utf-8")
+    table = readme.split("## Inputs")[1].split("\n## ")[0]
+    rows = {
+        name: value.strip().strip("`")
+        for name, value in re.findall(r"(?m)^\| `([a-z-]+)` \| ([^|]*) \|", table)
+    }
+    assert rows == {name: spec["default"] for name, spec in data["inputs"].items()}
+    outputs = table.split("Outputs:")[1]
+    assert set(re.findall(r"`([a-z-]+)`(?= \(|,| and|\.)", outputs)) >= set(data["outputs"])
+    used = set(re.findall(r"inputs\.([a-z-]+)", str(data["runs"])))
+    assert used == set(data["inputs"]), "an input without effect, or one that does not exist"
+    script = (ACTION / "run.sh").read_text(encoding="utf-8")
+    scan = next(step for step in data["runs"]["steps"] if step.get("id") == "scan")
+    assert {name for name in scan["env"] if name not in script} == set()
+    assert set(re.findall(r"CK_[A-Z_]+", script)) - set(scan["env"]) == {"CK_RUN_VAULT_PASSPHRASE"}
+    written = set(re.findall(r'"([a-z-]+)": ', script.split("lines = {")[1].split("}")[0]))
+    assert written == set(data["outputs"])
+
+
+def test_an_engine_that_does_not_exist_never_passes(action: Callable[..., Run]) -> None:
+    """The scan ends and is reported, and the step after it fails the job (``outcome``)."""
+    result = action(CK_ENGINES="no-such-engine", CK_FAIL_ON="none")
+    assert (result.code, result.outputs["outcome"]) == (0, "incomplete"), result.log
+    assert "analyse-engines:no-such-engine failed" in result.log
 
 
 def test_a_scan_with_a_failed_stage_is_incomplete_not_passed(

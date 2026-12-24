@@ -82,6 +82,7 @@ If the title matches a `Reserved` row, the helper uses that number and changes t
 | [0037](0037-provider-adapters-of-other-distributions-are-named-not.md) | Provider adapters of other distributions are named, not guessed | Proposed | 2026-12-24 | | #241 |
 | [0038](0038-a-local-model-reviews-what-may-not-leave.md) | A local model reviews what may not leave | Proposed | 2026-12-24 | | #241 |
 | [0039](0039-vendor-batches-counters-and-the-litellm-library-are-not-used.md) | Vendor batches, vendor token counters and the LiteLLM library are not used | Proposed | 2026-12-24 | | #243 |
+| [0041](0041-the-action-runs-on-the-runner.md) | The GitHub Action runs on the runner and not in a container | Proposed | 2026-12-24 | | #276 |
 
 ### Amendment records
 

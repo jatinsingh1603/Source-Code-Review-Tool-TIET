@@ -133,7 +133,7 @@ security: ## Audit our own supply chain: pins, licences, advisories (online) and
 	$(MAKE) licences
 	uv run python tools/dev/audit_dependencies.py --export build/requirements.txt \
 		--osv-scanner "$(OSV_SCANNER)" $(AUDIT_ARGS)
-	uv run --group audit zizmor --offline .github action
+	uv run --group audit zizmor --offline .github action action/examples/*.yml
 
 security-offline: ## The same audit against the local copy of the advisories; no connection
 	$(MAKE) security AUDIT_ARGS="--snapshot $(OSV_SNAPSHOT)"
