@@ -30,7 +30,9 @@ from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from types import MappingProxyType
-from typing import Any, Literal
+from typing import Any, Final, Literal
+
+from pydantic import TypeAdapter, ValidationError
 
 from codekavach.config.constants import TRUST_STORE_FILE_NAME
 from codekavach.config.errors import DEFAULT_SEVERITY, ConfigError, ConfigErrorCode, ConfigIssue
@@ -317,22 +319,32 @@ def _level_looser(candidate: Any, baseline: Any) -> bool:
     return new is not None and old is not None and not new.at_least(old)
 
 
+_TRUTH: Final = TypeAdapter(bool)
+_NUMBER: Final = TypeAdapter(float)
+
+
+def _read[T](kind: TypeAdapter[T], value: Any) -> T | None:
+    """``value`` as the settings model reads it: ``"11"`` is a number and ``"yes"`` a truth value.
+
+    ``None`` when the model refuses it; the scan then stops with that error.
+    """
+    try:
+        return kind.validate_python(value)
+    except ValidationError:
+        return None
+
+
 def _switched_on(candidate: Any, baseline: Any) -> bool:
-    return candidate is True and baseline is False
+    return _read(_TRUTH, candidate) is True and _read(_TRUTH, baseline) is False
 
 
 def _switched_off(candidate: Any, baseline: Any) -> bool:
-    return candidate is False and baseline is True
+    return _read(_TRUTH, candidate) is False and _read(_TRUTH, baseline) is True
 
 
 def _raised(candidate: Any, baseline: Any) -> bool:
-    numbers = (int, float)
-    return (
-        isinstance(candidate, numbers)
-        and isinstance(baseline, numbers)
-        and not isinstance(candidate, bool)
-        and candidate > baseline
-    )
+    new, old = _read(_NUMBER, candidate), _read(_NUMBER, baseline)
+    return new is not None and old is not None and not new <= old  # also when one is not a number
 
 
 def _lowered(candidate: Any, baseline: Any) -> bool:

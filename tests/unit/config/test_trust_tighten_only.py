@@ -202,6 +202,28 @@ def test_matrix(
     assert keys(tighter, baseline(**base), prefix) == []
 
 
+@pytest.mark.parametrize(
+    ("user", "project"),
+    [
+        ("llm.budget]\nmax_requests = 10", 'llm.budget]\nmax_requests = "11"'),
+        ('llm.budget]\nmax_requests = "10"', "llm.budget]\nmax_requests = 11"),
+        ("llm.budget]\nmax_cost_usd = 1.5", 'llm.budget]\nmax_cost_usd = "inf"'),
+        ("llm.budget]\nmax_cost_usd = 1.5", "llm.budget]\nmax_cost_usd = nan"),
+        ("llm]\nverify_share = 0.5", 'llm]\nverify_share = "0"'),
+        ("scan]\nfollow_symlinks = false", 'scan]\nfollow_symlinks = "yes"'),
+        ("scan]\nfollow_symlinks = false", "scan]\nfollow_symlinks = 1"),
+        ("llm]\nenabled = false", 'llm]\nenabled = "true"'),
+    ],
+)
+def test_a_value_in_another_type_is_no_way_around(
+    config_sandbox: ConfigSandbox, user: str, project: str
+) -> None:
+    config_sandbox.write_user(f"[{user}\n")
+    config_sandbox.write_project(f"[{project}\n")
+    section, _, rest = project.partition("]\n")
+    assert ("CK-CFG-041", f"{section}.{rest.split(' ')[0]}") in load_error(config_sandbox)
+
+
 @pytest.mark.parametrize("stage", ["privacy-prepare", "restore", "verify", "aggregate", "rate"])
 def test_each_protected_stage(stage: str) -> None:
     assert keys({"scan": {"skip_stages": [stage]}}, baseline()) == ["scan.skip_stages"]
