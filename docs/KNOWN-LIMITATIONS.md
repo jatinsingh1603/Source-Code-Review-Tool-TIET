@@ -75,6 +75,10 @@ Not fixed:
   instruction split over several lines. The code documents this as a mitigation, not immunity; the
   structural defences (one candidate per request, no tools, schema-bound output, findings
   kept whatever the model says) do not depend on it.
+- **A hook check sees what the deterministic engines see (medium, by design).** `codekavach hook check`
+  asks no model, so "nothing new" means that no engine reports something new. It compares the files on
+  disk with the last commit, not the staged version, and an assistant can skip or edit the hook that
+  calls it. The gate of a pull request stays the one that counts.
 - **The MCP server governs its own answers only (medium, by design).** A coding assistant that can open the
   repository, or that can run `codekavach findings` in a shell, reads the findings and the code without
   the server, and nothing of that is recorded. At the tier `private`, names of the client's code

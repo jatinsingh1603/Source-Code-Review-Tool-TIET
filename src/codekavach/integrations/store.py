@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from codekavach.core.models.finding import Finding
     from codekavach.core.models.scan import Scan
 
@@ -144,9 +146,7 @@ def load_scan(
         resolve_state_dir,
         subdirectory_of,
     )
-    from codekavach.core.models.enums import ScanStatus  # noqa: PLC0415
     from codekavach.core.store.repositories import open_scan_lookup  # noqa: PLC0415
-    from codekavach.report.model.masking import mask_text  # noqa: PLC0415
 
     root = project_root_for(target)
     directory = subdirectory_of(target, root)
@@ -158,6 +158,28 @@ def load_scan(
     findings = lookup.findings(str(stored.id))
     if findings is None:
         raise ScanNotFoundError("the scan did not finish; it has no findings")
+    return stored_scan(
+        stored, findings, state_dir, root, directory=directory, paths_from=paths_from or target
+    )
+
+
+def stored_scan(
+    stored: "Scan",
+    findings: "Sequence[Finding]",
+    state_dir: Path,
+    root: Path,
+    *,
+    directory: str | None,
+    paths_from: Path,
+) -> StoredScan:
+    """``findings`` of ``stored`` that lie in ``directory`` of the project at ``root``.
+
+    Raises:
+        ScanNotFoundError: the scan did not read ``directory``.
+    """
+    from codekavach.core.models.enums import ScanStatus  # noqa: PLC0415
+    from codekavach.report.model.masking import mask_text  # noqa: PLC0415
+
     base, wanted = stored.subdirectory or ".", directory or "."
     ends = {base, wanted}
     if "." not in ends and posixpath.commonpath([base, wanted]) not in ends:
@@ -165,7 +187,7 @@ def load_scan(
     kept = [(f, f.model_dump(mode="json")) for f in findings]
     kept = [(f, item) for f, item in kept if _lies_in(item, base, wanted)]
     dumped = [item for _, item in kept]
-    start = (paths_from or target).resolve().as_posix()
+    start = paths_from.resolve().as_posix()
     for item in dumped:
         _rebase(item, posixpath.join(root.as_posix(), base), start)
         if decision := item.get("decision"):

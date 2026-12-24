@@ -1,0 +1,55 @@
+
+ Usage: codekavach hook recheck [OPTIONS] {finding}
+
+ Say whether one finding is still reported after an edit.
+
+ Exit code 0: no analyser reports it any more. Exit code 1: it is still reported, or its
+ statement changed and the same weakness is reported at its place. Exit code 4: not checked,
+ which is also the answer for a finding only a model made.
+
+╭─ Arguments ──────────────────────────────────────────────────────────────────────────────────────╮
+│ *    finding      <str>  Id or fingerprint of a finding of a check or the last scan. [required]  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ Options ────────────────────────────────────────────────────────────────────────────────────────╮
+│ --project           <path>                    Project directory. [default: .]                    │
+│ --audience          <person|assistant>        assistant: the recorded answer codekavach-mcp      │
+│                                               gives to a coding assistant.                       │
+│                                               [default: person]                                  │
+│ --timeout           <int range> [1<=x<=3600]  Seconds until it says 'not checked'. [default: 60] │
+│ --advisory                                    Report, and exit with 0 whatever was found or went │
+│                                               wrong.                                             │
+│ --help      -h                                Show this message and exit.                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ Global options ─────────────────────────────────────────────────────────────────────────────────╮
+│ --config                        PATH                        Configuration file to use instead of │
+│                                                             the discovered project file.         │
+│ --profile                       <str>                       Profile to apply (for example        │
+│                                                             offline or ci).                      │
+│ --privacy-level                 [L0|L1|L2|L3|L4]            Privacy level for this run; cannot   │
+│                                                             go below the configured floor.       │
+│ --provider                      <str>                       LLM provider id to use.              │
+│ --model                         <str>                       Model of the selected provider.      │
+│ --offline                                                   Open no connection outside this      │
+│                                                             machine (no remote provider or       │
+│                                                             integration).                        │
+│ --json                                                      Write machine-readable JSON to       │
+│                                                             stdout.                              │
+│ --quiet                 -q                                  Print only results and errors.       │
+│ --verbose               -v      <int range>                 More diagnostics on stderr; repeat   │
+│                                                             for more.                            │
+│ --debug                                                     Print tracebacks and debug logs on   │
+│                                                             stderr.                              │
+│ --log-level                     [debug|info|warning|error]  Lowest level of log events on        │
+│                                                             stderr; wins over --verbose and      │
+│                                                             --quiet.                             │
+│ --log-format                    [console|json]              Format of log events on stderr.      │
+│ --log-file                      PATH                        Also write redacted debug logs to    │
+│                                                             this file (created with mode 0600).  │
+│ --no-input                                                  Never prompt; a question that cannot │
+│                                                             be asked is answered no.             │
+│ --no-user-config                                            Ignore the user configuration file.  │
+│ --trust-project-config                                      Trust restricted keys in the project │
+│                                                             configuration for this run.          │
+│ --set                           KEY=VALUE                   Override one setting; may be         │
+│                                                             repeated.                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

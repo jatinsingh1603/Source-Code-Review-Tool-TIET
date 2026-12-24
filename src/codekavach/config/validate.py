@@ -111,6 +111,8 @@ def _default_provider(settings: Settings) -> tuple[str, ProviderSettings] | None
 
 
 def _llm_rules(settings: Settings, out: _Collector) -> None:
+    if not settings.llm.enabled:
+        return  # no provider is asked, so none can be a contradiction (scan --no-llm --offline)
     before = len(out.issues)
     chosen = _default_provider(settings)
     if chosen is None:
@@ -145,7 +147,6 @@ def _llm_rules(settings: Settings, out: _Collector) -> None:
         )
     if (
         settings.privacy.level is PrivacyLevel.L0
-        and settings.llm.enabled
         and provider.is_remote
         and settings.llm.local_review() is None  # else it reviews every finding, and this one none
     ):
@@ -156,7 +157,7 @@ def _llm_rules(settings: Settings, out: _Collector) -> None:
             "remote provider",
             hint=L0_HINT,
         )
-    if not settings.llm.enabled or len(out.issues) > before:
+    if len(out.issues) > before:
         return  # no request would be made, whatever the host
     problem = endpoint_problem(provider, settings.privacy.egress.provider_host_allowlist)
     if provider.host and problem is not None:

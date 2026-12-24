@@ -14,7 +14,8 @@ from tests.support.cli import run_cli
 
 ORDER = ["version", "scan", "report", "doctor", "completion", "init", "privacy", "providers",
          "plugins", "sync", "findings", "eval", "selftest", "vault", "config", "rules", "serve",
-         "admin", "sca", "sbom", "baseline", "suppress", "secrets", "diff", "verify"]  # fmt: skip
+         "admin", "sca", "sbom", "baseline", "suppress", "secrets", "diff", "hook",
+         "verify"]  # fmt: skip
 
 
 def root() -> LazyGroup:

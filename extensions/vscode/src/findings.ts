@@ -137,6 +137,26 @@ export async function scan(settings: Settings, where: Where): Promise<ScanData> 
   return { ...data, warnings: (result.warnings ?? []).map(text) };
 }
 
+/** What a check of the change since the last commit found. */
+export interface Check extends ScanData {
+  /** The directory the paths of the findings start at; the folder may lie below it. */
+  project: string;
+}
+
+/**
+ * Check what changed in the project of the folder since its last commit.
+ *
+ * `hook check` asks no model whatever is configured, so neither a provider nor a level is passed.
+ * A check that did not finish is an error: it says nothing about the change.
+ */
+export async function checkChanges(settings: Settings, where: Where): Promise<Check> {
+  const result = await json<Check>(settings, ["hook", "check", "--project", where.folder, "--fail-on", "none"], where);
+  if (!result.data?.findings) {
+    throw new Error(result.errors?.map(text).join(" ") || "The change was not checked.");
+  }
+  return openOnly(result.data);
+}
+
 /** Load the open findings of one stored scan of the folder, by default the latest. */
 export async function load(settings: Settings, where: Where, scanId = "latest"): Promise<ScanData> {
   const result = await json<ScanData>(settings, ["findings", where.folder, "--scan", scanId], where);

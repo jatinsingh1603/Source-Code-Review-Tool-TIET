@@ -310,3 +310,4 @@ nav:
           - "ADR-0039: vendor batches, vendor token counters and the LiteLLM library are not used": adr/0039-vendor-batches-counters-and-the-litellm-library-are-not-used.md
           - "ADR-0041: the action runs on the runner": adr/0041-the-action-runs-on-the-runner.md
           - "ADR-0042: a project can be restricted to its members": adr/0042-restricted-projects.md
+          - "ADR-0044: a change is checked before the commit": adr/0044-a-change-is-checked-before-the-commit.md

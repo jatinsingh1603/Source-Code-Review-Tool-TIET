@@ -1,0 +1,22 @@
+Put this into .claude/settings.json:
+
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "codekavach hook check --event claude-code --project \"${CLAUDE_PROJECT_DIR}\"",
+            "timeout": 90
+          }
+        ]
+      }
+    ]
+  }
+}
+
+Merge it with the settings that are there.
+The assistant is told nothing until integrations.mcp.enabled = true stands in your user configuration; integrations.mcp.assistant_tier says how much it may read.
+Format: https://code.claude.com/docs/en/hooks

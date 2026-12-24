@@ -1,0 +1,61 @@
+
+ Usage: codekavach hook check [OPTIONS] [files]...
+
+ Report the findings a change introduced or exposed since the last commit.
+
+ The whole project is analysed on this machine by deterministic engines and compared with HEAD;
+ uncommitted and new files count. No model is asked, whatever the configuration says. Exit code
+ 1: a new finding at or above the threshold. Exit code 4: not checked, or not all of it.
+
+╭─ Arguments ──────────────────────────────────────────────────────────────────────────────────────╮
+│   files      <str>  Report on these files, and on what the change exposed elsewhere.             │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ Options ────────────────────────────────────────────────────────────────────────────────────────╮
+│ --project           <path>                                Project directory. [default: .]        │
+│ --event             <claude-code|cursor|copilot>          Read a hook event of this assistant on │
+│                                                           standard input and print its reply.    │
+│ --audience          <person|assistant>                    assistant: the recorded answer         │
+│                                                           codekavach-mcp gives to a coding       │
+│                                                           assistant.                             │
+│                                                           [default: person]                      │
+│ --fail-on           <critical|high|medium|low|info|none>  Severity of a new finding that fails   │
+│                                                           the check. Default: scan.fail_on.      │
+│ --timeout           <int range> [1<=x<=3600]              Seconds until it says 'not checked'.   │
+│                                                           [default: 60]                          │
+│ --advisory                                                Report, and exit with 0 whatever was   │
+│                                                           found or went wrong.                   │
+│ --help      -h                                            Show this message and exit.            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ Global options ─────────────────────────────────────────────────────────────────────────────────╮
+│ --config                        PATH                        Configuration file to use instead of │
+│                                                             the discovered project file.         │
+│ --profile                       <str>                       Profile to apply (for example        │
+│                                                             offline or ci).                      │
+│ --privacy-level                 [L0|L1|L2|L3|L4]            Privacy level for this run; cannot   │
+│                                                             go below the configured floor.       │
+│ --provider                      <str>                       LLM provider id to use.              │
+│ --model                         <str>                       Model of the selected provider.      │
+│ --offline                                                   Open no connection outside this      │
+│                                                             machine (no remote provider or       │
+│                                                             integration).                        │
+│ --json                                                      Write machine-readable JSON to       │
+│                                                             stdout.                              │
+│ --quiet                 -q                                  Print only results and errors.       │
+│ --verbose               -v      <int range>                 More diagnostics on stderr; repeat   │
+│                                                             for more.                            │
+│ --debug                                                     Print tracebacks and debug logs on   │
+│                                                             stderr.                              │
+│ --log-level                     [debug|info|warning|error]  Lowest level of log events on        │
+│                                                             stderr; wins over --verbose and      │
+│                                                             --quiet.                             │
+│ --log-format                    [console|json]              Format of log events on stderr.      │
+│ --log-file                      PATH                        Also write redacted debug logs to    │
+│                                                             this file (created with mode 0600).  │
+│ --no-input                                                  Never prompt; a question that cannot │
+│                                                             be asked is answered no.             │
+│ --no-user-config                                            Ignore the user configuration file.  │
+│ --trust-project-config                                      Trust restricted keys in the project │
+│                                                             configuration for this run.          │
+│ --set                           KEY=VALUE                   Override one setting; may be         │
+│                                                             repeated.                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

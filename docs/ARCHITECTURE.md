@@ -108,7 +108,7 @@ src/codekavach/
     conversation.py    what is said on a pull request, without knowledge of the host
     github/            REST and GraphQL client, issue sync, Projects v2 sync, comments on pull requests, checks,
                        SARIF upload, App webhooks
-    mcp/               MCP server
+    mcp/               MCP server: tools, protocol versions, calls that can be cancelled
   server/              FastAPI app, routers, auth, RBAC, workers, DB models, migrations
   eval/                detection harness, leakage harness, datasets, metrics, attacker models
 ui/                    web dashboard

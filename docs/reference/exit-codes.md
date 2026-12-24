@@ -54,6 +54,17 @@ The scan renders its result first and decides the exit code afterwards, in one p
 - The human summary ends with `threshold: high; 5 findings at or above it: failing (exit 1)` (or `passing`); the JSON `data` holds `"threshold": {"fail_on": "high", "exceeded": true, "counted": 5, "gate": "all"}`.
 - `--strict-privacy` makes a blocked payload exit 3. The guard refuses the payload with or without the flag.
 
+## `codekavach hook`
+
+| Command | 0 | 1 | 4 |
+|---|---|---|---|
+| `hook check` | checked, nothing new at or above `--fail-on` | a new finding at or above it | not checked (`not_checked`: time limit, failure), or part of the check did not finish (`check_incomplete`) |
+| `hook recheck ID` | no analyser reports it any more | still reported, or the changed statement has the same weakness | not checked, also for a finding that only a model made |
+
+- A file name or a hook event that is refused gives 2, and 3 means that an answer to an assistant could not be recorded.
+- `--advisory` turns every one of these into 0 and a warning; the JSON result then has `checked: false` when nothing was checked.
+- `hook check --event` answers an assistant's hook, which reads the outcome from the JSON on standard output. The code is 0 whatever was found, also when it says `checked: false`, and 2 or 3 when the event was refused or the answer could not be recorded.
+
 Diagnostics go to stderr as `error[<code>]: <message>`, optionally followed by `hint: ...`.
 Unexpected errors print the exception type only, because exception messages and tracebacks can
 quote client code, file paths or credentials.

@@ -41,6 +41,10 @@ Every command accepts `--help` / `-h`. The global options below are accepted bef
 - [codekavach eval redaction](#codekavach-eval-redaction)
 - [codekavach eval techniques](#codekavach-eval-techniques)
 - [codekavach findings](#codekavach-findings)
+- [codekavach hook](#codekavach-hook)
+- [codekavach hook check](#codekavach-hook-check)
+- [codekavach hook print](#codekavach-hook-print)
+- [codekavach hook recheck](#codekavach-hook-recheck)
 - [codekavach init](#codekavach-init)
 - [codekavach plugins](#codekavach-plugins)
 - [codekavach plugins check](#codekavach-plugins-check)
@@ -810,6 +814,92 @@ Usage: codekavach findings [OPTIONS] [target] [finding]
 | `--id` | TEXT |  | With --audience assistant: the finding of get_finding. |
 | `--status` | TEXT |  | With --audience assistant: only findings in this status. |
 | `--limit` | INTEGER | 50 | With --audience assistant: findings to list. |
+
+Global options apply.
+
+## codekavach hook
+
+Check what changed since the last commit, locally and without a model.
+
+```text
+Usage: codekavach hook [OPTIONS] COMMAND [ARGS]...
+```
+
+Run a sub-command with `--help` for its options.
+
+Global options apply.
+
+## codekavach hook check
+
+Report the findings a change introduced or exposed since the last commit.
+
+The whole project is analysed on this machine by deterministic engines and compared with HEAD; uncommitted and new files count. No model is asked, whatever the configuration says. Exit code 1: a new finding at or above the threshold. Exit code 4: not checked, or not all of it.
+
+```text
+Usage: codekavach hook check [OPTIONS] [files]...
+```
+
+**Arguments**
+
+| Argument | Type | Default | Description |
+|---|---|---|---|
+| `FILES` | TEXT |  | Report on these files, and on what the change exposed elsewhere. |
+
+**Options**
+
+| Option | Type or choices | Default | Description |
+|---|---|---|---|
+| `--project` | PATH | . | Project directory. |
+| `--event` | claude-code \| cursor \| copilot |  | Read a hook event of this assistant on standard input and print its reply. |
+| `--audience` | person \| assistant | person | assistant: the recorded answer codekavach-mcp gives to a coding assistant. |
+| `--fail-on` | critical \| high \| medium \| low \| info \| none |  | Severity of a new finding that fails the check. Default: scan.fail_on. |
+| `--timeout` | INTEGER 1..3600 | 60 | Seconds until it says 'not checked'. |
+| `--advisory` | flag | off | Report, and exit with 0 whatever was found or went wrong. |
+
+Global options apply.
+
+## codekavach hook print
+
+Print the hook configuration for a coding assistant or git, and where to put it.
+
+Nothing is written: another tool's settings are yours to change.
+
+```text
+Usage: codekavach hook print [OPTIONS]
+```
+
+**Options**
+
+| Option | Type or choices | Default | Description |
+|---|---|---|---|
+| `--for` | claude-code \| cursor \| copilot \| git | required | The tool whose configuration is printed. |
+
+Global options apply.
+
+## codekavach hook recheck
+
+Say whether one finding is still reported after an edit.
+
+Exit code 0: no analyser reports it any more. Exit code 1: it is still reported, or its statement changed and the same weakness is reported at its place. Exit code 4: not checked, which is also the answer for a finding only a model made.
+
+```text
+Usage: codekavach hook recheck [OPTIONS] {finding}
+```
+
+**Arguments**
+
+| Argument | Type | Default | Description |
+|---|---|---|---|
+| `FINDING` | TEXT | required | Id or fingerprint of a finding of a check or the last scan. |
+
+**Options**
+
+| Option | Type or choices | Default | Description |
+|---|---|---|---|
+| `--project` | PATH | . | Project directory. |
+| `--audience` | person \| assistant | person | assistant: the recorded answer codekavach-mcp gives to a coding assistant. |
+| `--timeout` | INTEGER 1..3600 | 60 | Seconds until it says 'not checked'. |
+| `--advisory` | flag | off | Report, and exit with 0 whatever was found or went wrong. |
 
 Global options apply.
 

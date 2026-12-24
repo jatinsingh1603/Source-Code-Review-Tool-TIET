@@ -40,7 +40,15 @@ ANSWERS_HEAD_FILE: Final = "answers-head.json"
 FILE_TOKEN_LABEL: Final = b"ck-assistant-file-token-v1"
 MAX_FINDINGS: Final = 200
 
-type AssistantTool = Literal["scan", "list_findings", "get_finding", "privacy_summary"]
+type AssistantTool = Literal[
+    "scan",
+    "list_findings",
+    "get_finding",
+    "privacy_summary",
+    "scan_changes",
+    "recheck_finding",
+    "hook_check",
+]
 
 
 class AssistantAnswer(LogEntry):

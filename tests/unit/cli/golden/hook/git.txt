@@ -1,0 +1,10 @@
+Put this into .git/hooks/pre-commit:
+
+#!/bin/sh
+# Checks the working tree against the last commit; codekavach hook check --help
+exec codekavach hook check
+
+Make the file executable: chmod +x .git/hooks/pre-commit
+It checks the files as they are on disk, also what is not staged.
+With pre-commit (https://pre-commit.com), use the hook codekavach-changes of .pre-commit-hooks.yaml instead.
+Format: https://git-scm.com/docs/githooks

@@ -299,6 +299,31 @@ $ codekavach findings show find_01ABC... --project services/pay
 
 Every answer is recorded beside the egress ledger before it is given: the tool, the tier, the finding ids, the size and the SHA-256, but no text of it. `codekavach privacy ledger show` and `verify`, the reports and the attestation list these answers apart from the payloads. When an answer cannot be recorded, for example because the key of the ledger is not available, the assistant gets an error and no data. The settings govern this server only: an assistant that can open your files or run commands reads them without it.
 
+### Check what changed before the commit
+
+`codekavach hook check` compares the files on disk with the last commit and reports only what the change introduced, or exposed in another file by removing a check. It runs the deterministic engines on this machine. No model is asked and nothing is sent, whatever provider is configured.
+
+```console
+$ codekavach hook check                      # everything that changed since HEAD
+app/find.py:20: critical, introduced: A database call receives query text that was built by string interpolation. (CWE-89) [find_01ABC...]
+1 new since the last commit, 62 older, checked in 8.4 s
+$ codekavach hook check app/find.py          # this file, and what it exposed elsewhere; others are counted
+$ codekavach hook recheck find_01ABC...      # is it still reported after the fix?
+$ codekavach hook print --for claude-code    # configuration for claude-code, cursor, copilot or git
+```
+
+- Exit code 1 means a new finding at or above `--fail-on` (default `scan.fail_on`), 4 that nothing, or not everything, was checked. `--timeout` (60 seconds) ends a check that takes too long with "not checked". `--advisory` reports and always exits with 0. All codes are in the [reference](../reference/exit-codes.md#codekavach-hook).
+- The whole project is analysed, so the time grows with it. The first check fills a cache below `.codekavach/hook`; raise `--timeout` for a large repository. A check is no scan: `findings` and `report` still use your last one.
+- In a directory without a commit there is nothing to compare with, and every finding counts as new. A named file that no engine reads is listed as `not analysed`.
+- An edit of `codekavach.toml` or of the suppressions does not decide about its own findings; the settings of the last commit do.
+- `recheck` takes an id or a fingerprint of a check or of the last scan. It answers `not_reported`, `still_reported`, `changed` (another statement with the same weakness at that place) or `not_checked`, for example for a finding that only a model made.
+
+`hook print` shows the text and the file it belongs in; it changes no file. For the pre-commit framework, use the hook `codekavach-changes` of this repository.
+
+**With a coding assistant.** The printed hook runs after each edit and gives the assistant the findings of its change. What it may read follows the settings of the section above: nothing until `integrations.mcp.enabled` is true, then by `assistant_tier`, and every answer is recorded. The assistant hears nothing when a check found nothing new, and reads `"checked": false` when it did not finish. Claude Code is asked to act on a finding at or above the threshold; Cursor and GitHub Copilot get it as context. None of them can undo an edit, and an assistant can ignore what it reads, so keep the gate of the pull request.
+
+The MCP server offers the same as the tools `scan_changes` and `recheck_finding`. It supports the protocol versions 2024-11-05 to 2025-11-25 and 2026-07-28, and a client can cancel a running call.
+
 ### Baselines, suppressions, secrets and diffs
 
 These commands work on stored scans and local files; none of them opens a connection.

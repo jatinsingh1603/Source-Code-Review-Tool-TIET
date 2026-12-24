@@ -9,10 +9,22 @@
 # The hook scans the whole project (taint analysis needs context) with deterministic engines only,
 # so nothing leaves the machine, and fails the commit on findings at or above `high`. Edit `args`
 # to change the gate, e.g. args: ["--fail-on", "critical"].
+# Use codekavach-changes to report only what the commit introduces or exposes. It compares the files
+# on disk with the last commit; when it could not finish, it fails the commit and says "not checked".
+# With "--advisory" it reports and never stops a commit.
 - id: codekavach
   name: CodeKavach security scan
   description: Privacy-preserving secure code review (offline, deterministic engines).
   entry: codekavach scan . --no-llm --offline
+  language: python
+  pass_filenames: false
+  always_run: false
+  types_or: [python, javascript, ts, java, go]
+  args: ["--fail-on", "high"]
+- id: codekavach-changes
+  name: CodeKavach check of the change
+  description: Findings that this change introduces or exposes (offline, deterministic engines).
+  entry: codekavach hook check
   language: python
   pass_filenames: false
   always_run: false

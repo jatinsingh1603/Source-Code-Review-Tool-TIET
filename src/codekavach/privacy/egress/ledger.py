@@ -432,19 +432,20 @@ def _unlock(descriptor: int) -> None:
 class FileLock:
     """Serialises appends: a process-wide lock per path, then an OS file lock that waits."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, timeout: float = LOCK_TIMEOUT_SECONDS) -> None:
         self._path = path
+        self._timeout = timeout
         key = os.path.abspath(path)  # noqa: PTH100 - a lexical key on purpose
         with _PROCESS_LOCKS_GUARD:
             self._thread_lock = _PROCESS_LOCKS.setdefault(key, threading.Lock())
         self._descriptor: int | None = None
 
     def __enter__(self) -> None:
-        if not self._thread_lock.acquire(timeout=LOCK_TIMEOUT_SECONDS):
+        if not self._thread_lock.acquire(timeout=self._timeout):
             raise LedgerError("the ledger is busy; try again")
         try:
             self._descriptor = _open_lock_file(self._path)
-            deadline = time.monotonic() + LOCK_TIMEOUT_SECONDS
+            deadline = time.monotonic() + self._timeout
             while not _try_lock(self._descriptor):
                 if time.monotonic() >= deadline:
                     raise LedgerError("the ledger is busy; try again")

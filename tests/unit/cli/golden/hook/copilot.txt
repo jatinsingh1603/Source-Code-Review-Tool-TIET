@@ -1,0 +1,20 @@
+Put this into .github/hooks/codekavach.json:
+
+{
+  "version": 1,
+  "hooks": {
+    "postToolUse": [
+      {
+        "type": "command",
+        "matcher": "edit|create",
+        "bash": "codekavach hook check --event copilot",
+        "powershell": "codekavach hook check --event copilot",
+        "cwd": ".",
+        "timeoutSec": 90
+      }
+    ]
+  }
+}
+
+The assistant is told nothing until integrations.mcp.enabled = true stands in your user configuration; integrations.mcp.assistant_tier says how much it may read.
+Format: https://docs.github.com/en/copilot/reference/hooks-configuration

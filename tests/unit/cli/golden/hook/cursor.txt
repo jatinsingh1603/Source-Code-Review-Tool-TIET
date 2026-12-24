@@ -1,0 +1,18 @@
+Put this into .cursor/hooks.json:
+
+{
+  "version": 1,
+  "hooks": {
+    "postToolUse": [
+      {
+        "command": "codekavach hook check --event cursor",
+        "matcher": "Write",
+        "timeout": 90
+      }
+    ]
+  }
+}
+
+Merge it with the settings that are there.
+The assistant is told nothing until integrations.mcp.enabled = true stands in your user configuration; integrations.mcp.assistant_tier says how much it may read.
+Format: https://cursor.com/docs/hooks

@@ -1,14 +1,16 @@
-"""``codekavach findings --audience assistant``: the answers the MCP server relays.
+"""The answers a coding assistant gets: through the MCP server, or from ``codekavach hook``.
 
-Owning epic: E35. Decision: ADR-0034.
+Owning epic: E35. Decisions: ADR-0034, ADR-0044.
 
-The MCP server hands an assistant exactly what this command prints and nothing else, so this is the
-one place where a stored scan becomes an answer: the operator's settings and the privacy policy are
+The MCP server hands an assistant exactly what ``findings --audience assistant`` and ``hook ...
+--audience assistant`` print and nothing else, so this is the one place where a result becomes an
+answer: the operator's settings and the privacy policy are
 applied (``privacy.assistant_view``), the text is made, its entry is written to the record of
 answers (``privacy.egress.assistant_answers``), and only then is it printed. When the entry cannot
 be written the command fails and prints no part of the answer.
 """
 
+import contextlib
 import json
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
@@ -20,17 +22,19 @@ from codekavach.cli.errors import PrivacyBlockError, UsageError
 from codekavach.cli.output import get_output
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Sequence
+    from collections.abc import Callable, Iterator, Mapping, Sequence
 
+    from codekavach.cli.hook_check import Check, Recheck
     from codekavach.config import Settings
     from codekavach.config.loader import LoadedConfig
     from codekavach.integrations.store import StoredScan
     from codekavach.privacy.assistant_view import RuleText, Sharing, Standing
-    from codekavach.privacy.egress.assistant_answers import AnswerWriter
+    from codekavach.privacy.egress.assistant_answers import AnswerWriter, AssistantTool
 
 SEVERITIES: Final = ("info", "low", "medium", "high", "critical")
 TOOLS: Final = ("scan", "list_findings", "get_finding", "privacy_summary")
 MAX_LISTED: Final = 200
+MAX_NEW: Final = 20
 
 
 def _shipped_rules() -> "dict[str, RuleText]":
@@ -225,6 +229,42 @@ class _Answerer:
         (view,) = self._views([found], detail=True)
         return self._framed(view), (str(found["id"]),)
 
+    def _new(self, findings: "Sequence[Mapping[str, Any]]") -> list[Any]:
+        """``findings`` with what the change did to each, a word of a closed vocabulary."""
+        views = self._views(findings, detail=True)
+        return [
+            view if "restricted" in view else {**view, "change": item.get("change")}
+            for view, item in zip(views, findings, strict=True)
+        ]
+
+    def check(
+        self, check: "Check", root: Path, limit: int = MAX_NEW
+    ) -> tuple[dict[str, Any], tuple[str, ...]]:
+        """What a finished check of the change says; older findings are counted only."""
+        shown = check.reported[:limit]
+        body = {
+            "checked": True,
+            "new_findings": len(check.reported),
+            "new_in_other_files": check.elsewhere,
+            "older_findings": check.older,
+            "compared_with_a_commit": check.compared,
+            "files_not_analysed": len(check.not_read(root)),
+            "failed_stages": list(check.scan.failed_stages),
+            "findings": self._new(shown),
+        }
+        return self._framed(body), tuple(str(item["id"]) for item in shown)
+
+    def recheck(self, wanted: str, outcome: "Recheck") -> tuple[dict[str, Any], tuple[str, ...]]:
+        """What became of one finding; the views are those of the check that was just run."""
+        shown = outcome.now[:MAX_NEW]
+        body = {
+            "id": wanted,
+            "result": outcome.result,
+            "reason": outcome.reason,
+            "now": self._new(shown),
+        }
+        return self._framed(body), (wanted, *(str(item["id"]) for item in shown))
+
 
 def find(findings: "Sequence[Mapping[str, Any]]", wanted: str) -> "Mapping[str, Any]":
     """The finding with the id or fingerprint ``wanted``."""
@@ -259,6 +299,91 @@ def _privacy_summary(
     }
 
 
+def require_enabled(settings: "Settings") -> None:
+    """Refuse when the operator did not decide that an assistant may be told anything."""
+    if not settings.integrations.mcp.enabled:
+        raise UsageError(
+            "nothing is told to a coding assistant while integrations.mcp.enabled is false",
+            code="mcp_disabled",
+        )
+
+
+@contextlib.contextmanager
+def _unrecorded_is_refused() -> "Iterator[None]":
+    from codekavach.privacy.egress.ledger import LedgerError  # noqa: PLC0415
+
+    try:
+        yield
+    except (LedgerError, OSError):
+        raise PrivacyBlockError(
+            "the answer could not be recorded beside the egress ledger, so it is not given; "
+            "codekavach privacy ledger verify says what is wrong",
+            code="answer_not_recorded",
+        ) from None
+
+
+def _recorded(
+    settings: "Settings",
+    answers: "AnswerWriter",
+    body: "Mapping[str, Any]",
+    *,
+    tool: "AssistantTool",
+    scan_id: str | None,
+    ids: tuple[str, ...] = (),
+) -> tuple[str, int]:
+    """The text of ``body`` and the number of its entry, which is written first."""
+    mcp = settings.integrations.mcp
+    text = json.dumps(body, indent=1)
+    entry = answers.record(
+        text,
+        tool=tool,
+        tier=mcp.assistant_tier.value,
+        scan_id=scan_id,
+        finding_ids=ids,
+        paths_shared=mcp.share_paths or mcp.assistant_tier.value == "local",
+        code_shared=mcp.share_code,
+    )
+    return text, entry.seq
+
+
+def answer_about(
+    loaded: "LoadedConfig",
+    root: Path,
+    stored: "StoredScan",
+    make: "Callable[[_Answerer], tuple[dict[str, Any], tuple[str, ...]]]",
+    *,
+    tool: "AssistantTool",
+) -> tuple[str, int]:
+    """Make and record one answer about ``stored``; its text and the number of its entry.
+
+    The record lies beside the ledger of the project, wherever ``stored`` was kept.
+    """
+    from codekavach.config.paths import resolve_state_dir  # noqa: PLC0415
+    from codekavach.privacy.egress.assistant_answers import open_answer_writer  # noqa: PLC0415
+
+    require_enabled(loaded.settings)
+    with _unrecorded_is_refused():
+        state_dir = resolve_state_dir(root, loaded.settings.project.state_dir)
+        answers = open_answer_writer(state_dir, loaded.settings)
+        body, ids = make(_Answerer(loaded, root, stored, answers))
+        return _recorded(loaded.settings, answers, body, tool=tool, scan_id=stored.scan_id, ids=ids)
+
+
+def answer_not_checked(
+    loaded: "LoadedConfig", root: Path, reason: str, *, tool: "AssistantTool"
+) -> tuple[str, int]:
+    """The recorded answer that nothing was checked. ``reason`` is a fixed text of this program."""
+    from codekavach.config.paths import resolve_state_dir  # noqa: PLC0415
+    from codekavach.privacy.egress.assistant_answers import open_answer_writer  # noqa: PLC0415
+
+    require_enabled(loaded.settings)
+    body = {"checked": False, "result": "not_checked", "reason": reason}
+    with _unrecorded_is_refused():
+        state_dir = resolve_state_dir(root, loaded.settings.project.state_dir)
+        answers = open_answer_writer(state_dir, loaded.settings)
+        return _recorded(loaded.settings, answers, body, tool=tool, scan_id=None)
+
+
 def answer(
     ctx: typer.Context,
     path: Path,
@@ -274,7 +399,6 @@ def answer(
     from codekavach.config.paths import project_root_for, resolve_state_dir  # noqa: PLC0415
     from codekavach.integrations.store import ScanNotFoundError, load_scan  # noqa: PLC0415
     from codekavach.privacy.egress.assistant_answers import open_answer_writer  # noqa: PLC0415
-    from codekavach.privacy.egress.ledger import LedgerError  # noqa: PLC0415
 
     if tool not in TOOLS:
         raise UsageError("--tool must be one of " + ", ".join(TOOLS), code="bad_tool")
@@ -284,49 +408,36 @@ def answer(
         raise UsageError("--tool get_finding needs --id", code="finding_id_missing")
     loaded = with_target(ctx, path).loaded
     settings = loaded.settings
-    mcp = settings.integrations.mcp
-    if not mcp.enabled:
-        raise UsageError(
-            "nothing is told to a coding assistant while integrations.mcp.enabled is false",
-            code="mcp_disabled",
-        )
+    require_enabled(settings)
     root = project_root_for(path)
-    ids: tuple[str, ...] = ()
-    scan_id: str | None = None
     try:
         if tool == "privacy_summary":
-            state_dir = resolve_state_dir(root, settings.project.state_dir)
-            answers = open_answer_writer(state_dir, settings)
-            body = _privacy_summary(settings, state_dir, answers)
+            with _unrecorded_is_refused():
+                state_dir = resolve_state_dir(root, settings.project.state_dir)
+                answers = open_answer_writer(state_dir, settings)
+                body = _privacy_summary(settings, state_dir, answers)
+                text, entry = _recorded(
+                    settings, answers, body, tool="privacy_summary", scan_id=None
+                )
         else:
             stored = load_scan(path, settings, scan, paths_from=root)
-            scan_id = stored.scan_id
-            answers = open_answer_writer(stored.state_dir, settings)
-            answerer = _Answerer(loaded, root, stored, answers)
-            if tool == "scan":
-                body = answerer.scan()
-            elif tool == "list_findings":
-                body, ids = answerer.list_findings(min_severity, status, limit)
-            else:
-                body, ids = answerer.get_finding(str(finding_id))
-        text = json.dumps(body, indent=1)
-        entry = answers.record(
-            text,
-            tool=tool,  # type: ignore[arg-type]
-            tier=mcp.assistant_tier.value,
-            scan_id=scan_id,
-            finding_ids=ids,
-            paths_shared=mcp.share_paths or mcp.assistant_tier.value == "local",
-            code_shared=mcp.share_code,
-        )
+
+            def make(answerer: _Answerer) -> tuple[dict[str, Any], tuple[str, ...]]:
+                if tool == "scan":
+                    return answerer.scan(), ()
+                if tool == "list_findings":
+                    return answerer.list_findings(min_severity, status, limit)
+                return answerer.get_finding(str(finding_id))
+
+            text, entry = answer_about(
+                loaded,
+                root,
+                stored,
+                make,
+                tool=tool,  # type: ignore[arg-type]
+            )
     except ScanNotFoundError as error:
         raise UsageError(str(error), code="scan_not_found") from None
-    except (LedgerError, OSError):
-        raise PrivacyBlockError(
-            "the answer could not be recorded beside the egress ledger, so it is not given; "
-            "codekavach privacy ledger verify says what is wrong",
-            code="answer_not_recorded",
-        ) from None
     get_output(ctx).result(
-        {"answer": text, "entry": entry.seq}, human=lambda c: c.print(text, markup=False)
+        {"answer": text, "entry": entry}, human=lambda c: c.print(text, markup=False)
     )

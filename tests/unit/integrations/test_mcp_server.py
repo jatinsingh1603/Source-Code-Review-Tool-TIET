@@ -2,6 +2,7 @@
 
 import io
 import json
+import time
 from pathlib import Path
 from typing import Any
 
@@ -49,7 +50,7 @@ def test_initialize_and_list() -> None:
     init = call({"id": 1, "method": "initialize", "params": {}})
     assert init["result"]["serverInfo"] == {"name": "codekavach", "version": __version__}
     tools = call({"id": 2, "method": "tools/list"})["result"]["tools"]
-    assert {t["name"] for t in tools} == {"scan", "list_findings", "get_finding", "privacy_summary"}
+    assert {tool["name"] for tool in tools} == set(server.HANDLERS)
     assert server.handle({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
     assert call({"id": 3, "method": "nope"})["error"]["code"] == -32601
 
@@ -94,6 +95,136 @@ def test_output_that_is_no_recorded_answer_is_not_passed_on(
     params = {"name": "list_findings", "arguments": {"path": str(tmp_path)}}
     result = call({"id": 1, "method": "tools/call", "params": params})["result"]
     assert result["isError"] is True and "Kestrel" not in json.dumps(result)
+
+
+def modern(version: str = "2026-07-28") -> dict[str, Any]:
+    return {"_meta": {server.META_VERSION: version, server.META_CAPABILITIES: {}}}
+
+
+@pytest.mark.parametrize("version", server.LEGACY_VERSIONS)
+def test_a_client_with_a_handshake_gets_the_version_it_asks_for(version: str) -> None:
+    message = {"id": 1, "method": "initialize", "params": {"protocolVersion": version}}
+    assert call(message)["result"]["protocolVersion"] == version
+    listed = call({"id": 2, "method": "tools/list"})["result"]
+    assert set(listed) == {"tools"}, "fields of the later version are not sent to it"
+
+
+@pytest.mark.parametrize("version", ["1999-01-01", "2026-07-28", None, 7])
+def test_a_handshake_for_another_version_gets_the_newest_that_has_one(version: Any) -> None:
+    message = {"id": 1, "method": "initialize", "params": {"protocolVersion": version}}
+    assert call(message)["result"]["protocolVersion"] == "2025-11-25"
+
+
+def test_a_client_that_names_the_version_per_request_needs_no_handshake() -> None:
+    found = call({"id": 1, "method": "server/discover", "params": modern()})["result"]
+    assert (
+        found["supportedVersions"][0] == "2026-07-28" and "2024-11-05" in found["supportedVersions"]
+    )
+    assert found["resultType"] == "complete" and found["capabilities"] == {"tools": {}}
+    assert found["_meta"][server.META_SERVER]["name"] == "codekavach"
+    listed = call({"id": 2, "method": "tools/list", "params": modern()})["result"]
+    assert listed["resultType"] == "complete" and listed["tools"] == server.TOOLS
+    assert listed["ttlMs"] > 0 and listed["cacheScope"] == "public"
+    # Neither the handshake nor ping exists in that version.
+    for method in ("initialize", "ping"):
+        assert call({"id": 3, "method": method, "params": modern()})["error"]["code"] == -32601
+
+
+def test_a_tool_result_of_the_later_version_says_that_it_is_complete(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    answer = {"ok": True, "data": {"answer": "text", "entry": 1}}
+    monkeypatch.setattr(server, "_cli", lambda args, cwd: answer)
+    params = {"name": "list_findings", "arguments": {"path": str(tmp_path)}, **modern()}
+    result = call({"id": 1, "method": "tools/call", "params": params})["result"]
+    assert result["resultType"] == "complete" and result["isError"] is False
+    assert "ttlMs" not in result
+
+
+def test_a_request_for_an_unknown_version_names_those_that_are_served() -> None:
+    message = {"id": 1, "method": "tools/list", "params": modern("2031-01-01")}
+    error = call(message)["error"]
+    assert error["code"] == -32022 and error["data"]["requested"] == "2031-01-01"
+    assert error["data"]["supported"] == list(server.SUPPORTED_VERSIONS)
+
+
+def test_a_request_that_leaves_out_what_the_version_needs_is_refused() -> None:
+    without = {"_meta": {server.META_VERSION: "2026-07-28"}}
+    for message in (
+        {"id": 1, "method": "tools/list", "params": without},
+        {"id": 1, "method": "server/discover", "params": {}},
+        {"id": 1, "method": "tools/list", "params": [1]},
+        {"id": 1, "method": "tools/call", "params": {"name": "nothing"}},
+        {"id": 1, "method": "tools/call", "params": {"name": "scan", "arguments": [1]}},
+    ):
+        assert call(message)["error"]["code"] == -32602, message
+
+
+def test_every_tool_says_what_it_does_to_the_project() -> None:
+    hints = {tool["name"]: tool["annotations"] for tool in server.TOOLS}
+    assert all(hint["title"] and hint["destructiveHint"] is False for hint in hints.values())
+    # Only a full scan can be asked to send something.
+    assert {name for name, hint in hints.items() if hint["openWorldHint"]} == {"scan"}
+    assert {name for name, hint in hints.items() if not hint["readOnlyHint"]} == {
+        *("scan", "scan_changes", "recheck_finding")
+    }
+
+
+def replies(*messages: Any) -> list[Any]:
+    out = io.StringIO()
+    server.serve(io.StringIO("".join(json.dumps(item) + "\n" for item in messages)), out)
+    return [json.loads(line) for line in out.getvalue().splitlines()]
+
+
+def test_messages_that_are_no_request_do_not_stop_the_server(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def broken(arguments: dict[str, Any]) -> str:
+        raise RuntimeError("kestrel")
+
+    monkeypatch.setitem(server.HANDLERS, "scan", broken)
+    ping = {"jsonrpc": "2.0", "id": 5, "method": "ping"}
+    failing = {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "scan"}}
+    said = replies(3, "x", [ping, {"jsonrpc": "2.0", "method": "note"}], failing, ping)
+    assert [item["error"]["code"] for item in said[:2]] == [-32600, -32600]
+    assert said[2] == [{"jsonrpc": "2.0", "id": 5, "result": {}}], "a batch, as 2025-03-26 has it"
+    by_id = {item["id"]: item for item in said[3:]}
+    assert by_id[5]["result"] == {} and by_id[4]["error"] == {
+        "code": -32603,
+        "message": "internal error",
+    }
+
+
+def test_a_call_that_is_cancelled_while_it_waits_is_never_started(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    started: list[str] = []
+
+    def child(command: list[str], cwd: str, timeout: float) -> str:
+        started.append(command[-1])
+        time.sleep(0.5)
+        return json.dumps({"data": {"answer": "text", "entry": 1}})
+
+    monkeypatch.setattr(server, "run_child", child)
+    params = {"name": "recheck_finding", "arguments": {"path": str(tmp_path)}}
+
+    def ask(ident: Any, wanted: str) -> dict[str, Any]:
+        given = {**params, "arguments": {**params["arguments"], "id": wanted}}  # type: ignore[dict-item]
+        return {"jsonrpc": "2.0", "id": ident, "method": "tools/call", "params": given}
+
+    cancel = {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 2}}
+    said = replies(ask(1, "first"), ask(2, "second"), ask("2", "third"), cancel)
+    assert [item["id"] for item in said] == [1, "2"], "1 and '1' are two requests"
+    assert started == ["first", "third"]
+
+
+def test_a_call_that_takes_too_long_is_stopped_and_says_so(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(server, "CHILD_TIMEOUT_SECONDS", 0.05)
+    params = {"name": "list_findings", "arguments": {"path": str(tmp_path)}}
+    result = call({"id": 1, "method": "tools/call", "params": params})["result"]
+    assert result["isError"] is True and "nothing is known" in result["content"][0]["text"]
 
 
 def test_the_tools_say_that_details_are_withheld_and_why() -> None:

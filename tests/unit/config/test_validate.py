@@ -58,6 +58,12 @@ def test_031_remote_while_forbidden() -> None:
     assert codes(build(auto)) == []
 
 
+def test_a_provider_that_is_never_asked_contradicts_nothing() -> None:
+    # scan --no-llm --offline, as the pre-commit hooks run it, with a hosted provider configured.
+    llm = {"allow_remote": False, "default_provider": "p", "providers": {"p": CLOUD}}
+    assert codes(build({"llm": {**llm, "enabled": False}})) == []
+
+
 def test_031_hosted_provider_without_zero_retention() -> None:
     data: dict[str, Any] = {
         "llm": {"require_zero_retention": True, "default_provider": "p", "providers": {"p": CLOUD}},
