@@ -50,10 +50,24 @@ _FORBIDDEN_CHARACTERS = re.compile(
 )
 
 
+# Characters that show nothing. Between two letters, digits or signs of a stand-in (``fn_1``) or a
+# placeholder they only keep the name from being recognised. ZWJ and ZWNJ have a use in Indic
+# and Arabic scripts, and U+2028 between two words is a line break, so all of them stay there.
+_INVISIBLE_IN_WORD = re.compile(
+    "(?<=[A-Za-z0-9_<:])[\u00ad\u034f\u180e\u200b-\u200f\u2060-\u2064\ufeff]+(?=[A-Za-z0-9_:>])"
+    "|(?<=[_<:])[\u2028\u2029]+(?=[A-Za-z0-9_:>])|(?<=[A-Za-z0-9_<:])[\u2028\u2029]+(?=[_:>])"
+)
+
+
+def join_split_words(text: str) -> str:
+    """``text`` without invisible characters inside words written in ASCII."""
+    return _INVISIBLE_IN_WORD.sub("", text)
+
+
 def clean_untrusted_text(value: Any) -> Any:
-    """Strip surrounding whitespace and remove control and bidirectional characters."""
+    """Strip surrounding whitespace, control and bidirectional characters, and split words."""
     if isinstance(value, str):
-        return _FORBIDDEN_CHARACTERS.sub("", value).strip()
+        return join_split_words(_FORBIDDEN_CHARACTERS.sub("", value)).strip()
     return value
 
 

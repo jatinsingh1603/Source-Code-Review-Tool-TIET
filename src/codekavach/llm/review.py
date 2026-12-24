@@ -85,6 +85,7 @@ from codekavach.llm.defence.output import (
     check_text,
     clean_prose,
     prompt_shingles,
+    scrub_code,
     scrub_text,
     validate_verdict,
 )
@@ -1243,7 +1244,7 @@ def verdict_of(answer: ReviewAnswer) -> LLMVerdict:
 
 def _example(code: str, language: str) -> SecureExample | None:
     """The corrected code of an answer, kept apart from the prose so that it can be checked."""
-    body = scrub_text(code).strip("\n").rstrip()
+    body = scrub_code(code).strip("\n").rstrip()
     if not body.strip():
         return None
     return SecureExample(code=body, language=language.strip())

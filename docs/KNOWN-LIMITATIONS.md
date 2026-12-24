@@ -50,6 +50,13 @@ the scrub, unscrubbed explain and remediate answers, a disguised canary passing 
 the word "data" before a colon being deleted from model text, and a deeply nested answer
 raising an internal error.
 
+Fixed since (2026-12-24): no HTML element is left in model prose, whether or not it is on a list of
+dangerous ones or was ever closed, and example code loses the elements and attributes that run or
+load something; a language name before a colon ("In JavaScript: use ...") is kept while disguised
+script links are removed; an invisible character inside a stand-in no longer hides it from
+restoration or from the leftover check; and a stand-in inside a web address is shown as `[name]`
+instead of the client's real name, so an address somebody opens cannot carry that name away.
+
 Not fixed:
 
 - **A steered "not vulnerable" verdict still lowers the finding's rank (medium).** A code comment
@@ -72,19 +79,9 @@ Not fixed:
   on the auditor's machine (report, dashboard), and reaches GitHub only when the auditor syncs
   issues, where it is masked and escaped like any description. Restricting the lookup to the
   payload's own tokens would also drop legitimate sentences about context-loop slices.
-- **Ordinary Markdown links and bare URLs in model text are kept (low).** The scrub removes
-  images, active HTML and `javascript:`, `vbscript:` and `data:` links. `[text](https://host/?q=fn_1)`
-  and a bare `https://host/fn_1` pass, and restore replaces the pseudonym in the URL with the real
-  name. No renderer turns them into a link today (plain text, autoescape, escaped Markdown), so
-  it would take a reader copying the URL by hand.
-- **The active-HTML list is a deny-list (low).** Tags outside it (`<details ontoggle>`, `<input
-  onfocus>`, `<video>`, `<base>`) and a tag without a closing `>` are not removed from model text.
-  They are inert in every current renderer because all of them escape `<`.
-- **Zero-width characters stay in model text (low).** The verdict model removes control and
-  bidirectional characters, but not U+200B to U+200D, U+2028 or U+FEFF (ZWJ and ZWNJ are needed
-  for Indic scripts). A token written as `fn_<U+200B>1` is therefore not restored and not caught
-  by the leftover check; it shows as written. The canary check now ignores such characters; the
-  delimiter check (`=====CK-`) is still an exact match.
+- **Ordinary Markdown links and web addresses in model text are kept (low).** They hold no client
+  name, but the address itself was chosen by the model. No renderer turns one into a link (plain
+  text, autoescape, escaped Markdown), so it takes a reader copying it by hand.
 - **The context loop lets the model choose which extra code is sent (informational).** A verdict
   with `needs_context` can name up to three pseudonyms per round, two rounds per candidate, and
   the resolver fetches those symbols' code. It is sanitised, guard-scanned, recorded in the ledger
@@ -94,9 +91,6 @@ Not fixed:
   explain or remediate answer is reused for the same payload even if the triage reasoning it
   was written for has changed. Cached answers are validated again on every read, and an answer
   the output defence rejects is not cached.
-- **`javascript:` followed by a space is removed from prose (informational).** "In JavaScript:
-  use ..." loses the word "JavaScript:" in model text, because the script-link pattern accepts an
-  empty link body. Left alone: narrowing it would weaken the pattern for `javascript: alert(1)`.
 
 ## Cryptography and tamper evidence (vault, egress ledger, attestation, reports), 2026-11-15
 

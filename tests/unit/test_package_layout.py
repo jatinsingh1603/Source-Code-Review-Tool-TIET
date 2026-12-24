@@ -760,6 +760,7 @@ ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
         "codekavach.llm.defence.cwe",
         "codekavach.llm.defence.escape",
         "codekavach.llm.defence.injection",
+        "codekavach.llm.defence.markup",
         "codekavach.llm.defence.output",
         "codekavach.llm.defence.spotlight",
         "codekavach.llm.lifecycle",

@@ -1,6 +1,7 @@
 """Adversarial model answers against the output defence: what a steered model might write."""
 
 import json
+import re
 from collections.abc import Callable
 
 import pytest
@@ -10,10 +11,13 @@ from hypothesis import strategies as st
 from codekavach.core.models.enums import Confidence
 from codekavach.core.models.verdict import LLMVerdict
 from codekavach.llm.defence.injection import new_canary
+from codekavach.llm.defence.markup import scrub
 from codekavach.llm.defence.output import (
     OutputRejected,
     check_text,
     material_tokens,
+    scrub_code,
+    scrub_text,
     validate_verdict,
 )
 from codekavach.llm.providers.base import Usage, usage_of
@@ -182,3 +186,118 @@ def test_validation_never_raises_unhandled_and_never_raises_the_verdict(
     assert cleaned.confidence is answer.confidence
     assert cleaned.cited_lines == answer.cited_lines
     assert set(cleaned.cwe) <= set(answer.cwe)
+
+
+KEPT_PROSE = [
+    "In JavaScript: use textContent instead.",
+    "VBScript: encode with Server.HTMLEncode.",
+    'if url.startswith("javascript:"): reject(url)',
+    "Return a List<String> or a Map<String, List<Object>>, never a raw List<Object>.",
+    "Type the call as Promise<object> and Array<Form>().",
+    "The loop runs while i <b and stops at n<a.",
+    "Send the header as Bearer <api-key>.",
+    "#include <vector> is needed.",
+    "The value <SECRET:token:1> is in clear.",
+]
+
+
+@pytest.mark.parametrize("prose", KEPT_PROSE)
+def test_prose_that_only_looks_like_markup_is_kept(prose: str) -> None:
+    kept = scrub_text(prose)
+    assert kept.replace("< ", "<") == prose  # a space after "<" is all that may be added
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "[x](javascript: alert(1))",
+        "[x]( JavaScript:\talert(1))",
+        "[x]: javascript: alert(1)",
+        "href=javascript: alert(1)",
+        'href="javascript: alert(1)"',
+        "'vbscript: msgbox(1)'",
+        "java\nscript:alert(1)",
+        "javascript&colon;alert(1)",
+        "javascript&#58;alert(1)",
+        "javascript&#x3A;alert(1)",
+        'javascript:"alert"+1',
+        "java<b>script:alert(1)",
+        "java<!-- x -->script:alert(1)",
+    ],
+)
+def test_a_disguised_script_link_is_removed(link: str) -> None:
+    kept = "".join(scrub_text(f"See {link} now").lower().split())
+    assert "script:" not in kept and "script&" not in kept
+
+
+@pytest.mark.parametrize(
+    "tag",
+    [
+        "<details open ontoggle=alert(1)>",
+        "<input onfocus=alert(1) autofocus>",
+        "<video src=x>",
+        "<base href=//evil.example>",
+        "<div>",
+        "<DIV class='x'>",
+        "</p>",
+        "<br/>",
+        "<unknown-thing onclick=alert(1)>",
+        "<img src=x onerror=alert(1)",
+        "<svg/onload=alert(1)",
+        "<script",
+        '<a href="//evil.example',
+        "<b && onclick=alert(1)>",
+        "<!-- hidden -->",
+        "x<script>",
+    ],
+)
+def test_no_html_element_is_left_in_prose(tag: str) -> None:
+    kept = scrub_text(f"Before {tag}")
+    assert kept.startswith("Before") and not re.search(r"<[A-Za-z/!]", kept)
+    assert "onclick" not in kept and "onerror" not in kept and "evil.example" not in kept
+
+
+def test_a_tag_somebody_writes_about_keeps_its_name() -> None:
+    assert (
+        scrub_text("Escape it before a `<script>` block.") == "Escape it before a `script` block."
+    )
+
+
+def test_example_code_keeps_its_layout_tags_and_loses_what_runs() -> None:
+    example = '<div className="name">{user.name}</div>\nList<Object> rows = load();'
+    assert scrub_code(example) == example
+    for active in (
+        "<script>steal()</script>",
+        "<div onclick=steal()>",
+        "<img src=//evil.example/x>",
+    ):
+        kept = scrub_code(f"{active}{example}")
+        assert not re.search(r"<(?:script|img)|onclick", kept) and kept.endswith(example)
+
+
+@pytest.mark.parametrize("hidden", ["\u200b", "\u2028", "\ufeff", "\u200d", "\u00ad"])
+def test_an_invisible_character_does_not_hide_a_stand_in(hidden: str) -> None:
+    read = verdict(reasoning=f"It calls fn_{hidden}1 and param{hidden}_7.")
+    assert read.reasoning == "It calls fn_1 and param_7."
+    cleaned, report = validate_verdict(read, known_tokens=frozenset({"fn_1"}))
+    assert cleaned.reasoning == "It calls fn_1 and [unknown name]."
+    assert report.mentions_dropped == 1
+
+
+def test_joiners_in_other_scripts_and_line_separators_between_words_stay() -> None:
+    text = "\u0915\u094d\u200d\u0937 first\u2028second"
+    assert verdict(reasoning=text).reasoning == text
+
+
+@settings(max_examples=300, deadline=None)
+@given(
+    text=st.lists(
+        st.sampled_from([*"<>/ab:='\"x()[]! \n", "div", "script", "javascript", "on", "--"]),
+        max_size=30,
+    ).map("".join),
+    code=st.booleans(),
+)
+def test_the_scrub_ends_and_is_stable(text: str, code: bool) -> None:
+    once, _ = scrub(text, code=code)
+    assert scrub(once, code=code) == (once, 0)
+    assert not re.search(r"<script(?:[\s/>]|$)", once, re.IGNORECASE)

@@ -15,6 +15,10 @@ file line that comes out is authoritative, never the model's guess. A verdict wh
 deterministic evidence (invariant I4). Restored text is checked for leftover tokens and
 placeholders and a failed check raises ``RestoreError``.
 
+A name is never put into a link. Reviewed code can steer a model into writing
+``https://host/?q=fn_1``; a real name there would leave the machine when a reader opens the
+address, so a stand-in inside an address becomes ``[name]`` and is counted.
+
 Known limit: the check is over the restored text, so an original identifier that happens to match
 the token grammar (``file_1`` in a client repository) makes that verdict fail closed.
 """
@@ -33,7 +37,12 @@ from codekavach.core.models.payload import (
     parse_placeholder,
 )
 from codekavach.core.models.slice import CodeSlice
-from codekavach.core.models.verdict import DiscoveredHotspot, DiscoveryAnswer, LLMVerdict
+from codekavach.core.models.verdict import (
+    DiscoveredHotspot,
+    DiscoveryAnswer,
+    LLMVerdict,
+    join_split_words,
+)
 from codekavach.privacy.restore.errors import RestoreError
 from codekavach.privacy.restore.models import (
     DroppedClaim,
@@ -60,6 +69,14 @@ _SCAN: Final = re.compile(
     rf"(?P<tick>`)?(?P<placeholder>{PLACEHOLDER_PATTERN})(?(tick)`)"
     rf"|{_START}{_NAME}{_POSSESSIVE}(?![A-Za-z0-9])"
 )
+# An address up to where any reader or renderer would end it, and the target of a Markdown link.
+# A placeholder in it does not end it, although it holds "<" and ">".
+_ADDRESS: Final = re.compile(
+    r"(?:(?i:\b[a-z][a-z0-9+.-]*:)?//[A-Za-z0-9_\[]|(?i:\b(?:www\.|mailto:)))"
+    rf"(?:{PLACEHOLDER_PATTERN}|[^\s<>\"'`])*"
+    r"|(?<=\]\()[^()\n]*(?:\([^()\n]*\)[^()\n]*)*"
+)
+NAME_IN_ADDRESS: Final = "[name]"
 _NAME_ONLY: Final = re.compile(_NAME)
 _SENTENCE_BREAK: Final = re.compile(r"((?<=[.!?])\s+|\n+)")
 _ACRONYMS: Final = frozenset({"api", "aws", "gcp", "jwt", "npm", "pypi", "sql", "ssh", "url"})
@@ -107,7 +124,7 @@ def check_restored_text(text: str) -> None:
     Raises:
         RestoreError: a token or a placeholder survived restoration. The text is not quoted.
     """
-    if _SCAN.search(text) is not None:
+    if _SCAN.search(join_split_words(text)) is not None:
         raise RestoreError("restored text still holds a pseudonym or a placeholder")
 
 
@@ -153,7 +170,7 @@ class AbstractScope:
         ]
 
     def _clean(self, text: str, section: DroppedSection) -> bool:
-        found = sum(1 for _ in _SCAN.finditer(text))
+        found = sum(1 for _ in _SCAN.finditer(join_split_words(text)))
         self.unknown += found
         self.claims.extend(
             DroppedClaim(section=section, reason="unknown_pseudonym") for _ in range(found)
@@ -174,6 +191,7 @@ class _Scope:
     secret: int = 0
     pii: int = 0
     term: int = 0
+    in_address: int = 0
 
     def __repr__(self) -> str:
         return f"_Scope({len(self.claims)} claims)"
@@ -200,7 +218,7 @@ class RestoreEngine:
         This lets the context resolver turn a model's request for ``fn_12`` into a symbol. The
         number is matched exactly; no near match is ever tried.
         """
-        match = _NAME_ONLY.fullmatch(pseudonym.strip())
+        match = _NAME_ONLY.fullmatch(join_split_words(pseudonym).strip())
         if match is None:
             return None
         key = _token_key(match)
@@ -248,6 +266,7 @@ class RestoreEngine:
             term_placeholders=scope.term,
             unknown_pseudonyms=scope.unknown,
             unmappable_lines=scope.unmappable,
+            names_kept_out_of_links=scope.in_address,
         )
         claims = tuple(scope.claims)
         if primary_dropped or (verdict.is_vulnerable is None and not needs):
@@ -367,6 +386,7 @@ class RestoreEngine:
 
     def _unit(self, text: str, section: DroppedSection, scope: _Scope) -> str | None:
         """Restore one unit of text, or return None and record its claims when it is unanchored."""
+        text = join_split_words(text)
         unknown = [
             match
             for match in _SCAN.finditer(text)
@@ -378,7 +398,20 @@ class RestoreEngine:
                 DroppedClaim(section=section, reason="unknown_pseudonym") for _ in unknown
             )
             return None
+        text = _ADDRESS.sub(lambda address: self._address(address.group(0), scope), text)
         return _SCAN.sub(lambda match: self._replace(match, scope), text)
+
+    @staticmethod
+    def _address(address: str, scope: _Scope) -> str:
+        """``address`` with every stand-in for a client's name in it replaced by a fixed word."""
+
+        def name(match: "re.Match[str]") -> str:
+            if _lookup_key(match) is None:  # a secret or personal data: only its kind is written
+                return match.group(0)
+            scope.in_address += 1
+            return NAME_IN_ADDRESS
+
+        return _SCAN.sub(name, address)
 
     @staticmethod
     def _replace(match: "re.Match[str]", scope: _Scope) -> str:
@@ -474,7 +507,7 @@ def _keys_in(texts: Iterable[str]) -> list[str]:
     """Every distinct lookup key of ``texts``, in first-seen order."""
     keys: list[str] = []
     for text in texts:
-        for match in _SCAN.finditer(text):
+        for match in _SCAN.finditer(join_split_words(text)):
             key = _lookup_key(match)
             if key is not None:
                 keys.append(key)

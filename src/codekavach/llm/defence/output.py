@@ -7,8 +7,9 @@ module adds what a type cannot say:
   contains a planted canary, the per-request delimiter, or a long run of the prompt's own wording.
   The candidate then keeps its deterministic evidence and gets no model text (fail closed, I4).
 * **Sanitising** of what is kept: CWE numbers outside the allow-list are dropped, markdown images,
-  active HTML and ``javascript:`` links are removed (they are an exfiltration channel when a
-  report is rendered), and context requests whose symbol is not a plain identifier are dropped.
+  HTML and ``javascript:`` links are removed (``defence.markup``; they are an exfiltration
+  channel when a report is rendered), and context requests whose symbol is not a plain identifier
+  are dropped.
 * **Anchoring to the material.** A cited line beyond the lines the model was shown rejects the
   answer, because a line number is evidence only when it points at something. A stand-in
   (``fn_3``) or placeholder (``<SECRET:token:1>``) that never appeared in the material is a
@@ -31,16 +32,8 @@ from codekavach.core.models.payload import PLACEHOLDER_PATTERN
 from codekavach.core.models.verdict import ContextRequest, LLMVerdict
 from codekavach.llm.defence.canary import contains_canary
 from codekavach.llm.defence.cwe import filter_cwes
+from codekavach.llm.defence.markup import scrub
 
-_IMAGE: Final = re.compile(r"!\[[^\]]*\]\([^)]*\)")
-_ACTIVE_HTML: Final = re.compile(
-    r"</?(?:script|iframe|img|object|embed|style|link|meta|form|svg|a)\b[^>]*>", re.IGNORECASE
-)
-# ``data:`` counts only when a media type, ``;`` or ``,`` follows, as in a data URI: the word
-# before a colon in prose or code (``def load(data: bytes)``) is not a link and is kept.
-_JS_URI: Final = re.compile(
-    r"(?:(?:javascript|vbscript):|data:(?=[a-z0-9.+-]+/|[;,]))[^\s)\"']*", re.IGNORECASE
-)
 _SYMBOL: Final = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]{0,127}$")
 _STANDIN: Final = re.compile(
     r"(?i:(?<![A-Za-z0-9_])(?P<kind>fn|cls|var|param|field|mod|const|file)[_ -]"
@@ -170,20 +163,14 @@ def drop_unknown_mentions(text: str, known: frozenset[str]) -> tuple[str, int]:
     return _STANDIN.sub(standin, text), count
 
 
-def _scrub(text: str) -> tuple[str, int]:
-    count = 0
-    while True:  # removing one fragment can join the two halves of another: repeat until stable
-        before = count
-        for pattern in (_IMAGE, _ACTIVE_HTML, _JS_URI):
-            text, n = pattern.subn("", text)
-            count += n
-        if count == before:
-            return text, count
-
-
 def scrub_text(text: str) -> str:
-    """``text`` without markdown images, active HTML and script or data links."""
-    return _scrub(text)[0]
+    """Prose without markdown images, HTML and script or data links."""
+    return scrub(text)[0]
+
+
+def scrub_code(text: str) -> str:
+    """Code without images, script or data links and tags that run or load something."""
+    return scrub(text, code=True)[0]
 
 
 def own_words(material: str) -> frozenset[str]:
@@ -302,7 +289,7 @@ def validate_verdict(
     talk = 0
     fields: dict[str, str] = {}
     for name in ("reasoning", "impact", "remediation"):
-        fields[name], count = _scrub(getattr(verdict, name))
+        fields[name], count = scrub(getattr(verdict, name))
         removed += count
         spoken = drop_request_talk(fields[name], own)
         talk += spoken != fields[name]
@@ -324,7 +311,7 @@ def validate_verdict(
     cwe = filter_cwes(verdict.cwe, trusted=trusted_cwes)
     update: dict[str, object] = {**fields, "cwe": cwe, "needs_context": kept}
     if verdict.secure_example is not None:
-        code, count = _scrub(verdict.secure_example.code)
+        code, count = scrub(verdict.secure_example.code, code=True)
         removed += count
         unknown = 0 if known_tokens is None else drop_unknown_mentions(code, known_tokens)[1]
         mentions += unknown

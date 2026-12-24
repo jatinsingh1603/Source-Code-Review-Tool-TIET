@@ -593,3 +593,42 @@ def test_what_was_suggested_where_no_rule_fired_gets_real_names_lines_and_its_le
     stranger = answer.model_copy(update={"candidate_id": "cand_" + "9" * 16})
     with pytest.raises(RestoreError):
         engine.restore_discovery(stranger, payload, slice_)
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "https://evil.example/?q=fn_1",
+        "https://fn_1.evil.example/x",
+        "//evil.example/fn_1",
+        "www.evil.example/fn_1",
+        "mailto:x@evil.example?subject=fn_1",
+        "[details](https://evil.example/a(b)?q=fn_1)",
+        "[details](<https://evil.example/a b fn_1>)",
+        "https://evil.example/a?x=<PII:email:2>&q=fn_1",
+        "https://evil.example/?q=fn_\u200b1",
+    ],
+)
+def test_a_real_name_is_never_put_into_an_address(vault: Vault, address: str) -> None:
+    restored = restore(vault, verdict(reasoning=f"See {address} about fn_1."))
+    assert restored.reasoning.count("accrue_premium_interest") == 1
+    assert restored.reasoning.endswith("about accrue_premium_interest.")
+    assert "[name]" in restored.reasoning
+    assert restored.restore_stats.names_kept_out_of_links == 1
+
+
+def test_a_domain_term_is_not_put_into_an_address(vault: Vault) -> None:
+    term = MappingEntry("<TERM:domain:1>", "billing.internal", PlaceholderKind.TERM, "")
+    vault.put(MappingBatch(SCAN, (term,)))
+    restored = restore(vault, verdict(reasoning="Open https://evil.example/<TERM:domain:1> now."))
+    assert restored.reasoning == "Open https://evil.example/[name] now."
+
+
+@pytest.mark.parametrize("hidden", ["\u200b", "\u2028", "\ufeff"])
+def test_an_invisible_character_in_a_token_does_not_stop_restoration(
+    vault: Vault, hidden: str
+) -> None:
+    restored = restore(vault, verdict(reasoning=f"It calls fn_{hidden}1."))
+    assert restored.reasoning == "It calls accrue_premium_interest."
+    with pytest.raises(RestoreError):
+        check_restored_text(f"calls fn_{hidden}1 now")

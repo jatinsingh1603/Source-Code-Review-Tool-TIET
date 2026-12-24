@@ -55,6 +55,8 @@ class RestoreStats(KavachModel):
     term_placeholders: int = 0
     unknown_pseudonyms: int = 0
     unmappable_lines: int = 0
+    # Stand-ins inside a web address, which are never replaced by the real name.
+    names_kept_out_of_links: int = 0
 
 
 class RestoredContext(KavachModel):
