@@ -34,4 +34,24 @@ class Sample {
         // ok: java.injection.os-command
         return pattern.matcher(text).matches();
     }
+
+    Object case7(Runtime runtime, String command) throws Exception {
+        // ruleid: java.injection.os-command
+        runtime.exec(command);
+        return null;
+    }
+
+    Object case8(String host) throws Exception {
+        StringBuilder command = new StringBuilder("ping ");
+        command.append(host);
+        // ruleid: java.injection.os-command
+        Runtime.getRuntime().exec(command.toString());
+        return null;
+    }
+
+    Object case9(Runtime runtime, String command) throws Exception {
+        // ok: java.injection.os-command
+        runtime.exec("uptime");
+        return null;
+    }
 }

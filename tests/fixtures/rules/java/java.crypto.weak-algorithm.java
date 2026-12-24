@@ -36,4 +36,22 @@ class Sample {
         // ok: java.crypto.weak-algorithm
         return Cipher.getInstance("AES/GCM/NoPadding");
     }
+
+    Object case7() throws Exception {
+        // ruleid: java.crypto.weak-algorithm
+        java.security.MessageDigest.getInstance("MD5");
+        return null;
+    }
+
+    Object case8() throws Exception {
+        // ok: java.crypto.weak-algorithm
+        Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
+        return null;
+    }
+
+    Object case9() throws Exception {
+        // ruleid: java.crypto.weak-algorithm
+        Cipher.getInstance("AES/ECB/PKCS5Padding");
+        return null;
+    }
 }

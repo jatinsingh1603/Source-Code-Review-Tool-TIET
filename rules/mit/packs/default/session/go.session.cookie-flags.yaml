@@ -16,4 +16,7 @@ metadata:
   added_in: 1.0.0
 match:
   any:
-  - pattern_regex: '\bhttp\.Cookie\{[^{}]{0,1000}\b(Secure|HttpOnly):\s*false\b'
+  - pattern: 'http.Cookie{..., Secure: false, ...}'
+  - pattern: 'http.Cookie{..., HttpOnly: false, ...}'
+  - pattern: '$C.SetCookie($N, $V, $A, $P, $D, false, $H)'
+  - pattern: '$C.SetCookie($N, $V, $A, $P, $D, $S, false)'

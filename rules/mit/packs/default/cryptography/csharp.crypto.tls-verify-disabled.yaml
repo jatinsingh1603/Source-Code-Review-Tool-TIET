@@ -1,0 +1,21 @@
+id: csharp.crypto.tls-verify-disabled
+languages:
+- csharp
+message: Certificate check of TLS switched off
+severity: high
+confidence: high
+metadata:
+  cwe:
+  - 295
+  owasp:
+  - A02:2021
+  capec:
+  - 94
+  licence: MIT
+  source: CodeKavach original
+  remediation: Remove the callback; add a private certificate authority to the trust store instead.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern_regex: '\bServerCertificate(?:Custom)?ValidationCallback\s{0,20}\+?=\s{0,20}(?:\([^()]{0,200}\)|delegate\s{0,5}(?:\([^()]{0,200}\))?)\s{0,20}(?:=>\s{0,20}true\b|(?:=>\s{0,20})?\{\s{0,50}return\s{1,5}true\s{0,5};\s{0,50}\})'
+  - pattern_regex: '\bDangerousAcceptAnyServerCertificateValidator\b'

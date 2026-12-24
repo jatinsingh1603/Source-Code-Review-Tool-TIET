@@ -59,4 +59,25 @@ class Sample {
     }
 
     private static final String TABLE = "users";
+
+    Object case10(java.sql.Statement st, String name) throws Exception {
+        String sql = "SELECT * FROM users WHERE name = '";
+        sql += name;
+        sql += "'";
+        // ruleid: java.sqli.statement-concat
+        st.executeQuery(sql);
+        return null;
+    }
+
+    Object case11(java.sql.Statement st, String name) throws Exception {
+        // ruleid: java.sqli.statement-concat
+        st.executeQuery("SELECT * FROM users WHERE name = ".concat(name));
+        return null;
+    }
+
+    Object case12(java.sql.Statement st, String id) throws Exception {
+        // ok: java.sqli.statement-concat
+        st.executeQuery("SELECT * FROM users WHERE id = " + Integer.parseInt(id));
+        return null;
+    }
 }

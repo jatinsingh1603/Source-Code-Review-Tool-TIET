@@ -20,6 +20,34 @@ metadata:
 match:
   any:
   - pattern: $APP.post($P, $H)
+    where:
+    - metavariable: $P
+      regex: '["''`/]'
+    - metavariable: $H
+      not_regex: '^[\[{"''`0-9]'
+    - metavariable: $APP
+      not_regex: '(?i)(http|axios|fetch|client|agent)\w{0,20}$'
   - pattern: $APP.put($P, $H)
+    where:
+    - metavariable: $P
+      regex: '["''`/]'
+    - metavariable: $H
+      not_regex: '^[\[{"''`0-9]'
+    - metavariable: $APP
+      not_regex: '(?i)(http|axios|fetch|client|agent)\w{0,20}$'
   - pattern: $APP.delete($P, $H)
+    where:
+    - metavariable: $P
+      regex: '["''`/]'
+    - metavariable: $H
+      not_regex: '^[\[{"''`0-9]'
+    - metavariable: $APP
+      not_regex: '(?i)(http|axios|fetch|client|agent)\w{0,20}$'
   - pattern: $APP.patch($P, $H)
+    where:
+    - metavariable: $P
+      regex: '["''`/]'
+    - metavariable: $H
+      not_regex: '^[\[{"''`0-9]'
+    - metavariable: $APP
+      not_regex: '(?i)(http|axios|fetch|client|agent)\w{0,20}$'

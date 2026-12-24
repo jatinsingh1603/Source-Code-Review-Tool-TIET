@@ -1,0 +1,31 @@
+id: php.crypto.tls-verify-disabled
+languages:
+- php
+message: Certificate check of TLS switched off
+severity: high
+confidence: high
+metadata:
+  cwe:
+  - 295
+  owasp:
+  - A02:2021
+  capec:
+  - 94
+  licence: MIT
+  source: CodeKavach original
+  remediation: Keep CURLOPT_SSL_VERIFYPEER on and CURLOPT_SSL_VERIFYHOST at 2, and set CURLOPT_CAINFO for a private certificate authority.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'curl_setopt($C, CURLOPT_SSL_VERIFYPEER, false)'
+  - pattern: 'curl_setopt($C, CURLOPT_SSL_VERIFYPEER, 0)'
+  - pattern: 'curl_setopt($C, CURLOPT_SSL_VERIFYHOST, false)'
+  - pattern: 'curl_setopt($C, CURLOPT_SSL_VERIFYHOST, 0)'
+  - pattern: '[..., CURLOPT_SSL_VERIFYPEER => false, ...]'
+  - pattern: '[..., CURLOPT_SSL_VERIFYPEER => 0, ...]'
+  - pattern: '[..., CURLOPT_SSL_VERIFYHOST => false, ...]'
+  - pattern: '[..., CURLOPT_SSL_VERIFYHOST => 0, ...]'
+  - pattern: '[..., ''verify'' => false, ...]'
+  - pattern: '[..., ''verify_peer'' => false, ...]'
+  - pattern: '$C->withoutVerifying()'
+  - pattern: 'Http::withoutVerifying()'

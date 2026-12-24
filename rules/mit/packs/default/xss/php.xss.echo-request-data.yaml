@@ -1,0 +1,61 @@
+id: php.xss.echo-request-data
+languages:
+- php
+message: Request data written into the page without escaping
+severity: high
+confidence: medium
+metadata:
+  cwe:
+  - 79
+  owasp:
+  - A03:2021
+  capec:
+  - 63
+  licence: MIT
+  source: CodeKavach original
+  remediation: Write the value through htmlspecialchars($value, ENT_QUOTES), or use a template engine that escapes by default.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'echo $X'
+    where:
+    - metavariable: $X
+      regex: '\$_(GET|POST|REQUEST|COOKIE|SERVER\[.(QUERY_STRING|REQUEST_URI|PHP_SELF|HTTP_\w{1,40}).\])'
+    - metavariable: $X
+      not_regex: '(?i)\b(htmlspecialchars|htmlentities|strip_tags|intval|floatval|json_encode|urlencode|rawurlencode|esc_\w{1,30}|e|count|md5|sha1|hash|filter_var|filter_input)\s*\(|\(int\)|\bisset\s*\('
+  - pattern: 'echo $A, $X'
+    where:
+    - metavariable: $X
+      regex: '\$_(GET|POST|REQUEST|COOKIE|SERVER\[.(QUERY_STRING|REQUEST_URI|PHP_SELF|HTTP_\w{1,40}).\])'
+    - metavariable: $X
+      not_regex: '(?i)\b(htmlspecialchars|htmlentities|strip_tags|intval|floatval|json_encode|urlencode|rawurlencode|esc_\w{1,30}|e|count|md5|sha1|hash|filter_var|filter_input)\s*\(|\(int\)|\bisset\s*\('
+  - pattern: 'print $X'
+    where:
+    - metavariable: $X
+      regex: '\$_(GET|POST|REQUEST|COOKIE|SERVER\[.(QUERY_STRING|REQUEST_URI|PHP_SELF|HTTP_\w{1,40}).\])'
+    - metavariable: $X
+      not_regex: '(?i)\b(htmlspecialchars|htmlentities|strip_tags|intval|floatval|json_encode|urlencode|rawurlencode|esc_\w{1,30}|e|count|md5|sha1|hash|filter_var|filter_input)\s*\(|\(int\)|\bisset\s*\('
+  - pattern: 'printf($F, $X)'
+    where:
+    - metavariable: $X
+      regex: '\$_(GET|POST|REQUEST|COOKIE|SERVER\[.(QUERY_STRING|REQUEST_URI|PHP_SELF|HTTP_\w{1,40}).\])'
+    - metavariable: $X
+      not_regex: '(?i)\b(htmlspecialchars|htmlentities|strip_tags|intval|floatval|json_encode|urlencode|rawurlencode|esc_\w{1,30}|e|count|md5|sha1|hash|filter_var|filter_input)\s*\(|\(int\)|\bisset\s*\('
+  - pattern: 'printf($X, ...)'
+    where:
+    - metavariable: $X
+      regex: '\$_(GET|POST|REQUEST|COOKIE|SERVER\[.(QUERY_STRING|REQUEST_URI|PHP_SELF|HTTP_\w{1,40}).\])'
+    - metavariable: $X
+      not_regex: '(?i)\b(htmlspecialchars|htmlentities|strip_tags|intval|floatval|json_encode|urlencode|rawurlencode|esc_\w{1,30}|e|count|md5|sha1|hash|filter_var|filter_input)\s*\(|\(int\)|\bisset\s*\('
+  - pattern: 'exit($X)'
+    where:
+    - metavariable: $X
+      regex: '\$_(GET|POST|REQUEST|COOKIE|SERVER\[.(QUERY_STRING|REQUEST_URI|PHP_SELF|HTTP_\w{1,40}).\])'
+    - metavariable: $X
+      not_regex: '(?i)\b(htmlspecialchars|htmlentities|strip_tags|intval|floatval|json_encode|urlencode|rawurlencode|esc_\w{1,30}|e|count|md5|sha1|hash|filter_var|filter_input)\s*\(|\(int\)|\bisset\s*\('
+  - pattern: 'die($X)'
+    where:
+    - metavariable: $X
+      regex: '\$_(GET|POST|REQUEST|COOKIE|SERVER\[.(QUERY_STRING|REQUEST_URI|PHP_SELF|HTTP_\w{1,40}).\])'
+    - metavariable: $X
+      not_regex: '(?i)\b(htmlspecialchars|htmlentities|strip_tags|intval|floatval|json_encode|urlencode|rawurlencode|esc_\w{1,30}|e|count|md5|sha1|hash|filter_var|filter_input)\s*\(|\(int\)|\bisset\s*\('

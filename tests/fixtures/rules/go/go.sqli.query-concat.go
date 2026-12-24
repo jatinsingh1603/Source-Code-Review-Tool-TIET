@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strconv"
 )
 
 func case0(db *sql.DB, name string) {
@@ -44,4 +45,21 @@ type store struct{ DB *sql.DB }
 func (s *store) find(name string) {
 	// ruleid: go.sqli.query-concat
 	_, _ = s.DB.Query("SELECT * FROM users WHERE name = '" + name + "'")
+}
+
+func case6(db *sql.DB, name string) {
+	query := "SELECT * FROM users"
+	query += " WHERE name = '" + name + "'"
+	// ruleid: go.sqli.query-concat
+	_, _ = db.Query(query)
+}
+
+func case7(db *sql.DB, page struct{ Limit int }) {
+	// ok: go.sqli.query-concat
+	_, _ = db.Query(fmt.Sprintf("SELECT * FROM users LIMIT %d", page.Limit))
+}
+
+func case8(db *sql.DB, id int) {
+	// ok: go.sqli.query-concat
+	_, _ = db.Query("SELECT * FROM users WHERE id = " + strconv.Itoa(id))
 }

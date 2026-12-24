@@ -13,19 +13,41 @@ metadata:
   - 88
   licence: MIT
   source: CodeKavach original
-  remediation: Pass a fixed command and quote every argument with escapeshellarg, or avoid the shell.
+  remediation: Run a fixed command and pass values through escapeshellarg after checking them against an allow-list.
   added_in: 1.0.0
 match:
   any:
-  - pattern: $F($X, ...)
+  - pattern: '$F($X, ...)'
     where:
     - metavariable: $F
-      catalogue: php.sink.shell.*
+      catalogue: 'php.sink.shell.*'
     - metavariable: $X
       kind: dynamic_string
-  - pattern: $F($X, ...)
+  - pattern: '$F($X, ...)'
     where:
     - metavariable: $F
-      catalogue: php.sink.shell.*
+      catalogue: 'php.sink.shell.*'
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: 'escapeshell(arg|cmd)'
+  - pattern: 'proc_open($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'proc_open($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+    - metavariable: $X
+      not_regex: 'escapeshell(arg|cmd)'
+  - pattern: 'pcntl_exec($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '`$...X`'
+    where:
+    - metavariable: $...X
+      regex: '\$'
+    - metavariable: $...X
+      not_regex: 'escapeshell(arg|cmd)'

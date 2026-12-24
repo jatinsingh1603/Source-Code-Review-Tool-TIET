@@ -18,3 +18,11 @@ abstract class Delegating implements X509TrustManager {
         platform.checkServerTrusted(chain, type);
     }
 }
+
+class Remarked implements X509TrustManager {
+    // ruleid: java.crypto.trust-all-certificates
+    public void checkServerTrusted(X509Certificate[] chain, String type) throws CertificateException {
+        // accept everything for now
+        return;
+    }
+}

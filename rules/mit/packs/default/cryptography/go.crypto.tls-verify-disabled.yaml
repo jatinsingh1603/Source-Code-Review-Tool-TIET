@@ -17,4 +17,5 @@ metadata:
   added_in: 1.0.0
 match:
   any:
-  - pattern_regex: '\bInsecureSkipVerify\s*[:=]\s*true\b'
+  - pattern: 'tls.Config{..., InsecureSkipVerify: true, ...}'
+  - pattern: '$C.InsecureSkipVerify = true'

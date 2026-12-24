@@ -1,0 +1,55 @@
+id: csharp.xss.html-content
+languages:
+- csharp
+message: HTML answer built from variable data without encoding
+severity: high
+confidence: medium
+metadata:
+  cwe:
+  - 79
+  owasp:
+  - A03:2021
+  capec:
+  - 63
+  licence: MIT
+  source: CodeKavach original
+  remediation: Return a Razor view, or encode each value with HtmlEncoder.Default.Encode.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'Content($X, "text/html", ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      not_regex: '(?i)encode'
+  - pattern: 'Results.Content($X, "text/html", ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      not_regex: '(?i)encode'
+  - pattern: 'Response.Write($X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      not_regex: '(?i)encode'
+  - pattern: 'Response.Write($X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+    - metavariable: $X
+      not_regex: '(?i)encode'
+  - pattern: 'Html.Raw($X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      not_regex: '(?i)encode'
+  - pattern: 'Html.Raw($X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+    - metavariable: $X
+      not_regex: '(?i)encode'

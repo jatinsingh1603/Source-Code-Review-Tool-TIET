@@ -17,6 +17,7 @@ from tree_sitter import Node
 
 from codekavach.analysis.rules.dsl import Constraint
 from codekavach.analysis.rules.syntax import (
+    assignments_of,
     dynamic_parts,
     enclosing_function,
     function_parameters,
@@ -79,6 +80,9 @@ SUBSTITUTION_TYPES: Final = frozenset(
 )
 ARGUMENT_PARENTS: Final = frozenset({"argument_list", "arguments"})
 PARENTHESES: Final = frozenset({"parenthesized_expression"})
+
+MAX_STEPS: Final = 50
+"""How many assignments to one name a ``regex`` constraint reads."""
 
 Lookup = Callable[[str, Node], bool]
 
@@ -204,7 +208,8 @@ def holds(  # noqa: PLR0911 - one return per condition kind
     text = " ".join(normalised(node) for node in nodes)
     if constraint.regex is not None:
         pattern = compiled[constraint.regex]
-        return any(pattern.search(candidate) for candidate in _texts(nodes, text))
+        texts = [*_texts(nodes, text), *_assigned_texts(nodes)]
+        return any(pattern.search(candidate) for candidate in texts)
     if constraint.not_regex is not None:
         pattern = compiled[constraint.not_regex]
         return not any(pattern.search(candidate) for candidate in _texts(nodes, text))
@@ -235,12 +240,25 @@ def holds(  # noqa: PLR0911 - one return per condition kind
 def _texts(nodes: tuple[Node, ...], text: str) -> list[str]:
     """The node text, plus the text of the value a lone local name was assigned (one hop chain)."""
     texts = [text]
-    if len(nodes) == 1 and nodes[0].type in IDENTIFIER_TYPES:
+    if _is_variable(nodes):
         node = nodes[0]
         value = resolve_string(node, enclosing_function(node), _root(node))
         if value.id != node.id:
             texts.append(normalised(value))
     return texts
+
+
+def _is_variable(nodes: tuple[Node, ...]) -> bool:
+    return len(nodes) == 1 and nodes[0].type in IDENTIFIER_TYPES | {"variable_name"}
+
+
+def _assigned_texts(nodes: tuple[Node, ...]) -> list[str]:
+    """The text of each value a lone local name was given, for a string built in several steps."""
+    if not _is_variable(nodes):
+        return []
+    function = enclosing_function(nodes[0])
+    values = [] if function is None else assignments_of(function, normalised(nodes[0]))
+    return [normalised(value) for value in values[:MAX_STEPS]]
 
 
 def _equals(nodes: tuple[Node, ...], text: str, wanted: set[str]) -> bool:

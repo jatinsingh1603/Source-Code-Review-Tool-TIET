@@ -1,0 +1,45 @@
+id: php.redirect.open-redirect
+languages:
+- php
+message: Redirect to an address taken from request data
+severity: medium
+confidence: medium
+metadata:
+  cwe:
+  - 601
+  owasp:
+  - A01:2021
+  licence: MIT
+  source: CodeKavach original
+  remediation: Redirect to a fixed list of addresses, or accept only a path of this site.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'header($X, ...)'
+    where:
+    - metavariable: $X
+      regex: '(?i)location\s*:'
+    - metavariable: $X
+      regex: '(?i)location\s*:'
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'wp_redirect($X, ...)'
+    where:
+    - metavariable: $X
+      regex: '\$_(GET|POST|REQUEST|COOKIE)'
+  - pattern: 'redirect($X)'
+    where:
+    - metavariable: $X
+      regex: '\$_(GET|POST|REQUEST|COOKIE)\b|(\$request|request\(\))\s*->\s*(input|get|query|post|string|cookie|header)\s*\(|\brequest\(\s*.\w'
+  - pattern: 'Redirect::to($X, ...)'
+    where:
+    - metavariable: $X
+      regex: '\$_(GET|POST|REQUEST|COOKIE)\b|(\$request|request\(\))\s*->\s*(input|get|query|post|string|cookie|header)\s*\(|\brequest\(\s*.\w'
+  - pattern: 'redirect()->to($X)'
+    where:
+    - metavariable: $X
+      regex: '\$_(GET|POST|REQUEST|COOKIE)\b|(\$request|request\(\))\s*->\s*(input|get|query|post|string|cookie|header)\s*\(|\brequest\(\s*.\w'
+  - pattern: 'redirect()->away($X)'
+    where:
+    - metavariable: $X
+      regex: '\$_(GET|POST|REQUEST|COOKIE)\b|(\$request|request\(\))\s*->\s*(input|get|query|post|string|cookie|header)\s*\(|\brequest\(\s*.\w'

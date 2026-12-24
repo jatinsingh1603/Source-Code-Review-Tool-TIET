@@ -29,6 +29,10 @@ match:
     where:
     - metavariable: $X
       kind: dynamic_string
+  - pattern: '$R.exec($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
   - pattern: 'new ProcessBuilder($X)'
     where:
     - metavariable: $X

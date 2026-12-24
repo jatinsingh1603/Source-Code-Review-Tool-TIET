@@ -13,24 +13,55 @@ metadata:
   - 88
   licence: MIT
   source: CodeKavach original
-  remediation: Start a fixed executable with ArgumentList entries; never build a command line from input.
+  remediation: Run a fixed program and add each value to ProcessStartInfo.ArgumentList after checking it against an allow-list.
   added_in: 1.0.0
 match:
   any:
-          - pattern: "Process.Start($X, ...)"
-            where:
-            - metavariable: $X
-              kind: dynamic_string
-          - pattern: "Process.Start($X, ...)"
-            where:
-            - metavariable: $X
-              kind: request_derived
-
-          - pattern: "System.Diagnostics.Process.Start($X, ...)"
-            where:
-            - metavariable: $X
-              kind: dynamic_string
-          - pattern: "System.Diagnostics.Process.Start($X, ...)"
-            where:
-            - metavariable: $X
-              kind: request_derived
+  - pattern: 'Process.Start($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'Process.Start($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new ProcessStartInfo($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new ProcessStartInfo($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'Process.Start($F, $X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'Process.Start($F, $X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new ProcessStartInfo($F, $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new ProcessStartInfo($F, $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '$P.Arguments = $X'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$P.Arguments = $X'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'Arguments = $X'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'Arguments = $X'
+    where:
+    - metavariable: $X
+      kind: request_derived

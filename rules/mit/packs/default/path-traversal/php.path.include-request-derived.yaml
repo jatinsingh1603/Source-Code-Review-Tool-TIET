@@ -7,25 +7,54 @@ confidence: medium
 metadata:
   cwe:
   - 22
+  - 98
   owasp:
   - A01:2021
   capec:
   - 126
   licence: MIT
   source: CodeKavach original
-  remediation: Map request values to a fixed list of files, or resolve with realpath and check the base directory.
+  remediation: Map the input to a fixed list of files, or use basename and check that the resolved path stays under the base directory.
   added_in: 1.0.0
 match:
   any:
-  - pattern: $F($X, ...)
+  - pattern: '$F($X, ...)'
     where:
     - metavariable: $F
-      catalogue: php.sink.path.*
+      catalogue: 'php.sink.path.*'
     - metavariable: $X
       kind: request_derived
-  - pattern: $F($X, ...)
+    - metavariable: $X
+      not_regex: '\bbasename\s*\('
+  - pattern: '$F($X, ...)'
     where:
     - metavariable: $F
-      catalogue: php.sink.path.*
+      catalogue: 'php.sink.path.*'
     - metavariable: $X
       kind: dynamic_string
+    - metavariable: $X
+      not_regex: '\bbasename\s*\('
+  - pattern: 'include $X'
+    where:
+    - metavariable: $X
+      kind: request_derived
+    - metavariable: $X
+      not_regex: '\bbasename\s*\('
+  - pattern: 'include_once $X'
+    where:
+    - metavariable: $X
+      kind: request_derived
+    - metavariable: $X
+      not_regex: '\bbasename\s*\('
+  - pattern: 'require $X'
+    where:
+    - metavariable: $X
+      kind: request_derived
+    - metavariable: $X
+      not_regex: '\bbasename\s*\('
+  - pattern: 'require_once $X'
+    where:
+    - metavariable: $X
+      kind: request_derived
+    - metavariable: $X
+      not_regex: '\bbasename\s*\('

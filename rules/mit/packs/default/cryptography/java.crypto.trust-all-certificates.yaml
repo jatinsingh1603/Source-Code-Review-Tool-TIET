@@ -17,4 +17,4 @@ metadata:
   added_in: 1.0.0
 match:
   any:
-  - pattern_regex: 'void\s+checkServerTrusted\s*\([^)]{0,300}\)\s*(throws\s+[\w., ]{1,200})?\{\s*\}'
+  - pattern_regex: 'void\s+checkServerTrusted\s*\([^)]{0,300}\)\s*(throws\s+[\w., ]{1,200})?\{\s*(?:(?://[^\n]{0,300}\n|/\*(?:[^*]|\*(?!/)){0,500}\*/|return\s*;)\s*){0,10}\}'

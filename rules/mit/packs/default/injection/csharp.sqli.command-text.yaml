@@ -13,60 +13,237 @@ metadata:
   - 66
   licence: MIT
   source: CodeKavach original
-  remediation: Use parameters (SqlParameter, Dapper anonymous objects) instead of building the text.
+  remediation: Use parameters (@id with SqlParameter, Dapper arguments, or FromSqlInterpolated) instead of building the text.
   added_in: 1.0.0
 match:
   any:
-          - pattern: "new SqlCommand($X, ...)"
-            where:
-            - metavariable: $X
-              kind: dynamic_string
-          - pattern: "new SqlCommand($X, ...)"
-            where:
-            - metavariable: $X
-              kind: request_derived
-
-          - pattern: "new SqlDataAdapter($X, ...)"
-            where:
-            - metavariable: $X
-              kind: dynamic_string
-          - pattern: "new SqlDataAdapter($X, ...)"
-            where:
-            - metavariable: $X
-              kind: request_derived
-
-          - pattern: "$S.FromSqlRaw($X, ...)"
-            where:
-            - metavariable: $X
-              kind: dynamic_string
-          - pattern: "$S.FromSqlRaw($X, ...)"
-            where:
-            - metavariable: $X
-              kind: request_derived
-
-          - pattern: "$S.ExecuteSqlRaw($X, ...)"
-            where:
-            - metavariable: $X
-              kind: dynamic_string
-          - pattern: "$S.ExecuteSqlRaw($X, ...)"
-            where:
-            - metavariable: $X
-              kind: request_derived
-
-          - pattern: "$C.Execute($X, ...)"
-            where:
-            - metavariable: $X
-              kind: dynamic_string
-          - pattern: "$C.Execute($X, ...)"
-            where:
-            - metavariable: $X
-              kind: request_derived
-
-          - pattern: "$C.Query($X, ...)"
-            where:
-            - metavariable: $X
-              kind: dynamic_string
-          - pattern: "$C.Query($X, ...)"
-            where:
-            - metavariable: $X
-              kind: request_derived
+  - pattern: 'new SqlCommand($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new SqlCommand($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new MySqlCommand($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new MySqlCommand($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new NpgsqlCommand($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new NpgsqlCommand($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new SqliteCommand($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new SqliteCommand($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new SQLiteCommand($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new SQLiteCommand($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new OracleCommand($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new OracleCommand($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new OleDbCommand($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new OleDbCommand($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new OdbcCommand($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new OdbcCommand($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new SqlDataAdapter($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new SqlDataAdapter($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '$C.CommandText = $X'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$C.CommandText = $X'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '$S.FromSqlRaw($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.FromSqlRaw($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '$S.ExecuteSqlRaw($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.ExecuteSqlRaw($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '$S.ExecuteSqlRawAsync($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.ExecuteSqlRawAsync($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '$S.SqlQueryRaw($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.SqlQueryRaw($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '$S.ExecuteSqlCommand($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.ExecuteSqlCommand($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '$S.ExecuteSqlCommandAsync($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.ExecuteSqlCommandAsync($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '$C.Execute($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$C.ExecuteAsync($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$C.ExecuteScalar($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$C.ExecuteScalarAsync($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$C.ExecuteReader($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$C.Query($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$C.QueryAsync($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$C.QueryFirst($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$C.QueryFirstAsync($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$C.QueryFirstOrDefault($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$C.QueryFirstOrDefaultAsync($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$C.QuerySingle($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$C.QuerySingleAsync($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$C.QuerySingleOrDefault($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$C.QuerySingleOrDefaultAsync($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$C.QueryMultiple($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$C.QueryMultipleAsync($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'

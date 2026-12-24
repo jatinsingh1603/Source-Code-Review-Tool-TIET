@@ -1,0 +1,26 @@
+id: php.upload.client-file-name
+languages:
+- php
+message: Uploaded file stored under the name the client sent
+severity: high
+confidence: medium
+metadata:
+  cwe:
+  - 434
+  - 22
+  owasp:
+  - A04:2021
+  licence: MIT
+  source: CodeKavach original
+  remediation: Create the stored name yourself, check the content type and extension against a list, and keep uploads outside the web root.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'move_uploaded_file($A, $X)'
+    where:
+    - metavariable: $X
+      regex: '\$_FILES\b.{1,80}\[.name.\]'
+  - pattern: 'copy($A, $X)'
+    where:
+    - metavariable: $X
+      regex: '\$_FILES\b.{1,80}\[.name.\]'

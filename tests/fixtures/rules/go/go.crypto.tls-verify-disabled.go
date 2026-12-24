@@ -18,3 +18,9 @@ func case2() {
 	// ok: go.crypto.tls-verify-disabled
 	_ = &tls.Config{MinVersion: tls.VersionTLS12}
 }
+
+func case3() {
+	// InsecureSkipVerify: true would switch the check off
+	// ok: go.crypto.tls-verify-disabled
+	_ = &tls.Config{MinVersion: tls.VersionTLS13}
+}

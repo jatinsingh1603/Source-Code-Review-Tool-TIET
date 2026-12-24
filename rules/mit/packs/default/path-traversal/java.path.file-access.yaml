@@ -21,43 +21,65 @@ match:
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\bFilenameUtils\.getName\s*\(|\.getFileName\s*\('
   - pattern: 'new File($B, $X)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\bFilenameUtils\.getName\s*\(|\.getFileName\s*\('
   - pattern: 'Paths.get($X, ...)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\bFilenameUtils\.getName\s*\(|\.getFileName\s*\('
   - pattern: 'Paths.get($B, $X)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\bFilenameUtils\.getName\s*\(|\.getFileName\s*\('
   - pattern: 'Path.of($X, ...)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\bFilenameUtils\.getName\s*\(|\.getFileName\s*\('
   - pattern: 'Path.of($B, $X)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\bFilenameUtils\.getName\s*\(|\.getFileName\s*\('
   - pattern: 'new FileInputStream($X)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\bFilenameUtils\.getName\s*\(|\.getFileName\s*\('
   - pattern: 'new FileOutputStream($X, ...)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\bFilenameUtils\.getName\s*\(|\.getFileName\s*\('
   - pattern: 'new FileReader($X, ...)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\bFilenameUtils\.getName\s*\(|\.getFileName\s*\('
   - pattern: 'new FileWriter($X, ...)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\bFilenameUtils\.getName\s*\(|\.getFileName\s*\('
   - pattern: 'new RandomAccessFile($X, $M)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\bFilenameUtils\.getName\s*\(|\.getFileName\s*\('

@@ -126,7 +126,8 @@ def test_a_value_turned_into_a_number_cannot_change_a_statement() -> None:
     assert java_lines('s.executeQuery("a " + Integer.parseInt(name));') == []
     assert java_lines('s.executeQuery("a " + (int) name);') == []
     assert go_lines('db.Query("a " + strconv.Itoa(n))') == []
-    assert go_lines('db.Query(fmt.Sprintf("a %d", p.Limit))') == []
+    assert go_lines('db.Query(fmt.Sprintf("a * %d", p.Limit))') == []
+    assert go_lines('db.Query(fmt.Sprintf("a %[1]d", p.Limit))') == [1]
     assert go_lines('db.Query(fmt.Sprintf("a %d %s", p.Limit, name))') == [1]
     assert go_lines('db.Query(fmt.Sprintf("a %d", p.Limit, name))') == [1]  # one verb too few
 

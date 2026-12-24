@@ -35,7 +35,9 @@ _FORMATTERS: Final = frozenset(
     {"fmt.Sprintf", "fmt.Sprint", "fmt.Sprintln", "fmt.Errorf", "String.format", "string.Format",
      "String.Format", "sprintf", "vsprintf"}
 )  # fmt: skip
-_VERBS: Final = re.compile(r"%(?:%|[-+# 0,(]{0,5}(?:\d{1,4}|\*)?(?:\.\d{1,4})?([A-Za-z]))")
+_VERBS: Final = re.compile(r"%(?:%|[-+# 0,(]{0,5}(?:\d{1,4})?(?:\.\d{1,4})?([A-Za-z]))")
+_INDEXED_VERB: Final = re.compile(r"%[^A-Za-z%\s]{0,10}[*\[$]")
+"""A verb that takes its argument by number or its width from an argument."""
 _NUMBER_VERBS: Final = frozenset("bdoxXeEfFgGtp")
 """Verbs of ``fmt`` and ``String.format`` that write a number, a boolean or a pointer."""
 _CONVERSIONS: Final = frozenset(
@@ -223,7 +225,7 @@ def formatted(call: Node) -> tuple[Node | None, list[Node]] | None:
 
 def _text_arguments(template: str, arguments: list[Node]) -> list[Node]:
     """The ``arguments`` a format writes as text; all of them unless every one has its own verb."""
-    if any(mark in template for mark in ("*", "[", "$")):
+    if _INDEXED_VERB.search(template):
         return arguments
     verbs = [found for found in _VERBS.findall(template) if found and found != "n"]
     if len(verbs) != len(arguments):

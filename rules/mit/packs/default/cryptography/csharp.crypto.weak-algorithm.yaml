@@ -12,16 +12,30 @@ metadata:
   - A02:2021
   licence: MIT
   source: CodeKavach original
-  remediation: Use SHA-256 or better, AES-GCM, and for passwords Rfc2898DeriveBytes with a high iteration count or Argon2.
+  remediation: Use SHA256 or better and AesGcm; for passwords use a password hash such as PBKDF2 or Argon2.
   added_in: 1.0.0
 match:
   any:
-  - pattern: MD5.Create()
-  - pattern: SHA1.Create()
-  - pattern: DES.Create()
-  - pattern: TripleDES.Create()
-  - pattern: RC2.Create()
-  - pattern: new MD5CryptoServiceProvider()
-  - pattern: new SHA1CryptoServiceProvider()
-  - pattern: new DESCryptoServiceProvider()
-  - pattern: new TripleDESCryptoServiceProvider()
+  - pattern: 'MD5.Create()'
+  - pattern: 'SHA1.Create()'
+  - pattern: 'MD5.HashData($X)'
+  - pattern: 'SHA1.HashData($X)'
+  - pattern: 'DES.Create()'
+  - pattern: 'TripleDES.Create()'
+  - pattern: 'RC2.Create()'
+  - pattern: 'new MD5CryptoServiceProvider()'
+  - pattern: 'new MD5Cng()'
+  - pattern: 'new SHA1CryptoServiceProvider()'
+  - pattern: 'new SHA1Managed()'
+  - pattern: 'new SHA1Cng()'
+  - pattern: 'new DESCryptoServiceProvider()'
+  - pattern: 'new TripleDESCryptoServiceProvider()'
+  - pattern: 'new RC2CryptoServiceProvider()'
+  - pattern: 'HashAlgorithm.Create($A)'
+    where:
+    - metavariable: $A
+      regex: '(?i)"(MD5|SHA-?1)"'
+  - pattern: 'CryptoConfig.CreateFromName($A)'
+    where:
+    - metavariable: $A
+      regex: '(?i)"(MD5|SHA-?1|DES|3DES|RC2)"'

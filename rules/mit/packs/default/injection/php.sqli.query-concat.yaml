@@ -13,19 +13,169 @@ metadata:
   - 66
   licence: MIT
   source: CodeKavach original
-  remediation: Use prepared statements with bound parameters.
+  remediation: Use prepared statements with bound parameters (PDO, MySQLi or the second argument of the Laravel and Doctrine calls).
   added_in: 1.0.0
 match:
   any:
-  - pattern: mysqli_query($C, $Q, ...)
+  - pattern: 'mysqli_query($C, $Q, ...)'
     where:
     - metavariable: $Q
       kind: dynamic_string
-  - pattern: $DB->query($Q, ...)
+  - pattern: 'mysqli_multi_query($C, $Q)'
     where:
     - metavariable: $Q
       kind: dynamic_string
-  - pattern: $DB->exec($Q, ...)
+  - pattern: 'mysqli_real_query($C, $Q)'
     where:
     - metavariable: $Q
       kind: dynamic_string
+  - pattern: 'pg_query($C, $Q)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+  - pattern: 'pg_query($Q)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+  - pattern: 'sqlsrv_query($C, $Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+  - pattern: '$DB->query($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+    - metavariable: $Q
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter|call|set)\b'
+  - pattern: '$DB->exec($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+    - metavariable: $Q
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter|call|set)\b'
+  - pattern: '$DB->prepare($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+    - metavariable: $Q
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter|call|set)\b'
+  - pattern: '$DB->multi_query($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+    - metavariable: $Q
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter|call|set)\b'
+  - pattern: '$DB->real_query($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+    - metavariable: $Q
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter|call|set)\b'
+  - pattern: '$DB->get_results($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+    - metavariable: $Q
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$DB->get_row($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+    - metavariable: $Q
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$DB->get_var($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+    - metavariable: $Q
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$DB->get_col($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+    - metavariable: $Q
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: 'DB::select($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+  - pattern: 'DB::selectOne($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+  - pattern: 'DB::insert($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+  - pattern: 'DB::update($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+  - pattern: 'DB::delete($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+  - pattern: 'DB::statement($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+  - pattern: 'DB::unprepared($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+  - pattern: 'DB::raw($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+  - pattern: '$DB->whereRaw($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+  - pattern: '$DB->orWhereRaw($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+  - pattern: '$DB->selectRaw($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+  - pattern: '$DB->orderByRaw($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+  - pattern: '$DB->havingRaw($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+  - pattern: '$DB->groupByRaw($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+  - pattern: '$DB->fromRaw($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+  - pattern: '$DB->createQuery($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+    - metavariable: $Q
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$DB->createNativeQuery($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+    - metavariable: $Q
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$DB->executeQuery($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+    - metavariable: $Q
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'
+  - pattern: '$DB->executeStatement($Q, ...)'
+    where:
+    - metavariable: $Q
+      kind: dynamic_string
+    - metavariable: $Q
+      regex: '(?i)\b(select|insert|update|delete|from|where|exec|merge|create|drop|alter)\b'

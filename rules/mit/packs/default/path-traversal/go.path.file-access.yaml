@@ -21,51 +21,77 @@ match:
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\b(filepath|path)\.Base\s*\('
   - pattern: 'os.OpenFile($X, ...)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\b(filepath|path)\.Base\s*\('
   - pattern: 'os.ReadFile($X, ...)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\b(filepath|path)\.Base\s*\('
   - pattern: 'os.WriteFile($X, ...)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\b(filepath|path)\.Base\s*\('
   - pattern: 'os.Create($X, ...)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\b(filepath|path)\.Base\s*\('
   - pattern: 'os.Remove($X, ...)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\b(filepath|path)\.Base\s*\('
   - pattern: 'os.RemoveAll($X, ...)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\b(filepath|path)\.Base\s*\('
   - pattern: 'os.ReadDir($X, ...)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\b(filepath|path)\.Base\s*\('
   - pattern: 'ioutil.ReadFile($X)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\b(filepath|path)\.Base\s*\('
   - pattern: 'ioutil.WriteFile($X, ...)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\b(filepath|path)\.Base\s*\('
   - pattern: 'http.ServeFile($W, $R, $X)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\b(filepath|path)\.Base\s*\('
   - pattern: '$C.File($X)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\b(filepath|path)\.Base\s*\('
   - pattern: '$C.SendFile($X, ...)'
     where:
     - metavariable: $X
       kind: request_derived
+    - metavariable: $X
+      not_regex: '\b(filepath|path)\.Base\s*\('

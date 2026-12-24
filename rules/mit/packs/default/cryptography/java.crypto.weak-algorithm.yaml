@@ -29,7 +29,7 @@ match:
   - pattern: 'Cipher.getInstance($A, ...)'
     where:
     - metavariable: $A
-      regex: '(?i)^"(DES|DESede|TripleDES|RC2|RC4|ARCFOUR|AES|Blowfish)"$|/ECB/|^"(DES|DESede|RC2|RC4|Blowfish)/'
+      regex: '(?i)^"(DES|DESede|TripleDES|RC2|RC4|ARCFOUR|AES|Blowfish)"$|^"(?!RSA/)[^"]{1,40}/ECB/|^"(DES|DESede|RC2|RC4|Blowfish)/'
   - pattern: 'KeyGenerator.getInstance($A, ...)'
     where:
     - metavariable: $A

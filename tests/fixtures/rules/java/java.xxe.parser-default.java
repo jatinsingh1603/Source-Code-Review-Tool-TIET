@@ -27,4 +27,11 @@ class Sample {
         // ok: java.xxe.parser-default
         return factory.createXMLStreamReader(input);
     }
+
+    Object case4(java.io.InputStream in) throws Exception {
+        // a later change may set disallow-doctype-decl
+        // ruleid: java.xxe.parser-default
+        DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(in);
+        return null;
+    }
 }

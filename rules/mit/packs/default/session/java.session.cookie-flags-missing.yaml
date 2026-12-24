@@ -1,0 +1,25 @@
+id: java.session.cookie-flags-missing
+languages:
+- java
+message: Session cookie created without setting Secure and HttpOnly
+severity: medium
+confidence: low
+metadata:
+  cwe:
+  - 614
+  - 1004
+  owasp:
+  - A05:2021
+  licence: MIT
+  source: CodeKavach original
+  remediation: Call setSecure(true) and setHttpOnly(true) on every cookie that holds a session or a token.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'new Cookie($N, $V)'
+    where:
+    - metavariable: $N
+      regex: '(?i)sess|token|auth|jwt|sid\b'
+  none:
+  - pattern_regex: '.'
+    function_regex: '(?s)\bsetHttpOnly\s*\(.{0,2000}\bsetSecure\s*\(|\bsetSecure\s*\(.{0,2000}\bsetHttpOnly\s*\('

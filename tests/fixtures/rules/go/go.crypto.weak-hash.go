@@ -20,3 +20,5 @@ func case2(data []byte) {
 	// ok: go.crypto.weak-hash
 	_ = sha256.Sum256(data)
 }
+
+

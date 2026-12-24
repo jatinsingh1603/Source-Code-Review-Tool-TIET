@@ -26,3 +26,12 @@ class C
         return File.ReadAllText("/srv/files/readme.txt");
     }
 }
+
+class Case3
+{
+    object M(string name)
+    {
+        // ruleid: csharp.path.file-access
+        return System.IO.File.ReadAllText("/srv/files/" + name);
+    }
+}

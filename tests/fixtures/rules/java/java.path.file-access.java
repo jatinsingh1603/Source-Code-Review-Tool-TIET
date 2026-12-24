@@ -33,4 +33,10 @@ class Sample {
         // ok: java.path.file-access
         return Paths.get("/srv", "files");
     }
+
+    Object case6(HttpServletRequest request) throws Exception {
+        // ok: java.path.file-access
+        new File("/srv/files", FilenameUtils.getName(request.getParameter("name")));
+        return null;
+    }
 }

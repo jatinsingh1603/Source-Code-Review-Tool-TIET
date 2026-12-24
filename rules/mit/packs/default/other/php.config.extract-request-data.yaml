@@ -1,0 +1,25 @@
+id: php.config.extract-request-data
+languages:
+- php
+message: Variables of the program set from request data
+severity: high
+confidence: high
+metadata:
+  cwe:
+  - 621
+  owasp:
+  - A04:2021
+  licence: MIT
+  source: CodeKavach original
+  remediation: Read the named fields you need instead of calling extract or parse_str on what the client sent.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'extract($X, ...)'
+    where:
+    - metavariable: $X
+      regex: '\$_(GET|POST|REQUEST|COOKIE|FILES)'
+  - pattern: 'parse_str($X)'
+    where:
+    - metavariable: $X
+      regex: '\$'
