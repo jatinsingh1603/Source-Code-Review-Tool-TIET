@@ -43,7 +43,7 @@ $ uv sync --extra server --extra reports
 $ uv run codekavach serve --host 127.0.0.1 --port 8080
 ```
 
-The release wheel and the server image carry the dashboard. In a checkout, build it once with `cd ui && npm ci && npm run build`; `serve` finds `ui/dist`, or take `--ui-dir`. Interactive API documentation is at `/api/docs`.
+The release wheel and the server image carry the dashboard. In a checkout, build it once with `cd ui && npm ci && npm run build`; `serve` finds `ui/dist`, or take `--ui-dir`. Interactive API documentation is at `/api/docs`, for people signed in to the dashboard.
 
 ## 2. Users and roles
 
@@ -68,7 +68,7 @@ People can also sign in with **Google** or with your identity provider over **Op
 
 An organisation can hold the key of its own scans. Under **Admin**, **Organisations**, choose who holds the vault key: this server, a passphrase the organisation keeps, or its own key in a key-management service. With its own passphrase, the dashboard asks for it when a scan starts and when somebody opens a payload, verifies the ledger, downloads the attestation or reviews a finding; a lost passphrase cannot be recovered. The change applies to new scans. What each choice needs from the server is in [Key custody options](../deployment/hosted-mode.md#key-custody-options).
 
-The dashboard keeps its session in a cookie that scripts cannot read; the API takes the same token as a bearer token. A session expires after 12 hours and is revoked on logout, on a role or password change and when a user is deactivated. Passwords are stored as scrypt hashes. Login is rate limited per client address and per user name. Every login, every denial and every read of an original-versus-sent pair is written to a hash-chained audit log, which only admins and auditors can read.
+The dashboard keeps its session in a cookie that scripts cannot read; the API takes the same token as a bearer token. A session expires after 12 hours and is revoked on logout, on a role or password change and when a user is deactivated. Passwords are stored as scrypt hashes. A wrong password costs time: after ten wrong guesses an address waits a minute for that account, and twice as long after each further one, up to a quarter of an hour. Guesses made elsewhere do not lock out an address the account has signed in from. One address may also try 30 passwords a minute over all accounts. Every login, every denial (a repeated one is counted, not listed again, within a minute) and every read of an original-versus-sent pair is written to a hash-chained audit log, which only admins and auditors can read.
 
 Audit events and rendered reports are deleted when they are older than the retention period (365 days); the pseudonym vault has its own, `privacy.vault.retention_days`. **Admin** shows what the server holds and since when. To run scans in processes of their own, or on PostgreSQL, see [Hosted mode](../deployment/hosted-mode.md#api-and-workers-in-separate-processes).
 

@@ -35,7 +35,7 @@ $ docker compose logs codekavach   # the first password of admin, shown once
 
 ### First sign-in
 
-No password is built in. At its first start the server creates the account `admin` with the password in `CODEKAVACH_ADMIN_PASSWORD` or in the file that `CODEKAVACH_ADMIN_PASSWORD_FILE` names. With neither it generates one, prints it once in its log and keeps it in `/data/initial-admin-password`, readable by the server's user only, until `admin` has signed in:
+No password is built in. At its first start the server creates the account `admin` with the password in `CODEKAVACH_ADMIN_PASSWORD` or in the file that `CODEKAVACH_ADMIN_PASSWORD_FILE` names. With neither it generates one, prints it once in its log and keeps it in `/data/initial-admin-password`, readable by the server's user only, until `admin` has chosen another password:
 
 ```console
 $ docker compose exec codekavach cat /data/initial-admin-password
@@ -121,6 +121,17 @@ $ SCAN_SOURCE=/path/to/code docker compose --profile scan run --rm scan scan /sr
 The full CLI image with every bundled engine, no network interface (`network_mode: none`) and the source mounted read-only. Without `SCAN_SOURCE` it scans the KavachBank sample.
 
 `deploy/docker/compose-smoke.sh` starts the default, `local-llm` and `airgapped` services under another project name, checks both dashboards and the model server, and checks that the airgapped server cannot connect out. CI runs it on every change.
+
+### Behind a reverse proxy
+
+The server speaks plain HTTP. For anybody but yourself put a proxy with TLS in front of it and tell the server two things:
+
+| Variable | Meaning |
+|---|---|
+| `CODEKAVACH_PUBLIC_URL` | The address people open, for example `https://kavach.example.edu`. |
+| `CODEKAVACH_SERVER_TRUSTED_PROXIES` | The address or network the proxy connects from, for example `172.18.0.0/16`; several are separated by commas. |
+
+Only a request from one of these addresses may say in `X-Forwarded-For` and `X-Forwarded-Proto` whom it stands for. Without the second variable the server takes the proxy for the client: everybody then shares one allowance of wrong passwords, and the audit log names the proxy. List the proxy only, never a network that clients are in: whoever is trusted can claim any address. The proxy must set the two headers itself instead of passing on what a client sent.
 
 ### Backup and upgrade
 

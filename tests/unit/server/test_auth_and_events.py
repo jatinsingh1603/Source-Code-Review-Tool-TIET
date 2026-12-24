@@ -8,12 +8,12 @@ import pytest
 
 from codekavach.server import audit
 from codekavach.server.auth.passwords import hash_password, needs_rehash, verify_password
+from codekavach.server.auth.throttle import RateLimiter
 from codekavach.server.auth.tokens import authenticate_token, issue_token, revoke_token
 from codekavach.server.db.engine import Database
 from codekavach.server.db.models import AuditEvent, SessionToken, User, utcnow
 from codekavach.server.events import EventLog
 from codekavach.server.rbac import Permission, Role, permitted
-from codekavach.server.state import RateLimiter
 
 pytest.importorskip("fastapi")
 

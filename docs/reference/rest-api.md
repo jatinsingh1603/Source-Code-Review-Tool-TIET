@@ -24,7 +24,7 @@ uv run codekavach serve --host 127.0.0.1 --port 8080
 On first start the server creates the user `admin`, with the password from
 `CODEKAVACH_ADMIN_PASSWORD` or a generated one that it prints once
 ([First sign-in](../guide/deploy.md#first-sign-in)). It starts without a project; with `--sample` it
-adds **KavachBank (sample)** (source type `sample`) once. Interactive API documentation is at `/api/docs`.
+adds **KavachBank (sample)** (source type `sample`) once. Interactive API documentation is at `/api/docs`, for people signed in to the dashboard.
 
 Environment:
 
@@ -62,13 +62,21 @@ then start a scan with `{"provider": "agentrouter", "send": true}`.
 ## Authentication and roles
 
 `POST /api/v1/auth/login {username, password}` returns `{token, user}`. Send the token as
-`Authorization: Bearer <token>`. `EventSource` and download links that cannot send headers may pass
-`?access_token=<token>` on `GET` requests only; the server redacts it from its access log. Tokens expire after 12 hours and are revoked by `POST /auth/logout`, by a
+`Authorization: Bearer <token>`. A token in the address (`?access_token=`) is not accepted, because
+addresses end up in browser histories and proxy logs: a browser uses the session cookie that the
+login also sets, and a report can be handed on with a link that works once
+(`POST /scans/{id}/reports/{fmt}/link`). Tokens expire after 12 hours and are revoked by `POST /auth/logout`, by a
 role or password change and by deactivating the user. `username` may
 also be the e-mail address of the account, in any case, when no other account carries it. Passwords
-are hashed with scrypt; login is
-limited per client address and per user name and answers an unknown user and a wrong password the
-same way.
+are hashed with scrypt; login answers an unknown user and a wrong password the same way. Wrong
+guesses are limited, right ones cost nothing: after ten an address waits a minute for that account,
+then two, four and so on up to a quarter of an hour; an address may make 30 a minute over all
+accounts; and an account takes 50 a minute from all addresses it never signed in from. Over a limit
+the answer is `429 rate_limited` with `Retry-After`. `POST /me/password` counts its
+`current_password` the same way.
+
+A request body may have 1 MiB; only `POST /projects/{id}/upload` and `POST /projects/{id}/sarif`
+take more, and only from a signed-in caller. A larger one answers `413 body_too_large`.
 
 A password that somebody else chose is temporary: the login answer and `GET /auth/me` say
 `must_change_password: true`, and every route but `GET /auth/me`, `GET /me`, `GET /me/preferences`,

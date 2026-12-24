@@ -18,6 +18,7 @@ from codekavach.server.api_docs import ASSETS_DIR, PAGE
 from codekavach.server.app import create_app
 from codekavach.server.config import ServerConfig
 from codekavach.server.middleware import API_CSP, DOCS_CSP, UI_CSP
+from tests.support.server import ADMIN, ADMIN_PASSWORD
 
 ROOT = Path(__file__).resolve().parents[3]
 # swagger-ui-dist 5.36.0, as published on npm: a changed byte must be a deliberate update.
@@ -42,7 +43,8 @@ def _scanner() -> ModuleType:
 @pytest.fixture(scope="module")
 def client(tmp_path_factory: pytest.TempPathFactory) -> Iterator[TestClient]:
     data = tmp_path_factory.mktemp("docs-data")
-    config = ServerConfig(data_dir=data, ui_dir=None, workers=1, seed=False)
+    config = ServerConfig(data_dir=data, ui_dir=None, workers=1, seed=False,
+                          admin_password=ADMIN_PASSWORD, force_password_change=False)  # fmt: skip
     with TestClient(create_app(config)) as running:
         yield running
 
@@ -88,6 +90,15 @@ def test_every_page_of_the_server_has_a_policy_that_names_only_this_origin(
             allowed = {"'self'", "'none'", "'unsafe-inline'", "data:", "blob:"}
             assert set(sources) <= allowed, part
         assert directives["script-src"] == ["'self'"]
+
+
+def test_the_schema_is_for_signed_in_people(client: TestClient) -> None:
+    client.cookies.clear()
+    assert client.get("/api/openapi.json").status_code == 401
+    assert client.post("/api/v1/auth/login", json=ADMIN).status_code == 200
+    schema = client.get("/api/openapi.json")  # with the session cookie, as the page asks for it
+    assert schema.status_code == 200 and "/api/v1/projects" in schema.json()["paths"]
+    client.cookies.clear()
 
 
 def test_redoc_is_gone_rather_than_loaded_from_a_cdn(client: TestClient) -> None:

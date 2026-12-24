@@ -121,7 +121,7 @@ def _sign_in(
         raise SsoError("denied")
     client = client_of(request)
     limit_key = f"oidc:{client}"
-    if state.login_limiter.hit(limit_key) is not None:
+    if state.sso_limiter.hit(limit_key) is not None:
         raise SsoError("rate_limited")
     exchange: oidc.Exchange = getattr(request.app.state, "oidc_exchange", oidc.exchange_code)
     base = _base(provider.config, request)
@@ -134,7 +134,7 @@ def _sign_in(
         audit.acting_in(scope_for(session, user.id).tenant_id)
     except TenantMismatchError:  # an account that belongs to no organisation
         raise SsoError("not_allowed") from None
-    state.login_limiter.undo(limit_key)
+    state.sso_limiter.undo(limit_key)
     user.last_login = utcnow()
     token = issue_token(session, user, state.config.token_ttl_seconds, single_sign_on=True)
     audit.record(state.db, actor=user.username, action="auth.login", client=client,

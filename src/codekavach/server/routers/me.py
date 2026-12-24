@@ -44,7 +44,7 @@ from codekavach.server.db.tenancy import where_visible
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.rbac import Permission, permitted
 from codekavach.server.routers.admin import token_json
-from codekavach.server.routers.auth import check_password
+from codekavach.server.routers.auth import check_password, too_many_attempts
 from codekavach.server.schemas import (
     NotificationsBody,
     PasswordChange,
@@ -132,15 +132,24 @@ def change_my_password(
 ) -> dict[str, Any]:
     """Change the caller's own password; every other session and personal token is revoked."""
     user = _user(session, principal)
+    client = client_of(request)
+    # The same budget as at sign-in: a stolen session must not serve to guess the password.
+    wait = state.login_throttle.attempt(client, user.id)
+    if wait is not None:
+        audit.record(state.db, actor=principal.username, action="user.password",
+                     outcome="rate_limited", resource=user.id, client=client)  # fmt: skip
+        raise too_many_attempts(wait)
     if not verify_password(body.current_password, user.password_hash):
         audit.record(state.db, actor=principal.username, action="user.password", outcome="failed",
                      resource=user.id, client=client_of(request))  # fmt: skip
         raise ApiError(400, "wrong_password", "the current password is not correct")
+    state.login_throttle.succeeded(client, user.id)
     if body.new_password == body.current_password:
         raise ApiError(400, "same_password", "the new password is the same as the current one")
     check_password(body.new_password)
     user.password_hash = hash_password(body.new_password)
     user.must_change_password = False
+    state.discard_initial_password(user)
     revoked = revoke_user_tokens(session, user.id)
     current = session.get(SessionToken, token_hash(principal.token))
     if current is not None and current.revoked:

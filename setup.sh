@@ -12,7 +12,7 @@
 # On Windows without WSL use setup.ps1, which takes the same options.
 #
 # No secret is taken from the command line. The server makes the first admin password itself and
-# keeps it in a file that only its user can read until admin has signed in; this script shows it.
+# keeps it in a file that only its user can read until admin has chosen another; this script shows it.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"

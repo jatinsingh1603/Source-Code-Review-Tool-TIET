@@ -10,7 +10,8 @@ them, so repeating a request never adds work.
 
 Two threads do the work: one takes the formats that are slow to render, the other everything else.
 A CSV export therefore never waits for somebody's PDF, and any number of requests for PDFs keeps
-at most one processor busy.
+at most one processor busy. One person can have ``MAX_PER_OWNER`` renders under way or waiting, so
+nobody fills the queue that everybody shares.
 """
 
 import contextvars
@@ -31,6 +32,14 @@ SLOW_FORMATS: Final = frozenset({"pdf", "docx", "manifest"})
 """Formats that can take longer than a request should; the manifest renders all the others."""
 
 
+MAX_PER_OWNER: Final = 4
+"""Renders one person can have under way: the dashboard asks for one at a time."""
+
+
+class TooManyRendersError(RuntimeError):
+    """The caller has as many renders under way as one person may."""
+
+
 class ReportTask:
     """One render: what it is doing now, and how it ended.
 
@@ -38,8 +47,9 @@ class ReportTask:
     holds the settings of the scan, which may carry the passphrase of the vault.
     """
 
-    def __init__(self, fmt: str) -> None:
+    def __init__(self, fmt: str, owner: str = "") -> None:
         self.format = fmt
+        self.owner = owner
         self.current: str | None = None
         self.rendered = 0
         self.total = 1
@@ -82,11 +92,16 @@ class ReportRunner:
         self._tasks: dict[Path, ReportTask] = {}
         self._writers: dict[Path, tuple[threading.Lock, int]] = {}
 
-    def start(self, target: Path, fmt: str, work: Work) -> ReportTask:
+    def start(self, target: Path, fmt: str, work: Work, owner: str = "") -> ReportTask:
         """The task that writes ``target``: the one under way, or a new one that runs ``work``.
+
+        Only a new one counts for ``owner``; waiting for somebody else's render is free.
 
         A failed task is handed out once more, so the client that asks again learns why; the
         request after that starts a new render.
+
+        Raises:
+            TooManyRendersError: ``owner`` has ``MAX_PER_OWNER`` unfinished renders already.
         """
         with self._lock:
             task = self._tasks.get(target)
@@ -94,7 +109,10 @@ class ReportRunner:
                 if task.finished:
                     del self._tasks[target]
                 return task
-            task = self._tasks[target] = ReportTask(fmt)
+            under_way = [t for t in self._tasks.values() if t.owner == owner and not t.finished]
+            if owner and len(under_way) >= MAX_PER_OWNER:
+                raise TooManyRendersError
+            task = self._tasks[target] = ReportTask(fmt, owner)
             pool = self._slow if fmt in SLOW_FORMATS else self._quick
             context = contextvars.copy_context()
             task.future = pool.submit(context.run, self._run, target, task, work)

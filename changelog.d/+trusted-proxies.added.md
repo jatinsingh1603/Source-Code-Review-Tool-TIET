@@ -1,0 +1,1 @@
+`CODEKAVACH_SERVER_TRUSTED_PROXIES` names the reverse proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` the server believes, so that sign-in limits count real client addresses and cookies are marked `Secure` behind HTTPS.

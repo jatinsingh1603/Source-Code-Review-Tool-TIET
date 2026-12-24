@@ -44,7 +44,10 @@ def not_found(what: str) -> ApiError:
     return ApiError(404, "not_found", f"{what} not found")
 
 
-def _body(request: Request, code: str, message: str, hint: str | None = None) -> dict[str, Any]:
+def error_body(
+    request: Request, code: str, message: str, hint: str | None = None
+) -> dict[str, Any]:
+    """The JSON body of an error; the request id ties it to the server's log."""
     return {
         "ok": False,
         "error": {"code": code, "message": message, "hint": hint},
@@ -62,7 +65,7 @@ def install_handlers(app: FastAPI) -> None:
         if error.status == 401:
             headers["WWW-Authenticate"] = "Bearer"
         return JSONResponse(
-            _body(request, error.code, error.message, error.hint),
+            error_body(request, error.code, error.message, error.hint),
             status_code=error.status,
             headers=headers,
         )
@@ -71,14 +74,14 @@ def install_handlers(app: FastAPI) -> None:
     async def _backend(request: Request, error: BackendUnavailableError) -> JSONResponse:
         # A feature whose back end is not in this build answers 501, never an empty success.
         return JSONResponse(
-            _body(request, "backend_unavailable", error.message, error.hint), status_code=501
+            error_body(request, "backend_unavailable", error.message, error.hint), status_code=501
         )
 
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(request: Request, error: StarletteHTTPException) -> JSONResponse:
         code = {404: "not_found", 405: "method_not_allowed"}.get(error.status_code, "http_error")
         return JSONResponse(
-            _body(request, code, str(error.detail)),
+            error_body(request, code, str(error.detail)),
             status_code=error.status_code,
             headers=getattr(error, "headers", None),
         )
@@ -90,7 +93,7 @@ def install_handlers(app: FastAPI) -> None:
             for item in error.errors()
         ]
         return JSONResponse(
-            _body(request, "validation_error", "; ".join(problems) or "invalid request"),
+            error_body(request, "validation_error", "; ".join(problems) or "invalid request"),
             status_code=422,
         )
 
@@ -102,7 +105,7 @@ def install_handlers(app: FastAPI) -> None:
         if isinstance(error, LedgerKeyError | VaultKeyError):
             _log.warning("api_key_mismatch", error_type=type(error).__name__, path=request.url.path)
             return JSONResponse(
-                _body(
+                error_body(
                     request,
                     "vault_key_mismatch",
                     "This scan's stored payloads are encrypted with another vault key, "
@@ -115,5 +118,5 @@ def install_handlers(app: FastAPI) -> None:
             )
         _log.error("api_unhandled_error", error_type=type(error).__name__, path=request.url.path)
         return JSONResponse(
-            _body(request, "internal_error", "internal server error"), status_code=500
+            error_body(request, "internal_error", "internal server error"), status_code=500
         )

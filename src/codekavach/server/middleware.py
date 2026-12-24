@@ -9,10 +9,13 @@ CSP that allows their own scripts and styles only; no policy names another host.
 
 Request bodies above the limit are refused with 413 before they are read; a body sent without
 ``Content-Length`` (chunked) is counted as it arrives and refused once it passes the same limit.
+The limit is ``MAX_JSON_BYTES``; only the routes that take a file (``UPLOAD_PATH``) accept a body
+as large as the upload limit, and only from a caller who is signed in, because a file is stored
+before the route's own checks run.
 API requests are rate limited per caller and per client address
 (``ServerConfig.api_requests_per_minute``); over the limit the answer is 429 with
-``Retry-After``. The ``access_token`` query parameter and the query of a sign-in callback are
-redacted from the access log.
+``Retry-After``. The query of a sign-in callback is redacted from the access log, and so is an
+``access_token`` parameter: the server accepts none, but a client may still send one.
 """
 
 import hashlib
@@ -25,10 +28,15 @@ from urllib.parse import unquote
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from codekavach.server import audit
+from codekavach.server.auth.dependencies import bearer_token
+from codekavach.server.auth.sessions import SESSION_COOKIE, session_token
+from codekavach.server.auth.tokens import authenticate_token
+from codekavach.server.errors import error_body
 from codekavach.server.vault_access import PassphraseHeader
 
 API_CSP: Final = "default-src 'none'; frame-ancestors 'none'"
@@ -92,8 +100,15 @@ def install_log_redaction() -> None:
         logger.addFilter(TokenRedactor())
 
 
+MAX_JSON_BYTES: Final = 1024 * 1024
+FORM_ALLOWANCE: Final = 1024 * 1024  # what the form around an uploaded file may add
+UPLOAD_PATH: Final = re.compile(r"/api/v1/projects/[^/]+/(?:upload|sarif)/?")
+
+
 class BodyLimit:
-    """Counts the request body as it is read; past ``max_bytes`` the read fails with 413.
+    """Counts the request body as it is read; past the limit the read fails with 413.
+
+    The limit is the one the ``security`` middleware chose for the path, else ``max_bytes``.
 
     The ``Content-Length`` check below cannot see a chunked body, which carries no length.
     """
@@ -107,6 +122,7 @@ class BodyLimit:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        limit = scope.get("state", {}).get("max_body_bytes", self.max_bytes)
         seen = 0
 
         async def counted() -> Message:
@@ -114,7 +130,7 @@ class BodyLimit:
             message = await receive()
             if message["type"] == "http.request":
                 seen += len(message.get("body", b""))
-                if seen > self.max_bytes:
+                if seen > limit:
                     raise HTTPException(status_code=413, detail="request body too large")
             return message
 
@@ -128,8 +144,8 @@ def _over_limit(request: Request) -> float | None:
     """Seconds to wait when the caller or its address is over the API limit, else ``None``.
 
     The limit counts API requests only (not the dashboard's static files, the health probes or a
-    scan's event stream, which stays open). The caller is keyed by a hash of its bearer token, so
-    the token itself is never held by the limiter.
+    scan's event stream, which stays open). The caller is keyed by a hash of its bearer token or
+    session cookie, so the token itself is never held by the limiter.
     """
     path = request.url.path
     server = getattr(request.app.state, "server", None)
@@ -143,9 +159,7 @@ def _over_limit(request: Request) -> float | None:
         or path.endswith("/events")
     ):
         return None
-    header = request.headers.get("authorization", "")
-    token = header[7:].strip() if header.lower().startswith("bearer ") else ""
-    token = token or request.query_params.get("access_token", "")
+    token = bearer_token(request) or session_token(request)
     keys = [f"ip:{request.client.host if request.client else 'unknown'}"]
     if token:
         keys.append("tok:" + hashlib.sha256(token.encode()).hexdigest()[:16])
@@ -153,10 +167,31 @@ def _over_limit(request: Request) -> float | None:
     return max(waits) if waits else None
 
 
-def install_middleware(app: FastAPI, *, max_body_bytes: int) -> None:
+def _signed_in(request: Request) -> bool:
+    """Whether the request carries a valid token; its rights are checked by the route."""
+    token = bearer_token(request) or session_token(request)
+    if token is None:
+        return False
+    with request.app.state.server.db.transaction() as session:
+        return authenticate_token(session, token) is not None
+
+
+def _refused(
+    request: Request, status: int, code: str, message: str, headers: dict[str, str] | None = None
+) -> JSONResponse:
+    """An answer that is sent instead of calling the application."""
+    return JSONResponse(
+        error_body(request, code, message),
+        status_code=status,
+        headers={"X-Request-ID": request.state.request_id, "Cache-Control": "no-store",
+                 "X-Content-Type-Options": "nosniff", **(headers or {})},
+    )  # fmt: skip
+
+
+def install_middleware(app: FastAPI, *, max_upload_bytes: int) -> None:
     """Add the middleware to ``app``."""
     app.add_middleware(PassphraseHeader)
-    app.add_middleware(BodyLimit, max_bytes=max_body_bytes)
+    app.add_middleware(BodyLimit, max_bytes=MAX_JSON_BYTES)
 
     @app.middleware("http")
     async def security(
@@ -167,27 +202,18 @@ def install_middleware(app: FastAPI, *, max_body_bytes: int) -> None:
         audit.begin_request()
         wait = _over_limit(request)
         if wait is not None:
-            return JSONResponse(
-                {
-                    "ok": False,
-                    "error": {"code": "rate_limited", "message": "too many requests"},
-                    "detail": "too many requests",
-                    "request_id": request_id,
-                },
-                status_code=429,
-                headers={"Retry-After": str(int(wait) + 1), "X-Request-ID": request_id},
-            )
+            return _refused(request, 429, "rate_limited", "too many requests",
+                            {"Retry-After": str(int(wait) + 1)})  # fmt: skip
+        limit = MAX_JSON_BYTES
+        if request.method == "POST" and UPLOAD_PATH.fullmatch(request.url.path):
+            if not await run_in_threadpool(_signed_in, request):
+                return _refused(request, 401, "unauthenticated", "authentication required",
+                                {"WWW-Authenticate": "Bearer"})  # fmt: skip
+            limit = max_upload_bytes + FORM_ALLOWANCE
+        request.state.max_body_bytes = limit
         length = request.headers.get("content-length")
-        if length and length.isdigit() and int(length) > max_body_bytes:
-            return JSONResponse(
-                {
-                    "ok": False,
-                    "error": {"code": "body_too_large", "message": "request body too large"},
-                    "detail": "request body too large",
-                    "request_id": request_id,
-                },
-                status_code=413,
-            )
+        if length and length.isdigit() and int(length) > limit:
+            return _refused(request, 413, "body_too_large", "request body too large")
         response = await call_next(request)
         path = request.url.path
         headers = response.headers
@@ -200,11 +226,7 @@ def install_middleware(app: FastAPI, *, max_body_bytes: int) -> None:
             headers.setdefault("Content-Security-Policy", DOCS_CSP)
         elif path.startswith("/api/"):
             headers.setdefault("Content-Security-Policy", API_CSP)
-            if (
-                "authorization" in request.headers
-                or "access_token" in request.query_params
-                or "ck_session" in request.cookies
-            ):
+            if "authorization" in request.headers or SESSION_COOKIE in request.cookies:
                 headers["Cache-Control"] = "no-store"
             else:
                 headers.setdefault("Cache-Control", "no-store")

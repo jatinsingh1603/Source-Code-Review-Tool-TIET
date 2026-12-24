@@ -98,7 +98,7 @@ def _sign_in(
     # Each callback past this point costs a request to Google: bound them per client address.
     client = client_of(request)
     limit_key = f"google:{client}"
-    if state.login_limiter.hit(limit_key) is not None:
+    if state.sso_limiter.hit(limit_key) is not None:
         raise google.SsoError("rate_limited")
     exchange: google.Exchange = getattr(request.app.state, "google_exchange", google.exchange_code)
     tokens = exchange(config, code, pending.verifier, google.redirect_uri(base))
@@ -126,7 +126,7 @@ def _sign_in(
         audit.acting_in(scope_for(session, user.id).tenant_id)
     except TenantMismatchError:  # an account that belongs to no organisation
         raise google.SsoError("not_allowed") from None
-    state.login_limiter.undo(limit_key)  # a completed sign-in costs nothing, as a password login
+    state.sso_limiter.undo(limit_key)  # a completed sign-in costs nothing, as a password login
     user.last_login = utcnow()
     token = issue_token(session, user, state.config.token_ttl_seconds, single_sign_on=True)
     audit.record(state.db, actor=user.username, action="auth.login", client=client,

@@ -548,6 +548,7 @@ Other `CODEKAVACH_*` variables are errors (CK-CFG-060), so a misspelt setting is
 | `CODEKAVACH_SERVER_ROW_LEVEL_SECURITY` | Server: PostgreSQL row-level security when true. |
 | `CODEKAVACH_SERVER_SAMPLE_PROJECT` | Server: 1 adds the KavachBank sample project, once. |
 | `CODEKAVACH_SERVER_SCAN_ISOLATION` | Server: run a queued scan in a thread or a process. |
+| `CODEKAVACH_SERVER_TRUSTED_PROXIES` | Server: addresses or networks of the reverse proxies whose X-Forwarded-For and X-Forwarded-Proto it believes (comma-separated). |
 | `CODEKAVACH_SERVER_VAULT_KEY_REFS` | Server: the secret references a tenant's vault key may name (comma-separated). |
 | `CODEKAVACH_SERVER_VAULT_PASSPHRASE` | Secret: vault passphrase of the server. |
 | `CODEKAVACH_SKIP_PERF` | Test harness: skip the performance budget tests. |

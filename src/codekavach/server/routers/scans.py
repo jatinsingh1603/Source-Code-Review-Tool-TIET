@@ -46,7 +46,7 @@ from codekavach.server.errors import ApiError, not_found
 from codekavach.server.events import stream
 from codekavach.server.finding_query import FindingFilters, list_findings
 from codekavach.server.insights import whole_project
-from codekavach.server.jobs.reports import ReportTask
+from codekavach.server.jobs.reports import ReportTask, TooManyRendersError
 from codekavach.server.provider_keys import check_offered, holds_key
 from codekavach.server.rbac import Permission
 from codekavach.server.reports import (
@@ -1105,7 +1105,8 @@ def download_report(
     for it and then downloads it.
     """
     row = get_scan_row(session, scan_id)
-    target = _report_target(state, session, row, fmt, _wait_seconds(request), audience)
+    target = _report_target(state, session, row, fmt, _wait_seconds(request), audience,
+                            principal.user_id)  # fmt: skip
     if isinstance(target, ReportTask):
         return _still_rendering(scan_id, target)
     return _report_response(request, state, session, row, principal, fmt, target, inline, audience)
@@ -1205,6 +1206,7 @@ def _report_target(
     fmt: str,
     seconds: float,
     audience: Audience,
+    owner: str,
 ) -> Path | ReportTask:
     """The file of the report in ``fmt``, or the task that renders it after ``seconds``."""
     _completed(row)
@@ -1233,7 +1235,15 @@ def _report_target(
     for _ in range(2):  # a render under way may have started before the latest triage
         if ready():
             break
-        task = state.reports.start(target, fmt, work)
+        try:
+            task = state.reports.start(target, fmt, work, owner)
+        except TooManyRendersError:
+            raise ApiError(
+                429,
+                "too_many_reports",
+                "you have too many reports being rendered; wait for one to finish",
+                headers={"Retry-After": str(RETRY_SECONDS)},
+            ) from None
         if not state.reports.wait(target, task, max(0.0, deadline - time.monotonic())):
             return task
         if task.error is not None:
@@ -1268,7 +1278,8 @@ def report_link(
     report that is still being rendered answers 202, as its download does.
     """
     row = get_scan_row(session, scan_id)
-    target = _report_target(state, session, row, fmt, _wait_seconds(request), audience)
+    target = _report_target(state, session, row, fmt, _wait_seconds(request), audience,
+                            principal.user_id)  # fmt: skip
     if isinstance(target, ReportTask):
         return _still_rendering(scan_id, target)
     artefact = ReportArtefact(

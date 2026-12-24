@@ -2,10 +2,10 @@
 
 Owning epic: E32.
 
-Login takes the user name or the e-mail address of the account. It is rate-limited per client
-address and per name as typed, and answers an unknown account and a wrong password identically
-(same code, same work through ``DUMMY_HASH``). Every login, logout and
-user change is audited. Changing a user's role, password or active flag revokes their tokens.
+Login takes the user name or the e-mail address of the account. Wrong guesses are limited per
+address, per account and for both together (``auth.throttle``), and it answers an unknown account
+and a wrong password identically (same code, same work through ``DUMMY_HASH``). Every login, logout
+and user change is audited. Changing a user's role, password or active flag revokes their tokens.
 ``codekavach.server.accounts`` decides which accounts an administrator may see and change.
 
 A password somebody else chose (the first administrator's, one an administrator set or reset) is
@@ -13,6 +13,7 @@ temporary: the login answer says ``must_change_password``, and until the user ha
 with ``POST /me/password`` every other route answers ``403 password_change_required``.
 """
 
+import math
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -53,7 +54,7 @@ from codekavach.server.db.tenancy import TenantId, TenantMismatchError, add_memb
 from codekavach.server.errors import ApiError
 from codekavach.server.rbac import Permission
 from codekavach.server.schemas import LoginBody, UserCreate, UserUpdate
-from codekavach.server.state import ADMIN_USERNAME, new_id
+from codekavach.server.state import new_id
 
 router = APIRouter(tags=["auth"])
 
@@ -79,22 +80,28 @@ def account_for(session: Session, typed: str) -> User | None:
     return matches[0] if len(matches) == 1 else None
 
 
+def too_many_attempts(wait: float) -> ApiError:
+    """The refusal of a password that may not be checked before ``wait`` seconds have passed."""
+    seconds = math.ceil(wait)
+    return ApiError(429, "rate_limited", "too many login attempts; try again shortly",
+                    hint=f"retry after {seconds} s",
+                    headers={"Retry-After": str(seconds)})  # fmt: skip
+
+
 @router.post("/auth/login")
 def login(
     body: LoginBody, request: Request, response: Response, state: StateDep, session: SessionDep
 ) -> dict[str, Any]:
     """Exchange a user name or e-mail address and a password for a token (and session cookies)."""
     client = client_of(request)
-    keys = (f"ip:{client}", f"user:{body.username.lower()}")
-    for key in keys:
-        wait = state.login_limiter.hit(key)
-        if wait is not None:
-            audit.record(state.db, actor=body.username[:64], action="auth.login",
-                         outcome="rate_limited", client=client)  # fmt: skip
-            raise ApiError(429, "rate_limited", "too many login attempts; try again shortly",
-                           hint=f"retry after {int(wait)} s",
-                           headers={"Retry-After": str(int(wait))})  # fmt: skip
     user = account_for(session, body.username)
+    # Counted under the account, so that its user name and its e-mail address share one budget.
+    account = user.id if user is not None else f"name:{body.username.lower()}"
+    wait = state.login_throttle.attempt(client, account)
+    if wait is not None:
+        audit.record(state.db, actor=body.username[:64], action="auth.login",
+                     outcome="rate_limited", client=client)  # fmt: skip
+        raise too_many_attempts(wait)
     valid = verify_password(body.password, user.password_hash if user else DUMMY_HASH)
     if user is not None and not valid and needs_rehash(user.password_hash):
         # An older, cheaper hash must not answer faster than an unknown name does.
@@ -112,13 +119,10 @@ def login(
         user.password_hash = hash_password(body.password)
     user.last_login = utcnow()
     token = issue_token(session, user, state.config.token_ttl_seconds)
-    # Only failures count: a successful login gives back its attempt on the address too, so
-    # users sharing one address (behind a proxy) do not use up each other's budget.
-    state.login_limiter.undo(keys[0])
-    state.login_limiter.reset(keys[1])
-    if user.username == ADMIN_USERNAME:
-        state.discard_initial_password()
+    state.login_throttle.succeeded(client, account)
     must_change = state.config.force_password_change and bool(user.must_change_password)
+    if not must_change:  # otherwise the password in the file is needed until another one is set
+        state.discard_initial_password(user)
     audit.record(state.db, actor=user.username, action="auth.login", client=client)
     set_session_cookies(response, token, ttl_seconds=state.config.token_ttl_seconds,
                         secure=is_secure(request))  # fmt: skip
@@ -238,6 +242,7 @@ def update_user(
     if "password" in changes:
         check_password(changes["password"])
         user.password_hash = hash_password(changes.pop("password"))
+        state.discard_initial_password(user)
         changes.setdefault("must_change_password", user.id != principal.user_id)
     for key in ("full_name", "email", "active", "must_change_password"):
         if key in changes:

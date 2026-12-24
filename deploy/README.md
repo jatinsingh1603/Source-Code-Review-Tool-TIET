@@ -85,7 +85,7 @@ Neither the images, the compose files, the chart nor the sketch holds a secret v
 
 | Variable | Kind | Used for |
 |----------|------|----------|
-| `CODEKAVACH_ADMIN_PASSWORD` | secret value, optional | the first password of the built-in `admin` account, replaced at the first sign-in. When it is empty the server generates one, prints it once in its log and keeps it in `/data/initial-admin-password` (mode 0600) until `admin` signs in. `CODEKAVACH_ADMIN_PASSWORD_FILE` names a mounted file instead |
+| `CODEKAVACH_ADMIN_PASSWORD` | secret value, optional | the first password of the built-in `admin` account, replaced at the first sign-in. When it is empty the server generates one, prints it once in its log and keeps it in `/data/initial-admin-password` (mode 0600) until `admin` has chosen another. `CODEKAVACH_ADMIN_PASSWORD_FILE` names a mounted file instead |
 | `CODEKAVACH_AGENTROUTER_API_KEY` | secret value | the `agentrouter` provider; empty means offline |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GITHUB_TOKEN` and the others in `.env.example` | secret values, optional | hosted providers you configure, and GitHub; the airgapped service gets none of them |
 | `CODEKAVACH_VAULT_PASSPHRASE` (compose, CLI images) / `CODEKAVACH_SERVER_VAULT_PASSPHRASE` (server container) | secret value, optional for the server | the key of the pseudonym vault. A container has no OS keyring, so the images set `privacy.vault.key_source = passphrase`. When the server's is empty, [`docker/codekavach.sh`](docker/codekavach.sh) generates `/data/vault.passphrase` (mode 0600) on first start. |

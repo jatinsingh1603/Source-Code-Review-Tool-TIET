@@ -15,6 +15,7 @@ where an older installation still uses it.
 import hashlib
 import hmac
 import secrets
+import threading
 from typing import Final
 
 # One of the equivalent settings of the OWASP password storage guidance. It takes 32 MiB for each
@@ -22,6 +23,10 @@ from typing import Final
 N: Final = 2**15
 R: Final = 8
 P: Final = 3
+MAX_N: Final = 2**17
+MAX_R: Final = 16
+MAX_P: Final = 8
+MAX_MEMORY: Final = 256 * 1024 * 1024  # OpenSSL needs a little more than the 128 * N * r of scrypt
 DKLEN: Final = 32
 SALT_BYTES: Final = 16
 PREFIX: Final = "scrypt"
@@ -30,10 +35,15 @@ MAX_PASSWORD_LENGTH: Final = 256  # what a sign-in request may carry
 FORMER_DEFAULT_PASSWORD: Final = "kavach-admin"  # noqa: S105 - public, refused everywhere
 
 
+_AT_ONCE: Final = threading.BoundedSemaphore(4)
+"""Hashes computed at the same time: a flood of sign-ins waits instead of taking all memory."""
+
+
 def _derive(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
-    return hashlib.scrypt(
-        password.encode("utf-8"), salt=salt, n=n, r=r, p=p, dklen=DKLEN, maxmem=128 * 1024 * 1024
-    )
+    with _AT_ONCE:
+        return hashlib.scrypt(
+            password.encode("utf-8"), salt=salt, n=n, r=r, p=p, dklen=DKLEN, maxmem=MAX_MEMORY
+        )
 
 
 def hash_password(password: str) -> str:
@@ -43,11 +53,22 @@ def hash_password(password: str) -> str:
     return f"{PREFIX}${N}${R}${P}${salt.hex()}${digest.hex()}"
 
 
+def _within_bounds(n: int, r: int, p: int) -> bool:
+    """Whether a stored hash asks for no more work than any version of this module would.
+
+    The parameters come from the database. Unchecked, one changed row would let each sign-in
+    attempt take as much memory and time as somebody writes into it.
+    """
+    return 0 < n <= MAX_N and 0 < r <= MAX_R and 0 < p <= MAX_P and 128 * n * r <= MAX_MEMORY // 2
+
+
 def verify_password(password: str, stored: str) -> bool:
-    """Whether ``password`` matches ``stored``; a malformed hash never matches."""
+    """Whether ``password`` matches ``stored``; a malformed or costlier hash never matches."""
     try:
         prefix, n, r, p, salt, digest = stored.split("$")
         if prefix != PREFIX:
+            return False
+        if not _within_bounds(int(n), int(r), int(p)):
             return False
         candidate = _derive(password, bytes.fromhex(salt), int(n), int(r), int(p))
     except (ValueError, TypeError):

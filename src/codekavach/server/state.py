@@ -2,25 +2,23 @@
 
 Owning epic: E32.
 
-``ServerState`` holds the configuration, the database, the event hub, the job runner and the login
-rate limiter. ``bootstrap`` prepares the data directory, generates the server's vault passphrase
-file on first start (mode 0600, kept in the process environment only as the value of
+``ServerState`` holds the configuration, the database, the event hub, the job runner and the
+limits on sign-in attempts. ``bootstrap`` prepares the data directory, generates the server's vault
+passphrase file on first start (mode 0600, kept in the process environment only as the value of
 ``CODEKAVACH_SERVER_VAULT_PASSPHRASE``), creates the ``admin`` account, stores the organisation
 name the operator gave, adds the "KavachBank (sample)" project when it was asked for, and fails
 over scans orphaned by a previous process. A server that was told nothing starts with no
 organisation name and no project.
 
 No password is built in. The first ``admin`` password is the operator's, or one generated here,
-shown once by ``serve`` and kept in a private file until ``admin`` first signs in; both are
+shown once by ``serve`` and kept in a private file until ``admin`` has another password; both are
 temporary. An installation of an earlier release whose ``admin`` still has the published default
 gets a new password the same way at its first start with this release.
 """
 
 import os
 import secrets
-import threading
 import time
-from collections import deque
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Final
 
@@ -36,6 +34,7 @@ from codekavach.server.auth.passwords import (
     typed_password,
     verify_password,
 )
+from codekavach.server.auth.throttle import LoginThrottle, RateLimiter
 from codekavach.server.auth.tokens import revoke_user_tokens
 from codekavach.server.config import (
     FILE_MODE,
@@ -120,56 +119,6 @@ def local_review_overrides(values: dict[str, Any]) -> dict[str, Any]:
     return {"local_provider": chosen, "routing": values.get("local_routing") or "by_level"}
 
 
-class RateLimiter:
-    """A sliding one-minute window per key (client address or user name)."""
-
-    def __init__(self, per_minute: int, clock: Any = time.monotonic) -> None:
-        self._limit = per_minute
-        self._clock = clock
-        self._hits: dict[str, deque[float]] = {}
-        self._lock = threading.Lock()
-
-    SWEEP_AT: Final = 1024  # keys kept before idle ones are evicted
-
-    def hit(self, key: str) -> float | None:
-        """Record an attempt; returns seconds to wait when over the limit, else ``None``."""
-        now = self._clock()
-        with self._lock:
-            if len(self._hits) >= self.SWEEP_AT:
-                self._sweep(now)
-            window = self._hits.setdefault(key, deque())
-            while window and now - window[0] > 60.0:
-                window.popleft()
-            if len(window) >= self._limit:
-                return float(max(1.0, 60.0 - (now - window[0])))
-            window.append(now)
-            return None
-
-    def undo(self, key: str) -> None:
-        """Take back the latest attempt of ``key``, so a successful login costs nothing."""
-        with self._lock:
-            window = self._hits.get(key)
-            if window:
-                window.pop()
-            if not window:
-                self._hits.pop(key, None)
-
-    def reset(self, key: str) -> None:
-        """Forget the attempts of ``key`` (after a successful login)."""
-        with self._lock:
-            self._hits.pop(key, None)
-
-    def __len__(self) -> int:
-        with self._lock:
-            return len(self._hits)
-
-    def _sweep(self, now: float) -> None:
-        """Drop keys with no attempt inside the window (caller holds the lock)."""
-        idle = [k for k, w in self._hits.items() if not w or now - w[-1] > 60.0]
-        for key in idle:
-            del self._hits[key]
-
-
 def _passphrase_origin(config: ServerConfig) -> str:
     """Where the vault passphrase comes from, in words for the Admin page; never the value."""
     preset = os.environ.get(VAULT_PASSPHRASE_ENV)
@@ -204,7 +153,8 @@ class ServerState:
             enable_row_level_security(self.db.engine)
             bind_requests(self.db.sessions)
         self.hub = EventHub(config.scans_dir)
-        self.login_limiter = RateLimiter(config.login_attempts_per_minute)
+        self.login_throttle = LoginThrottle(config.login_attempts_per_minute)
+        self.sso_limiter = RateLimiter(config.login_attempts_per_minute)
         self.api_limiter = RateLimiter(max(1, config.api_requests_per_minute))
         self.runner: JobRunner | QueueRunner = (
             QueueRunner(self) if config.job_mode == "queue" else JobRunner(self, config.workers)
@@ -407,8 +357,15 @@ class ServerState:
         value, self._generated_admin_password = self._generated_admin_password, None
         return value
 
-    def discard_initial_password(self) -> None:
-        """Delete the file with the generated password (``admin`` signed in)."""
+    def discard_initial_password(self, user: User) -> None:
+        """Delete the file with the generated password, when ``user`` is the ``admin`` it opens.
+
+        Called once the file is of no more use: ``admin`` has another password, or signed in where
+        nobody is asked to choose one. Signing in alone is not enough, because somebody who closes
+        the page before choosing would be left without any password.
+        """
+        if user.username != ADMIN_USERNAME:
+            return
         self._generated_admin_password = None
         try:
             self.config.initial_password_path.unlink(missing_ok=True)
@@ -563,4 +520,5 @@ class ServerState:
         """Stop the workers and close the database."""
         self.reports.shutdown()
         self.runner.shutdown()
+        audit.close(self.db)
         self.db.dispose()

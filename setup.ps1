@@ -13,7 +13,7 @@ Safe to run again: it keeps the mode, settings, data and port of the installatio
 updates it. setup.sh does the same on Linux, macOS and WSL and takes the same options.
 
 No secret is taken from the command line. The server makes the first admin password itself and
-keeps it in a file that only its user can read until admin has signed in; this script shows it.
+keeps it in a file that only its user can read until admin has chosen another; this script shows it.
 #>
 [CmdletBinding(PositionalBinding = $false)]
 param(

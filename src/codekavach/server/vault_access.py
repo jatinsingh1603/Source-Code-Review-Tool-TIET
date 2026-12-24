@@ -90,9 +90,10 @@ class PassphraseHeader:
             message = f"{HEADER} must be the base64 form of the passphrase"
             code = "vault_passphrase_invalid"
             refusal = JSONResponse(
-                {"ok": False, "error": {"code": code, "message": message}, "detail": message},
+                {"ok": False, "error": {"code": code, "message": message}, "detail": message,
+                 "request_id": scope.get("state", {}).get("request_id")},
                 status_code=400,
-            )
+            )  # fmt: skip
             await refusal(scope, receive, send)
             return
         with held_secret(passphrase) as reference:

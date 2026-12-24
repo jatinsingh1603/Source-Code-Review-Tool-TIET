@@ -3,8 +3,8 @@
 This page lists every route and field added to the REST API (`codekavach serve`, paths below
 `/api/v1`) so that the dashboard client (`ui/src/api/types.ts`) can be wired to them. It follows
 the "API gaps" section of [`ui/design/SCREENS.md`](../../ui/design/SCREENS.md). The base contract,
-roles and error format are in [rest-api.md](rest-api.md); the machine-readable schema is served at
-`/api/openapi.json` and printed by `codekavach serve --print-openapi`.
+roles and error format are in [rest-api.md](rest-api.md); the machine-readable schema is served to
+signed-in callers at `/api/openapi.json` and printed by `codekavach serve --print-openapi`.
 
 Every figure comes from data the server holds: the pipeline's artefacts and egress ledger, the
 triage history, the configuration and the doctor checks. A field whose source is absent is `null`;
@@ -368,7 +368,8 @@ feature whose back end is not part of the build answers `501 backend_unavailable
 
 API requests are limited per caller (token) and per client address
 (`ServerConfig.api_requests_per_minute`, default 1200; 0 turns it off). Over the limit the answer
-is `429 rate_limited` with `Retry-After`. Health probes and event streams are not counted.
+is `429 rate_limited` with `Retry-After`. Health probes and event streams are not counted. One person
+can have four report renders under way; a fifth answers `429 too_many_reports`.
 
 ## Administration
 

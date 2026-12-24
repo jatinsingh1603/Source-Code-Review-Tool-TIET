@@ -142,8 +142,7 @@ Not fixed:
 - **An account that has not signed in since the upgrade keeps its cheaper password hash (low).**
   Passwords are stored with scrypt N=2^15, r=8, p=3, one of the settings the OWASP password storage
   guidance lists as equivalent. Earlier builds used N=2^14, p=1; such a hash is replaced when
-  its owner signs in, because the password itself is not stored. Stored parameters are not capped
-  when a hash is verified (the database is trusted). The passphrase of a vault and a ledger is
+  its owner signs in, because the password itself is not stored. The passphrase of a vault and a ledger is
   stretched with N=2^15, r=8, p=1, a third of that cost: use a long random one, as the server does
   when it makes its own.
 - **File modes are POSIX only (low).** Every file in the state directory (vault, ledger, payload,
@@ -170,6 +169,12 @@ request bodies now count against the body limit, a deeply nested policy no longe
 user names are unique whatever their case, and a git ref or URL that cannot be cloned safely is
 refused when the project is saved.
 
+Fixed since (2026-12-24): wrong passwords typed elsewhere no longer lock out an address the account
+has signed in from, and each further guess doubles the wait; a body over 1 MiB is refused outside the
+two upload routes, which take a file from signed-in callers only; a token in the address is not
+accepted; the API schema needs a sign-in; one person can have four report renders under way; repeated
+refusals are counted in the audit log instead of listed; the 404 of an unknown path has a request id.
+
 Not fixed:
 
 - **No per-project access control (medium, by design).** A role is held in an organisation, and
@@ -178,28 +183,19 @@ Not fixed:
 - **Settings and the privacy policy are server-wide (by design).** Every organisation can read
   them; only the default organisation's administrators change them, and an organisation has no
   policy of its own on the server.
-- **Login throttling can lock out a real user (medium).** Failed attempts are counted per client
-  address and per user name (10 a minute by default); a successful login gives its attempt back. Ten
-  wrong passwords for `admin` from anywhere block the real admin's login for up to a minute, and
-  everybody behind one reverse proxy or NAT shares the address counter. There is no per-account
-  back-off beyond that window and no second factor; sign-in through an identity provider can bring
-  one.
-- **The JSON body limit equals the upload limit (low).** Every route accepts a body of up to
-  about 201 MiB (the upload limit plus 1 MiB), the unauthenticated login route included; field
-  length limits are applied only after the body has been read into memory.
-- **Bearer tokens in the query string (low).** `?access_token=` is accepted on GET for event
-  streams and download links. It is redacted from the server's access log, but it stays in browser
-  history and in the log of any proxy in front of the server.
+- **Many machines together can keep a new address out (low).** An account takes 50 wrong passwords a
+  minute from everywhere (`auth/throttle.py`). While more machines than that keep guessing, its owner
+  can sign in only from an address that signed in before; the server forgets those when it restarts.
+  People behind one address share its 30 wrong guesses a minute. A server behind a reverse proxy sees
+  one address for everybody unless `CODEKAVACH_SERVER_TRUSTED_PROXIES` names the proxy.
+- **No second factor of its own (medium).** Sign-in through an identity provider can bring one.
 - **No TLS in the server itself (low).** `codekavach serve` speaks plain HTTP and sends HSTS only
   when the request scheme is https; a deployment needs a TLS-terminating proxy.
-- **The route list is public (low).** `/api/docs` and `/api/openapi.json` are readable without a
-  token. The page uses the bundled Swagger UI under a Content-Security-Policy that allows this
-  server only; it shows routes and schemas, never data.
 - **One slow report at a time (low).** PDF, Word and the integrity manifest are rendered on demand,
   one after the other for the whole server, so that they never take more than one processor. The PDF
   of the sample project (63 findings, 141 pages) needs about half a minute on a laptop, and somebody
-  who asks for another scan's PDF meanwhile waits for it; the dashboard says so. Any role with
-  `report:read` (a viewer included) can queue one render per scan and format.
+  who asks for another scan's PDF meanwhile waits for it; the dashboard says so. One person can have
+  four renders under way.
 - **The PDF of a very large report takes minutes (low).** The PDF engine lays out about two pages
   per finding at a constant speed. 500 findings took 405 s of processor time on a busy laptop, about
   1,000 pages, against a budget of 25 s (`tests/perf/test_report_budget.py`), so that budget is not
@@ -211,7 +207,6 @@ Not fixed:
   show every role the provider endpoints, and `GET /providers` whether each provider has a key and
   the documented variable it would come from. Where the operator keeps a key of their own choosing
   is shown to a server operator only. No key value is returned.
-- **Denied requests grow the audit log without bound (informational).** Each 403 writes an audit
-  event; a logged-in user can add rows as fast as they can send requests.
-- **Unknown API paths answer without a request id (informational).** The JSON 404 for a route
-  that does not exist has no `request_id` field, unlike every other error body.
+- **Not every denied request has a row of its own (informational).** Within a minute the audit log
+  lists each kind of refusal of a caller once, twenty kinds at most, and then says how many more
+  there were. The count is lost if the process is killed before the minute is over.

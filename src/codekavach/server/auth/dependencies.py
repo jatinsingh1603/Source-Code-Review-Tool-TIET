@@ -3,10 +3,9 @@
 Owning epic: E32.
 
 ``require(permission)`` is the single authorisation dependency: it authenticates the bearer token
-(``Authorization: Bearer ck_...``, or ``?access_token=`` for ``EventSource`` and download links,
-which cannot send headers), resolves the organisation the caller acts in and their role there,
-checks that role against the matrix in ``rbac`` and writes a ``denied`` audit event when it lacks
-the permission. A permission over the whole server is held in the default organisation only.
+(``Authorization: Bearer ck_...``) or the session cookie, resolves the organisation the caller acts
+in and their role there, checks that role against the matrix in ``rbac`` and writes a ``denied``
+audit event when it lacks the permission. A permission over the whole server is held in the default organisation only.
 """
 
 from collections.abc import Callable, Iterator
@@ -93,18 +92,13 @@ def client_of(request: Request) -> str:
 
 
 def bearer_token(request: Request) -> str | None:
-    """The bearer token of the request, from the header or the ``access_token`` parameter.
+    """The bearer token of the ``Authorization`` header.
 
-    The query parameter is for ``EventSource`` streams and download links, which cannot send
-    headers, so it is accepted on ``GET`` only: a request that changes state needs the header.
+    An address never carries one: it would stay in the browser's history and in proxy logs. A
+    download without a header uses the session cookie, or a signed link that works once.
     """
     header = request.headers.get("authorization", "")
-    if header.lower().startswith("bearer "):
-        return header[7:].strip() or None
-    if request.method not in {"GET", "HEAD"}:
-        return None
-    token = request.query_params.get("access_token")
-    return token or None
+    return (header[7:].strip() or None) if header.lower().startswith("bearer ") else None
 
 
 def no_organisation() -> ApiError:

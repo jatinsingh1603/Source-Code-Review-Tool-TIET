@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from codekavach.core.log import get_logger
 from codekavach.server.api_docs import install_api_docs
 from codekavach.server.config import ServerConfig
-from codekavach.server.errors import install_handlers
+from codekavach.server.errors import error_body, install_handlers
 from codekavach.server.middleware import install_log_redaction, install_middleware
 from codekavach.server.state import ServerState
 from codekavach.server.vault_access import HEADER as VAULT_PASSPHRASE_HEADER
@@ -29,6 +29,8 @@ from codekavach.server.vault_access import HEADER as VAULT_PASSPHRASE_HEADER
 _log = get_logger("codekavach.server.app")
 
 API_PREFIX: Final = "/api/v1"
+FOREVER: Final = "public, max-age=31536000, immutable"
+FRESH: Final = "no-cache"  # kept, but checked with the server at every use
 NO_UI_PAGE: Final = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>CodeKavach server</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -81,24 +83,20 @@ def _mount_ui(app: FastAPI, ui_dir: Path | None) -> None:
     @app.get("/{path:path}", include_in_schema=False)
     async def spa(path: str, request: Request) -> Response:
         if path.startswith("api/"):
-            return JSONResponse(
-                {"ok": False, "error": {"code": "not_found", "message": "no such endpoint"},
-                 "detail": "no such endpoint"},
-                status_code=404,
-            )  # fmt: skip
+            return JSONResponse(error_body(request, "not_found", "no such endpoint"), 404)
         if root is None:
             return HTMLResponse(NO_UI_PAGE)
         candidate = (root / path).resolve() if path else root / "index.html"
         if candidate.is_file() and (candidate == root or root in candidate.parents):
-            response = FileResponse(candidate)
-            if "/assets/" in f"/{path}":
-                response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-            return response
+            # The build puts a hash of the content in the name of every file below assets/; any
+            # other file, the index page first of all, is asked for again after an upgrade.
+            lasting = candidate.is_relative_to(root / "assets")
+            return FileResponse(candidate, headers={"Cache-Control": FOREVER if lasting else FRESH})
         if path.startswith("assets/"):
             # A tab opened before an upgrade asks for the old build's chunks; answering with
             # index.html (text/html) makes the browser report a MIME error instead of a 404.
             return Response("not found", status_code=404, media_type="text/plain")
-        return FileResponse(root / "index.html", headers={"Cache-Control": "no-cache"})
+        return FileResponse(root / "index.html", headers={"Cache-Control": FRESH})
 
 
 def create_app(config: ServerConfig | None = None, *, state: ServerState | None = None) -> FastAPI:
@@ -121,13 +119,13 @@ def create_app(config: ServerConfig | None = None, *, state: ServerState | None 
         description="Privacy-preserving, LLM-assisted secure source code review.",
         docs_url=None,  # install_api_docs serves the bundled copy; FastAPI's pages use a CDN
         redoc_url=None,
-        openapi_url="/api/openapi.json",
+        openapi_url=None,  # install_api_docs serves it to signed-in callers
         lifespan=lifespan,
     )
     app.state.server = server
     install_handlers(app)
     install_log_redaction()
-    install_middleware(app, max_body_bytes=server.config.max_upload_bytes + 1024 * 1024)
+    install_middleware(app, max_upload_bytes=server.config.max_upload_bytes)
     origins = list(server.config.effective_cors_origins())
     if origins:
         if "*" in origins:

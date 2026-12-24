@@ -83,6 +83,7 @@ RESERVED_ENV: frozenset[str] = frozenset(
         "CODEKAVACH_SERVER_ROW_LEVEL_SECURITY",
         "CODEKAVACH_SERVER_SAMPLE_PROJECT",
         "CODEKAVACH_SERVER_SCAN_ISOLATION",
+        "CODEKAVACH_SERVER_TRUSTED_PROXIES",
         "CODEKAVACH_SERVER_VAULT_KEY_REFS",
         "CODEKAVACH_SERVER_VAULT_PASSPHRASE",
         # E22: the built-in ollama provider (OLLAMA_HOST holds its address)
@@ -180,6 +181,10 @@ RESERVED_ENV_MEANINGS: Mapping[str, str] = MappingProxyType(
         "CODEKAVACH_SERVER_ROW_LEVEL_SECURITY": "Server: PostgreSQL row-level security when true.",
         "CODEKAVACH_SERVER_SAMPLE_PROJECT": "Server: 1 adds the KavachBank sample project, once.",
         "CODEKAVACH_SERVER_SCAN_ISOLATION": "Server: run a queued scan in a thread or a process.",
+        "CODEKAVACH_SERVER_TRUSTED_PROXIES": (
+            "Server: addresses or networks of the reverse proxies whose X-Forwarded-For and "
+            "X-Forwarded-Proto it believes (comma-separated)."
+        ),
         "CODEKAVACH_SERVER_VAULT_KEY_REFS": (
             "Server: the secret references a tenant's vault key may name (comma-separated)."
         ),

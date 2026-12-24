@@ -1,0 +1,1 @@
+Wrong passwords typed on one machine no longer lock an account out everywhere: guesses are limited for each address and account, with a wait that doubles, and for each address and each account over all.

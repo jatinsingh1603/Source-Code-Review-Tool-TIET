@@ -139,13 +139,13 @@ def test_successful_logins_do_not_use_up_the_address_budget(
             _login(client, **ADMIN)
 
 
-def test_query_token_is_for_reads_only_and_kept_out_of_the_access_log(
+def test_a_token_in_the_address_opens_nothing_and_stays_out_of_the_access_log(
     server: tuple[TestClient, Any], caplog: pytest.LogCaptureFixture
 ) -> None:
     client = server[0]
     token = _login(client, **ADMIN)["Authorization"].removeprefix("Bearer ")
     client.cookies.clear()  # the login also set a browser session; this test is about the query
-    assert client.get(f"/api/v1/auth/me?access_token={token}").status_code == 200
+    assert client.get(f"/api/v1/auth/me?access_token={token}").status_code == 401
     posted = client.post(f"/api/v1/auth/logout?access_token={token}")
     assert posted.status_code == 401
     logger = logging.getLogger(ACCESS_LOGGER)

@@ -37,6 +37,7 @@ from codekavach.server.config import (
 )
 from codekavach.server.db.engine import Database
 from codekavach.server.db.models import AuditEvent, User
+from codekavach.server.db.tenancy import DEFAULT_TENANT, add_member
 from codekavach.server.routers import auth
 from codekavach.server.state import ServerState
 from tests.support.cli import run_cli
@@ -93,8 +94,38 @@ def test_generated_password_is_handed_out_once_and_kept_in_a_private_file(tmp_pa
         # Only the hash is stored: the value is nowhere in the database files.
         for file in tmp_path.glob("server.db*"):
             assert password.encode() not in file.read_bytes()
-        assert _login(client, password).status_code == 200
-        assert not path.exists(), "the file goes when admin first signs in"
+        signed_in = _login(client, password)
+        assert signed_in.status_code == 200
+        # Somebody who closes the page here must still be able to read the password.
+        assert path.read_text(encoding="utf-8").strip() == password
+        assert _change(client, _bearer(signed_in), password, "short").status_code == 422
+        assert path.exists()
+        assert _change(client, _bearer(signed_in), password, NEW_PASSWORD).status_code == 200
+        assert not path.exists(), "the file goes when admin has another password"
+
+
+def test_the_password_file_goes_with_the_password_it_holds(tmp_path: Path) -> None:
+    """At the first sign-in where nobody has to choose one, and when an administrator sets one."""
+    with _serve(tmp_path / "kept", force_password_change=False) as (client, state):
+        assert _login(client, state.take_generated_admin_password()).status_code == 200
+        assert not state.config.initial_password_path.exists()
+    with _serve(tmp_path / "set") as (client, state):
+        path = state.config.initial_password_path
+        with state.db.transaction() as session:
+            other = User(id="usr_2", username="second", full_name="", role="viewer",
+                         password_hash="", must_change_password=False)  # fmt: skip
+            session.add(other)
+            session.flush()
+            add_member(session, DEFAULT_TENANT, other.id, "admin")
+            headers = {"Authorization": f"Bearer {issue_token(session, other, 600)}"}
+            admin = session.scalars(select(User).where(User.username == "admin")).one().id
+        body = {"password": NEW_PASSWORD}
+        assert (
+            client.patch(f"{API}/users/{other.id}", json=body, headers=headers).status_code == 200
+        )
+        assert path.exists(), "another account's password is not the one in the file"
+        assert client.patch(f"{API}/users/{admin}", json=body, headers=headers).status_code == 200
+        assert not path.exists()
 
 
 def test_first_sign_in_must_choose_a_new_password(tmp_path: Path) -> None:

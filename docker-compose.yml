@@ -62,7 +62,7 @@ x-ollama: &ollama
 
 x-server-env: &server-env
   # Plain value: the first password of the built-in "admin" account. Empty: the server generates one,
-  # prints it once in its log and keeps it in /data/initial-admin-password until admin signs in.
+  # prints it once in its log and keeps it in /data/initial-admin-password until admin has chosen another.
   CODEKAVACH_ADMIN_PASSWORD: ${CODEKAVACH_ADMIN_PASSWORD:-}
   # Plain value: a file inside the container that holds that password instead (a mounted secret).
   CODEKAVACH_ADMIN_PASSWORD_FILE: ${CODEKAVACH_ADMIN_PASSWORD_FILE:-}
@@ -73,6 +73,8 @@ x-server-env: &server-env
   CODEKAVACH_SERVER_VAULT_PASSPHRASE: ${CODEKAVACH_VAULT_PASSPHRASE:-}
   # Plain value: the URL people open the dashboard at, behind a proxy.
   CODEKAVACH_PUBLIC_URL: ${CODEKAVACH_PUBLIC_URL:-}
+  # Plain value: address or network of that proxy, as this container sees it (docs/guide/deploy.md).
+  CODEKAVACH_SERVER_TRUSTED_PROXIES: ${CODEKAVACH_SERVER_TRUSTED_PROXIES:-}
   # Plain values: the organisation named in reports until one is saved in the dashboard, and 1 to
   # add the bundled sample project once.
   CODEKAVACH_ORG_NAME: ${CODEKAVACH_ORG_NAME:-}

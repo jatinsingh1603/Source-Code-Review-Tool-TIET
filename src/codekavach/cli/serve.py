@@ -8,7 +8,7 @@ with Uvicorn. On first start it creates the ``admin`` account and prints the add
 ``CODEKAVACH_ADMIN_PASSWORD`` or the file that ``CODEKAVACH_ADMIN_PASSWORD_FILE`` names; such a
 password never reaches stdout, stderr or container logs. Without either the server generates one,
 prints it once in the start-up banner and keeps it in ``<data dir>/initial-admin-password`` (mode
-0600) until ``admin`` first signs in. Either way the first sign-in must choose a new password.
+0600) until ``admin`` has chosen another. Either way the first sign-in must choose a new password.
 ``codekavach admin reset-password`` recovers a lost one. The server is imported only when the
 command runs, so ``codekavach --help`` does not load FastAPI.
 """
@@ -148,7 +148,9 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         host=host,
         port=port,
         log_level="info",
-        proxy_headers=False,
+        # Anybody can send X-Forwarded-For, so it counts only from the proxies the operator names.
+        proxy_headers=bool(config.trusted_proxies),
+        forwarded_allow_ips=list(config.trusted_proxies),
         timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SECONDS,
     )
 

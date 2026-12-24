@@ -9,6 +9,7 @@ this module reads a provider key; provider credentials stay secret references re
 pipeline at use time.
 """
 
+import ipaddress
 import os
 import secrets
 from collections.abc import Callable
@@ -37,6 +38,7 @@ ORG_NAME_ENV: Final = "CODEKAVACH_ORG_NAME"
 SAMPLE_PROJECT_ENV: Final = "CODEKAVACH_SERVER_SAMPLE_PROJECT"
 MAX_ORG_NAME: Final = 200
 SCAN_ISOLATION_ENV: Final = "CODEKAVACH_SERVER_SCAN_ISOLATION"
+TRUSTED_PROXIES_ENV: Final = "CODEKAVACH_SERVER_TRUSTED_PROXIES"
 DEV_ENV: Final = "CODEKAVACH_DEV"
 DATA_DIR_ENV: Final = "CODEKAVACH_SERVER_DATA_DIR"
 VAULT_PASSPHRASE_ENV: Final = "CODEKAVACH_SERVER_VAULT_PASSPHRASE"  # noqa: S105 - a variable name
@@ -99,6 +101,11 @@ def _sample_project_wanted() -> bool:
     raise ValueError(f"{SAMPLE_PROJECT_ENV} must be 1 or 0")
 
 
+def _trusted_proxies() -> tuple[str, ...]:
+    listed = os.environ.get(TRUSTED_PROXIES_ENV, "").split(",")
+    return tuple(item.strip() for item in listed if item.strip())
+
+
 def default_ui_dir() -> Path | None:
     """The built dashboard of the installed package or the checkout (``ui/dist``), if any."""
     found = bundled("dashboard")
@@ -125,6 +132,9 @@ class ServerConfig:
     force_password_change: bool = field(default_factory=_force_password_change)
     dev: bool = field(default_factory=lambda: os.environ.get(DEV_ENV, "") in {"1", "true", "yes"})
     cors_origins: tuple[str, ...] = ()
+    # Addresses or networks of the reverse proxies in front of the server. Only a request that comes
+    # from one of them may say, in X-Forwarded-For and X-Forwarded-Proto, whom it stands for.
+    trusted_proxies: tuple[str, ...] = field(default_factory=_trusted_proxies)
     token_ttl_seconds: int = 12 * 3600
     login_attempts_per_minute: int = 10
     # "local": scans run in this process; "queue": enqueued for `codekavach serve --worker`.
@@ -180,6 +190,14 @@ class ServerConfig:
         self.org_name = " ".join(self.org_name.split())
         if len(self.org_name) > MAX_ORG_NAME:
             raise ValueError(f"{ORG_NAME_ENV} may have at most {MAX_ORG_NAME} characters")
+        for proxy in self.trusted_proxies:
+            try:
+                ipaddress.ip_network(proxy)
+            except ValueError:
+                raise ValueError(
+                    f"{TRUSTED_PROXIES_ENV} takes IP addresses and networks such as 172.18.0.0/16, "
+                    "separated by commas"
+                ) from None
         if self.job_mode not in {"local", "queue"}:
             raise ValueError(f"{JOB_MODE_ENV} must be local or queue")
         if self.scan_isolation not in {"thread", "process"}:
@@ -192,7 +210,7 @@ class ServerConfig:
 
     @property
     def initial_password_path(self) -> Path:
-        """Where a generated admin password waits (mode 0600) until ``admin`` first signs in."""
+        """Where a generated admin password waits (mode 0600) until ``admin`` has another one."""
         return self.data_dir / INITIAL_PASSWORD_FILE
 
     @property
