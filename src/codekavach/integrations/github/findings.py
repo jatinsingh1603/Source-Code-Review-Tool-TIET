@@ -85,6 +85,49 @@ def _ref_ids(items: Iterable[Any] | None) -> tuple[str, ...]:
     return tuple(x for x in out if x)
 
 
+def _without_mock_text(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    """``data`` with the offline mock provider's fixed impact and remediation replaced.
+
+    An issue shows the weakness library's text instead, as the reports and the dashboard do.
+    """
+    reviews = (data.get("provenance") or {}).get("llm_reviews") or ()
+    if not reviews or any(r.get("provider") != "mock" for r in reviews):
+        return data
+    from codekavach.report.model.library import lookup  # noqa: PLC0415 - loads the library
+
+    entry = lookup(tuple(int(c) for c in data.get("cwe") or () if str(c).isdigit()))
+    advice = f"{entry.short_term}\n\n{entry.long_term}"
+    return {**data, "impact": entry.impact, "remediation": advice}
+
+
+def _review(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    """The model review the finding rests on; the offline mock provider is not a model."""
+    reviews = (data.get("provenance") or {}).get("llm_reviews") or ()
+    kept = [r for r in reviews if isinstance(r, Mapping) and r.get("provider") != "mock"]
+    return kept[-1] if kept else {}
+
+
+def _cvss(data: Mapping[str, Any]) -> str:
+    """The CVSS vector with its score, from a stored finding or from a ``cvss`` entry."""
+    given = data.get("cvss")
+    if given and not isinstance(given, Mapping):
+        return str(given)
+    pairs = [
+        (data.get(f"{version}_vector"), data.get(f"{version}_score"))
+        for version in ("cvss4", "cvss31")
+    ]
+    if isinstance(given, Mapping):
+        pairs.insert(0, (given.get("vector"), given.get("score")))
+    vector, score = next((pair for pair in pairs if pair[0]), ("", None))
+    return f"{vector} ({score})" if vector and score is not None else str(vector)
+
+
+def _asvs(data: Mapping[str, Any]) -> tuple[str, ...]:
+    """The ASVS requirements; a stored finding keeps them among its taxonomy references."""
+    rows = [r for r in data.get("taxonomy") or () if isinstance(r, Mapping)]
+    return _ref_ids(data.get("asvs") or [r for r in rows if r.get("scheme") == "owasp-asvs"])
+
+
 def _impact(value: object) -> str:
     """The words of an impact: the model's own field also holds its level on the risk matrix."""
     if isinstance(value, Mapping):
@@ -107,7 +150,7 @@ def _snippet(data: Mapping[str, Any], start: int, end: int) -> tuple[tuple[int, 
 
 def normalize(item: Any) -> FindingView:
     """Build a ``FindingView`` from a model or a dictionary."""
-    data = _dump(item)
+    data = _without_mock_text(_dump(item))
     locations = data.get("locations") or []
     loc: Mapping[str, Any] = locations[0] if locations else {}
     start = int(loc.get("start_line") or 1)
@@ -121,12 +164,7 @@ def normalize(item: Any) -> FindingView:
         raise ValueError("a finding needs a fingerprint or an id")
     refs = data.get("references") or []
     verdict = str(llm.get("verdict") or "").lower() if isinstance(llm, Mapping) else ""
-    cvss = data.get("cvss") or {}
-    cvss_text = (
-        f"{cvss.get('vector', '')} ({cvss.get('score')})".strip()
-        if isinstance(cvss, Mapping) and cvss.get("vector")
-        else str(cvss or "")
-    )
+    review = _review(data)
     return FindingView(
         fingerprint=fingerprint,
         id=str(data.get("id") or fingerprint),
@@ -151,11 +189,12 @@ def normalize(item: Any) -> FindingView:
         engine=str(engines[0].get("engine") or engines[0].get("engine_id") or "")
         if engines
         else "",
-        model_contributed=bool(llm),
-        llm_dismissed=verdict in ("false_positive", "dismissed", "not_vulnerable"),
+        model_contributed=bool(llm or review),
+        llm_dismissed=verdict in ("false_positive", "dismissed", "not_vulnerable")
+        or review.get("is_vulnerable") is False,
         function=str(loc.get("function") or loc.get("symbol") or ""),
-        asvs=_ref_ids(data.get("asvs")),
-        cvss=cvss_text,
+        asvs=_asvs(data),
+        cvss=_cvss(data),
     )
 
 

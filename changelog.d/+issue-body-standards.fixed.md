@@ -1,0 +1,1 @@
+GitHub issues now name the finding's CVSS vector, its ASVS requirement and whether a model took part, link to their references instead of printing broken addresses, and never carry the fixed text of the offline `mock` provider.

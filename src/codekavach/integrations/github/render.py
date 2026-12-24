@@ -18,6 +18,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Final, Literal
+from urllib.parse import urlsplit
 
 from codekavach.integrations.github.findings import FindingView, mask_text
 
@@ -29,6 +30,7 @@ _FIRST_MARKER: Final = re.compile(r"\A<!--\s*codekavach-fingerprint:\s*(\S+?)\s*
 _CONTENT_MARKER: Final = re.compile(r"<!--\s*codekavach-content:\s*([0-9a-f]+)\s*-->")
 _LEGACY_MARKER: Final = re.compile(r"<!--\s*codekavach:fp=(\S+?)\s*-->")
 _INLINE_MARKUP: Final = re.compile(r"([\\`*_\[\]()!#|~])")
+_PLAIN_URL: Final = re.compile(r"https://[A-Za-z0-9.-]+(?:/[A-Za-z0-9._~%?=&#:+,/-]*)?")
 NOT_FIXED: Final = "Findings are reported, not fixed; this issue does not change code."
 
 
@@ -60,6 +62,19 @@ def md_text(value: str) -> str:
     # GitHub links #123, owner/repo#123 and GH-123 even when the # is escaped: break them too,
     # so a model-steered sentence cannot cross-reference (and so notify) another issue.
     return re.sub(r"(#|\bGH-)(?=[0-9])", "\\1\u200b", value)
+
+
+def md_url(value: str) -> str:
+    """A reference address as a link, when it is a plain HTTPS address; else literal text.
+
+    ``md_text`` would escape the underscores of an address, and GitHub makes a link of the escaped
+    text, which leads nowhere. An address on GitHub stays text: a link to an issue there would
+    notify the people who follow it.
+    """
+    host = urlsplit(value).hostname or "" if _PLAIN_URL.fullmatch(value) else ""
+    if not host or host == "github.com" or host.endswith(".github.com"):
+        return md_text(value)
+    return f"<{value}>"
 
 
 def md_code(value: str) -> str:
@@ -193,7 +208,7 @@ def render_issue(
         sections += standards
         refs = [r for r in finding.references if r]
         if refs:
-            sections += ["", "### References", *(f"- {md_text(r)}" for r in refs)]
+            sections += ["", "### References", *(f"- {md_url(r)}" for r in refs)]
     sections += ["", "### Provenance", provenance_line(finding, scan_id)]
     content = _finish(finding.fingerprint, title, sections, labels)
     return IssueContent(
