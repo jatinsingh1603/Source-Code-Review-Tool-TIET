@@ -112,7 +112,7 @@ def _replaced(call: Call, language: str) -> frozenset[str]:
         return frozenset()
     found: set[str] = set()
     for pattern, after in _pairs(call):
-        if not isinstance(pattern, Const) or pattern.shape is None:
+        if not isinstance(pattern, Const) or not pattern.shape:
             continue
         text = pattern.shape
         regex = method in _BY_PATTERN or (method == "replaceAll" and language == "java")

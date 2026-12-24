@@ -256,3 +256,10 @@ def test_cut_and_garbled_files_are_lowered_without_an_error(path: Path) -> None:
 def test_lowering_is_deterministic() -> None:
     code = (FIXTURES / "language" / "shapes.php").read_text(encoding="utf-8")
     assert lower_source(code, PHP) == lower_source(code, PHP)
+
+
+def test_a_replacement_with_an_empty_pattern_escapes_nothing() -> None:
+    ((_, flow),) = flows_of(
+        "<?php $a = $_GET['a']; $a = preg_replace('', '', $a); echo $a;", Language.PHP
+    )
+    assert flow.sink.context == "html"
