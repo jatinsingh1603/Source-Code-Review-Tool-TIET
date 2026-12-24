@@ -61,7 +61,7 @@ from codekavach.core.pipeline.budget import (
 )
 from codekavach.core.pipeline.cache import StageCache
 from codekavach.core.pipeline.cancel import CancellationToken
-from codekavach.core.pipeline.context import ConsentDecision, RunContext
+from codekavach.core.pipeline.context import ConsentDecision, ProtectedStoreRef, RunContext
 from codekavach.core.pipeline.errors import PersistenceError
 from codekavach.core.pipeline.events import Event, EventBus, InMemoryEventBus
 from codekavach.core.pipeline.manifest import (
@@ -331,6 +331,7 @@ def run_scan(
     ingest_options: Mapping[str, object] | None = None,
     keep_work: bool = False,
     policy_file: Path | None = None,
+    protected_store: ProtectedStoreRef | None = None,
 ) -> ScanOutcome:
     """Run one scan of ``target`` with the loaded configuration.
 
@@ -411,6 +412,8 @@ def run_scan(
         consent=consent,
         no_send=no_send,
         policy_file=policy_file,
+        protected_store=protected_store,
+        other_state_dirs=() if protected_store is not None else loaded.other_state_dirs(),
     )
     cache_on = resumed is not None or (settings.scan.cache if use_cache is None else use_cache)
     orchestrator = Orchestrator(

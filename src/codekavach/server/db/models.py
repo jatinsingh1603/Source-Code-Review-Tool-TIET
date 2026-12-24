@@ -88,6 +88,10 @@ class Project(ServerBase):
     created_by: Mapped[str | None] = mapped_column(String(40), default=None)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow)
+    # Registered code and values as keyed hashes (``codekavach.server.protected``).
+    protected_content: Mapped[bytes | None] = mapped_column(
+        LargeBinary, default=None, deferred=True
+    )
 
 
 class ScanRow(ServerBase):

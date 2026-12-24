@@ -9,7 +9,7 @@ so a malformed request is refused with 422 and a ``validation_error`` code befor
 from datetime import date
 from typing import Annotated, Final, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints
 
 RoleName = Literal["admin", "auditor", "developer", "viewer"]
 LevelName = Literal["L0", "L1", "L2", "L3", "L4"]
@@ -58,6 +58,21 @@ class ProjectUpdate(_Body):
     name: str | None = Field(default=None, min_length=1, max_length=128)
     description: str | None = Field(default=None, max_length=4000)
     source: SourceBody | None = None
+
+
+class ProtectCodeBody(_Body):
+    """``POST /projects/{id}/protected/code``."""
+
+    path: str = Field(min_length=1, max_length=1024)
+    label: str = Field(default="protected code", min_length=1, max_length=64)
+    action: Literal["block", "l4"] = "block"
+
+
+class ProtectValuesBody(_Body):
+    """``POST /projects/{id}/protected/values``: one value per line."""
+
+    values: SecretStr = Field(min_length=1, max_length=4_000_000)
+    label: str = Field(default="protected values", min_length=1, max_length=64)
 
 
 class ScanCreate(_Body):

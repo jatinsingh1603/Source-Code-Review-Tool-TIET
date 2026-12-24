@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import fnmatch
 import threading
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from codekavach.config import Settings
@@ -51,6 +51,8 @@ from codekavach.privacy.policy.model import (
     RulePolicyRule,
 )
 from codekavach.privacy.policy.resolve import PolicyResolver
+from codekavach.privacy.protect.match import ProtectedHit
+from codekavach.privacy.protect.store import ProtectAction
 
 __all__ = [
     "MAX_DOCUMENT_BYTES",
@@ -72,6 +74,7 @@ __all__ = [
 
 _MAX_CACHE = 50_000
 
+ProtectedContent = Callable[[str], tuple[ProtectedHit, ...]]
 _CacheKey = tuple[str, TrustTier, str | None, str | None, tuple[str, ...]]
 
 
@@ -99,8 +102,12 @@ class PolicyEngine:
         settings: Settings,
         document: PolicyDocument | None = None,
         policy_hash: str | None = None,
+        *,
+        protected: ProtectedContent | None = None,
     ) -> None:
         self._settings = settings
+        # Which registered code a file holds (``codekavach.privacy.protect``); it can only tighten.
+        self._protected: ProtectedContent = protected or (lambda _path: ())
         self._base = PolicyResolver(settings)
         self._doc = document or PolicyDocument()
         self._document_hash = policy_hash or self._doc.content_hash()
@@ -126,18 +133,23 @@ class PolicyEngine:
 
     @classmethod
     def for_scan(
-        cls, settings: Settings, *, project_root: Path, policy_file: Path | None = None
+        cls,
+        settings: Settings,
+        *,
+        project_root: Path,
+        policy_file: Path | None = None,
+        protected: ProtectedContent | None = None,
     ) -> PolicyEngine:
         """The one construction point of a scan: the policy file, or settings only.
 
         ``policy_file`` (the server's policy, kept outside the scanned tree) replaces the
-        project's own file when given.
+        project's own file when given. ``protected`` says which registered code a file holds.
 
         Raises:
             PolicyError: the policy file is refused; the run must not proceed (I4).
         """
         loaded = load_policy(settings, project_root=project_root, override=policy_file)
-        return cls(settings) if loaded is None else cls(settings, *loaded)
+        return cls(settings, *(loaded or ()), protected=protected)
 
     @classmethod
     def discover(cls, settings: Settings, root: Path) -> PolicyEngine:
@@ -291,10 +303,13 @@ class PolicyEngine:
         for index, rrule in enumerate(self._doc.rule):
             if any(fnmatch.fnmatchcase(w.lower(), rrule.match.lower()) for w in wanted):
                 parts.append(Contribution(DecisionAxis.RULE, str(index), rrule.level, rrule.match))
+        for hit in self._protected(path):
+            level = PrivacyLevel.L4 if hit.action is ProtectAction.L4 else None
+            parts.append(Contribution(DecisionAxis.PROTECTED, hit.action.value, level, hit.label))
         levels = [p.level for p in parts if p.level is not None]
         return PolicyDecision(
             level=PrivacyLevel.strictest(*levels),
-            never_send=any(p.axis is DecisionAxis.NEVER_SEND for p in parts),
+            never_send=any(p.withholds for p in parts),
             classifications=tuple(dict.fromkeys(tags)),
             contributions=tuple(parts),
             policy_hash=self._hash,

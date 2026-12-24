@@ -220,6 +220,7 @@ is left with the control in place.
 | P5 Engines | T: repository-supplied engine configuration changes results | The engine's read-only copy of the source has the repository's engine configuration files moved out; adapters pass their own | ADR-0002, E14 | A configuration file name not on the list |
 | P6 Privacy layer | I: secret, personal data or name reaches a payload | Redaction first, slicing, pseudonymisation, survival check, fail closed | E08, E09, E11, E25, E26 | Meaning can be inferred from structure (section 9) |
 | P6 Privacy layer | D: super-linear regular expression stops redaction (CWE-1333) | Patterns rewritten to linear time, audit tool | E40, #289 | Patterns added after the audit until it is rerun |
+| P7 Egress guard, policy | I: code marked never-send is copied to a path that is not, or a known value has no recognisable shape | Registered functions are recognised by keyed fingerprints and registered values by keyed hashes; a store that cannot be trusted stops egress | ADR-0035, #253 | A rewritten algorithm is other code; less than about 60 tokens in common are not recognised |
 | P7 Egress guard | I: a payload bypasses the guard | One egress path, re-check of every payload, ledger entry before send | ADR-0003, E12 | A process that imports the transport directly is caught by import contracts, not at runtime |
 | P8 Output defence | T: model answer carries injected instructions or markup | Schema, canary, delimiter, citation and markup checks | E24, #248 | Paraphrased persuasion (section 4.3) |
 | P9 Restore | I: invented stand-ins restored to real names | Only names in this payload's mapping are restored | E10, #248 | A model that guesses a real name in plain words |
@@ -298,6 +299,9 @@ The README section "Known limits" states the privacy side of the same list.
   through, as the provider can.
 - **A malicious engine the operator chose to install.** The sandbox limits it; where no container
   or user namespace is available it can reach the network, and the report says so.
+- **Whoever holds the vault key and the store of registered content.** The store has keyed hashes
+  only. With the key a person can test guesses, so a short or guessable value, such as a customer
+  number of eight digits, can be found by trying. Without the key the hashes say nothing.
 - **Inference from structure.** The survival check proves that no recorded original of four or
   more characters appears verbatim; it does not prove that meaning cannot be inferred from the
   shape of the code.

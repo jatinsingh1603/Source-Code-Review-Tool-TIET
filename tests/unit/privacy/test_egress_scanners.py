@@ -14,7 +14,7 @@ from codekavach.config import Settings
 from codekavach.config.merge import deep_merge
 from codekavach.core.models import PrivacyLevel
 from codekavach.privacy.egress import scanners
-from codekavach.privacy.egress.guard import LeakScanner, ScannerRegistry
+from codekavach.privacy.egress.guard import BoundScanner, LeakScanner, ScannerRegistry
 from codekavach.privacy.egress.models import EgressMeta
 from codekavach.privacy.egress.scanners import _TOOL_WORDS as TOOL_WORDS
 from codekavach.privacy.egress.scanners import (
@@ -65,7 +65,8 @@ def body_of(text: str) -> bytes:
 
 
 def bound(scanner: Any, vault: FakeVault | None = None, config: Settings | None = None) -> Any:
-    scanner.bind(vault, config or settings())
+    if isinstance(scanner, BoundScanner):
+        scanner.bind(vault, config or settings())
     return scanner
 
 
@@ -566,10 +567,10 @@ def test_the_lifetime_budget_is_optional_and_bounded() -> None:
 # --- registration and determinism --------------------------------------------------------------
 
 
-def test_the_seven_scanners_register_with_stable_ids() -> None:
+def test_the_eight_scanners_register_with_stable_ids() -> None:
     registry = register_default_scanners(ScannerRegistry(), ScanDisclosure(repo_lines=1))
     assert registry.ids == tuple(sorted(SCANNER_IDS))
-    assert len(registry) == 7
+    assert len(registry) == 8
     assert all(isinstance(scanner, LeakScanner) for scanner in registry)
 
 

@@ -47,4 +47,5 @@
 │ ledger   Audit the egress ledger.                                                                │
 │ consent  Show, grant and revoke consent for sending payloads to remote providers.                │
 │ terms    Domain terms: suggestions to review before anything is redacted.                        │
+│ protect  Register code and values whose copies must not be sent either.                          │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

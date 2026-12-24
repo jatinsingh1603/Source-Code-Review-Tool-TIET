@@ -16,7 +16,8 @@ export type Permission =
   | "users:admin"
   | "github:sync"
   | "providers:test"
-  | "audit:read";
+  | "audit:read"
+  | "privacy:protect";
 
 const DEVELOPER: Permission[] = [
   "projects:write",
@@ -30,8 +31,8 @@ const DEVELOPER: Permission[] = [
 
 /** Mirrors codekavach.server.rbac; used when the session carries no permission list. */
 const MAP: Record<Role, Permission[]> = {
-  admin: [...DEVELOPER, "privacy:read_original", "audit:read", "findings:review", "settings:write", "users:admin"],
-  auditor: [...DEVELOPER, "privacy:read_original", "audit:read", "findings:review"],
+  admin: [...DEVELOPER, "privacy:read_original", "audit:read", "findings:review", "privacy:protect", "settings:write", "users:admin"],
+  auditor: [...DEVELOPER, "privacy:read_original", "audit:read", "findings:review", "privacy:protect"],
   developer: DEVELOPER,
   viewer: ["reports:read"],
 };
@@ -50,6 +51,7 @@ const FROM_SERVER: Record<string, Permission> = {
   "sync:github": "github:sync",
   "provider:test": "providers:test",
   "audit:read": "audit:read",
+  "privacy:protect": "privacy:protect",
 };
 
 export function permissionsFor(role: Role | undefined, serverPermissions?: string[] | null): Set<Permission> {
@@ -76,6 +78,7 @@ const PERMISSION_WORDS: Record<string, string> = {
   "privacy:read_original": "the Auditor role, because it shows original code or payload text",
   "audit:read": "the Auditor role",
   "finding:review": "the Auditor role",
+  "privacy:protect": "the Auditor role",
   "privacy:read_ledger": "the Developer role",
   "finding:triage": "the Developer role",
   "scan:run": "the Developer role",

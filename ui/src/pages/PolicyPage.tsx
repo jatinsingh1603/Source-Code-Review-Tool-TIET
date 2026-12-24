@@ -11,6 +11,7 @@ import { locationOf } from "@/lib/domain";
 import { LEVEL_NAME } from "@/lib/display";
 import { L1_SENDS_TERMS } from "@/lib/egress";
 import { globToRegExp, matches, pathRulesOf, policyDoc, rulesToToml, type PathRule } from "@/lib/policy";
+import { ProtectedContent } from "@/components/ProtectedContent";
 import { Button, Content, Empty, ErrorBanner, Guard, Skeleton, StatusDot, useToast } from "@/components/ui";
 
 type Action = "never-send" | PrivacyLevel;
@@ -319,6 +320,7 @@ export default function PolicyPage() {
               </div>
             </div>
           </section>
+          {project && can("privacy:read") && <ProtectedContent key={project.id} project={project} />}
         </div>
 
         <div className="stack s16">

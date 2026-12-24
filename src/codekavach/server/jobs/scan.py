@@ -48,6 +48,7 @@ from codekavach.server.jobs.workspace import (
     keep_rule_files,
     mark_revision,
 )
+from codekavach.server.protected import protected_store
 from codekavach.server.provider_keys import described, opened
 from codekavach.server.results import (
     SEVERITY_ORDER,
@@ -125,6 +126,11 @@ ITEM_FAILURE_WORDS: Final = {
     "privacy_detector_unavailable": (
         "a detector that privacy.detect requires is not available on this server, so nothing was "
         "sent; run codekavach doctor there",
+        "warning",
+    ),
+    "privacy_protected_unknown": (
+        "the project's store of protected content cannot be read, so nothing was sent (fail "
+        "closed); an administrator can remove it and register the content again",
         "warning",
     ),
     "privacy_pseudonymise_failed": (
@@ -656,6 +662,7 @@ def execute_scan(job: ScanJob) -> None:
                 "model": row.model,
                 "send": row.send,
                 "tenant_id": row.tenant_id,
+                "project_id": row.project_id,
                 "overrides": _overrides(row, state.provider_overrides()),
                 "workspace": row.workspace,
             }
@@ -902,6 +909,7 @@ def _run_pipeline(  # noqa: PLR0917 - the parts of one run
             no_send=not scan["send"],
             ingest_options=ingest or None,
             policy_file=server_policy(state.config.data_dir),
+            protected_store=protected_store(state, scan["project_id"], paths),
         )
         with guard_extra(lambda: _log.info("llm_pace_not_kept")):
             share_pace(outcome.state_dir, state.config.data_dir)

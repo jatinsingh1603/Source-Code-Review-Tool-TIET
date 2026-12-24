@@ -31,6 +31,12 @@ because it may quote the code that is being protected.
 ``privacy_detector_unavailable``: nothing is sent, and the deterministic findings are kept. One that
 is only asked for is named in the disclosure record, and the scan goes on.
 
+**Protected content.** Code registered with ``codekavach privacy protect`` is compared with every
+file before policy is asked about it (``codekavach.privacy.protect``): a file that holds a copy is
+withheld like a never-send file, or held to L4 when the registration says so, wherever a payload
+would take it from. A store that cannot be read or trusted fails every candidate with
+``privacy_protected_unknown``: nothing is sent, and the deterministic findings are kept.
+
 **Business words.** Unless ``privacy.domain_miner.apply`` is ``off``, the words that are common in
 this repository and rare in general code are mined first (``privacy.mined``) and hidden like the
 listed domain terms. The guard then refuses a request that still holds one. The figures record how
@@ -101,7 +107,7 @@ from codekavach.core.models.slice import CodeSlice
 from codekavach.core.models.verdict import ReviewHint
 from codekavach.core.notices import BEFORE_CHANGE, KNOWN, SUPPRESSED
 from codekavach.core.pipeline import keys
-from codekavach.core.pipeline.context import ConsentDecision, RunContext
+from codekavach.core.pipeline.context import ConsentDecision, ProtectedStoreRef, RunContext
 from codekavach.core.pipeline.events import ItemQueued
 from codekavach.core.pipeline.items import (
     ITEM_EXCEPTION,
@@ -139,9 +145,13 @@ from codekavach.privacy.mined import (
     vocabulary_literals,
 )
 from codekavach.privacy.payload_facts import prompt_rule, stub_of
-from codekavach.privacy.policy.decision import PolicyDecision
+from codekavach.privacy.policy.decision import DecisionAxis, PolicyDecision
 from codekavach.privacy.policy.engine import PolicyEngine
 from codekavach.privacy.policy.records import PolicyDecisionRow, WithheldCode
+from codekavach.privacy.protect.errors import ProtectError
+from codekavach.privacy.protect.match import NO_PROTECTION, Protection, store_path
+from codekavach.privacy.protect.store import present
+from codekavach.privacy.protect.values import ValueMatcher
 from codekavach.privacy.pseudonymise.engine import Pseudonymiser
 from codekavach.privacy.pseudonymise.generator import PseudonymGenerator
 from codekavach.privacy.pseudonymise.linkage import (
@@ -179,6 +189,7 @@ _NO_CODE: Final = frozenset(
     {CandidateKind.SECRET, CandidateKind.DEPENDENCY, CandidateKind.MISCONFIGURATION}
 )
 DETECTOR_UNAVAILABLE: Final = "privacy_detector_unavailable"
+PROTECTED_UNKNOWN: Final = "privacy_protected_unknown"
 BUDGET_EXCEEDED: Final = "privacy_aggregation_budget"
 VAULT_FAILED: Final = "privacy_vault_failed"
 REVIEW_LIMIT: Final = "llm_review_limit"
@@ -419,7 +430,45 @@ def scan_detectors(
     return detectors
 
 
-def _refusal(candidate: Candidate, *, unavailable: bool) -> str | None:
+def _protection(
+    settings: Settings,
+    state_dir: Path,
+    ref: ProtectedStoreRef | None,
+    others: Sequence[Path] = (),
+) -> Protection | None:
+    """The registered code and values of the project, or ``None`` when there is no telling.
+
+    ``None`` means that something was registered and cannot be read: nothing may be sent (I4). The
+    vault is opened for its salt, and only when there is a store to open with it. ``others`` are
+    the state directories the project could have had: a store left in one of them means that the
+    configuration moved the state directory away from what was registered.
+    """
+    path = store_path(state_dir) if ref is None else ref.path
+    if not present(path):
+        if any(present(store_path(other)) for other in others):
+            _log.warning("protected_content_left_behind")
+            return None
+        return NO_PROTECTION
+    try:
+        if ref is not None:
+            return Protection.open(path, ref.secret)
+        with Vault(
+            vault_path(state_dir),
+            KeySource(settings.privacy.vault.key_source),
+            settings=settings,
+            create=False,
+        ) as vault:
+            return Protection.open(path, vault.salt())
+    except (ProtectError, VaultError) as error:
+        _log.warning("protected_content_unreadable", error_type=type(error).__name__)
+        return None
+
+
+def _values(protection: Protection | None) -> ValueMatcher | None:
+    return None if protection is None else protection.value_matcher()
+
+
+def _refusal(candidate: Candidate, *, unavailable: str | None) -> str | None:
     """Why ``candidate`` is not prepared whatever its slice looks like, or ``None``.
 
     For a secret the model would only see the placeholder that replaced it: nothing to review, and
@@ -428,7 +477,7 @@ def _refusal(candidate: Candidate, *, unavailable: bool) -> str | None:
     """
     if candidate.kind is CandidateKind.SECRET:
         return SLICE_FAILED
-    return DETECTOR_UNAVAILABLE if unavailable else None
+    return unavailable
 
 
 # What each scan's prepare stage has disclosed, handed to the egress session of the same scan. Both
@@ -472,6 +521,7 @@ def _open(
     indirectly (invariant I3, the record-locality contract); ``llm-review`` reaches it by name at
     run time and receives only the session, which has no way to read a mapping record.
     """
+    service = _SERVICES.get(scan_id)
     with (
         Vault(
             vault_path(state_dir),
@@ -492,6 +542,9 @@ def _open(
             project_root=project_root,
             detectors=_DETECTORS.pop(scan_id, None),
             answer_scope=_ANSWER_SCOPES.pop(scan_id, None),
+            protected=service.protected_values
+            if service is not None
+            else _values(_protection(settings, state_dir, None)),
         ) as session,
     ):
         yield session, vault
@@ -585,11 +638,12 @@ def _names(
     return generator.for_request(request_nonce(*request), after=after)
 
 
-def _withheld_code(*, never_send: bool, level: PrivacyLevel) -> WithheldCode | None:
+def _withheld_code(decision: PolicyDecision) -> WithheldCode | None:
     """Why a candidate is withheld, for its policy decision row; ``None`` when not blocked."""
-    if never_send:
-        return "policy_never_send"
-    if not level_available(level):
+    if decision.never_send:
+        by_copy = decision.winner.axis is DecisionAxis.PROTECTED
+        return "protected_content" if by_copy else "policy_never_send"
+    if not level_available(decision.level):
         return "level_unavailable"  # a level no pipeline delivers fails closed, never downgraded
     return None
 
@@ -649,8 +703,16 @@ class PrivacyPrepareStage:
             if ctx.artefacts.has(keys.CALL_GRAPH)
             else None
         )
+        if ctx.state_dir is None:
+            raise RuntimeError("privacy-prepare needs the state directory of the vault")
+        protection = _protection(
+            ctx.config, ctx.state_dir, ctx.protected_store, ctx.other_state_dirs
+        )
         policy = PolicyEngine.for_scan(
-            ctx.config, project_root=ctx.source_root, policy_file=ctx.policy_file
+            ctx.config,
+            project_root=ctx.source_root,
+            policy_file=ctx.policy_file,
+            protected=(protection or NO_PROTECTION).code_matcher(ast),  # type: ignore[arg-type]
         )
         decisions: list[PolicyDecisionRow] = []
         _, provider = ctx.config.llm.selected_provider()
@@ -684,7 +746,10 @@ class PrivacyPrepareStage:
         reviewed = [path for c in candidates for path in {loc.path for loc in c.locations}]
         mined = _mined_words(ctx, ast, symbols, files, reviewed)  # type: ignore[arg-type]
         detectors = scan_detectors(ctx, index, files, mined=mined)
-        unavailable = bool(detectors.missing)
+        unavailable = DETECTOR_UNAVAILABLE if detectors.missing else None
+        if protection is None:
+            unavailable = PROTECTED_UNKNOWN
+        blocked = unavailable is not None
         numbering = PlaceholderNumbering(ctx.scan_salt)
         generator = PseudonymGenerator(ctx.scan_salt)
         scanned_names = frozenset(index.names())
@@ -711,8 +776,6 @@ class PrivacyPrepareStage:
         records: list[FactRecord] = []
         extractor = FactExtractor.from_settings(ctx.config)
         withheld = 0
-        if ctx.state_dir is None:
-            raise RuntimeError("privacy-prepare needs the state directory of the vault")
         apply_retention(ctx.state_dir, ctx.config)  # a no-op unless privacy.vault.retention_days
         with Vault(
             vault_path(ctx.state_dir),
@@ -755,7 +818,7 @@ class PrivacyPrepareStage:
                 )
                 level = decision.level
                 skip = decision.never_send or level is PrivacyLevel.L0 or not level_available(level)
-                block = _withheld_code(never_send=decision.never_send, level=level)
+                block = _withheld_code(decision)
                 decisions.append(
                     PolicyDecisionRow.of(candidate.id, decision, withheld=skip, block_code=block)
                 )
@@ -841,7 +904,7 @@ class PrivacyPrepareStage:
                     policy,
                     tier,
                     reviewed=len(payloads),
-                    blocked=unavailable,
+                    blocked=blocked,
                 )
             )
             before = disclosure.union_lines
@@ -875,7 +938,7 @@ class PrivacyPrepareStage:
             extra.lines = disclosure.union_lines - before
             decisions += [PolicyDecisionRow.of(c.id, d, withheld=False) for c, d in extra.planned]
         before_routes = len(payloads) + len(extra.payloads)
-        routes = self._routes(ctx, index, policy, tier, reviewed=before_routes, blocked=unavailable)
+        routes = self._routes(ctx, index, policy, tier, reviewed=before_routes, blocked=blocked)
         decisions += routes.decisions
         ctx.emit_progress(len(candidates), len(candidates), "candidates")
         account.save()
@@ -949,6 +1012,7 @@ class PrivacyPrepareStage:
             candidates=by_id,
             prepared=ranked,
             rows=rows,
+            protected_values=_values(protection),
         )
         _SERVICES[ctx.scan_id] = service
         ctx.artefacts.put(keys.CONTEXT_SERVICE, service, persist=False)

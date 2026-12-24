@@ -14,6 +14,7 @@ import typer
 from codekavach.cli.context import get_context, with_target
 from codekavach.cli.errors import UsageError
 from codekavach.cli.output import get_output
+from codekavach.cli.protect import opened, parsed_files
 
 NOT_COMPUTED = "not computed"
 
@@ -90,7 +91,12 @@ def explain_command(
     cli_ctx = with_target(ctx, target)
     loaded = get_context(ctx).loaded
     settings = cli_ctx.settings
-    engine = PolicyEngine.discover(settings, loaded.project_root)
+    protection = opened(loaded)
+    engine = PolicyEngine.for_scan(
+        settings,
+        project_root=loaded.project_root,
+        protected=None if protection is None else protection.code_matcher(parsed_files(loaded)),
+    )
     _, provider = settings.llm.selected_provider()
     tier = provider.effective_trust_tier
     rule_id: str | None = None

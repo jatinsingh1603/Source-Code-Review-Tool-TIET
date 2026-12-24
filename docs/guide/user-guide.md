@@ -155,5 +155,5 @@ The exit code of `scan` reflects the `fail_on` severity gate, which makes it usa
 | Dashboard does not load | Run `./setup.sh --status` and `./setup.sh --check`. With Docker, `docker compose ps` should say `(healthy)`; read `docker compose logs codekavach`. More in [Installation](install.md#troubleshooting). |
 | Provider **Test** fails | Check the key variable is set in `.env` and the container was recreated (`docker compose up -d`). Use `mock` meanwhile. |
 | Scan finishes with 0 payloads sent | The scan ran with **No-send** on, or at L0, or the egress guard blocked the payloads; see the Privacy Centre for the blocked count and reason. |
-| A payload is blocked | A recorded secret, listed domain term or original identifier was found in it. This is the guard working. Choose a stricter level, or add the path to `never-send`. |
+| A payload is blocked | A recorded secret, listed domain term, registered value or original identifier was found in it. This is the guard working. Choose a stricter level, or add the path to `never-send`. |
 | Findings look noisy | Triage the noise as **false positive** with a comment, so the report records why. Findings the model judged not vulnerable keep its reasoning for you to check. |

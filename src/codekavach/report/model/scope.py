@@ -74,6 +74,9 @@ NOT_REVIEWED_LABELS: dict[str, str] = {
     "privacy_detector_unavailable": (
         "a detector that privacy.detect requires is not available on this host, so nothing was sent"
     ),
+    "privacy_protected_unknown": (
+        "the store of protected content could not be read, so nothing was sent (fail closed)"
+    ),
     "privacy_pseudonymise_failed": (
         "the names in the code could not all be replaced (code with syntax errors, or a listed "
         "domain term that is a keyword of the language), so nothing was sent"

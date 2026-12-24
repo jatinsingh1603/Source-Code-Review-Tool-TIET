@@ -299,3 +299,4 @@ nav:
           - "ADR-0031: a provider added on the dashboard stays inside the machine's allow-list": adr/0031-providers-added-on-the-dashboard.md
           - "ADR-0032: findings about something missing show the whole function": adr/0032-findings-about-something-missing-show-the-whole-function.md
           - "ADR-0033: release contents, versions and distribution": adr/0033-release-contents-versions-and-distribution.md
+          - "ADR-0035: registered content is kept back wherever it is found": adr/0035-registered-content-is-kept-back-wherever-it-is.md

@@ -52,7 +52,7 @@ The first start creates `admin` with a temporary password: yours, or one the ser
 | Role | Can do |
 |------|--------|
 | **admin** | Everything: users, settings, policy, providers, plus all below. |
-| **auditor** | Projects, scans and triage; privacy summary, ledger and ledger verification; the original-versus-sent pair of a ledger entry; the audit log. |
+| **auditor** | Projects, scans and triage; privacy summary, ledger and ledger verification; the original-versus-sent pair of a ledger entry; protected content; the audit log. |
 | **developer** | Projects, scans and triage; privacy summary and ledger metadata. Not the original-versus-sent pair. |
 | **viewer** | Read projects, scans, findings and statistics; download reports. |
 
@@ -81,6 +81,8 @@ Two layers decide what may leave.
 **Organisation policy** (`policy.toml`, signed or pinned by the security team) constrains the tool's configuration for everyone: a minimum privacy level, a minimum level per provider trust tier, globs that are never prepared for egress, which provider kinds, ids and hosts are allowed, whether the GitHub integration is allowed. It can reject or clamp a value; it cannot loosen one. See the [organisation policy guide](../configuration/organisation-policy.md) and the examples `docs/examples/policy.bank-strict.toml` and `policy.minimal.toml`.
 
 **Project privacy policy** (`codekavach.policy.toml`, edited under **Settings, Privacy policy**) sets levels per path, per language, per rule or CWE, and per classification tag such as `pci`; a file can only tighten what the organisation set, and `never_send = true` overrides every level. See [Privacy levels, policy and score](../privacy/policy-levels-score.md). `codekavach privacy explain <file>` shows which rule decided.
+
+**Protected content** (under **Settings, Privacy policy**, for the selected project) keeps code and values back wherever they turn up, also after a copy, a rename or a reformat. An auditor or administrator registers a file or folder of the newest scan, or pastes a list of values such as customer numbers. The server stores keyed hashes only, under the organisation's data key, and applies them to every scan and on-demand review of the project. What is recognised and what is not: [privacy policy guide](privacy-policy.md#code-and-values-that-are-kept-back-wherever-they-are).
 
 Recommended starting point for a regulated organisation: minimum level L3, public providers at L4, `never_send` for key material and anything under a hardware-security-module path, `llm.allow_remote = false` for the most sensitive repositories, and a local model for those.
 

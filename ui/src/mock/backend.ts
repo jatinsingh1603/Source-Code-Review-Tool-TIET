@@ -25,6 +25,7 @@ import type {
   Settings,
   Severity,
   User,
+  ProtectedEntry,
   SarifImport,
 } from "@/api/types";
 import { sampleEvaluation } from "@/lib/sampleEval";
@@ -48,6 +49,7 @@ interface State {
   projects: Project[];
   scans: Scan[];
   sarif: Record<string, SarifImport[]>;
+  protected: Record<string, ProtectedEntry[]>;
   findings: Map<string, Finding[]>;
   history: Map<string, FindingHistoryEntry[]>;
   ledgers: Map<string, LedgerEntry[]>;
@@ -163,6 +165,7 @@ function seed(): State {
     projects,
     scans: [],
     sarif: {},
+    protected: {},
     findings: new Map(),
     history: new Map(),
     ledgers: new Map(),
@@ -580,6 +583,27 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
       return delay(scan, 250);
     }
     if (c === "upload") return delay(enrichProject(p), 200);
+    if (c === "protected") {
+      const entries = state.protected[p.id] ?? [];
+      if (method === "GET") return delay(d === "check" ? { registered: entries.length, values: 0, matches: [] } : { entries: [...entries], source_available: true });
+      requireRole("admin", "auditor");
+      if (method === "DELETE") {
+        state.protected[p.id] = entries.filter((entry) => entry.id !== d);
+        return delay({ ok: true });
+      }
+      const made: ProtectedEntry = {
+        id: `prot_${String(entries.length + 1).padStart(12, "0")}`,
+        label: String(body.label ?? "protected"),
+        kind: d === "values" ? "values" : "code",
+        action: body.action === "l4" ? "l4" : "block",
+        files: d === "values" ? 0 : 1,
+        functions: d === "values" ? 0 : 1,
+        values: d === "values" ? String(body.values).split("\n").filter(Boolean).length : 0,
+        created: new Date().toISOString().slice(0, 10),
+      };
+      state.protected[p.id] = [...entries, made];
+      return delay(made);
+    }
     if (c === "sarif") {
       const logs = (state.sarif[p.id] ??= []);
       if (method === "GET") return delay([...logs]);

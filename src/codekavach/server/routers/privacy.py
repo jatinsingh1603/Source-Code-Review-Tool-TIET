@@ -30,6 +30,7 @@ from codekavach.server.insights import whole_project
 from codekavach.server.rbac import Permission
 from codekavach.server.results import ScanPaths
 from codekavach.server.routers.platform import server_settings
+from codekavach.server.routers.protected import protected_files
 from codekavach.server.routers.system import DEFAULT_POLICY, policy_path
 from codekavach.server.schemas import PolicyValidateBody
 from codekavach.server.state import ServerState
@@ -88,7 +89,7 @@ def _tier(settings: Any, provider_id: str | None) -> Any:
     return provider.effective_trust_tier if provider is not None else TrustTier.LOCAL
 
 
-def _engine(settings: Any, text: str) -> Any:
+def _engine(settings: Any, text: str, protect: Any = None) -> Any:
     from codekavach.privacy.policy.engine import (  # noqa: PLC0415
         PolicyEngine,
         PolicyError,
@@ -101,7 +102,7 @@ def _engine(settings: Any, text: str) -> Any:
         check_floor(document, settings, text, None)
     except PolicyError as error:
         raise ApiError(400, "policy_invalid", str(error)) from None
-    return PolicyEngine(settings, document, digest), document
+    return PolicyEngine(settings, document, digest, protected=protect), document
 
 
 def _decision_json(path: str, decision: Any) -> dict[str, Any]:
@@ -151,7 +152,9 @@ def explain(
         raise ApiError(400, "invalid_path", "give a path relative to the project root")
     _check_project(session, project_id)
     settings = server_settings(state)
-    engine, _document = _engine(settings, _policy_text(state))
+    project = session.get(Project, project_id) if project_id else None
+    protect = protected_files(session, state, project) if project is not None else None
+    engine, _document = _engine(settings, _policy_text(state), protect)
     chosen = provider or str(state.get_settings().get("default_provider") or "mock")
     tier = _tier(settings, chosen)
     known = dict(_inventory(_latest_scan(session, project_id)))
@@ -189,7 +192,9 @@ def validate(body: PolicyValidateBody, state: StateDep, session: SessionDep) -> 
         }
     _check_project(session, body.project_id)
     files = _inventory(_latest_scan(session, body.project_id))
-    engine, _ = _engine(settings, body.toml)
+    project = session.get(Project, body.project_id) if body.project_id else None
+    protect = protected_files(session, state, project) if project is not None else None
+    engine, _ = _engine(settings, body.toml, protect)
     tier = _tier(settings, str(state.get_settings().get("default_provider") or "mock"))
     matches: dict[str, int] = {}
     rules = [(f"path[{i}]", rule.pattern) for i, rule in enumerate(document.path)]

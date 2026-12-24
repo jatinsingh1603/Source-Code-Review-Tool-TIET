@@ -226,13 +226,18 @@ _UNREVIEWED_REASONS: Final[Mapping[str, str]] = MappingProxyType(
             "over the limit of reviews for one scan (llm.review_limit or the scan's own limit, or "
             "llm.defence.max_candidates_per_scan)"
         ),
-        WITHHELD_BY_POLICY: "kept back by the privacy level or the never-send policy",
+        WITHHELD_BY_POLICY: (
+            "kept back by the privacy level, the never-send policy or as protected content"
+        ),
         NOT_SENT: "nothing was sent, because this was a dry run",
         STEP_FAILED: "a step of the scan that prepares or sends the code failed",
         "privacy_slice_failed": "no code could be cut out for them",
         "privacy_slice_language": "in a language the slicer does not support",
         "privacy_slice_unavailable": "no usable piece of code could be cut around them",
         "privacy_detector_unavailable": "a detector that privacy.detect requires is not available",
+        "privacy_protected_unknown": (
+            "the store of protected content cannot be read (codekavach privacy protect check)"
+        ),
         "egress_blocked": "blocked by the egress guard",
         "llm_payload_too_long": "longer than llm.defence.max_payload_lines",
         "llm_budget_exhausted": "a limit of llm.budget was reached first",

@@ -34,6 +34,9 @@ import type {
   ProviderTestResult,
   ReportFormat,
   ReportSigningKey,
+  ProtectedContentList,
+  ProtectedEntry,
+  ProtectedMatch,
   SarifImport,
   Scan,
   ScanCreate,
@@ -125,6 +128,15 @@ export const endpoints = {
   createOrg: (body: { name: string; slug: string } & VaultKeyChoice) => api.post<Tenant>("/orgs", body),
   orgMembers: (id: string) => api.get<Member[]>(`/orgs/${enc(id)}/members`),
   setMember: (id: string, user: string, role: Role) => api.put<unknown>(`/orgs/${enc(id)}/members/${enc(user)}`, { role }),
+  protectedContent: (projectId: string) => api.get<ProtectedContentList>(`/projects/${enc(projectId)}/protected`),
+  protectedMatches: (projectId: string) =>
+    api.get<{ registered: number; values: number; matches: ProtectedMatch[] }>(`/projects/${enc(projectId)}/protected/check`),
+  protectCode: (projectId: string, body: { path: string; label?: string; action: "block" | "l4" }) =>
+    api.post<ProtectedEntry>(`/projects/${enc(projectId)}/protected/code`, body),
+  protectValues: (projectId: string, body: { values: string; label?: string }) =>
+    api.post<ProtectedEntry>(`/projects/${enc(projectId)}/protected/values`, body),
+  unprotect: (projectId: string, entryId: string) =>
+    api.delete<unknown>(`/projects/${enc(projectId)}/protected/${enc(entryId)}`),
   sarifImports: (projectId: string) => api.get<SarifImport[]>(`/projects/${enc(projectId)}/sarif`),
   removeSarif: (projectId: string, tool: string) => api.delete<unknown>(`/projects/${enc(projectId)}/sarif/${enc(tool)}`),
   removeMember: (id: string, user: string) => api.delete<unknown>(`/orgs/${enc(id)}/members/${enc(user)}`),

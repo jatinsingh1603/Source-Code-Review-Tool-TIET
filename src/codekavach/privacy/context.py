@@ -50,6 +50,7 @@ from codekavach.core.pipeline.events import Event, ItemContext
 from codekavach.privacy.egress.aggregation import AggregationBudget, ExposureAccount
 from codekavach.privacy.levels import plan_for
 from codekavach.privacy.policy.engine import PolicyEngine
+from codekavach.privacy.protect.values import ValueMatcher
 from codekavach.privacy.pseudonymise.generator import PseudonymGenerator
 from codekavach.privacy.pseudonymise.mapping import MappingBatch
 from codekavach.privacy.sanitise import Sanitiser
@@ -173,7 +174,10 @@ class ContextService:
         candidates: Mapping[str, Candidate],
         prepared: Sequence[tuple[SanitisedPayload, CodeSlice]],
         rows: tuple[tuple[str, str], ...] = (),
+        protected_values: ValueMatcher | None = None,
     ) -> None:
+        # what the guard of this scan's requests searches for; None blocks every request
+        self.protected_values = protected_values
         self._settings = settings
         self._index = index
         self._policy = policy

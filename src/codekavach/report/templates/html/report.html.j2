@@ -355,7 +355,7 @@
   {% endif %}  <tr><th scope="row">Policy hash</th><td class="hash">{{ att.policy_text }}</td></tr>
   {% for group, level, count in att.levels_by_path_group %}<tr><th scope="row">Candidates under {{ group }}</th><td>{{ level }}: {{ count }}</td></tr>{% endfor %}
   {% for provider, level in att.levels_by_provider %}<tr><th scope="row">Sent to {{ provider }}</th><td>{{ level }}</td></tr>{% endfor %}
-  <tr><th scope="row">Never-send candidates</th><td>{{ att.never_send_paths }}</td></tr>
+  <tr><th scope="row">Candidates kept back (never-send or protected)</th><td>{{ att.never_send_paths }}</td></tr>
   <tr><th scope="row">Comments and literals sent</th><td>{{ 'yes, at L1' if att.comments_retained else 'no' }}</td></tr>
   <tr><th scope="row">Ledger entries</th><td>{{ att.ledger_entries }}{% for outcome, count in att.entries_by_outcome %}; {{ outcome }}: {{ count }}{% endfor %}</td></tr>
   <tr><th scope="row">Payloads sent / blocked</th><td>{{ att.requests_sent }} / {{ att.requests_blocked }}</td></tr>

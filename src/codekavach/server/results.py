@@ -81,6 +81,11 @@ class ScanPaths:
         return self.workspace / "settings.json"
 
     @property
+    def protected_json(self) -> Path:
+        """The project's registered content as this scan compared with it (keyed hashes)."""
+        return self.workspace / "protected.json"
+
+    @property
     def provider_json(self) -> Path:
         """The provider the scan used, when only variables described it (``remember_provider``)."""
         return self.workspace / "provider.json"

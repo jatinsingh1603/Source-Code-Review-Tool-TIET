@@ -37,6 +37,7 @@ class PrivacyDefect(StrEnum):
     SCANNER_REMOVED_DOMAIN_TERM = "scanner_removed:domain_term"
     SCANNER_REMOVED_RESIDUAL_PII = "scanner_removed:residual_pii"
     SCANNER_REMOVED_EXACT_LABEL = "scanner_removed:exact_label"
+    SCANNER_REMOVED_PROTECTED_VALUE = "scanner_removed:protected_value"
     SCANNER_REMOVED_BUDGET = "scanner_removed:budget"
     SCANNER_REMOVED_AGGREGATION = "scanner_removed:aggregation"
 
@@ -49,6 +50,7 @@ _I6 = "tests/privacy/test_i6_ledger.py"
 _SCANNERS = "tests/unit/privacy/test_egress_scanners.py"
 _GUARD = "tests/privacy/test_egress_guard.py"
 _REDACTION = "tests/privacy/test_redaction_invariants.py"
+_PROTECTED = "tests/privacy/test_protected_content.py"
 _LABELS = "tests/integration/privacy/test_label_detail.py"
 
 # The tests each defect must make fail. Node ids are relative to the repository root.
@@ -81,7 +83,7 @@ DEFECT_EXPECTATIONS: Final[Mapping[PrivacyDefect, frozenset[str]]] = {
         {"tests/unit/privacy/egress/test_aggregation.py::test_union_not_sum"}
     ),
     PrivacyDefect.SCANNER_REMOVED_RESIDUAL_SECRET: frozenset(
-        {f"{_SCANNERS}::test_the_seven_scanners_register_with_stable_ids"}
+        {f"{_SCANNERS}::test_the_eight_scanners_register_with_stable_ids"}
     ),
     PrivacyDefect.SCANNER_REMOVED_VAULT_ORIGINAL: frozenset(
         {f"{_I6}::test_a_body_with_an_original_is_blocked_with_vault_identifier"}
@@ -90,16 +92,19 @@ DEFECT_EXPECTATIONS: Final[Mapping[PrivacyDefect, frozenset[str]]] = {
         {f"{_I6}::test_a_domain_term_in_the_body_is_blocked_with_domain_term"}
     ),
     PrivacyDefect.SCANNER_REMOVED_RESIDUAL_PII: frozenset(
-        {f"{_SCANNERS}::test_the_seven_scanners_register_with_stable_ids"}
+        {f"{_SCANNERS}::test_the_eight_scanners_register_with_stable_ids"}
     ),
     PrivacyDefect.SCANNER_REMOVED_EXACT_LABEL: frozenset(
         {f"{_LABELS}::test_a_payload_with_exact_labels_never_reaches_a_public_provider"}
     ),
+    PrivacyDefect.SCANNER_REMOVED_PROTECTED_VALUE: frozenset(
+        {f"{_PROTECTED}::test_a_registered_value_in_a_payload_is_blocked_by_the_guard"}
+    ),
     PrivacyDefect.SCANNER_REMOVED_BUDGET: frozenset(
-        {f"{_SCANNERS}::test_the_seven_scanners_register_with_stable_ids"}
+        {f"{_SCANNERS}::test_the_eight_scanners_register_with_stable_ids"}
     ),
     PrivacyDefect.SCANNER_REMOVED_AGGREGATION: frozenset(
-        {f"{_SCANNERS}::test_the_seven_scanners_register_with_stable_ids"}
+        {f"{_SCANNERS}::test_the_eight_scanners_register_with_stable_ids"}
     ),
 }
 

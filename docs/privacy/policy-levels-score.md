@@ -36,7 +36,9 @@ Place `codekavach.policy.toml` in the project root (example: `docs/examples/code
 
 Resolution is strictest-wins over the settings (already floored by the organisation policy) and every axis of the file; a file can only tighten. `never_send` overrides every level. Errors carry `CK-POL-001` (too large), `CK-POL-002` (not TOML), `CK-POL-003` (invalid content).
 
-`codekavach privacy explain <file|candidate-id>` prints each contribution, its source and which one won. Decisions are stored per candidate in the `privacy.policy` artefact as `(level, withheld, rule_key, policy_hash, block_code)`, where `block_code` says why a withheld candidate was withheld (`policy_never_send` or `level_unavailable`): no path, pattern or language, so the record is safe outside the client environment. The `rule_key` has the shape `<axis>:<index-or-tag>` and matches `^[a-z_]+:[A-Za-z0-9_-]{0,64}$`.
+Content that was registered with `codekavach privacy protect` is one more axis, `protected_content`: a file with a function that matches is never sent, or held to L4 when the registration says so. Its `rule_key` is `protected_content:block` or `protected_content:l4`; the label stays in the decision artefact.
+
+`codekavach privacy explain <file|candidate-id>` prints each contribution, its source and which one won. Decisions are stored per candidate in the `privacy.policy` artefact as `(level, withheld, rule_key, policy_hash, block_code)`, where `block_code` says why a withheld candidate was withheld (`policy_never_send`, `level_unavailable` or `protected_content`): no path, pattern or language, so the record is safe outside the client environment. The `rule_key` has the shape `<axis>:<index-or-tag>` and matches `^[a-z_]+:[A-Za-z0-9_-]{0,64}$`.
 
 Each egress ledger entry (since schema v2) carries `policy_hash` and `policy_rule_key`, both set or both empty, next to the decision artefact and the attestation.
 

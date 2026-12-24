@@ -56,6 +56,12 @@ Every command accepts `--help` / `-h`. The global options below are accepted bef
 - [codekavach privacy ledger show](#codekavach-privacy-ledger-show)
 - [codekavach privacy ledger verify](#codekavach-privacy-ledger-verify)
 - [codekavach privacy notice](#codekavach-privacy-notice)
+- [codekavach privacy protect](#codekavach-privacy-protect)
+- [codekavach privacy protect add](#codekavach-privacy-protect-add)
+- [codekavach privacy protect add-values](#codekavach-privacy-protect-add-values)
+- [codekavach privacy protect check](#codekavach-privacy-protect-check)
+- [codekavach privacy protect list](#codekavach-privacy-protect-list)
+- [codekavach privacy protect remove](#codekavach-privacy-protect-remove)
 - [codekavach privacy score](#codekavach-privacy-score)
 - [codekavach privacy terms](#codekavach-privacy-terms)
 - [codekavach privacy terms check](#codekavach-privacy-terms-check)
@@ -1060,6 +1066,127 @@ Show the privacy notice for the effective settings; it is not marked as shown.
 ```text
 Usage: codekavach privacy notice [OPTIONS]
 ```
+
+Global options apply.
+
+## codekavach privacy protect
+
+Register code and values whose copies must not be sent either.
+
+```text
+Usage: codekavach privacy protect [OPTIONS] COMMAND [ARGS]...
+```
+
+Run a sub-command with `--help` for its options.
+
+Global options apply.
+
+## codekavach privacy protect add
+
+Protect the code at PATH, and every copy of its functions elsewhere in the project.
+
+A copy is recognised when its names, constants, comments and layout were changed, and when it was edited up to a point: at least 60 percent of the fingerprints of the shorter function must be the same. Nothing of the code is stored, only keyed fingerprints.
+
+```text
+Usage: codekavach privacy protect add [OPTIONS] {path}
+```
+
+**Arguments**
+
+| Argument | Type | Default | Description |
+|---|---|---|---|
+| `PATH` | PATH | required | A file or directory of the project. |
+
+**Options**
+
+| Option | Type or choices | Default | Description |
+|---|---|---|---|
+| `--as` | TEXT | block | block: never send. l4: abstract facts only. |
+| `--label` | TEXT | protected code | A name for your own use; it stays on this machine. |
+| `--project` | PATH | . | Project directory. |
+
+Global options apply.
+
+## codekavach privacy protect add-values
+
+Block every request that holds one of the values in FILE.
+
+For what has no recognisable shape: customer numbers, project names, credentials of your own format. Case and separators do not matter. A value needs six letters or digits; when one is shorter, nothing is registered. Values are stored as keyed hashes. Someone who has both the vault key and the store can still test guesses, so a value that is easy to guess is not hidden from them. Delete FILE afterwards, or keep it outside the project.
+
+```text
+Usage: codekavach privacy protect add-values [OPTIONS] {file}
+```
+
+**Arguments**
+
+| Argument | Type | Default | Description |
+|---|---|---|---|
+| `FILE` | PATH | required | One value per line, or - for standard input. |
+
+**Options**
+
+| Option | Type or choices | Default | Description |
+|---|---|---|---|
+| `--label` | TEXT | protected values | A name for your own use; it stays on this machine. |
+| `--project` | PATH | . | Project directory. |
+
+Global options apply.
+
+## codekavach privacy protect check
+
+Show which files the next scan keeps back, and check that the store can be read.
+
+Names every file that holds registered code, the function that matched and how much of it is the same. Values are searched in each request and not in files, so they are only counted.
+
+```text
+Usage: codekavach privacy protect check [OPTIONS]
+```
+
+**Options**
+
+| Option | Type or choices | Default | Description |
+|---|---|---|---|
+| `--project` | PATH | . | Project directory. |
+
+Global options apply.
+
+## codekavach privacy protect list
+
+List what is registered: labels, actions and counts.
+
+```text
+Usage: codekavach privacy protect list [OPTIONS]
+```
+
+**Options**
+
+| Option | Type or choices | Default | Description |
+|---|---|---|---|
+| `--project` | PATH | . | Project directory. |
+
+Global options apply.
+
+## codekavach privacy protect remove
+
+Stop protecting one entry, or everything with --all. The next scan may send that code.
+
+```text
+Usage: codekavach privacy protect remove [OPTIONS] [entry]
+```
+
+**Arguments**
+
+| Argument | Type | Default | Description |
+|---|---|---|---|
+| `ENTRY` | TEXT |  | The id that list shows. |
+
+**Options**
+
+| Option | Type or choices | Default | Description |
+|---|---|---|---|
+| `--all` | flag | off | Remove the store, also one that can no longer be read. |
+| `--yes` | flag | off | Do not ask before --all. |
+| `--project` | PATH | . | Project directory. |
 
 Global options apply.
 

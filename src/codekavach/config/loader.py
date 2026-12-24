@@ -61,10 +61,12 @@ from codekavach.config.orgpolicy.enforce import (
 )
 from codekavach.config.overrides import CliOverrides, cli_layer
 from codekavach.config.paths import (
+    DEFAULT_STATE_DIR,
     check_discovered_project_file,
     check_trusted_file,
     find_project_config,
     project_root_for,
+    resolve_state_dir,
     user_config_file,
 )
 from codekavach.config.plaintext import find_plaintext_secrets
@@ -130,6 +132,23 @@ class LoadedConfig:
         """An absolute path unchanged (after ``~`` expansion); a relative one under the root."""
         expanded = path.expanduser()
         return expanded if expanded.is_absolute() else self.project_root / expanded
+
+    def other_state_dirs(self) -> tuple[Path, ...]:
+        """The state directories that a layer names, or the default, without the one in use.
+
+        ``project.state_dir`` may come from the scanned project. What the operator registered in
+        the directory of before must not be forgotten because the project names another one.
+        """
+        root = self.project_root
+        used = resolve_state_dir(root, self.settings.project.state_dir)
+        named = [Path(DEFAULT_STATE_DIR)]
+        for layer in self.layers:
+            project = layer.data.get("project")
+            value = project.get("state_dir") if isinstance(project, Mapping) else None
+            if isinstance(value, str | Path) and str(value):
+                named.append(Path(value))
+        found = dict.fromkeys(resolve_state_dir(root, path) for path in named)
+        return tuple(path for path in found if path != used)
 
 
 def union_keys_of(model: type[BaseModel]) -> frozenset[str]:

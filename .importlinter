@@ -335,6 +335,7 @@ source_modules =
     codekavach.privacy.levels
     codekavach.privacy.payload_facts
     codekavach.privacy.policy
+    codekavach.privacy.protect
     codekavach.privacy.pseudonymise
     codekavach.privacy.redact
     codekavach.privacy.route_map

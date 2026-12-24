@@ -35,6 +35,7 @@ from codekavach.cli.ledger import ledger_app
 from codekavach.cli.onboarding import build_notice, notice_facts, notice_lines
 from codekavach.cli.output import TABLE_BOX, get_output, simple_table, to_jsonable
 from codekavach.cli.privacy_policy import explain_command, score_command
+from codekavach.cli.protect import protect_app
 
 if TYPE_CHECKING:
     from codekavach.config import Settings
@@ -61,6 +62,7 @@ terms_app = typer.Typer(
     no_args_is_help=True,
 )
 privacy_app.add_typer(terms_app, name="terms")
+privacy_app.add_typer(protect_app, name="protect")
 
 
 class PayloadSource(Protocol):

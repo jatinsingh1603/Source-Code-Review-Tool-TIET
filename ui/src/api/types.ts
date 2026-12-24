@@ -175,6 +175,34 @@ export interface SarifImport {
   uploaded_by: string;
 }
 
+/** What is registered as protected in a project: labels and counts, never content. */
+export interface ProtectedEntry {
+  id: string;
+  label: string;
+  kind: "code" | "values";
+  action: "block" | "l4";
+  files: number;
+  functions: number;
+  values: number;
+  created: string;
+}
+
+export interface ProtectedContentList {
+  entries: ProtectedEntry[];
+  /** Whether a completed scan is kept, from which code can be registered and compared. */
+  source_available: boolean;
+}
+
+export interface ProtectedMatch {
+  path: string;
+  action: "block" | "l4";
+  label: string;
+  reason: "registered" | "copy" | "not_compared";
+  function: string;
+  line: number;
+  same_pct: number;
+}
+
 export interface ScanCreate {
   privacy_level: PrivacyLevel;
   provider: string;

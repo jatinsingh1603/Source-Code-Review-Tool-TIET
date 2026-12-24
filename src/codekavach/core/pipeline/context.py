@@ -80,6 +80,21 @@ class ScanRoot:
             cleanup()
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class ProtectedStoreRef:
+    """Where the registered code and values of the project are, when not in its state directory.
+
+    ``secret`` is what the store's key is derived from. The server passes one, because each of its
+    scans has a state directory and a vault of its own.
+    """
+
+    path: Path
+    secret: ScanSalt
+
+    def __repr__(self) -> str:
+        return "ProtectedStoreRef(<redacted>)"
+
+
 class AnalyseTree(Protocol):
     """Runs the deterministic stages of the scan over another directory (ADR-0030)."""
 
@@ -111,6 +126,8 @@ class RunContext:
     memo: ItemMemo = field(default_factory=NullMemo)
     scan_root: ScanRoot = field(default_factory=ScanRoot)
     policy_file: Path | None = None
+    protected_store: ProtectedStoreRef | None = None
+    other_state_dirs: tuple[Path, ...] = ()
     analyse_tree: AnalyseTree | None = None
 
     @property

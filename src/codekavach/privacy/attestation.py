@@ -83,6 +83,7 @@ class Attestation(BaseModel):
     blocked: int = 0
     withheld: int = 0
     never_send: int = 0  # candidates withheld because their path is never sent
+    protected_content: int = 0  # candidates withheld because their file holds registered code
     comments_retained: bool = False  # a payload kept comments and literals (L1)
     placeholders_by_type: dict[str, int] = Field(default_factory=dict)
     pseudonyms: int = 0
@@ -189,6 +190,10 @@ def _policy_lines(att: dict[str, Any]) -> list[str]:
     lines = []
     if att.get("never_send"):
         lines.append(f"{att['never_send']} candidate(s) were on never-send paths.")
+    if att.get("protected_content"):
+        lines.append(
+            f"{att['protected_content']} candidate(s) were in files that hold protected code."
+        )
     if att.get("comments_retained"):
         lines.append(
             "Comments and string literals were sent unchanged at L1 (comments_retained), so "
@@ -368,6 +373,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
     withheld = sum(1 for row in rows if row.withheld)
     unavailable = sum(1 for row in rows if row.block_code == "level_unavailable")
     never_send = sum(1 for row in rows if row.block_code == "policy_never_send")
+    protected = sum(1 for row in rows if row.block_code == "protected_content")
     comments_retained = any(plan_for(level).comments_retained for level in payload_levels)
     rules = Counter(row.rule_key for row in rows)
     hashes = {row.policy_hash for row in rows}
@@ -410,6 +416,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
             "withheld": withheld,
             "unavailable": unavailable,
             "never_send": never_send,
+            "protected_content": protected,
             "comments_retained": comments_retained,
             "pct": f"{pct:.2f}",
             "leak": leak,
@@ -432,6 +439,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
         blocked=blocked,
         withheld=withheld,
         never_send=never_send,
+        protected_content=protected,
         comments_retained=comments_retained,
         placeholders_by_type=dict(sorted(placeholders.items())),
         pseudonyms=pseudonyms,

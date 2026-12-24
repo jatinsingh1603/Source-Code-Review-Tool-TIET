@@ -2,7 +2,8 @@
 
 A row names the candidate, the effective level, whether the path was withheld, the stable rule key
 of the winning contribution and the hash of the policy document. It holds no path, pattern or
-language, so it may be stored and shown outside the client environment.
+language. The row itself stays in the scan's state directory: ``protected`` names the labels the
+operator gave to registered code, and only the counts, the levels and the rule key are reported.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from codekavach.core.models.enums import PrivacyLevel
 from codekavach.core.models.ids import CandidateId, CandidateIdField
 from codekavach.privacy.policy.engine import RULE_KEY_PATTERN, PolicyDecision
 
-WithheldCode = Literal["policy_never_send", "level_unavailable"]
+WithheldCode = Literal["policy_never_send", "protected_content", "level_unavailable"]
 
 
 class PolicyDecisionRow(KavachModel):
@@ -31,8 +32,10 @@ class PolicyDecisionRow(KavachModel):
     policy_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     classifications: tuple[str, ...] = ()
     # Why a withheld candidate was withheld, from the closed block-code vocabulary: a never-send
-    # path, or a level whose preparer this build does not deliver (L4 fails closed, E25-02).
+    # path, registered code (``privacy protect``), or a level whose preparer this build does not
+    # deliver (L4 fails closed, E25-02).
     block_code: WithheldCode | None = None
+    protected: tuple[str, ...] = ()  # the labels of the registered code the candidate touches
 
     @field_validator("rule_key")
     @classmethod
@@ -59,4 +62,5 @@ class PolicyDecisionRow(KavachModel):
             policy_hash=decision.policy_hash,
             classifications=decision.classifications,
             block_code=block_code,
+            protected=decision.protected_labels,
         )

@@ -55,7 +55,12 @@ from codekavach.privacy.egress.command import CommandRunner
 from codekavach.privacy.egress.guard import EgressGuard, ScannerRegistry, VaultOriginals
 from codekavach.privacy.egress.ledger import EgressDraft, LedgerWriter, open_writer
 from codekavach.privacy.egress.models import EgressBlocked, EgressMeta, EgressTicket
-from codekavach.privacy.egress.scanners import register_default_scanners, release, warm
+from codekavach.privacy.egress.scanners import (
+    NOTHING_PROTECTED,
+    register_default_scanners,
+    release,
+    warm,
+)
 from codekavach.privacy.egress.transport import (
     DryRunTransport,
     OutboundRequest,
@@ -63,6 +68,7 @@ from codekavach.privacy.egress.transport import (
     Transport,
     TransportError,
 )
+from codekavach.privacy.protect.values import ValueMatcher
 from codekavach.privacy.slicing.metrics import ScanDisclosure
 
 _log = get_logger("codekavach.privacy.egress.session")
@@ -130,9 +136,12 @@ class EgressSession:
         project_root: Path | None = None,
         detectors: DetectorSet | None = None,
         answer_scope: str | None = None,
+        protected: ValueMatcher | None = NOTHING_PROTECTED,
     ) -> None:
         # whose cached answers this scan may use; None: no salt is known, so none may be used
         self._answer_scope = answer_scope
+        # the registered values no request may hold; None (they cannot be read) blocks them all
+        self._protected = protected
         # what the prepare stage redacted with; the guard checks every request with the same set
         self._detectors = detectors
         # the code under review: a command provider runs outside it and is not looked up in it
@@ -175,6 +184,7 @@ class EgressSession:
                 clock=self._clock,
                 refused=self._over_budget,
                 detectors=self._detectors,
+                protected=self._protected,
             )
             self._registry = registry
             self._guard = EgressGuard(registry)

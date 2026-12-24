@@ -96,6 +96,7 @@ the server cannot honour the organisation's custody, or does not have the key at
 | privacy summary, ledger entries, ledger verification | yes | yes | yes | no |
 | original-versus-sent pair of a ledger entry (`/ledger/{seq}`) | yes | yes | no | no |
 | on-demand model review of one finding (`POST /findings/{id}/review`) | yes | yes | no | no |
+| register and remove protected content (`/projects/{id}/protected`) | yes | yes | no | no |
 | audit log | yes | yes | no | no |
 | accounts, tokens and vaults of the organisation | yes | no | no | no |
 | settings, policy and everything else that acts on the whole server | default organisation only | no | no | no |
@@ -245,6 +246,27 @@ request tries again. With curl, save the file only when the status is 200:
 until [ "$(curl -s -o report.pdf -w '%{http_code}' -H "Authorization: Bearer $TOKEN" \
   "$SERVER/api/v1/scans/$SCAN/reports/pdf")" != 202 ]; do sleep 2; done
 ```
+
+### Protected content of a project
+
+Code and values that never leave, wherever they are found
+([guide](../guide/privacy-policy.md#code-and-values-that-are-kept-back-wherever-they-are)). Reading
+needs `privacy:read_ledger`, changing `privacy:protect` (auditor and admin). Every change is in the
+audit log with the id of the entry and counts. The answers hold labels and counts, never content.
+
+| Method and path | Purpose |
+|-----------------|---------|
+| `GET /projects/{id}/protected` | The entries, and `source_available`: whether a completed scan is kept that code can be registered from. |
+| `GET /projects/{id}/protected/check` | The files of the newest scan that are kept back, with the function, the line and `same_pct`. |
+| `POST /projects/{id}/protected/code` | `{path, label?, action?}`: the file or directory `path` of the newest completed scan; `action` is `block` (default) or `l4`. |
+| `POST /projects/{id}/protected/values` | `{values, label?}`: one value per line. They are reduced to keyed hashes at once. |
+| `DELETE /projects/{id}/protected/{entry}` | End one registration. |
+| `DELETE /projects/{id}/protected` | End all of them, also when they can no longer be read. |
+
+Errors: `409 no_scan` (no completed scan is kept), `400 not_registered` (nothing there could be
+recognised, or a value is too short; the message names lines, never values) and
+`409 protected_content_unreadable`: the entry was changed or belongs to another server key. Scans of
+the project send nothing until it is removed or the database is restored.
 
 ### `POST /findings/{id}/review`
 

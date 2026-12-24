@@ -32,6 +32,7 @@ from codekavach.server.auth.dependencies import SessionDep, StateDep, client_of,
 from codekavach.server.db.models import FindingEvent, FindingRow, ScanRow, utcnow
 from codekavach.server.db.tenancy import visible
 from codekavach.server.errors import ApiError, not_found
+from codekavach.server.protected import protected_store
 from codekavach.server.provider_keys import check_offered, opened
 from codekavach.server.rbac import Permission
 from codekavach.server.results import (
@@ -77,7 +78,9 @@ def _overrides(paths: ScanPaths, provider: str, model: str | None, fingerprint: 
     return {**stored, "llm": llm}
 
 
-def _run_review(state: ServerState, paths: ScanPaths, overrides: Any, provider: str) -> Any:
+def _run_review(
+    state: ServerState, project_id: str, paths: ScanPaths, overrides: Any, provider: str
+) -> Any:
     """Run the pipeline for the one fingerprint in ``overrides``; the new findings."""
     from codekavach.config import load_settings  # noqa: PLC0415
     from codekavach.core.pipeline.context import ConsentDecision  # noqa: PLC0415
@@ -100,6 +103,7 @@ def _run_review(state: ServerState, paths: ScanPaths, overrides: Any, provider: 
         no_send=False,
         # The admin's policy as it stands now governs any new egress, as in a scan.
         policy_file=server_policy(state.config.data_dir),
+        protected_store=protected_store(state, project_id, paths),
     )
     # The review's ledger entries belong to this scan's egress: list them with the scan's own.
     paths.add_review_scan_id(str(outcome.scan.id))
@@ -155,7 +159,7 @@ def review_finding(
         # Refuses a passphrase that does not open this scan before anything is prepared.
         scan_payloads(state, scan, "review a finding of this scan")
         with opened(state, scan.tenant_id, chosen) as live:
-            findings, failures = _run_review(state, paths, live, provider)
+            findings, failures = _run_review(state, scan.project_id, paths, live, provider)
     finally:
         with _busy_lock:
             _busy.discard(scan.id)

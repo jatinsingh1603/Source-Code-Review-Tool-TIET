@@ -1,4 +1,4 @@
-"""The seven leak scanners the egress guard runs over the final request body (invariant I6).
+"""The eight leak scanners the egress guard runs over the final request body (invariant I6).
 
 Owning epic: E12 (issue E12-02). They satisfy ``LeakScanner`` from ``guard`` and report hits as a
 count and an offset, never as text.
@@ -10,6 +10,7 @@ scanner id              block code           what it checks
 ``residual_pii``        ``residual_pii``     the E08 personal-data detectors, run again
 ``vault_original``      ``vault_identifier`` every original of 4+ characters the vault holds
 ``domain_term``         ``domain_term``      ``privacy.domain_terms``, matched as E08-03 matches
+``protected_value``     ``protected_content``  the values of ``codekavach privacy protect``
 ``budget``              ``size_budget``,     body size, and a token bucket per provider
                         ``rate_budget``
 ``exact_label``         ``exact_label``      a placeholder label too exact for the provider
@@ -33,6 +34,10 @@ pattern, and
 normalised views of ``textview`` (JSON-unescaped, zero-width characters removed, lookalike
 letters folded), which also finds the case-sensitive form. It is a verbatim check with
 normalisation, not a semantic one.
+
+**Registered values.** The guard holds no text of a registered value, only keyed hashes, and finds
+one written with any separators (``codekavach.privacy.protect.values``). A store that cannot be
+trusted makes the scanner fail, which blocks every request.
 
 **Cost.** A vault original that is an ordinary word (``value``, ``result``) blocks a body that
 contains that word anywhere, including in the instruction text around the payload. That is the
@@ -87,6 +92,7 @@ from codekavach.privacy.egress.models import EgressMeta, LeakHit
 from codekavach.privacy.egress.textview import forget, normalise, view_of
 from codekavach.privacy.ir import render as ir_render
 from codekavach.privacy.levels import LEVEL_PLANS
+from codekavach.privacy.protect.values import ValueMatcher
 from codekavach.privacy.pseudonymise.allowlist import (
     NoAllowlistError,
     PublicAllowlist,
@@ -102,12 +108,14 @@ from codekavach.privacy.slicing.metrics import ScanDisclosure
 from codekavach.privacy.slicing.stubs import PAYLOAD_VOCABULARY
 
 _log = get_logger("codekavach.privacy.egress")
+NOTHING_PROTECTED: Final = ValueMatcher((), b"no values are registered")
 MIN_ORIGINAL_LENGTH: Final = 4  # invariant I6's own threshold
 SCANNER_IDS: Final = (
     "aggregation",
     "budget",
     "domain_term",
     "exact_label",
+    "protected_value",
     "residual_pii",
     "residual_secret",
     "vault_original",
@@ -537,6 +545,35 @@ class DomainTermScanner:
         return _hit(self.id, "domain_term", count, first) if count else ()
 
 
+# --- registered values ------------------------------------------------------------------------
+
+
+class ProtectedValueScanner:
+    """Blocks a body that contains a value registered with ``codekavach privacy protect``.
+
+    ``matcher`` is ``None`` when the project's store cannot be read or trusted: which values are
+    protected is then unknown, so every request is refused (I4).
+    """
+
+    id = "protected_value"
+    __ck_never_persist__ = True
+
+    def __init__(self, matcher: ValueMatcher | None) -> None:
+        self._matcher = matcher
+
+    def __repr__(self) -> str:
+        return "ProtectedValueScanner()"
+
+    def scan(self, body: bytes, meta: EgressMeta) -> Sequence[LeakHit]:
+        """Hits as a count and the first offset in the normalised view; never the text."""
+        if self._matcher is None:
+            raise RuntimeError("the protected values are not known")
+        if not self._matcher:
+            return ()
+        count, first = _best(self._matcher.scan(text) for text in view_of(body).matching_texts())
+        return _hit(self.id, "protected_content", count, first) if count else ()
+
+
 # --- placeholder labels -----------------------------------------------------------------------
 
 
@@ -704,14 +741,16 @@ def default_scanners(
     clock: Callable[[], float] = time.monotonic,
     refused: Collection[str] = (),
     detectors: DetectorSet | None = None,
+    protected: ValueMatcher | None = NOTHING_PROTECTED,
 ) -> tuple[LeakScanner, ...]:
-    """A fresh set of the seven scanners, for one scan; ``detectors`` is what it redacted with."""
+    """A fresh set of the eight scanners, for one scan; ``detectors`` is what it redacted with."""
     return (
         ResidualSecretScanner(detectors),
         VaultOriginalScanner(),
         DomainTermScanner(detectors),
         ResidualPiiScanner(detectors),
         ExactLabelScanner(),
+        ProtectedValueScanner(protected),
         BudgetScanner(clock),
         AggregationScanner(disclosure, disclosure_for=disclosure_for, refused=refused),
     )
@@ -725,14 +764,16 @@ def register_default_scanners(
     clock: Callable[[], float] = time.monotonic,
     refused: Collection[str] = (),
     detectors: DetectorSet | None = None,
+    protected: ValueMatcher | None = NOTHING_PROTECTED,
 ) -> ScannerRegistry:
-    """Add the seven scanners to ``registry`` and return it."""
+    """Add the eight scanners to ``registry`` and return it."""
     for scanner in default_scanners(
         disclosure,
         disclosure_for=disclosure_for,
         clock=clock,
         refused=refused,
         detectors=detectors,
+        protected=protected,
     ):
         registry.register(scanner)
     return registry
@@ -761,6 +802,7 @@ __all__ = [
     "BudgetScanner",
     "DomainTermScanner",
     "OriginalMatcher",
+    "ProtectedValueScanner",
     "ResidualPiiScanner",
     "ResidualSecretScanner",
     "VaultOriginalScanner",

@@ -42,6 +42,7 @@ class Permission(StrEnum):
     sync = "sync:github"
     audit_read = "audit:read"
     finding_review = "finding:review"  # send one finding to the model on demand
+    protect = "privacy:protect"  # register content that is never sent, and end it
 
 
 _ALL = frozenset(Permission)
@@ -61,6 +62,7 @@ _AUDITOR = _DEVELOPER | {
     Permission.original_read,
     Permission.audit_read,
     Permission.finding_review,
+    Permission.protect,
 }
 _VIEWER = frozenset({Permission.read, Permission.report_read})
 

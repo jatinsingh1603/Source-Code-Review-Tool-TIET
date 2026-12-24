@@ -135,6 +135,30 @@ The last line carries the two values that also reach the ledger. The policy hash
 
 For a candidate of a stored scan, pass its id instead of a path. The level printed is the level of that candidate's ledger entry; `tests/integration/privacy/test_policy_scenarios.py` checks this for every scenario.
 
+## Code and values that are kept back wherever they are
+
+A never-send path protects a place. When somebody copies the pricing module into another folder, the copy has another path. Registering the content closes that gap:
+
+<!-- protect -->
+```console
+$ codekavach privacy protect add src/pricing --label "pricing engine"
+$ codekavach privacy protect add-values customer-numbers.txt --label "customer numbers"
+$ codekavach privacy protect check
+$ codekavach privacy protect list
+```
+
+**Code.** Each function is reduced to the kinds of its tokens: names, literals, comments, imports and layout do not count, the order of the operations does. A function anywhere in the project that shares at least 60 % of a registered function is treated like the original. This is also so for a copy that was renamed, reformatted or placed inside a longer function. The whole file with the copy is then never sent, which covers slices, the descriptions of called functions, code the model asks for, discovery and route tables. With `--as l4` abstract facts may be sent, and no code. The registered files themselves are protected by their path, too.
+
+**Values.** `add-values` reads a file with one value per line (`-` reads standard input; a line that begins with `#` is a comment). The egress guard compares every finished request with them and blocks a request that holds one. Capital letters do not matter, and separators do not matter for a value that stands on its own: `ACME 0012345` is found in `acme-001-2345`. A value needs at least six letters and digits.
+
+**What is stored.** `protected.json` in the state directory, readable by you only, holds keyed hashes, counts, the action and your label. It holds no code, value or path. The key is derived from the vault, so the file is of no use without it. Somebody with both can test guesses; a short number can be found that way.
+
+**When something is wrong, nothing is sent.** A store that is damaged, was edited, belongs to another vault or was left behind in another state directory stops every request of the scan, with the reason `privacy_protected_unknown`. The findings of the rules are still reported. The provider is never told that something was kept back.
+
+**What is not recognised.** A function under 60 tokens (roughly five to eight lines), code outside functions under 150 tokens, a file in a language without a grammar, and an algorithm that was written anew. Functions that the project's third-party files have too are left out when you register. Two functions of your own that do the same thing step by step count as copies, although nobody copied them. `privacy protect check` lists every file that would be kept back and why, before you scan. `privacy protect remove ID` ends a registration.
+
+On the server, an auditor or administrator does the same for a project under **Settings, Privacy policy**, or with the [REST API](../reference/rest-api.md#protected-content-of-a-project). The server keeps the hashes in its database under the organisation's data key, because every scan there has a vault of its own.
+
 ## Reading the attestation
 
 The report's privacy attestation states what left the machine, as recorded in the ledger:
@@ -142,6 +166,7 @@ The report's privacy attestation states what left the machine, as recorded in th
 - the level of each request and the number of candidates per level;
 - the policy hash, which is a single value when one policy governed the whole run;
 - the number of candidates withheld because their path is never sent, as a count and not as a list;
+- the number of candidates kept back because they hold registered content;
 - whether any payload kept comments and literals (only possible at L1);
 - the number and kind of placeholders, the tokens sent and the ledger head hash;
 - the result of the zero-leak check, which searches every stored payload for the listed terms;

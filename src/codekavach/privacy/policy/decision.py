@@ -31,6 +31,7 @@ class DecisionAxis(StrEnum):
     CLASSIFICATION = "classification"
     LANGUAGE = "language"
     RULE = "rule"
+    PROTECTED = "protected_content"  # a copy of registered code; ``level`` None withholds it
     NEVER_SEND = "never_send"
 
 
@@ -47,6 +48,13 @@ class Contribution:
     def rule_key(self) -> str:
         """``<axis>:<key>``; contains no path."""
         return f"{self.axis.value}:{self.key}"
+
+    @property
+    def withholds(self) -> bool:
+        """Whether this contribution alone keeps the file from being sent at any level."""
+        return self.axis is DecisionAxis.NEVER_SEND or (
+            self.axis is DecisionAxis.PROTECTED and self.level is None
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,13 +77,19 @@ class PolicyDecision:
         Ties go to the earliest contribution, so the explanation is stable.
         """
         for item in self.contributions:
-            if item.axis is DecisionAxis.NEVER_SEND:
+            if item.withholds:
                 return item
         best = self.contributions[0]
         for item in self.contributions:
             if item.level is not None and (best.level is None or item.level > best.level):
                 best = item
         return best
+
+    @property
+    def protected_labels(self) -> tuple[str, ...]:
+        """The labels of the protected content the file holds; local, never sent or ledgered."""
+        labels = (c.detail for c in self.contributions if c.axis is DecisionAxis.PROTECTED)
+        return tuple(dict.fromkeys(labels))
 
     @property
     def rule_key(self) -> str:

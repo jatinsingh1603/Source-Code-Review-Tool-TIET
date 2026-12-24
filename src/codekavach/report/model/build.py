@@ -155,7 +155,7 @@ def _policy_groups(store: OnDiskArtefactStore) -> tuple[tuple[tuple[str, str, in
     groups: Counter[tuple[str, str]] = Counter()
     never_send = 0
     for row in store.get_list(keys.POLICY_DECISIONS, PolicyDecisionRow):
-        if row.block_code == "policy_never_send":
+        if row.block_code in {"policy_never_send", "protected_content"}:
             never_send += 1
             continue
         path = paths.get(str(row.candidate_id))

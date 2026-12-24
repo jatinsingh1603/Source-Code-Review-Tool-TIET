@@ -29,6 +29,7 @@ BLOCK_CODE_ORDER: Final[tuple[str, ...]] = (
     "residual_secret",
     "vault_identifier",
     "domain_term",
+    "protected_content",
     "residual_pii",
     "exact_label",
     "size_budget",
