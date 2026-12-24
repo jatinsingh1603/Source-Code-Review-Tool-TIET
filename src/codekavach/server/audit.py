@@ -81,7 +81,7 @@ class _Window:
     """The refusals of one caller in the current minute."""
 
     ends: float
-    listed: set[tuple[str, str, str]] = field(default_factory=set)
+    listed: set[tuple[Any, ...]] = field(default_factory=set)
     omitted: int = 0
     actors: set[str] = field(default_factory=set)
     first: dict[str, Any] = field(default_factory=dict)
