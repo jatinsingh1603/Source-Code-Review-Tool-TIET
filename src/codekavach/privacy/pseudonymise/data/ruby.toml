@@ -8,14 +8,15 @@
 #   a client engagement relies on it.
 # Generated: 2026-11-12 (first curated version; edit by issue, and bump the version below).
 #   2026-12-23: E26-02 names of cryptography, transport security and network binding.
-# Version: ruby-2026.12.23.1
+#   2026-12-24: exceptions, response helpers and request API of the web frameworks.
+# Version: ruby-2026.12.24.2
 #
 # Reading rules: see data/java.toml. The members of the "builtins" package are public whatever
 # the file imports, because this language's imports are not resolved to packages: a listed name is
 # the language's or its standard library's, never the client's. Adding a name here is a disclosure
 # decision; renaming a framework contract name changes behaviour.
 
-version = "ruby-2026.12.24.1"
+version = "ruby-2026.12.24.2"
 language = "ruby"
 
 [packages.builtins]
@@ -50,6 +51,25 @@ members = [
     "strong_parameters", "sub", "system", "tap", "then", "throw", "to_a", "to_f", "to_h",
     "to_i", "to_json", "to_s", "to_sym", "to_yaml", "unpack", "unshift", "upcase", "update",
     "update!", "validates", "verify_authenticity_token", "values", "where", "write",
+    # Exceptions, response helpers and request API of the language and its web frameworks (#253).
+    "API", "ActionController", "ActionDispatch", "ActionView", "ActiveJob", "ActiveModel",
+    "ActiveSupport", "ApplicationController", "ApplicationRecord", "BasicObject", "Concern",
+    "EncodingError", "Errno", "Errors", "FrozenError", "IOError", "IndexError",
+    "InvalidAuthenticityToken", "KeyError", "LoadError", "LocalJumpError", "Mustermann",
+    "NameError", "NoMethodError", "ParameterMissing", "Pathname", "Psych", "Rack",
+    "RangeError", "RecordInvalid", "RecordNotFound", "RegexpError", "ScriptError",
+    "SecurityError", "Shellwords", "StopIteration", "SystemCallError", "SystemExit",
+    "Tempfile", "TypeError", "ZeroDivisionError", "Zlib", "around_action", "authenticate",
+    "authenticate_or_request_with_http_basic", "authenticate_user!",
+    "authenticate_with_http_basic", "authenticate_with_http_token", "before", "capture2",
+    "capture2e", "capture3", "content_type", "count_by_sql", "delete_all", "destroy_all",
+    "erb", "error", "escape_html", "etag", "exists?", "find_each", "find_or_create_by",
+    "fixed_length_secure_compare", "from", "group", "haml", "has_secure_password", "having",
+    "headers", "html_escape", "inline", "json", "json_escape", "layout", "link_to", "lock",
+    "not_found", "nothing", "plain", "popen2", "popen2e", "redirect", "rescue_from", "rewhere",
+    "sanitize_sql_array", "sanitize_sql_like", "secure_compare", "send_data", "send_file",
+    "shellescape", "shelljoin", "slim", "status", "strip_tags", "update_all", "url_for",
+    "where!",
 ]
 
 [framework_contracts]

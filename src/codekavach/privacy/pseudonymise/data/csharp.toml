@@ -9,14 +9,15 @@
 # Generated: 2026-11-12 (first curated version; edit by issue, and bump the version below).
 #   2026-12-19: E09-07 hazard names (common base class library members and exceptions).
 #   2026-12-23: E26-02 names of cryptography, transport security and network binding.
-# Version: csharp-2026.12.23.1
+#   2026-12-24: exceptions, response helpers and request API of the web frameworks.
+# Version: csharp-2026.12.24.2
 #
 # Reading rules: see data/java.toml. The members of the "builtins" package are public whatever
 # the file imports, because this language's imports are not resolved to packages: a listed name is
 # the language's or its standard library's, never the client's. Adding a name here is a disclosure
 # decision; renaming a framework contract name changes behaviour.
 
-version = "csharp-2026.12.23.1"
+version = "csharp-2026.12.24.2"
 language = "csharp"
 
 [packages.builtins]
@@ -62,6 +63,31 @@ members = [
     "UseAuthorization", "UseHttps", "UtcNow", "Value", "Values", "View", "Wait", "WebApplication",
     "WhenAll", "Where", "Write", "WriteAllText", "WriteLine", "XmlDocument", "XmlReader",
     "XmlSerializer",
+    # Exceptions, response helpers and request API of the language and its web frameworks (#253).
+    "Accepted", "AcceptedAtAction", "AppendTrailingSlash", "AspNetCore",
+    "BadHttpRequestException", "BadRequestObjectResult", "Bind", "BindNever", "BindRequired",
+    "Challenge", "Conflict", "ConflictObjectResult", "ContentResult", "Created",
+    "CreatedAtAction", "CreatedAtRoute", "CryptographicException", "DataProtectionProvider",
+    "EndpointRouteBuilder", "EntityFrameworkCore", "FileContentResult", "FileResult",
+    "FileStreamResult", "Forbid", "ForbidResult", "FromForm", "FromHeader", "FromServices",
+    "HttpHead", "HttpPatch", "HttpRequestException", "HttpStatusCode", "IAntiforgery",
+    "IApplicationBuilder", "IAsyncEnumerable", "IDataProtectionProvider", "IDataProtector",
+    "IEndpointRouteBuilder", "IFormCollection", "IFormFile", "IHeaderDictionary",
+    "IHostEnvironment", "IHttpActionResult", "IHttpClientFactory", "IHttpContextAccessor",
+    "IMemoryCache", "IOptions", "IQueryCollection", "IQueryable", "IReadOnlyList",
+    "IServiceProvider", "IWebHostEnvironment", "IgnoreAntiforgeryToken",
+    "InvalidCastException", "IsValid", "JsonConvert", "JsonException", "JsonResult",
+    "LocalRedirect", "LogCritical", "LogDebug", "LogTrace", "LogWarning", "MapDelete",
+    "MapPatch", "MapPut", "ModelState", "NoContent", "NoContentResult", "NonAction",
+    "NotFoundObjectResult", "NotFoundResult", "OkObjectResult", "OkResult", "PartialView",
+    "PhysicalFile", "Problem", "ProblemDetails", "Produces", "ProducesResponseType",
+    "RedirectPermanent", "RedirectResult", "RedirectToPage", "RedirectToRoute",
+    "RequireAuthorization", "SecurityException", "SignIn", "SignOut", "Status200OK",
+    "Status201Created", "Status204NoContent", "Status400BadRequest", "Status401Unauthorized",
+    "Status403Forbidden", "Status404NotFound", "Status409Conflict",
+    "Status500InternalServerError", "StatusCodeResult", "StatusCodes", "Unauthorized",
+    "UnauthorizedObjectResult", "UnauthorizedResult", "UnprocessableEntity",
+    "ValidateAntiForgeryToken", "ValidationProblem", "ViewData", "ViewResult", "XmlException",
 ]
 
 [framework_contracts]

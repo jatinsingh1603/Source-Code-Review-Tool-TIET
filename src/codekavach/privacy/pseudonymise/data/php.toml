@@ -8,14 +8,16 @@
 #   a client engagement relies on it.
 # Generated: 2026-11-12 (first curated version; edit by issue, and bump the version below).
 #   2026-12-23: E26-02 names of cryptography, transport security and network binding.
-# Version: php-2026.12.23.1
+#   2026-12-24: exceptions, response helpers and request API of the web frameworks.
+# Version: php-2026.12.24.2
 #
-# Reading rules: see data/java.toml. The members of the "builtins" package are public whatever
-# the file imports, because this language's imports are not resolved to packages: a listed name is
-# the language's or its standard library's, never the client's. Adding a name here is a disclosure
+# Reading rules: see data/java.toml. A package is the first segment of a namespace, and every name
+# of a listed vendor namespace stays in clear in a ``use``. The members of the "builtins" package
+# are public whatever the file imports: a listed name is the language's, its standard library's or
+# a framework's, never the client's. Adding a name here is a disclosure
 # decision; renaming a framework contract name changes behaviour.
 
-version = "php-2026.12.24.1"
+version = "php-2026.12.24.2"
 language = "php"
 
 [packages.builtins]
@@ -65,6 +67,114 @@ members = [
     "touch", "trim", "ucfirst", "ucwords", "uniqid", "unlink", "unpack", "unserialize", "unset",
     "update", "urldecode", "urlencode", "usort", "validate", "var_dump", "view", "where",
     "whereRaw", "wordwrap",
+    # Exceptions, response helpers and request API of the language and its web frameworks (#253).
+    "AbstractController", "AccessDeniedHttpException", "ArgumentCountError", "ArithmeticError",
+    "AuthenticationException", "AuthorizationException", "BadFunctionCallException",
+    "BadMethodCallException", "BinaryFileResponse", "Blade", "Bus", "Config", "Cookie",
+    "Crypt", "DivisionByZeroError", "DomainException", "Eloquent", "EloquentModel", "Error",
+    "ErrorException", "Facades", "FormRequest", "Foundation", "Gate", "Http", "HttpException",
+    "HttpFoundation", "HttpKernel", "InvalidArgumentException", "JsonException",
+    "JsonResponse", "LengthException", "LogicException", "Middleware",
+    "ModelNotFoundException", "NotFoundHttpException", "OutOfBoundsException",
+    "OutOfRangeException", "OverflowException", "ParameterBag", "RangeException",
+    "RecursiveDirectoryIterator", "Redirect", "RedirectResponse", "Redis", "ResponseHeaderBag",
+    "Routing", "RuntimeException", "Schema", "Session", "SplObjectStorage", "Str",
+    "StreamedResponse", "Support", "Throwable", "TokenMismatchException", "TypeError",
+    "UnderflowException", "UnexpectedValueException", "UploadedFile", "ValidationException",
+    "Validator", "ValueError", "abort", "abort_if", "filled", "has", "missing", "abort_unless", "authorize", "bcrypt",
+    "bearerToken", "csrf_field", "csrf_token", "decrypt", "decryptString", "encrypt",
+    "encryptString", "failedValidation", "fails", "fillable", "findOrFail", "firstOrCreate",
+    "firstOrFail", "fromRaw", "getClientOriginalName", "getContent", "getMessage", "getMethod",
+    "getPathInfo", "getQueryString", "getRequestUri", "groupByRaw", "guarded", "hasFile",
+    "hasValidSignature", "havingRaw", "isMethod", "json", "makeHidden", "middleware",
+    "noContent", "only", "orWhere", "orderByRaw", "paginate", "storeAs", "streamDownload",
+    "unprepared", "updateOrCreate", "validated", "validator", "whereIn", "withErrors",
+    "withInput",
+]
+
+[packages."Illuminate"]
+kind = "third_party"
+# Laravel components.
+members = [
+    "Arr", "Auth", "Builder", "Collection", "Crypt", "DB", "Gate", "Hash", "JsonResponse",
+    "Model", "RedirectResponse", "Request", "Response", "Route", "Storage", "Str",
+    "UploadedFile", "Validator",
+]
+
+[packages."Laravel"]
+kind = "third_party"
+# Laravel first-party packages.
+members = [
+    "HasApiTokens", "Passport", "Sanctum", "Socialite",
+]
+
+[packages."Symfony"]
+kind = "third_party"
+# Symfony components.
+members = [
+    "Filesystem", "HttpClient", "JsonResponse", "ParameterBag", "Process", "RedirectResponse",
+    "Request", "Response", "Validator", "Yaml",
+]
+
+[packages."Doctrine"]
+kind = "third_party"
+# Doctrine DBAL and ORM.
+members = [
+    "Connection", "EntityManager", "EntityManagerInterface", "QueryBuilder",
+    "createNativeQuery", "createQuery", "createQueryBuilder", "executeQuery",
+    "executeStatement", "setParameter",
+]
+
+[packages."Psr"]
+kind = "third_party"
+# PHP-FIG interfaces.
+members = [
+    "ContainerInterface", "LoggerInterface", "MessageInterface", "RequestInterface",
+    "ResponseInterface", "ServerRequestInterface", "getCookieParams", "getParsedBody",
+    "getQueryParams", "getServerParams",
+]
+
+[packages."GuzzleHttp"]
+kind = "third_party"
+# Guzzle HTTP client.
+members = [
+    "Client", "ClientInterface", "RequestException", "getBody", "getContents", "getStatusCode",
+    "requestAsync",
+]
+
+[packages."Monolog"]
+kind = "third_party"
+# Monolog.
+members = [
+    "Logger", "StreamHandler",
+]
+
+[packages."Carbon"]
+kind = "third_party"
+# Carbon dates.
+members = [
+    "Carbon", "CarbonImmutable", "now",
+]
+
+[packages."Twig"]
+kind = "third_party"
+# Twig templates.
+members = [
+    "Environment", "FilesystemLoader", "createTemplate",
+]
+
+[packages."Firebase"]
+kind = "third_party"
+# Firebase JWT.
+members = [
+    "JWT", "Key", "decode", "encode",
+]
+
+[packages."PHPUnit"]
+kind = "third_party"
+# PHPUnit.
+members = [
+    "TestCase",
 ]
 
 [framework_contracts]

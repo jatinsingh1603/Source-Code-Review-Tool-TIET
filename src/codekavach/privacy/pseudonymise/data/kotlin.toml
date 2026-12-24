@@ -9,14 +9,15 @@
 # Generated: 2026-11-12 (first curated version; edit by issue, and bump the version below).
 #   2026-12-19: E09-07 hazard names (operator conventions, generated members, library calls).
 #   2026-12-23: E26-02 names of cryptography, transport security and network binding.
-# Version: kotlin-2026.12.23.1
+#   2026-12-24: exceptions, response helpers and request API of the web frameworks.
+# Version: kotlin-2026.12.24.2
 #
 # Reading rules: see data/java.toml. The members of the "builtins" package are public whatever
 # the file imports, because this language's imports are not resolved to packages: a listed name is
 # the language's or its standard library's, never the client's. Adding a name here is a disclosure
 # decision; renaming a framework contract name changes behaviour.
 
-version = "kotlin-2026.12.23.1"
+version = "kotlin-2026.12.24.2"
 language = "kotlin"
 
 [packages.builtins]
@@ -60,6 +61,19 @@ members = [
     "toList", "toLong", "toMap", "toMutableList", "toRegex", "toSet", "toString", "trim",
     "trimIndent", "trimMargin", "uppercase", "use", "values", "windowed", "with", "withContext",
     "withIndex", "writeObject", "writeText", "zip",
+    # Exceptions, response helpers and request API of the language and its web frameworks (#253).
+    "AccessDeniedException", "ApplicationCall", "ArithmeticException",
+    "ArrayIndexOutOfBoundsException", "AuthenticationException", "CancellationException",
+    "ClassCastException", "ClassNotFoundException", "ContentType", "CookieValue",
+    "ExceptionHandler", "HttpStatus", "HttpStatusCode", "IOException",
+    "IndexOutOfBoundsException", "InterruptedException", "JwtException", "ModelAttribute",
+    "NoSuchElementException", "NotBlank", "NotNull", "NullPointerException",
+    "NumberFormatException", "Parameters", "PatchMapping", "Pattern", "PreAuthorize",
+    "RequestHeader", "ResponseBody", "ResponseStatus", "ResponseStatusException",
+    "SecurityException", "Size", "Throwable", "TimeoutException", "UUID",
+    "UnsupportedOperationException", "Valid", "embeddedServer", "queryParameters", "receive",
+    "receiveMultipart", "receiveParameters", "receiveText", "respondBytes", "respondFile",
+    "respondRedirect",
 ]
 
 [framework_contracts]

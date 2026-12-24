@@ -8,7 +8,8 @@
 #   the upstream documentation; that check is a follow-up before a client engagement relies on it.
 # Generated: 2026-11-10 (first curated version; edit by issue, and bump the version below).
 #   2026-12-23: E26-02 names of cryptography, transport security and network binding.
-# Version: java-2026.12.23.1
+#   2026-12-24: accessors and exceptions of JJWT.
+# Version: java-2026.12.24.1
 #
 # Reading rules (the classifier in codekavach.privacy.pseudonymise.classify):
 #   * [packages."<a.b>"] lists the members of a package, keyed by the first two segments of the
@@ -24,7 +25,7 @@
 #   * Only the names here, the keywords and builtins of the language and the user's
 #     public_allowlist_extra are ever public. Adding a name here is a disclosure decision.
 
-version = "java-2026.12.23.1"
+version = "java-2026.12.24.1"
 language = "java"
 
 [packages.builtins]
@@ -310,7 +311,10 @@ members = [
     "parserBuilder", "setSigningKey", "signWith", "verifyWith", "setSubject", "setHeaderParam",
     "setExpiration", "setIssuedAt", "compact", "build", "parse", "parseClaimsJws",
     "parseClaimsJwt", "parseSignedClaims", "parseUnsecuredClaims", "getBody", "HS256", "HS384",
-    "HS512", "RS256", "ES256", "NONE", "JwtException",
+    "HS512", "RS256", "ES256", "NONE", "JwtException", "hmacShaKeyFor", "getPayload", "payload",
+    "getSubject", "subject", "body", "getIssuer", "issuer", "getAudience", "audience",
+    "getExpiration", "expiration", "requireIssuer", "requireAudience", "ExpiredJwtException",
+    "SignatureException", "MalformedJwtException",
 ]
 
 [framework_contracts]

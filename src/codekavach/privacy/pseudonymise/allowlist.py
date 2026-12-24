@@ -28,7 +28,7 @@ import importlib.resources
 import re
 import tomllib
 from collections.abc import Collection, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from typing import TYPE_CHECKING, Final, Self
 
@@ -200,7 +200,18 @@ def _parse_bundle(text: str, filename: str, language: Language) -> _Bundle:
 @cache
 def _load(filename: str, language: Language) -> _Bundle:
     text = (importlib.resources.files(DATA_PACKAGE) / filename).read_text(encoding="utf-8")
-    return _parse_bundle(text, filename, language)
+    bundle = _parse_bundle(text, filename, language)
+    if language is not Language.KOTLIN:
+        return bundle
+    # Kotlin code imports the Java libraries, so their packages are the ones Java lists. Its own
+    # ``builtins`` stay its own: a Java builtin says nothing about a Kotlin name.
+    java = _load(_DATA_FILES[Language.JAVA], Language.JAVA)
+    libraries = {name: surface for name, surface in java.packages.items() if name != "builtins"}
+    return replace(
+        bundle,
+        version=f"{bundle.version}+{java.version}",
+        packages={**libraries, **bundle.packages},
+    )
 
 
 class PublicAllowlist:

@@ -225,6 +225,7 @@ _DEFAULT_VERDICT: Final = _Verdict(IdentifierClass.INTERNAL, Rule.DEFAULT_INTERN
 _LIBRARY_VERDICT: Final = _Verdict(IdentifierClass.PUBLIC, Rule.MEMBER_NAME, ("builtins",))
 _RECEIVER_VERDICT: Final = _Verdict(IdentifierClass.PUBLIC, Rule.RECEIVER, depends_on_table=True)
 
+_JVM: Final = frozenset({Language.JAVA, Language.KOTLIN})
 _JAVA_LIBRARY_ROOTS: Final = frozenset({"java", "javax", "jakarta"})
 _ANNOTATIONS: Final = frozenset({"annotation", "marker_annotation"})
 _CALL_BOUND_METHODS: Final = frozenset({Language.JAVA, Language.GO})
@@ -235,7 +236,7 @@ _LIBRARY_BY_NAME: Final = frozenset(
     {Language.C, Language.CPP, Language.CSHARP, Language.KOTLIN, Language.PHP, Language.RUBY}
 )
 # Languages whose every segment of an import path takes the origin of the import.
-_DOTTED_IMPORTS: Final = frozenset({Language.JAVA, Language.KOTLIN, Language.CSHARP})
+_DOTTED_IMPORTS: Final = frozenset({Language.JAVA, Language.KOTLIN, Language.CSHARP, Language.PHP})
 _QUALIFIED_KINDS: Final = frozenset({"class", "variable", "method", "constant"})
 _JAVA_PACKAGE_SEGMENTS: Final = 2  # java.sql, org.springframework
 _GO_HOST_SEGMENTS: Final = 3  # github.com/owner/repo
@@ -307,18 +308,21 @@ def _reaches_packages(verdict: "_Verdict") -> bool:
 def _top_package(module: str, language: Language) -> str:
     """The package of a module string: ``flask.ext`` is ``flask``, ``@x/y/z`` is ``@x/y``.
 
-    Java keys a package by its first two segments (``java.sql``, ``org.springframework``); Go
-    keys a standard-library package by its whole path and a hosted module by its first three
-    elements (``github.com/gin-gonic/gin``).
+    Java and Kotlin key a package by its first two segments (``java.sql``,
+    ``org.springframework``); Go keys a standard-library package by its whole path and a hosted
+    module by its first three elements (``github.com/gin-gonic/gin``); PHP keys one by its vendor
+    namespace (``Illuminate``).
     """
     if language is Language.PYTHON:
         return module.split(".", 1)[0]
-    if language is Language.JAVA:
+    if language in _JVM:
         return ".".join(module.split(".")[:_JAVA_PACKAGE_SEGMENTS])
     if language is Language.GO:
         parts = module.split("/")
         # ``fmt`` and ``database/sql`` are whole; ``github.com/o/r/sub`` is ``github.com/o/r``.
         return "/".join(parts[:_GO_HOST_SEGMENTS]) if "." in parts[0] else module
+    if language is Language.PHP:
+        return module.lstrip("\\").split("\\", 1)[0]
     text = module.removeprefix("node:")
     parts = text.split("/")
     if text.startswith("@") and len(parts) >= 2:
@@ -458,9 +462,9 @@ class _Run:
             if allowlist.kind_of(package) in ("builtin", "pseudo"):
                 scope.add(package)
         for ref in self._table.imports:
-            if ref.conservative or ref.origin == "internal":
-                continue
             top = _top_package(ref.module, self._language)
+            if self._is_internal(ref, top):
+                continue
             if ref.origin == "stdlib" or allowlist.is_public_module(top):
                 scope.add(top)
         return dict(allowlist.listing_for(frozenset(scope)))
@@ -601,11 +605,11 @@ class _Run:
 
     def _external(self, index: int, symbol: Symbol) -> _Verdict:  # noqa: PLR0911 - a rule table
         """An occurrence with no visible binding: a module segment, a member or a keyword."""
-        if self._language is Language.JAVA:
-            if symbol.kind in {"field", "parameter", "variable"}:
-                element = self._annotation_element(index, symbol)
-                if element is not None:
-                    return element
+        if self._language is Language.JAVA and symbol.kind in {"field", "parameter", "variable"}:
+            element = self._annotation_element(index, symbol)
+            if element is not None:
+                return element
+        if self._language in _JVM:
             if self._java_library_path(index):
                 return _Verdict(IdentifierClass.PUBLIC, Rule.MEMBER_OF_PUBLIC, ("builtins",))
             listed = tuple(p for p in self._listing.get(symbol.name, ()) if p in self._wildcards)
@@ -697,9 +701,20 @@ class _Run:
                 return _Verdict(IdentifierClass.INTERNAL, Rule.DEFAULT_INTERNAL, (), notes)
         return _DEFAULT_VERDICT
 
+    def _is_internal(self, ref: ImportRef, top: str) -> bool:
+        """Whether the import is the client's, or may be.
+
+        A PHP ``use`` that no Composer file explains is a guess. The guess is dropped for a listed
+        vendor namespace: ``Illuminate`` is Laravel's, and a project that defines a namespace of
+        that name itself is recognised by its PSR-4 roots and directories, which is no guess.
+        """
+        if ref.conservative and self._language is Language.PHP:
+            return not self._allowlist.is_public_module(top)
+        return ref.conservative or ref.origin == "internal"
+
     def _import(self, ref: ImportRef) -> _Verdict:
         top = _top_package(ref.module, self._language)
-        if ref.conservative or ref.origin == "internal":
+        if self._is_internal(ref, top):
             return _Verdict(IdentifierClass.INTERNAL, Rule.INTERNAL_IMPORT, depends_on_table=True)
         if ref.origin == "stdlib":
             return _Verdict(
