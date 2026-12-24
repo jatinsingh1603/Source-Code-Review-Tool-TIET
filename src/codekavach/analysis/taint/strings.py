@@ -133,9 +133,10 @@ UNQUOTED_PLACE: Final = re.compile(
 """How the text of a query ends where a value, a name or a number follows."""
 
 _GOES_ON: Final = re.compile(
-    r"\s*(?:[,)]|(?:and|or|where|order|group|having|limit|on|set)\b)", re.IGNORECASE
+    r"(?<!\s)\s*+(?:[,)]|(?:and|or|where|order|group|having|limit|on|set)\b)", re.IGNORECASE
 )
-"""How a query goes on behind a quote that ends a value: ``$sql .= "' AND id = " . $id``."""
+"""How a query goes on behind a quote that ends a value: ``$sql .= "' AND id = " . $id``. It is read
+from that quote on, so no white space stands before it."""
 
 FILE_CONTENT_CLEARS: Final = frozenset(CONTEXTS) - {"xml", "deserialisation"}
 """What the content of a file is harmless for when only its name came from outside. Whoever picks

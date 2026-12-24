@@ -90,28 +90,34 @@ PROJECTS: Final = (
     Project(
         "healthchecks",
         "https://github.com/healthchecks/healthchecks",
+        # pragma: allowlist nextline secret
         "54c16e9243a4e43a695ca24b1d547f266aa7fe17",
         "BSD-3-Clause",
         (Language.PYTHON,),
         5351021,
+        # pragma: allowlist nextline secret
         "27ae10276843a2849c60cb01c0453820fe41b0240b64e79fc4a7a1ea6b8c1bf6",
     ),
     Project(
         "thelounge",
         "https://github.com/thelounge/thelounge",
+        # pragma: allowlist nextline secret
         "c28b5bc746d0fef48fdb27bdc126dd9a4c3d95a1",
         "MIT",
         (Language.TYPESCRIPT,),
         573919,
+        # pragma: allowlist nextline secret
         "832f148116b2440a08552307d1f9b3888e3625920badbc109edfa6951b28f117",
     ),
     Project(
         "spring-petclinic",
         "https://github.com/spring-projects/spring-petclinic",
+        # pragma: allowlist nextline secret
         "3be767b4d6ebde5e331302c546d31a3e6884737c",
         "Apache-2.0",
         (Language.JAVA,),
         465374,
+        # pragma: allowlist nextline secret
         "1ac44a6cf8cfe07c7e2b7682a5eb0a5de4d75fc4c5a50c1ea9481953ac0e21e2",
     ),
 )

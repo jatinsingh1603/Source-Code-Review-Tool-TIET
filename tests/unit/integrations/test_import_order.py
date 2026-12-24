@@ -21,7 +21,7 @@ import pytest
     ],
 )
 def test_a_module_loads_whatever_was_loaded_before(statement: str) -> None:
-    done = subprocess.run(  # noqa: S603 - this interpreter and a fixed statement
+    done = subprocess.run(
         [sys.executable, "-c", statement], capture_output=True, text=True, check=False
     )
     assert done.returncode == 0, done.stderr

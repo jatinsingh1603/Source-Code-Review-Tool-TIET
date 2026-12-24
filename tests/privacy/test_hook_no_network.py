@@ -64,7 +64,7 @@ def repo(tmp_path: Path) -> Repository:
         "PYTHONPATH": str(guard),
         "HOOK_TEST_LOG": str(tmp_path / "log"),
         "CODEKAVACH_ACCEPT_EGRESS": "1",
-        "AGENTROUTER_API_KEY": "synthetic-key-for-tests-only",
+        "AGENTROUTER_API_KEY": "synthetic-key-for-tests-only",  # pragma: allowlist secret
     }
     found.write("old.py", OLD + INJECTION)
     return found

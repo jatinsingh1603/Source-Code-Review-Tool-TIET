@@ -27,7 +27,7 @@ from codekavach.llm.defence import injection, markup, output
 from codekavach.privacy import route_map, sanitise
 from codekavach.privacy.detect.mask import PLACEHOLDER_MASK_PATTERN
 from codekavach.privacy.egress import scanners
-from codekavach.privacy.pseudonymise import allowlist, residue
+from codekavach.privacy.pseudonymise import allowlist, classify, residue
 from codekavach.privacy.pseudonymise.renamers import c as macros
 from codekavach.privacy.restore import engine
 from codekavach.privacy.slicing import defuse, stubs
@@ -95,6 +95,28 @@ def attributes_after_a_name(pattern: str | re.Pattern[str]) -> Reading:
     def read(text: str) -> object:
         found = (compiled.match(text, name.end()) for name in names.finditer(text))
         return [match and match.end() for match in found]
+
+    return read
+
+
+def behind_a_quote(pattern: str | re.Pattern[str], flags: int = 0) -> Reading:
+    """Read behind every quote, the only place the product reads how a query goes on."""
+    compiled = re.compile(pattern, flags)
+
+    def read(text: str) -> object:
+        found = (compiled.match(text, at + 1) for at, char in enumerate(text) if char in "'\"")
+        return [match and match.end() for match in found]
+
+    return read
+
+
+def both_groups(pattern: str | re.Pattern[str]) -> Reading:
+    """Where the two groups of the first match lie; the white space before them is not read."""
+    compiled = re.compile(pattern)
+
+    def read(text: str) -> object:
+        found = compiled.search(text)
+        return None if found is None else (found.span(1), found.span(2))
 
     return read
 
@@ -195,6 +217,20 @@ CASES: dict[str, Case] = {
         strings.unquoted_place,
         "= < ( , ` - by and LIMIT a ' SPACE LINE",
         ("=" + " " * LENGTH + "a", "= " * LENGTH + "a", " " * LENGTH),
+    ),
+    "how a query goes on behind a quote": Case(
+        behind_a_quote(
+            r"\s*(?:[,)]|(?:and|or|where|order|group|having|limit|on|set)\b)", re.IGNORECASE
+        ),
+        behind_a_quote(strings._GOES_ON),
+        "' \" , ) and OR set settle a SPACE LINE",
+        ("'" + " " * LENGTH, "' " * LENGTH),
+    ),
+    "the object before a member": Case(
+        both_groups(r"(\.|->|::)?\s*(\$?[\w$]+)\s*(?:[?!]?\.|\??->|::)\s*$"),
+        both_groups(classify._WRITTEN_BASE),
+        "a b1 a. b1-> $ . -> :: ? ! ?. - > : \u00e9 SPACE LINE",
+        ("a" * LENGTH, " " * LENGTH, "$" * LENGTH, "a." * LENGTH + "(", "a " * LENGTH),
     ),
     "a directory with its separator": Case(
         whole(r"[^.].*[/\\]", re.DOTALL),

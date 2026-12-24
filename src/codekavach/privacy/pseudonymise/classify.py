@@ -275,7 +275,9 @@ _RECEIVER_NAMES: Final = frozenset({"self", "cls"})
 _NEWLINE: Final = chr(10)
 _NO_PROJECT: Final = ProjectNames()
 # What is written before a member: the word, and whether it is a member itself (``a.b.close``).
-_WRITTEN_BASE: Final = re.compile(r"(\.|->|::)?\s*(\$?[\w$]+)\s*(?:[?!]?\.|\??->|::)\s*$")
+_WRITTEN_BASE: Final = re.compile(
+    r"(?:(\.|->|::)\s*+|(?<![\w$]))([\w$]++)\s*+(?:[?!]?\.|\??->|::)\s*+$"
+)
 _BASE_WINDOW: Final = 200
 _GO_RECEIVER: Final = re.compile(r"^func\s*\(\s*(\w+)\s", re.MULTILINE)
 

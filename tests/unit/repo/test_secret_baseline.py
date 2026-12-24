@@ -68,6 +68,14 @@ def test_any_other_line_is_scanned(line: str) -> None:
 
 def test_only_references_and_documented_example_keys_are_left_out_as_values() -> None:
     assert left_out("secret", "env:LAB_KEY")
+    assert left_out("secret", "file:/run/secrets/internal_llm_key")
     assert left_out("secret", "AKIAIOSFODNN7EXAMPLE")
-    for value in (KEY, f"env:{DIGEST}", "env:LAB_KEY hunter2", f"{KEY}EXAMPLE", "xenv:LAB_KEY"):
+    for value in (
+        KEY,
+        f"env:{DIGEST}",
+        "env:LAB_KEY hunter2",
+        f"{KEY}EXAMPLE",
+        "xenv:LAB_KEY",
+        "file:hunter2",
+    ):
         assert not left_out("secret", value)

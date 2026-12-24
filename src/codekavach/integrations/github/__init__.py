@@ -10,8 +10,7 @@ knows no host, reads the finding view of this package, so loading them here woul
 which of the two is imported first.
 """
 
-from importlib import import_module
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from codekavach.integrations.github.pull_request import run_pull_request
@@ -19,14 +18,18 @@ if TYPE_CHECKING:
 
 __all__ = ["run_github_sync", "run_pull_request", "sync_findings"]
 
-_HOME: Final = {
-    "run_github_sync": "sync",
-    "run_pull_request": "pull_request",
-    "sync_findings": "sync",
-}
-
 
 def __getattr__(name: str) -> Any:
-    if name in _HOME:
-        return getattr(import_module(f"{__name__}.{_HOME[name]}"), name)
+    if name == "run_pull_request":
+        from codekavach.integrations.github.pull_request import run_pull_request  # noqa: PLC0415
+
+        return run_pull_request
+    if name == "run_github_sync":
+        from codekavach.integrations.github.sync import run_github_sync  # noqa: PLC0415
+
+        return run_github_sync
+    if name == "sync_findings":
+        from codekavach.integrations.github.sync import sync_findings  # noqa: PLC0415
+
+        return sync_findings
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

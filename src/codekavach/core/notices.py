@@ -218,6 +218,7 @@ def key_not_accepted(provider_id: str) -> Notice:
 _SIGN_IN_REASONS: Final = {
     "sso_login_missing_or_expired": "there is no valid login; run `aws sso login` for the profile",
     "aws_credentials_not_available": "the keys that assume the role are not available",
+    # pragma: allowlist nextline secret
     "sign_in_secret_not_available": "the secret that api_key names cannot be read",
     "service_account_file_not_usable": "api_key does not name a service-account key file",
     "sign_in_host_not_allowed": "the key file names another address for the sign-in than Google's",

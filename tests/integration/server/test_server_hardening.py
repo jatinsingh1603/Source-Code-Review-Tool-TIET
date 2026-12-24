@@ -57,6 +57,7 @@ def test_wrong_guesses_elsewhere_do_not_block_the_administrator(client: TestClie
 
 def test_the_name_and_the_address_of_an_account_share_one_budget(client: TestClient) -> None:
     admin = _admin(client)
+    # pragma: allowlist nextline secret
     body = {"username": "asha", "password": "asha-first-password", "role": "viewer",
             "email": "asha@example.org"}  # fmt: skip
     assert client.post(f"{API}/users", json=body, headers=admin).status_code == 201
@@ -69,6 +70,7 @@ def test_a_session_does_not_serve_to_guess_its_password(client: TestClient) -> N
     codes = [
         client.post(
             f"{API}/me/password",
+            # pragma: allowlist nextline secret
             json={"current_password": "wrong", "new_password": "another-long-one"},
             headers=admin,
         ).status_code
@@ -141,6 +143,7 @@ def test_an_unknown_path_answers_like_every_other_error(client: TestClient) -> N
 def test_refusals_are_counted_not_listed_one_by_one(client: TestClient) -> None:
     admin = _admin(client)
     state = client.app.state.server  # type: ignore[attr-defined]
+    # pragma: allowlist nextline secret
     body = {"username": "vik", "password": "vik-first-password", "role": "viewer"}
     assert client.post(f"{API}/users", json=body, headers=admin).status_code == 201
     who = {key: body[key] for key in ("username", "password")}
