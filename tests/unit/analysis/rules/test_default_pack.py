@@ -315,6 +315,16 @@ def test_public_names_are_dotted_api_names_of_languages_and_libraries(
         "freemarker",
         "groovy",
         "okhttp3",
+        "database",
+        "encoding",
+        "flag",
+        "github",
+        "gorm",
+        "io",
+        "net",
+        "strconv",
+        "text",
+        "time",
     }  # PHP, Ruby, C, C#, Kotlin catalogues (E15-05)
     for name in names:
         assert shape.match(name), name

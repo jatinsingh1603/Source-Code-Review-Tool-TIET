@@ -1,0 +1,100 @@
+id: go.stdlib
+language: go
+framework: stdlib
+entry_points:
+  - {id: go.http.handler, type: http_handler, pattern: "func $F($W net/http.ResponseWriter, $R *net/http.Request)", requires: [net/http]}
+sources:
+  - {id: go.source.request-form-value, type: http_param, symbol: net.http.Request.FormValue}
+  - {id: go.source.request-post-form-value, type: http_param, symbol: net.http.Request.PostFormValue}
+  - {id: go.source.request-path-value, type: http_param, symbol: net.http.Request.PathValue}
+  - {id: go.source.request-url, type: http_param, symbol: net.http.Request.URL}
+  - {id: go.source.request-request-uri, type: http_param, symbol: net.http.Request.RequestURI}
+  - {id: go.source.request-form, type: http_param, symbol: net.http.Request.Form}
+  - {id: go.source.request-post-form, type: http_param, symbol: net.http.Request.PostForm}
+  - {id: go.source.request-multipart-form, type: http_upload, symbol: net.http.Request.MultipartForm}
+  - {id: go.source.request-form-file, type: http_upload, symbol: net.http.Request.FormFile}
+  - {id: go.source.request-header, type: http_header, symbol: net.http.Request.Header}
+  - {id: go.source.request-host, type: http_header, symbol: net.http.Request.Host}
+  - {id: go.source.request-user-agent, type: http_header, symbol: net.http.Request.UserAgent}
+  - {id: go.source.request-referer, type: http_header, symbol: net.http.Request.Referer}
+  - {id: go.source.request-cookie, type: http_cookie, symbol: net.http.Request.Cookie}
+  - {id: go.source.request-cookies, type: http_cookie, symbol: net.http.Request.Cookies}
+  - {id: go.source.request-body, type: http_body, symbol: net.http.Request.Body}
+  - {id: go.source.os-args, type: cli, symbol: os.Args}
+  - {id: go.source.flag-arg, type: cli, symbol: flag.Arg}
+  - {id: go.source.flag-args, type: cli, symbol: flag.Args}
+  - {id: go.source.os-getenv, type: environment, symbol: os.Getenv}
+  - {id: go.source.os-lookup-env, type: environment, symbol: os.LookupEnv}
+sinks:
+  - {id: go.sink.sql.db-query, symbol: database.sql.DB.Query, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.db-query-context, symbol: database.sql.DB.QueryContext, arg: 1, context: sql}
+  - {id: go.sink.sql.db-query-row, symbol: database.sql.DB.QueryRow, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.db-query-row-context, symbol: database.sql.DB.QueryRowContext, arg: 1, context: sql}
+  - {id: go.sink.sql.db-exec, symbol: database.sql.DB.Exec, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.db-exec-context, symbol: database.sql.DB.ExecContext, arg: 1, context: sql}
+  - {id: go.sink.sql.db-prepare, symbol: database.sql.DB.Prepare, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.db-prepare-context, symbol: database.sql.DB.PrepareContext, arg: 1, context: sql}
+  - {id: go.sink.sql.tx-query, symbol: database.sql.Tx.Query, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.tx-query-context, symbol: database.sql.Tx.QueryContext, arg: 1, context: sql, needs_type: true}
+  - {id: go.sink.sql.tx-query-row, symbol: database.sql.Tx.QueryRow, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.tx-query-row-context, symbol: database.sql.Tx.QueryRowContext, arg: 1, context: sql, needs_type: true}
+  - {id: go.sink.sql.tx-exec, symbol: database.sql.Tx.Exec, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.tx-exec-context, symbol: database.sql.Tx.ExecContext, arg: 1, context: sql, needs_type: true}
+  - {id: go.sink.sql.tx-prepare, symbol: database.sql.Tx.Prepare, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.tx-prepare-context, symbol: database.sql.Tx.PrepareContext, arg: 1, context: sql, needs_type: true}
+  - {id: go.sink.sql.conn-query-context, symbol: database.sql.Conn.QueryContext, arg: 1, context: sql, needs_type: true}
+  - {id: go.sink.sql.conn-query-row-context, symbol: database.sql.Conn.QueryRowContext, arg: 1, context: sql, needs_type: true}
+  - {id: go.sink.sql.conn-exec-context, symbol: database.sql.Conn.ExecContext, arg: 1, context: sql, needs_type: true}
+  - {id: go.sink.sql.conn-prepare-context, symbol: database.sql.Conn.PrepareContext, arg: 1, context: sql, needs_type: true}
+  - {id: go.sink.shell.exec-command, symbol: os.exec.Command, context: shell}
+  - {id: go.sink.path.os-open, symbol: os.Open, arg: 0, context: path}
+  - {id: go.sink.path.os-open-file, symbol: os.OpenFile, arg: 0, context: path}
+  - {id: go.sink.path.os-read-file, symbol: os.ReadFile, arg: 0, context: path}
+  - {id: go.sink.path.os-write-file, symbol: os.WriteFile, arg: 0, context: path}
+  - {id: go.sink.path.os-create, symbol: os.Create, arg: 0, context: path}
+  - {id: go.sink.path.os-remove, symbol: os.Remove, arg: 0, context: path}
+  - {id: go.sink.path.os-remove-all, symbol: os.RemoveAll, arg: 0, context: path}
+  - {id: go.sink.path.os-mkdir, symbol: os.Mkdir, arg: 0, context: path}
+  - {id: go.sink.path.os-mkdir-all, symbol: os.MkdirAll, arg: 0, context: path}
+  - {id: go.sink.path.os-read-dir, symbol: os.ReadDir, arg: 0, context: path}
+  - {id: go.sink.path.os-rename, symbol: os.Rename, context: path}
+  - {id: go.sink.path.ioutil-read-file, symbol: io.ioutil.ReadFile, arg: 0, context: path}
+  - {id: go.sink.path.ioutil-write-file, symbol: io.ioutil.WriteFile, arg: 0, context: path}
+  - {id: go.sink.path.ioutil-read-dir, symbol: io.ioutil.ReadDir, arg: 0, context: path}
+  - {id: go.sink.path.http-serve-file, symbol: net.http.ServeFile, arg: 2, context: path}
+  - {id: go.sink.http.http-get, symbol: net.http.Get, arg: 0, context: url}
+  - {id: go.sink.http.client-get, symbol: net.http.Client.Get, arg: 0, context: url, needs_type: true}
+  - {id: go.sink.http.http-head, symbol: net.http.Head, arg: 0, context: url}
+  - {id: go.sink.http.client-head, symbol: net.http.Client.Head, arg: 0, context: url, needs_type: true}
+  - {id: go.sink.http.http-post, symbol: net.http.Post, arg: 0, context: url}
+  - {id: go.sink.http.client-post, symbol: net.http.Client.Post, arg: 0, context: url, needs_type: true}
+  - {id: go.sink.http.http-postform, symbol: net.http.PostForm, arg: 0, context: url}
+  - {id: go.sink.http.client-post-form, symbol: net.http.Client.PostForm, arg: 0, context: url, needs_type: true}
+  - {id: go.sink.http.http-new-request, symbol: net.http.NewRequest, arg: 1, context: url}
+  - {id: go.sink.http.http-new-request-with-context, symbol: net.http.NewRequestWithContext, arg: 2, context: url}
+  - {id: go.sink.redirect.http-redirect, symbol: net.http.Redirect, arg: 2, context: url}
+  - {id: go.sink.html.response-writer-write, symbol: net.http.ResponseWriter.Write, context: html, needs_type: true}
+  - {id: go.sink.html.template-html, symbol: html.template.HTML, arg: 0, context: html}
+  - {id: go.sink.html.template-htmlattr, symbol: html.template.HTMLAttr, arg: 0, context: html}
+  - {id: go.sink.html.template-js, symbol: html.template.JS, arg: 0, context: html}
+  - {id: go.sink.template.template-parse, symbol: html.template.Template.Parse, arg: 0, context: template, needs_type: true}
+  - {id: go.sink.template.template-parse-2, symbol: text.template.Template.Parse, arg: 0, context: template, needs_type: true}
+  - {id: go.sink.ldap.ldap-new-search-request, symbol: github.com.go-ldap.ldap.NewSearchRequest, arg: 7, context: ldap}
+sanitisers:
+  - {id: go.sanitiser.strconv-atoi, symbol: strconv.Atoi, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: go.sanitiser.strconv-parse-int, symbol: strconv.ParseInt, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: go.sanitiser.strconv-parse-uint, symbol: strconv.ParseUint, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: go.sanitiser.strconv-parse-float, symbol: strconv.ParseFloat, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: go.sanitiser.strconv-parse-bool, symbol: strconv.ParseBool, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: go.sanitiser.uuid-parse, symbol: github.com.google.uuid.Parse, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: go.sanitiser.time-parse, symbol: time.Parse, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: go.sanitiser.html-escape-string, symbol: html.EscapeString, covers: [html, html_attr]}
+  - {id: go.sanitiser.template-htmlescape-string, symbol: html.template.HTMLEscapeString, covers: [html, html_attr]}
+  - {id: go.sanitiser.template-htmlescape-string-2, symbol: text.template.HTMLEscapeString, covers: [html, html_attr]}
+  - {id: go.sanitiser.template-jsescape-string, symbol: html.template.JSEscapeString, covers: [js]}
+  - {id: go.sanitiser.url-query-escape, symbol: net.url.QueryEscape, covers: [url, html, html_attr]}
+  - {id: go.sanitiser.url-path-escape, symbol: net.url.PathEscape, covers: [url, path]}
+  - {id: go.sanitiser.filepath-base, symbol: path.filepath.Base, covers: [path]}
+  - {id: go.sanitiser.path-base, symbol: path.Base, covers: [path]}
+  - {id: go.sanitiser.json-marshal, symbol: encoding.json.Marshal, covers: [html]}
+  - {id: go.sanitiser.policy-sanitize, symbol: github.com.microcosm-cc.bluemonday.Policy.Sanitize, covers: [html]}

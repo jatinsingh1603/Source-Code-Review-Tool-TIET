@@ -210,6 +210,7 @@ class ProjectIndex:
     _members: dict[FunctionKey, list[str]] = field(default_factory=dict)
     _lineages: dict[FunctionKey, list[tuple[str, IRClass]]] = field(default_factory=dict)
     _js_modules: dict[tuple[str, str], str | None] = field(default_factory=dict)
+    _go_folders: dict[str, str | None] = field(default_factory=dict)
     _packages: dict[tuple[str, str], list[str]] = field(default_factory=dict)
     # package -> first segment of a class or function name -> the files that define it
     _package_names: dict[tuple[str, str], dict[str, list[str]]] = field(default_factory=dict)
@@ -224,6 +225,7 @@ class ProjectIndex:
         path = module.path
         self.modules[path] = module
         self._js_modules.clear()
+        self._go_folders.clear()
         self._subclasses = None
         for function in module.functions:
             known = self.functions.get((path, function.qualname))
@@ -873,6 +875,11 @@ class ProjectIndex:
 
     def _go_folder(self, module: str) -> str | None:
         """The folder of the project a Go import path names: the one that shares most of it."""
+        if module not in self._go_folders:
+            self._go_folders[module] = self._find_go_folder(module)
+        return self._go_folders[module]
+
+    def _find_go_folder(self, module: str) -> str | None:
         wanted = module.split("/")
         best: tuple[int, int, str] | None = None
         for language, folder in self._packages:

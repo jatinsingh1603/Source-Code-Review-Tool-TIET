@@ -1,0 +1,45 @@
+id: go.databases
+language: go
+framework: databases
+sinks:
+  - {id: go.sink.sql.sqlx-db-get, symbol: github.com.jmoiron.sqlx.DB.Get, arg: 1, context: sql, needs_type: true}
+  - {id: go.sink.sql.sqlx-tx-get, symbol: github.com.jmoiron.sqlx.Tx.Get, arg: 1, context: sql, needs_type: true}
+  - {id: go.sink.sql.sqlx-db-select, symbol: github.com.jmoiron.sqlx.DB.Select, arg: 1, context: sql, needs_type: true}
+  - {id: go.sink.sql.sqlx-tx-select, symbol: github.com.jmoiron.sqlx.Tx.Select, arg: 1, context: sql, needs_type: true}
+  - {id: go.sink.sql.sqlx-db-queryx, symbol: github.com.jmoiron.sqlx.DB.Queryx, arg: 0, context: sql}
+  - {id: go.sink.sql.sqlx-tx-queryx, symbol: github.com.jmoiron.sqlx.Tx.Queryx, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.sqlx-db-queryrowx, symbol: github.com.jmoiron.sqlx.DB.QueryRowx, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.sqlx-tx-queryrowx, symbol: github.com.jmoiron.sqlx.Tx.QueryRowx, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.sqlx-db-namedexec, symbol: github.com.jmoiron.sqlx.DB.NamedExec, arg: 0, context: sql}
+  - {id: go.sink.sql.sqlx-tx-namedexec, symbol: github.com.jmoiron.sqlx.Tx.NamedExec, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.sqlx-db-namedquery, symbol: github.com.jmoiron.sqlx.DB.NamedQuery, arg: 0, context: sql}
+  - {id: go.sink.sql.sqlx-tx-namedquery, symbol: github.com.jmoiron.sqlx.Tx.NamedQuery, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.sqlx-db-mustexec, symbol: github.com.jmoiron.sqlx.DB.MustExec, arg: 0, context: sql}
+  - {id: go.sink.sql.sqlx-tx-mustexec, symbol: github.com.jmoiron.sqlx.Tx.MustExec, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.sqlx-db-query, symbol: github.com.jmoiron.sqlx.DB.Query, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.sqlx-tx-query, symbol: github.com.jmoiron.sqlx.Tx.Query, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.sqlx-db-queryrow, symbol: github.com.jmoiron.sqlx.DB.QueryRow, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.sqlx-tx-queryrow, symbol: github.com.jmoiron.sqlx.Tx.QueryRow, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.sqlx-db-exec, symbol: github.com.jmoiron.sqlx.DB.Exec, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.sqlx-tx-exec, symbol: github.com.jmoiron.sqlx.Tx.Exec, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.gorm-raw, symbol: gorm.io.gorm.DB.Raw, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.gorm-exec, symbol: gorm.io.gorm.DB.Exec, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.gorm-where, symbol: gorm.io.gorm.DB.Where, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.gorm-order, symbol: gorm.io.gorm.DB.Order, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.gorm-group, symbol: gorm.io.gorm.DB.Group, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.gorm-having, symbol: gorm.io.gorm.DB.Having, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.gorm-joins, symbol: gorm.io.gorm.DB.Joins, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.gorm-select, symbol: gorm.io.gorm.DB.Select, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.gorm-table, symbol: gorm.io.gorm.DB.Table, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.gorm-not, symbol: gorm.io.gorm.DB.Not, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.gorm-or, symbol: gorm.io.gorm.DB.Or, arg: 0, context: sql, needs_type: true}
+  - {id: go.sink.sql.gorm-expr, symbol: gorm.io.gorm.Expr, arg: 0, context: sql}
+  - {id: go.sink.sql.pgx-conn-query, symbol: github.com.jackc.pgx.Conn.Query, arg: 1, context: sql, needs_type: true}
+  - {id: go.sink.sql.pgx-conn-queryrow, symbol: github.com.jackc.pgx.Conn.QueryRow, arg: 1, context: sql, needs_type: true}
+  - {id: go.sink.sql.pgx-conn-exec, symbol: github.com.jackc.pgx.Conn.Exec, arg: 1, context: sql, needs_type: true}
+  - {id: go.sink.sql.pgx-tx-query, symbol: github.com.jackc.pgx.Tx.Query, arg: 1, context: sql, needs_type: true}
+  - {id: go.sink.sql.pgx-tx-queryrow, symbol: github.com.jackc.pgx.Tx.QueryRow, arg: 1, context: sql, needs_type: true}
+  - {id: go.sink.sql.pgx-tx-exec, symbol: github.com.jackc.pgx.Tx.Exec, arg: 1, context: sql, needs_type: true}
+  - {id: go.sink.sql.pgx-pool-query, symbol: github.com.jackc.pgx.pgxpool.Pool.Query, arg: 1, context: sql, needs_type: true}
+  - {id: go.sink.sql.pgx-pool-queryrow, symbol: github.com.jackc.pgx.pgxpool.Pool.QueryRow, arg: 1, context: sql, needs_type: true}
+  - {id: go.sink.sql.pgx-pool-exec, symbol: github.com.jackc.pgx.pgxpool.Pool.Exec, arg: 1, context: sql, needs_type: true}

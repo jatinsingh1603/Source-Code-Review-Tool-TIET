@@ -86,7 +86,7 @@ TAINT_ENGINE: Final = "codekavach-taint"
 TAINT_ERROR: Final = "taint_error"
 TAINT_TIMEOUT: Final = "taint_timeout"
 LANGUAGES: Final = frozenset(
-    {Language.PYTHON, Language.JAVASCRIPT, Language.TYPESCRIPT, Language.JAVA}
+    {Language.PYTHON, Language.JAVASCRIPT, Language.TYPESCRIPT, Language.JAVA, Language.GO}
 )
 _log = get_logger("codekavach.analysis.taint.stage")
 

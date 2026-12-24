@@ -63,3 +63,19 @@ def test_a_parameter_the_framework_fills_is_no_outside_data() -> None:
     found = _entries(code, Language.JAVA, "Page.java")
     assert set(found) == {"Page.show"}
     assert {"a", "c", "d"} <= set(found["Page.show"].seeds) <= {"a", "c", "d", "f"}
+
+
+def test_a_go_handler_is_known_by_the_types_of_its_parameters() -> None:
+    code = (
+        'package app\nimport (\n  "net/http"\n  "github.com/labstack/echo/v4"\n)\n'
+        "type API struct{}\nfunc (a *API) get(w http.ResponseWriter, r *http.Request) {}\n"
+        "func show(c echo.Context) error { return nil }\n"
+        "func helper(r *http.Request) {}\nfunc other(w, r string) {}\n"
+        'func routes() { http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {}) }\n'
+    )
+    found = _entries(code, Language.GO, "api/web.go")
+    assert {name: entry.entry_id for name, entry in found.items()} == {
+        "API.get": "go.http.handler",
+        "show": "go.echo.handler",
+        "routes.<callback1>": "go.http.handler",
+    }

@@ -1,0 +1,38 @@
+id: go.web
+language: go
+framework: web
+entry_points:
+  - {id: go.echo.handler, type: http_handler, pattern: "func $F($C github.com/labstack/echo.Context)", requires: [github.com/labstack/echo]}
+  - {id: go.fiber.handler, type: http_handler, pattern: "func $F($C *github.com/gofiber/fiber.Ctx)", requires: [github.com/gofiber/fiber]}
+  - {id: go.httprouter.handler, type: http_handler, pattern: "func $F($W net/http.ResponseWriter, $R *net/http.Request, $P github.com/julienschmidt/httprouter.Params)", requires: [github.com/julienschmidt/httprouter]}
+sources:
+  - {id: go.source.echo-param, type: http_param, symbol: github.com.labstack.echo.Context.Param}
+  - {id: go.source.echo-queryparam, type: http_param, symbol: github.com.labstack.echo.Context.QueryParam}
+  - {id: go.source.echo-queryparams, type: http_param, symbol: github.com.labstack.echo.Context.QueryParams}
+  - {id: go.source.echo-querystring, type: http_param, symbol: github.com.labstack.echo.Context.QueryString}
+  - {id: go.source.echo-formvalue, type: http_param, symbol: github.com.labstack.echo.Context.FormValue}
+  - {id: go.source.echo-formparams, type: http_param, symbol: github.com.labstack.echo.Context.FormParams}
+  - {id: go.source.echo-bind, type: http_body, symbol: github.com.labstack.echo.Context.Bind}
+  - {id: go.source.echo-formfile, type: http_upload, symbol: github.com.labstack.echo.Context.FormFile}
+  - {id: go.source.echo-cookie, type: http_cookie, symbol: github.com.labstack.echo.Context.Cookie}
+  - {id: go.source.fiber-params, type: http_param, symbol: github.com.gofiber.fiber.Ctx.Params}
+  - {id: go.source.fiber-query, type: http_param, symbol: github.com.gofiber.fiber.Ctx.Query}
+  - {id: go.source.fiber-queries, type: http_param, symbol: github.com.gofiber.fiber.Ctx.Queries}
+  - {id: go.source.fiber-formvalue, type: http_param, symbol: github.com.gofiber.fiber.Ctx.FormValue}
+  - {id: go.source.fiber-body, type: http_body, symbol: github.com.gofiber.fiber.Ctx.Body}
+  - {id: go.source.fiber-bodyparser, type: http_body, symbol: github.com.gofiber.fiber.Ctx.BodyParser}
+  - {id: go.source.fiber-queryparser, type: http_param, symbol: github.com.gofiber.fiber.Ctx.QueryParser}
+  - {id: go.source.fiber-paramsparser, type: http_param, symbol: github.com.gofiber.fiber.Ctx.ParamsParser}
+  - {id: go.source.fiber-get, type: http_header, symbol: github.com.gofiber.fiber.Ctx.Get}
+  - {id: go.source.fiber-cookies, type: http_cookie, symbol: github.com.gofiber.fiber.Ctx.Cookies}
+  - {id: go.source.fiber-formfile, type: http_upload, symbol: github.com.gofiber.fiber.Ctx.FormFile}
+  - {id: go.source.mux-vars, type: http_param, symbol: github.com.gorilla.mux.Vars}
+  - {id: go.source.chi-url-param, type: http_param, symbol: github.com.go-chi.chi.URLParam}
+  - {id: go.source.httprouter-by-name, type: http_param, symbol: github.com.julienschmidt.httprouter.Params.ByName}
+sinks:
+  - {id: go.sink.redirect.echo-redirect, symbol: github.com.labstack.echo.Context.Redirect, arg: 1, context: url, needs_type: true}
+  - {id: go.sink.path.echo-file, symbol: github.com.labstack.echo.Context.File, arg: 0, context: path, needs_type: true}
+  - {id: go.sink.path.echo-attachment, symbol: github.com.labstack.echo.Context.Attachment, arg: 0, context: path, needs_type: true}
+  - {id: go.sink.html.echo-html, symbol: github.com.labstack.echo.Context.HTML, arg: 1, context: html, needs_type: true}
+  - {id: go.sink.redirect.fiber-redirect, symbol: github.com.gofiber.fiber.Ctx.Redirect, arg: 0, context: url, needs_type: true}
+  - {id: go.sink.path.fiber-send-file, symbol: github.com.gofiber.fiber.Ctx.SendFile, arg: 0, context: path}

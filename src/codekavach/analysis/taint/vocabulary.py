@@ -162,7 +162,47 @@ JAVA: Final = _typed(
     getters=("get", "is"),
 )
 
-_VOCABULARIES: Final[Mapping[str, Vocabulary]] = MappingProxyType({"java": JAVA})
+GO: Final = _typed(
+    strings=_named(
+        format="Sprintf Sprint Sprintln Errorf Appendf Format",
+        join="Join",
+        concat="Concat",
+        replace="Replace ReplaceAll ReplaceAllString ReplaceAllLiteralString",
+        strip=(
+            "Trim TrimSpace TrimPrefix TrimSuffix TrimLeft TrimRight TrimFunc CutPrefix CutSuffix"
+        ),
+        case="ToLower ToUpper Title ToTitle",
+        split="Split SplitN SplitAfter SplitSeq Fields Cut",
+        repeat="Repeat",
+        convert="Clean Quote FromSlash ToSlash Clone",
+        serialise="Marshal MarshalIndent",
+        encode=(
+            "Unmarshal Decode DecodeString EncodeToString QueryUnescape PathUnescape UnescapeString"
+        ),
+    ),
+    reads=(
+        "Get Query Value Values String Bytes Text First ReadString ReadLine ReadBytes Load Params "
+        "Param Encode Hostname Port EscapedPath Elem Interface"
+    ),
+    parsers="Unmarshal Decode",
+    validators="Contains __contains__ __getitem__",
+    mutators="Add Set Append WriteString Write WriteByte WriteRune Store Push",
+    numbers=(
+        "bool int int8 int16 int32 int64 uint uint8 uint16 uint32 uint64 float32 float64 UUID "
+        "Duration Time"
+    ),
+    carriers=(
+        "net.http.NewRequest net.http.NewRequestWithContext net.url.Parse net.url.ParseQuery "
+        "net.url.ParseRequestURI path.Join path.filepath.Join path.filepath.Abs io.ReadAll "
+        "io.LimitReader io.TeeReader io.NopCloser io.ioutil.ReadAll bufio.NewReader "
+        "bufio.NewScanner encoding.json.NewDecoder encoding.xml.NewDecoder strings.NewReader "
+        "bytes.NewBufferString bytes.NewBuffer bytes.NewReader slices.Clone maps.Clone"
+    ),
+    not_lists="strings.Contains bytes.Contains",
+)
+
+
+_VOCABULARIES: Final[Mapping[str, Vocabulary]] = MappingProxyType({"go": GO, "java": JAVA})
 
 
 def vocabulary_of(language: str) -> Vocabulary:
@@ -170,4 +210,4 @@ def vocabulary_of(language: str) -> Vocabulary:
     return _VOCABULARIES.get(language, DYNAMIC)
 
 
-__all__ = ["DYNAMIC", "JAVA", "NUMBER", "Vocabulary", "vocabulary_of"]
+__all__ = ["DYNAMIC", "GO", "JAVA", "NUMBER", "Vocabulary", "vocabulary_of"]

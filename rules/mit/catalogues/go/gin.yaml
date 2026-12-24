@@ -1,0 +1,43 @@
+id: go.gin
+language: go
+framework: gin
+entry_points:
+  - {id: go.gin.handler, type: http_handler, pattern: "func $F($C *github.com/gin-gonic/gin.Context)", requires: [github.com/gin-gonic/gin]}
+sources:
+  - {id: go.source.gin-param, type: http_param, symbol: github.com.gin-gonic.gin.Context.Param}
+  - {id: go.source.gin-query, type: http_param, symbol: github.com.gin-gonic.gin.Context.Query}
+  - {id: go.source.gin-defaultquery, type: http_param, symbol: github.com.gin-gonic.gin.Context.DefaultQuery}
+  - {id: go.source.gin-getquery, type: http_param, symbol: github.com.gin-gonic.gin.Context.GetQuery}
+  - {id: go.source.gin-queryarray, type: http_param, symbol: github.com.gin-gonic.gin.Context.QueryArray}
+  - {id: go.source.gin-querymap, type: http_param, symbol: github.com.gin-gonic.gin.Context.QueryMap}
+  - {id: go.source.gin-postform, type: http_param, symbol: github.com.gin-gonic.gin.Context.PostForm}
+  - {id: go.source.gin-defaultpostform, type: http_param, symbol: github.com.gin-gonic.gin.Context.DefaultPostForm}
+  - {id: go.source.gin-getpostform, type: http_param, symbol: github.com.gin-gonic.gin.Context.GetPostForm}
+  - {id: go.source.gin-postformarray, type: http_param, symbol: github.com.gin-gonic.gin.Context.PostFormArray}
+  - {id: go.source.gin-get-header, type: http_header, symbol: github.com.gin-gonic.gin.Context.GetHeader}
+  - {id: go.source.gin-cookie, type: http_cookie, symbol: github.com.gin-gonic.gin.Context.Cookie}
+  - {id: go.source.gin-raw-data, type: http_body, symbol: github.com.gin-gonic.gin.Context.GetRawData}
+  - {id: go.source.gin-form-file, type: http_upload, symbol: github.com.gin-gonic.gin.Context.FormFile}
+  - {id: go.source.gin-bind, type: http_body, symbol: github.com.gin-gonic.gin.Context.Bind}
+  - {id: go.source.gin-bindjson, type: http_body, symbol: github.com.gin-gonic.gin.Context.BindJSON}
+  - {id: go.source.gin-bindxml, type: http_body, symbol: github.com.gin-gonic.gin.Context.BindXML}
+  - {id: go.source.gin-bindyaml, type: http_body, symbol: github.com.gin-gonic.gin.Context.BindYAML}
+  - {id: go.source.gin-bindwith, type: http_body, symbol: github.com.gin-gonic.gin.Context.BindWith}
+  - {id: go.source.gin-mustbindwith, type: http_body, symbol: github.com.gin-gonic.gin.Context.MustBindWith}
+  - {id: go.source.gin-shouldbind, type: http_body, symbol: github.com.gin-gonic.gin.Context.ShouldBind}
+  - {id: go.source.gin-shouldbindjson, type: http_body, symbol: github.com.gin-gonic.gin.Context.ShouldBindJSON}
+  - {id: go.source.gin-shouldbindxml, type: http_body, symbol: github.com.gin-gonic.gin.Context.ShouldBindXML}
+  - {id: go.source.gin-shouldbindyaml, type: http_body, symbol: github.com.gin-gonic.gin.Context.ShouldBindYAML}
+  - {id: go.source.gin-shouldbindwith, type: http_body, symbol: github.com.gin-gonic.gin.Context.ShouldBindWith}
+  - {id: go.source.gin-shouldbindbodywith, type: http_body, symbol: github.com.gin-gonic.gin.Context.ShouldBindBodyWith}
+  - {id: go.source.gin-bindquery, type: http_param, symbol: github.com.gin-gonic.gin.Context.BindQuery}
+  - {id: go.source.gin-shouldbindquery, type: http_param, symbol: github.com.gin-gonic.gin.Context.ShouldBindQuery}
+  - {id: go.source.gin-binduri, type: http_param, symbol: github.com.gin-gonic.gin.Context.BindUri}
+  - {id: go.source.gin-shouldbinduri, type: http_param, symbol: github.com.gin-gonic.gin.Context.ShouldBindUri}
+  - {id: go.source.gin-bindheader, type: http_header, symbol: github.com.gin-gonic.gin.Context.BindHeader}
+  - {id: go.source.gin-shouldbindheader, type: http_header, symbol: github.com.gin-gonic.gin.Context.ShouldBindHeader}
+sinks:
+  - {id: go.sink.redirect.context-redirect, symbol: github.com.gin-gonic.gin.Context.Redirect, arg: 1, context: url, needs_type: true}
+  - {id: go.sink.path.context-file, symbol: github.com.gin-gonic.gin.Context.File, arg: 0, context: path, needs_type: true}
+  - {id: go.sink.path.context-file-attachment, symbol: github.com.gin-gonic.gin.Context.FileAttachment, arg: 0, context: path}
+  - {id: go.sink.html.context-data, symbol: github.com.gin-gonic.gin.Context.Data, arg: 2, context: html, needs_type: true}
