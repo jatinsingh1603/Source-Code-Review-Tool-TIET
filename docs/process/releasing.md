@@ -19,7 +19,10 @@ rather than remembered.
 5. `version` in `pyproject.toml` and in `extensions/vscode/package.json` is that of the release
    (`X.Y.Z`, without `.dev0`), and the changelog is built from `changelog.d/`. The wheel, the
    images and the extension carry these versions, not the name of the tag. The helper and both
-   workflows refuse a tag that differs.
+   workflows refuse a tag that differs. The build arguments, `.env.example`, the Helm
+   chart, `uv.lock` and the npm packages carry it too: `tests/unit/repo/test_versions_agree.py`
+   names each one that was forgotten. It also keeps the pages for readers from promising downloads
+   while the version is a development version.
 6. Tag with `make release-tag TAG=vX.Y.Z` and push the tag.
 7. Move the published pins of the GitHub Action to the commit of the tag, as below, and push that
    commit to `main`.

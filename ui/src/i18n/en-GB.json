@@ -637,6 +637,8 @@
   "scanPage.egress_meter": "Egress meter",
   "scanPage.engines": "Engines",
   "scanPage.launch_settings": "Launch settings",
+  "scanPage.live_updates_are_down": "Live updates do not get through. The scan goes on; this page reads its progress every five seconds and keeps trying to reconnect.",
+  "scanPage.live_updates_were_interrupted": "Live updates were interrupted. Reconnecting; the scan goes on.",
   "scanPage.log": "Log",
   "scanPage.mode": "Mode",
   "scanPage.model": "Model",
