@@ -1,4 +1,4 @@
-"""An adapter of another distribution, held to the contract of the built-in ones (ADR-0036).
+"""An adapter of another distribution, held to the contract of the built-in ones (ADR-0037).
 
 Owning epic: E22.
 

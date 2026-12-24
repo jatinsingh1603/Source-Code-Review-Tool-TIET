@@ -18,7 +18,7 @@ entry points.
 plugin registry with the run's ``[plugins]`` settings, as the listings do, so an adapter that
 ``plugins.disable`` names is refused with a reason and not used behind the operator's back. A
 built-in kind is served by CodeKavach's own adapter only; an adapter of another distribution is
-chosen with kind ``custom`` and wrapped by ``PluginAdapter`` (ADR-0036).
+chosen with kind ``custom`` and wrapped by ``PluginAdapter`` (ADR-0037).
 
 **Building is the only place a key is resolved.** ``build_adapter`` resolves the provider's key
 reference (``codekavach.config.keys``) into a ``SecretStr`` held by the adapter; a missing key is a

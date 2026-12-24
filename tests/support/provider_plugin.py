@@ -1,4 +1,4 @@
-"""An adapter plugin in a distribution of its own, as another company would ship one (ADR-0036)."""
+"""An adapter plugin in a distribution of its own, as another company would ship one (ADR-0037)."""
 
 from pathlib import Path
 

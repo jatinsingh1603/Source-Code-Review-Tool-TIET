@@ -1,4 +1,4 @@
-"""Which adapter serves a provider, and what an adapter of somebody else may decide (ADR-0036)."""
+"""Which adapter serves a provider, and what an adapter of somebody else may decide (ADR-0037)."""
 
 import json
 from pathlib import Path

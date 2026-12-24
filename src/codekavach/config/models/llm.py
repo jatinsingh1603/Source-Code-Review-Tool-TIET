@@ -100,7 +100,7 @@ class ProviderKind(StrEnum):
     MOCK = "mock"
     REPLAY = "replay"
     VERTEX = "vertex"
-    CUSTOM = "custom"  # an adapter of another distribution (ADR-0036)
+    CUSTOM = "custom"  # an adapter of another distribution (ADR-0037)
 
 
 class ReviewMode(StrEnum):
