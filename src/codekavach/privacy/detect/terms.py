@@ -83,7 +83,8 @@ class AhoCorasick:
 
     def __init__(self, patterns: Sequence[str]) -> None:
         goto: list[dict[str, int]] = [{}]
-        own: list[list[int]] = [[]]
+        # Few nodes end a pattern; a list for each of them all would cost most of the build.
+        own: dict[int, tuple[int, ...]] = {}
         for index, pattern in enumerate(patterns):
             if not pattern:
                 raise ValueError("an empty pattern would match everywhere")
@@ -91,18 +92,15 @@ class AhoCorasick:
             for char in pattern:
                 following = goto[node].get(char)
                 if following is None:
+                    following = goto[node][char] = len(goto)
                     goto.append({})
-                    own.append([])
-                    following = len(goto) - 1
-                    goto[node][char] = following
                 node = following
-            own[node].append(index)
+            own[node] = (*own.get(node, ()), index)
         fail = [0] * len(goto)
-        out: list[tuple[int, ...]] = [() for _ in goto]
-        queue: deque[int] = deque()
-        for child in goto[0].values():
-            out[child] = tuple(own[child])
-            queue.append(child)
+        out: list[tuple[int, ...]] = [()] * len(goto)
+        for node, found in own.items():
+            out[node] = found
+        queue: deque[int] = deque(goto[0].values())
         while queue:
             node = queue.popleft()
             for char, child in goto[node].items():
@@ -112,7 +110,8 @@ class AhoCorasick:
                     state = fail[state]
                 target = goto[state].get(char, 0)
                 fail[child] = target
-                out[child] = (*own[child], *out[target])
+                if out[target]:
+                    out[child] += out[target]
         self._goto = goto
         self._fail = fail
         self._out = out
