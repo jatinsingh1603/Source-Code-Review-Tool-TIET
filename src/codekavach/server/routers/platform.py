@@ -34,6 +34,7 @@ from codekavach.server.db.engine import as_utc
 from codekavach.server.db.models import Project, ScanRow
 from codekavach.server.db.tenancy import DEFAULT_TENANT, tenant_of, visible, where_visible
 from codekavach.server.errors import ApiError, not_found
+from codekavach.server.insights import whole_project
 from codekavach.server.rbac import Permission
 from codekavach.server.results import ScanPaths
 from codekavach.server.state import ServerState
@@ -245,7 +246,7 @@ def inventory(project_id: str, state: StateDep, session: SessionDep) -> dict[str
     if project is None or not visible(session, project):
         raise not_found("project")
     scan = session.scalars(
-        select(ScanRow)
+        whole_project(select(ScanRow))
         .where(ScanRow.project_id == project_id, ScanRow.status == "completed")
         .order_by(ScanRow.finished_at.desc())
     ).first()

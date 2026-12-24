@@ -130,6 +130,12 @@ def test_the_defaults_have_an_empty_mapping_and_round_trip() -> None:
     assert IngestOptions.from_mapping({}) == IngestOptions()
 
 
+def test_a_diff_that_changed_nothing_is_not_the_same_as_no_diff() -> None:
+    nothing = IngestOptions(diff_since="main", diff_paths=())
+    assert nothing.to_mapping()["diff_paths"] == []
+    assert IngestOptions.from_mapping(nothing.to_mapping()) == nothing
+
+
 def test_options_round_trip_through_the_mapping() -> None:
     options = IngestOptions(
         ref="v1",
@@ -137,6 +143,7 @@ def test_options_round_trip_through_the_mapping() -> None:
         git_credential="env:T",
         stdin_filename="a.py",
         diff_since="main",
+        diff_paths=("a.py", "b/c.py"),
         include_deleted=True,
         subprojects=("a", "b/c"),
     )
@@ -156,6 +163,8 @@ def test_options_round_trip_through_the_mapping() -> None:
         {"subprojects": "a"},
         {"subprojects": [1]},
         {"ref": "x" * 5000},
+        {"diff_paths": ["a.py"]},  # says nothing about the base
+        {"diff_since": "main", "diff_paths": "a.py"},
     ],
 )
 def test_a_malformed_options_mapping_is_refused_without_echoing_values(raw: object) -> None:

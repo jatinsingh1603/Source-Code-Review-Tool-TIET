@@ -107,6 +107,9 @@ class ScanRow(ServerBase):
     core_scan_id: Mapped[str | None] = mapped_column(String(64), default=None)
     # The branch that was scanned (null: unknown), so that a scan is compared with its own branch.
     git_branch: Mapped[str | None] = mapped_column(String(255), default=None)
+    # A diff scan names its base, one of the two; both are null when the whole project was scanned.
+    base_scan_id: Mapped[str | None] = mapped_column(String(40), default=None)
+    base_ref: Mapped[str | None] = mapped_column(String(255), default=None)
     workspace: Mapped[str | None] = mapped_column(Text, default=None)
     state_dir: Mapped[str | None] = mapped_column(Text, default=None)
     privacy: Mapped[dict[str, Any]] = mapped_column(default=dict)
@@ -114,6 +117,11 @@ class ScanRow(ServerBase):
     triage_updated_at: Mapped[datetime | None] = mapped_column(default=None)
 
     __table_args__ = (Index("ix_scans_project", "project_id"),)
+
+    @property
+    def is_diff(self) -> bool:
+        """Whether only the files that differ from a base were scanned."""
+        return self.base_scan_id is not None or self.base_ref is not None
 
 
 class FindingRow(ServerBase):

@@ -66,6 +66,10 @@ class ScanCreate(_Body):
     # Discovery: the model also looks at up to N functions where no rule fired, and says what it
     # sees there (0 = off; unset = as configured in llm.tasks). It discloses more code.
     discovery_limit: int | None = Field(default=None, ge=0, le=500)
+    # "diff" scans only the files that differ from a base: from ``diff_ref`` (a branch, tag or
+    # commit of the project's repository), else from the latest completed scan of everything.
+    mode: Literal["full", "diff"] = "full"
+    diff_ref: str | None = Field(default=None, min_length=1, max_length=255)
 
 
 class FindingPatch(_Body):

@@ -1,0 +1,1 @@
+The dashboard and the API start diff scans: only the files added or changed since the last full scan, or since a branch, tag or commit, are scanned. Every page that shows one says what it covers. It never replaces the project's latest full scan, trend or baseline and calls nothing fixed, and decisions made on it carry into the next full scan.

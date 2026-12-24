@@ -175,6 +175,9 @@ export interface ScanCreate {
   review_limit?: number;
   /** Discovery: the model also looks at up to N functions where no rule fired (0 = off). */
   discovery_limit?: number;
+  /** `diff` scans the files that differ from `diff_ref`, else from the latest full scan. */
+  mode?: "full" | "diff";
+  diff_ref?: string;
 }
 
 /** `GET /scans/{id}/discoveries`: what the model suggested that no rule reported (unconfirmed). */
@@ -221,7 +224,9 @@ export interface Scan {
   lines?: number;
   rules?: string[];
   /** API gaps (optional until the server provides them). */
-  mode?: "branch" | "diff" | string | null;
+  mode?: "full" | "branch" | "diff" | string | null;
+  /** The base of a diff scan: an earlier scan, or a branch, tag or commit. */
+  diff?: { scan_id: string | null; ref: string | null } | null;
   ref?: string | null;
   payloads?: number | null;
   engines?: { id: string; status: string }[] | string[] | null;

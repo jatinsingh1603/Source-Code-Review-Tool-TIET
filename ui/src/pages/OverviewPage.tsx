@@ -22,7 +22,7 @@ import type {
   TrendPoint,
 } from "@/api/types";
 import { chainStatus } from "@/lib/chain";
-import { isOpen, providerName, scanPayloads, scanProviderId, scanTarget, sevCounts, sortScans } from "@/lib/domain";
+import { isFullScan, isOpen, providerName, scanPayloads, scanProviderId, scanTarget, sevCounts, sortScans } from "@/lib/domain";
 import {
   ENGINE_COLUMNS,
   engineColumn,
@@ -62,7 +62,7 @@ export default function OverviewPage() {
   const canPrivacy = useCan("privacy:read");
   const scansQ = useScans(current?.id);
   const scans = useMemo(() => sortScans(scansQ.data ?? []), [scansQ.data]);
-  const completed = scans.filter((s) => s.status === "completed");
+  const completed = scans.filter(isFullScan);
   const last = completed[0] ?? scans[0];
   const prev = completed[1];
   const findingsQ = useFindings(last?.id);

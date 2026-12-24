@@ -34,6 +34,8 @@ from codekavach.ingest.gitmeta import GitMetadata, read_git_metadata
 COPY_IGNORE: Final = (".git", ".codekavach", "node_modules", ".venv", "__pycache__", "ground-truth")
 SAMPLE_IGNORE: Final = (*COPY_IGNORE, "cassettes")
 GIT_TIMEOUT_SECONDS: Final = 300
+BASE_REF: Final = "refs/codekavach/base"
+"""Where ``clone_git`` puts the commit a diff scan compares the clone with."""
 ARCHIVE_SUFFIXES: Final = (".zip", ".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz")
 MAX_COPY_BYTES: Final = 1024 * 1024 * 1024
 
@@ -353,16 +355,23 @@ def _token_header(token: SecretStr) -> dict[str, str]:
 
 
 def clone_git(
-    url: str, destination: Path, *, ref: str | None = None, token: SecretStr | None = None
+    url: str,
+    destination: Path,
+    *,
+    ref: str | None = None,
+    token: SecretStr | None = None,
+    base: str | None = None,
 ) -> GitMetadata:
     """Shallow-clone ``url`` (already checked) into ``destination``; returns what was cloned.
 
-    ``token`` opens a private repository on github.com and is sent to no other host.
+    ``token`` opens a private repository on github.com and is sent to no other host. ``base`` is a
+    branch, tag or commit to compare the clone with: it is fetched as ``BASE_REF``, and the
+    ``.git`` directory then stays for the caller, who removes it (``mark_revision``).
     """
     git = shutil.which("git")
     if git is None:
         raise IntakeError("git_unavailable", "git is not installed on the server")
-    command = [
+    hardened = [
         git,
         "-c", "core.symlinks=false",
         "-c", "core.hooksPath=/dev/null",
@@ -370,8 +379,9 @@ def clone_git(
         "-c", "protocol.ext.allow=never",
         "-c", "http.followRedirects=false",
         "-c", "submodule.recurse=false",
-        "clone", "--depth", "1", "--no-tags", "--single-branch", "--no-recurse-submodules",
     ]  # fmt: skip
+    narrow = ["--depth", "1", "--no-tags", "--no-recurse-submodules"]
+    command = [*hardened, "clone", "--single-branch", *narrow]
     if ref:
         command += ["--branch", assert_safe_git_ref(ref)]
     command += ["--", url, str(destination)]
@@ -396,7 +406,21 @@ def clone_git(
         message = f"the git clone failed: {reason}" if reason else "the git clone failed"
         raise IntakeError("git_clone_failed", message) from None
     revision = read_git_metadata(destination)
-    shutil.rmtree(destination / ".git", ignore_errors=True)
+    if base is None:
+        shutil.rmtree(destination / ".git", ignore_errors=True)
+    else:
+        spec = f"+{assert_safe_git_ref(base)}:{BASE_REF}"
+        fetch = [*hardened, "-C", str(destination), "fetch", *narrow, "--", "origin", spec]
+        try:
+            subprocess.run(
+                fetch, check=True, capture_output=True, timeout=GIT_TIMEOUT_SECONDS, env=env
+            )
+        except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
+            shutil.rmtree(destination, ignore_errors=True)
+            raise IntakeError(
+                "diff_base_unresolved",
+                f"the repository has no branch, tag or commit named {base} to compare with",
+            ) from None
     for path in destination.rglob("*"):
         if path.is_symlink():
             path.unlink()

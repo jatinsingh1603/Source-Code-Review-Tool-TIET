@@ -10,6 +10,7 @@ import { useShell } from "@/app/shell-context";
 import { useCurrentProject } from "@/app/project-context";
 import { useScanTimeline, type Ev } from "@/app/useScanTimeline";
 import { fmtBytes, fmtClock, fmtElapsed, fmtInt, fmtTime, findingLabel, LEVEL_NAME, scanLabel, secondsBetween } from "@/lib/display";
+import { diffBase, DiffNote } from "@/components/DiffNote";
 import { providerName, scanProviderId, shortProviderName } from "@/lib/domain";
 import {
   Button,
@@ -307,6 +308,7 @@ export default function ScanPage() {
           {stream === "fallback" ? t("scanPage.live_updates_are_down") : t("scanPage.live_updates_were_interrupted")}
         </div>
       )}
+      <DiffNote scan={scan} />
       <ScanNotices notices={scan.notices} />
 
       <section className="g g-side-l">
@@ -510,15 +512,8 @@ function LaunchSummary({
         </select>
       </div>
       <div className="fld">
-        <span className="lbl">{t("scanPage.mode")}</span>
-        <div className="seg">
-          <button className={scan.mode !== "diff" ? "on" : undefined} type="button" disabled>
-            Branch
-          </button>
-          <button className={scan.mode === "diff" ? "on" : undefined} type="button" disabled>
-            Diff
-          </button>
-        </div>
+        <label htmlFor="sc-mo">{t("scanPage.mode")}</label>
+        <input id="sc-mo" className="inp" disabled value={scan.mode === "diff" ? t("scanPage.mode_diff", { base: diffBase(scan) }) : t("scanPage.mode_full")} />
       </div>
       <div className="fld">
         <label htmlFor="sc-b">{t("scanPage.source")}</label>
@@ -579,6 +574,8 @@ function rerunLink(scan: Scan): string {
   const q = new URLSearchParams({ level: scan.privacy_level });
   if (scan.provider && scan.provider !== "none") q.set("provider", scan.provider);
   if (scan.model) q.set("model", scan.model);
+  if (scan.mode === "diff") q.set("mode", "diff");
+  if (scan.diff?.ref) q.set("diff_ref", scan.diff.ref);
   return `/projects/${scan.project_id}/scan?${q.toString()}`;
 }
 

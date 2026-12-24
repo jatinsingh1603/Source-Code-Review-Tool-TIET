@@ -24,7 +24,8 @@ New fields on every scan object (`GET /scans`, `GET /scans/{id}`, `last_scan` in
 
 | Field | Type | Source |
 |-------|------|--------|
-| `mode` | `"branch"` \| `"full"` | `branch` for a git project, `full` otherwise. The server has no diff mode. |
+| `mode` | `"branch"` \| `"full"` \| `"diff"` | `diff` when only the files that differ from a base were scanned; otherwise `branch` for a git project and `full` for any other. |
+| `diff` | `{scan_id, ref}` \| null | The base of a diff scan, one of the two: an earlier scan, or a branch, tag or commit. |
 | `ref` | string \| null | The project's git ref, else the branch the scan record names. |
 | `commit` | string \| null | Git commit of the scanned tree, when known. |
 | `payloads` | int \| null | Sanitised payloads prepared (privacy summary). |

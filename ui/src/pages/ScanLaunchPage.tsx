@@ -2,19 +2,19 @@ import { useEffect, useMemo, useState } from "react";
 import { t } from "@/i18n";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useCurrentProject } from "@/app/project-context";
-import { useProject, useProviders, useSettings, useStartScan, useTestProvider } from "@/api/queries";
+import { useProject, useProviders, useScans, useSettings, useStartScan, useTestProvider } from "@/api/queries";
 import { PRIVACY_LEVELS, type PrivacyLevel, type ProviderTestResult } from "@/api/types";
 import { atLeastAsStrict } from "@/lib/format";
-import { LEVEL_NAME } from "@/lib/display";
+import { fmtDate, LEVEL_NAME, scanLabel } from "@/lib/display";
 import { egressSummary } from "@/lib/egress";
-import { shortProviderName } from "@/lib/domain";
+import { isFullScan, shortProviderName, sortScans } from "@/lib/domain";
 import { Button, Content, ErrorBanner, PageHeader, Skeleton, useToast } from "@/components/ui";
 import { ENGINE_GROUPS, STAGES } from "@/lib/pipeline";
 
 /** Scan launch: the live view's left form, unlocked (SCREENS.md §07). */
 export default function ScanLaunchPage() {
   const { id } = useParams();
-  // "Run again" from a scan passes its level, provider and model, so the form starts from them.
+  // "Run again" from a scan passes its level, provider, model and mode, so the form starts from them.
   const [params] = useSearchParams();
   const project = useProject(id);
   const { projects, setCurrentId } = useCurrentProject();
@@ -35,6 +35,11 @@ export default function ScanLaunchPage() {
   const [reviewLimit, setReviewLimit] = useState<number | null>(null);
   // Off unless chosen: discovery shows the model code that no finding asked for.
   const [lookFurther, setLookFurther] = useState(0);
+  // A diff scan reads the files that changed since the last full scan, or since a git ref.
+  const [diff, setDiff] = useState(params.get("mode") === "diff");
+  const [wantsRef, setByRef] = useState<boolean | null>(params.get("diff_ref") ? true : null);
+  const [diffRef, setDiffRef] = useState(params.get("diff_ref") ?? "");
+  const scansQ = useScans(id);
   const [testResult, setTestResult] = useState<ProviderTestResult | null>(null);
   const [ready, setReady] = useState(false);
   const list = useMemo(() => providers.data ?? [], [providers.data]);
@@ -69,6 +74,12 @@ export default function ScanLaunchPage() {
   const summary = egressSummary(level, provider, !dryRun);
   const limit = reviewLimit ?? (provider && !provider.local ? 8 : 0);
 
+  const lastFull = sortScans(scansQ.data ?? []).find(isFullScan);
+  // An archive has no history to name a branch of.
+  const hasHistory = ["git", "github", "path"].includes(project.data?.source.type ?? "");
+  const byRef = hasHistory && (wantsRef ?? (!scansQ.isLoading && !lastFull));
+  const baseMissing = diff && (byRef ? !diffRef.trim() : !lastFull);
+
   const submit = async () => {
     if (!id) return;
     try {
@@ -79,6 +90,7 @@ export default function ScanLaunchPage() {
           provider: level === "L0" ? "none" : providerId,
           model: level === "L0" ? undefined : model || undefined,
           send: level === "L0" ? false : !dryRun,
+          ...(diff ? { mode: "diff" as const, ...(byRef ? { diff_ref: diffRef.trim() } : {}) } : {}),
           ...(level === "L0" ? {} : { review_limit: limit, discovery_limit: lookFurther }),
         },
       });
@@ -129,14 +141,33 @@ export default function ScanLaunchPage() {
               Mode
             </span>
             <div className="seg" role="group" aria-labelledby="sc-mode">
-              <button className="on" type="button" aria-pressed="true">
-                Branch
+              <button className={diff ? undefined : "on"} type="button" aria-pressed={!diff} onClick={() => setDiff(false)}>
+                {t("scanLaunchPage.mode_full")}
               </button>
-              <button type="button" disabled title={t("scanLaunchPage.not_in_this_build_a")}>
-                Diff
+              <button className={diff ? "on" : undefined} type="button" aria-pressed={diff} onClick={() => setDiff(true)}>
+                {t("scanLaunchPage.mode_diff")}
               </button>
             </div>
+            <span className="xs faint">{diff ? t("scanLaunchPage.mode_diff_means") : t("scanLaunchPage.mode_full_means")}</span>
           </div>
+          {diff && (
+            <>
+              <div className="fld">
+                <label htmlFor="sc-base">{t("scanLaunchPage.compared_with")}</label>
+                <select id="sc-base" className="inp" value={byRef ? "ref" : "scan"} onChange={(e) => setByRef(e.target.value === "ref")}>
+                  <option value="scan">{lastFull ? t("scanLaunchPage.the_last_full_scan", { scan: scanLabel(lastFull.id), date: fmtDate(lastFull.finished_at) }) : t("scanLaunchPage.no_full_scan_yet")}</option>
+                  {hasHistory && <option value="ref">{t("scanLaunchPage.a_branch_tag_or_commit")}</option>}
+                </select>
+              </div>
+              {byRef && (
+                <div className="fld">
+                  <label htmlFor="sc-ref">{t("scanLaunchPage.branch_tag_or_commit")}</label>
+                  <input id="sc-ref" className="inp mono" maxLength={255} value={diffRef} placeholder="main" onChange={(e) => setDiffRef(e.target.value)} />
+                </div>
+              )}
+              {!byRef && !scansQ.isLoading && !lastFull && <div className="banner warn sm">{t("scanLaunchPage.run_a_full_scan_first")}</div>}
+            </>
+          )}
           <div className="fld">
             <label htmlFor="sc-b">{t("scanLaunchPage.source")}</label>
             <input
@@ -227,11 +258,14 @@ export default function ScanLaunchPage() {
           )}
           <div className="stack s6">
             <span className="lbl">{t("scanLaunchPage.engines")}</span>
-            {ENGINE_GROUPS.map((g) => (
-              <label key={g} className="swrow" title={t("scanLaunchPage.every_installed_engine_runs_on")}>
-                <input type="checkbox" className="chk" checked readOnly disabled /> {g}
-              </label>
-            ))}
+            <span className="row">
+              {ENGINE_GROUPS.map((g) => (
+                <span key={g} className="chip on">
+                  {g}
+                </span>
+              ))}
+            </span>
+            <span className="xs faint">{t("scanLaunchPage.every_installed_engine_runs_on")}</span>
           </div>
           <div className="hr" />
           <label className="swrow">
@@ -239,7 +273,7 @@ export default function ScanLaunchPage() {
             No-send (dry run)
           </label>
           <div className="row">
-            <Button variant="primary" type="submit" loading={start.isPending} disabled={!ready || floorBlocked || !id}>
+            <Button variant="primary" type="submit" loading={start.isPending} disabled={!ready || floorBlocked || !id || baseMissing}>
               Start scan
             </Button>
             {level !== "L0" && provider && (

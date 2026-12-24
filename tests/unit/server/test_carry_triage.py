@@ -15,6 +15,51 @@ def _finding(scan: str, fp: str, status: str = "open", assignee: str | None = No
                       fingerprint=fp, status=status, assignee=assignee)  # fmt: skip
 
 
+def test_the_latest_word_counts_also_when_it_was_given_on_a_diff_scan(tmp_path: Path) -> None:
+    db = Database(tmp_path / "server.db")
+    start = utcnow()
+
+    def scan(name: str, minute: int, base: str | None = None) -> ScanRow:
+        at = start + timedelta(minutes=minute)
+        return ScanRow(id=name, project_id="prj_a", status="completed", base_scan_id=base,
+                       started_at=at, finished_at=at + timedelta(seconds=5))  # fmt: skip
+
+    def finding(of: str, fp: str, status: str, minute: int) -> FindingRow:
+        row = _finding(of, fp, status)
+        row.updated_at = start + timedelta(minutes=minute)
+        return row
+
+    with db.transaction() as session:
+        session.add(Project(id="prj_a", name="A", source_type="sample"))
+        session.flush()
+        session.add_all([scan("scn_full01", 0), scan("scn_diff02", 1, "scn_full01"),
+                         scan("scn_full03", 9)])  # fmt: skip
+        session.flush()
+        session.add_all([
+            finding("scn_full01", "decided-on-diff", "open", 0),
+            finding("scn_diff02", "decided-on-diff", "false_positive", 5),
+            finding("scn_full01", "decided-on-full", "confirmed", 6),
+            finding("scn_diff02", "decided-on-full", "open", 1),
+            finding("scn_full01", "taken-back", "open", 7),
+            finding("scn_diff02", "taken-back", "false_positive", 5),
+            finding("scn_diff02", "only-on-diff", "false_positive", 5),
+            *[_finding("scn_full03", fp) for fp in (
+                "decided-on-diff", "decided-on-full", "taken-back", "only-on-diff")],
+        ])  # fmt: skip
+        session.flush()
+        last = session.get(ScanRow, "scn_full03")
+        assert last is not None
+        assert carry_triage(session, last) == 3
+        rows = session.scalars(select(FindingRow).where(FindingRow.scan_id == "scn_full03"))
+        assert {row.fingerprint: row.status for row in rows} == {
+            "decided-on-diff": "false_positive",
+            "decided-on-full": "confirmed",
+            "taken-back": "open",
+            "only-on-diff": "false_positive",
+        }
+    db.dispose()
+
+
 def test_carry_triage_keeps_decisions_and_reopens_fixed(tmp_path: Path) -> None:
     db = Database(tmp_path / "server.db")
     start = utcnow()

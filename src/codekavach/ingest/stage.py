@@ -44,7 +44,7 @@ from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.layout import StateLayout
 from codekavach.core.store.written import is_written_report
-from codekavach.ingest.diff import resolve_diff
+from codekavach.ingest.diff import DiffResult, resolve_diff
 from codekavach.ingest.discovery import DiscoveryReport, build_inventory, discover
 from codekavach.ingest.filters import globs_root
 from codekavach.ingest.gitmeta import (
@@ -139,7 +139,12 @@ def _narrow(
         kept = select_subprojects(files, options.subprojects)
         report.subproject_excluded = len(files) - len(kept)
     if options.diff_since is not None:
-        diff = resolve_diff(root, options.diff_since, files, state_dir=ctx.state_dir)
+        if options.diff_paths is not None:  # compared by the caller, who still had both sides
+            diff: DiffResult | None = DiffResult(
+                base=options.diff_since, changed=frozenset(options.diff_paths), deleted=frozenset()
+            )
+        else:
+            diff = resolve_diff(root, options.diff_since, files, state_dir=ctx.state_dir)
         if diff is None:
             report.diff_unresolved = True
             ctx.warn("diff_base_unresolved")

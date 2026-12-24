@@ -7,7 +7,7 @@ import { useFindings, useOptional, usePolicy, usePrivacy, useProviders } from "@
 import { downloadApiFile, endpoints, fetchReport, saveBlob } from "@/api/endpoints";
 import type { Budgets, PrivacyLevel, PrivacySummary } from "@/api/types";
 import { CHAIN_WORDS, chainStatus } from "@/lib/chain";
-import { locationOf, sortScans } from "@/lib/domain";
+import { isFullScan, locationOf, sortScans } from "@/lib/domain";
 import { fmtBytesText, fmtInt, fmtLong, LEVEL_NAME, scanLabel } from "@/lib/display";
 import { progressText } from "@/lib/reportProgress";
 import { matches, policyDoc, strictest } from "@/lib/policy";
@@ -70,7 +70,7 @@ export default function PrivacyPage() {
   const scan = sorted.find((s) => s.id === scanId);
   const prev = useMemo(() => {
     const i = sorted.findIndex((s) => s.id === scanId);
-    return i < 0 ? undefined : sorted.slice(i + 1).find((s) => s.status === "completed");
+    return i < 0 ? undefined : sorted.slice(i + 1).find(isFullScan);
   }, [sorted, scanId]);
   const privacyQ = usePrivacy(scanId);
   const prevPrivacy = usePrivacy(prev?.id).data;

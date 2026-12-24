@@ -113,8 +113,8 @@ def test_a_clean_scan_and_unchanged_findings_raise_nothing(client: TestClient) -
     links = {(item["event"], item["link"]) for item in items if item["event"] in SCAN_EVENTS}
     assert links == {
         ("critical_finding", "/findings?scan=s1&view=crit"),
-        ("privacy_blocked", "/ledger?scan=s1"),  # one privacy step failed in each scan
-        ("privacy_blocked", "/ledger?scan=s2"),
+        ("privacy_blocked", "/privacy/ledger?scan=s1"),  # one privacy step failed in each scan
+        ("privacy_blocked", "/privacy/ledger?scan=s2"),
     }
 
 

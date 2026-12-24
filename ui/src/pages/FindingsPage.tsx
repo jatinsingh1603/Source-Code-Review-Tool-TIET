@@ -8,13 +8,14 @@ import type { BulkTriageBody, Finding, SavedView, Severity } from "@/api/types";
 import { useSelectedScan } from "@/app/useSelectedScan";
 import { useSession } from "@/app/session";
 import { useCurrentProject } from "@/app/project-context";
-import { bySeverity, enginesOf, isOpen, locationOf, sortScans, verdictOf } from "@/lib/domain";
+import { bySeverity, enginesOf, isFullScan, isOpen, locationOf, sortScans, verdictOf } from "@/lib/domain";
 import { confidenceFraction, SEVERITY_LABEL, STATUS_LABEL } from "@/lib/format";
 import { engineLabel, findingLabel, LEVEL_NAME, riskLevel, scanLabel } from "@/lib/display";
 import { parseOwasp } from "@/lib/taxonomy";
 import { filterCsv } from "@/lib/csv";
 import { withBase } from "@/lib/env";
 import { FilterMenu } from "@/components/FilterMenu";
+import { DiffNote } from "@/components/DiffNote";
 import { GithubSyncDialog } from "@/components/GithubSyncDialog";
 import {
   Avatar,
@@ -159,13 +160,14 @@ export default function FindingsPage() {
   const scan = sorted.find((s) => s.id === scanId);
   const baseline = useMemo(() => {
     const i = sorted.findIndex((s) => s.id === scanId);
-    return i < 0 ? undefined : sorted.slice(i + 1).find((s) => s.status === "completed");
+    return i < 0 ? undefined : sorted.slice(i + 1).find(isFullScan);
   }, [sorted, scanId]);
   const findingsQ = useFindings(scanId);
   const baseQ = useFindings(baseline?.id);
   // Triage carries forward only when a scan runs, so decisions on an older scan stay there.
-  const newest = sorted.find((s) => s.status === "completed");
-  const olderScan = !!scan && !!newest && scan.status === "completed" && newest.id !== scan.id;
+  const newest = sorted.find(isFullScan);
+  // Those on a diff scan do carry: the next full scan takes the latest word (carry_triage).
+  const olderScan = !!scan && !!newest && isFullScan(scan) && newest.id !== scan.id;
   const { user, can } = useSession();
   const { current } = useCurrentProject();
   const users = useAssignableUsers().data;
@@ -455,6 +457,7 @@ export default function FindingsPage() {
         }
       />
 
+      <DiffNote scan={scan} />
       {olderScan && (
         <div className="banner warn sm">
           This is an earlier scan of {scan?.project_name ?? current?.name ?? "this project"}. Status changes made here are not copied to the latest

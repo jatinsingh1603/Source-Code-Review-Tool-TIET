@@ -8,7 +8,8 @@ import { qk, useFindings, usePrivacy, useReports, useScan, useScans, useSettings
 import { downloadApiFile, fetchReport, saveBlob } from "@/api/endpoints";
 import { formatName, progressText } from "@/lib/reportProgress";
 import type { Finding, Scan, Severity } from "@/api/types";
-import { isOpen, sevCounts, sortScans } from "@/lib/domain";
+import { isFullScan, isOpen, sevCounts, sortScans } from "@/lib/domain";
+import { DiffNote } from "@/components/DiffNote";
 import { fmtDate, fmtInt, fmtShort, scanLabel } from "@/lib/display";
 import { frameworkLabel } from "@/lib/format";
 import { CWE_SHORT } from "@/lib/taxonomy";
@@ -40,7 +41,8 @@ export default function ReportsPage() {
   useFollowScanProject(params.get("scan"));
   const scansQ = useScans(current?.id);
   const scans = useMemo(() => sortScans(scansQ.data ?? []).filter((s) => s.status === "completed"), [scansQ.data]);
-  const scanId = params.get("scan") ?? scans[0]?.id;
+  const latest = scans.find(isFullScan) ?? scans[0];
+  const scanId = params.get("scan") ?? latest?.id;
   const scan = scans.find((s) => s.id === scanId);
   // A ?scan= that is not a completed scan here: deleted (404) or not finished. A scan of another
   // project is not stale: useFollowScanProject switches the project to it.
@@ -49,7 +51,8 @@ export default function ReportsPage() {
   const idx = scans.findIndex((s) => s.id === scanId);
   const [baselineId, setBaselineId] = useState<string | null>(null);
   // Only an older scan can be the baseline; a choice made for another scan falls back to the previous one.
-  const older = idx >= 0 ? scans.slice(idx + 1) : [];
+  // A delta compares two full scans.
+  const older = idx >= 0 && scan?.mode !== "diff" ? scans.slice(idx + 1).filter(isFullScan) : [];
   const baseline = baselineId === "" ? undefined : older.find((s) => s.id === baselineId) ?? older[0];
   const reportsQ = useReports(scanId);
   const settings = useSettings().data;
@@ -191,12 +194,13 @@ export default function ReportsPage() {
         // A stale or mistyped ?scan= (a deleted scan, one still running) would otherwise hide the
         // builder with no word of why, and New report would do nothing.
         <div className="card">
-          <Empty title={`No report for ${scanLabel(scanId)}`} action="Use the latest scan" onAction={() => scans[0] && select(scans[0].id)}>
+          <Empty title={`No report for ${scanLabel(scanId)}`} action="Use the latest scan" onAction={() => latest && select(latest.id)}>
             {`${scanLabel(scanId)} is not a completed scan of ${current?.name ?? "this project"}. Choose a scan above, or use the latest one.`}
           </Empty>
         </div>
       )}
 
+      <DiffNote scan={scan} />
       {scan && (
         <section className="g g-side-l">
           <form ref={builderRef} className="card stack s16" aria-label={t("reportsPage.report_builder")} onSubmit={(e) => e.preventDefault()}>

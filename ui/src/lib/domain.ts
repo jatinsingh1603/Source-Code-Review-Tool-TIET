@@ -1,6 +1,6 @@
 import type { Finding, FindingStatus, Project, ProviderInfo, Scan, Severity } from "@/api/types";
 import { confidenceFraction, SEVERITY_RANK } from "./format";
-import { engineLabel } from "./display";
+import { engineLabel, scanLabel } from "./display";
 import type { VerdictKind } from "@/components/ui/Badge";
 
 export const CLOSED: FindingStatus[] = ["fixed", "false_positive", "accepted_risk"];
@@ -103,7 +103,8 @@ export function shortProviderName(name: string): string {
 
 /** The "Target" text of a scan row: mode and ref when the server reports them, else the project source. */
 export function scanTarget(s: Scan, project?: Project | null): string {
-  if (s.ref) return `${s.mode ?? "branch"} · ${s.ref}`;
+  if (s.mode === "diff") return `diff · ${s.ref ? `${s.ref} ` : ""}since ${s.diff?.ref ?? scanLabel(s.diff?.scan_id)}`;
+  if (s.ref && s.mode !== "full") return `${s.mode ?? "branch"} · ${s.ref}`;
   const src = project?.source;
   if (!src) return s.project_name ?? "—";
   if (src.ref) return `${src.type === "git" || src.type === "github" ? "branch" : src.type} · ${src.ref}`;
@@ -119,6 +120,12 @@ export function scanTarget(s: Scan, project?: Project | null): string {
 export function scanPayloads(s: Scan): number | null {
   return s.payloads ?? s.privacy_summary?.payloads ?? null;
 }
+
+/**
+ * A completed scan of the whole project. A diff scan looked at some of the files only, so it is
+ * never what the project looks like now, nor what another scan is compared with.
+ */
+export const isFullScan = (s: Scan): boolean => s.status === "completed" && s.mode !== "diff";
 
 export function sortScans(scans: Scan[]): Scan[] {
   return [...scans].sort((a, b) =>

@@ -26,6 +26,7 @@ from codekavach.server.auth.dependencies import SessionDep, StateDep, require
 from codekavach.server.db.models import Project, ScanRow
 from codekavach.server.db.tenancy import visible, where_visible
 from codekavach.server.errors import ApiError, not_found
+from codekavach.server.insights import whole_project
 from codekavach.server.rbac import Permission
 from codekavach.server.results import ScanPaths
 from codekavach.server.routers.platform import server_settings
@@ -42,7 +43,7 @@ MAX_PREVIEW_FILES: Final = 200
 
 
 def _latest_scan(session: Session, project_id: str | None) -> ScanRow | None:
-    query = select(ScanRow).where(ScanRow.status == "completed")
+    query = whole_project(select(ScanRow).where(ScanRow.status == "completed"))
     if project_id:
         query = query.where(ScanRow.project_id == project_id)
     query = where_visible(session, query, ScanRow)

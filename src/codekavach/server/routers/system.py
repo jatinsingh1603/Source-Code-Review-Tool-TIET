@@ -35,7 +35,7 @@ from codekavach.server.db.engine import as_utc
 from codekavach.server.db.models import AuditEvent, FindingRow, Project, ScanRow
 from codekavach.server.db.tenancy import DEFAULT_TENANT, visible, where_visible
 from codekavach.server.errors import ApiError, not_found
-from codekavach.server.insights import also_reported_by, merged_engines, mttr, trends
+from codekavach.server.insights import also_reported_by, merged_engines, mttr, trends, whole_project
 from codekavach.server.key_refs import KeyRefNotAllowedError, public_ref
 from codekavach.server.provider_keys import described, load_server_settings, opened, states
 from codekavach.server.providers import list_providers, test_provider
@@ -195,7 +195,7 @@ def stats(session: SessionDep, project_id: str | None = None) -> dict[str, Any]:
     scans = session.scalar(select(func.count()).select_from(scoped.subquery())) or 0
     latest: dict[str, ScanRow] = {}
     completed = session.scalars(
-        scoped.where(ScanRow.status == "completed").order_by(ScanRow.finished_at)
+        whole_project(scoped.where(ScanRow.status == "completed")).order_by(ScanRow.finished_at)
     ).all()
     for row in completed:
         latest[row.project_id] = row
@@ -327,9 +327,10 @@ def get_trends(
 ) -> dict[str, Any]:
     """Posture over time, the top CWEs and the mean time to remediate.
 
-    Per completed scan: open findings by severity, new versus fixed, and the posture score.
+    Per completed scan of everything (a diff scan is left out): open findings by severity, new
+    versus fixed, and the posture score.
     """
-    query = select(ScanRow).where(ScanRow.status == "completed")
+    query = whole_project(select(ScanRow).where(ScanRow.status == "completed"))
     if project_id:
         query = query.where(ScanRow.project_id == project_id)
     query = where_visible(session, query.order_by(ScanRow.finished_at.desc()), ScanRow)

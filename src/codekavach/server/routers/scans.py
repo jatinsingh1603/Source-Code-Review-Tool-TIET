@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from codekavach.config.errors import ConfigError
 from codekavach.core.log import get_logger
+from codekavach.ingest.sources.git import check_ref
 from codekavach.server import audit, notices
 from codekavach.server.auth.dependencies import (
     Principal,
@@ -41,6 +42,7 @@ from codekavach.server.db.tenancy import DEFAULT_TENANT, tenant_of, visible, whe
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.events import stream
 from codekavach.server.finding_query import FindingFilters, list_findings
+from codekavach.server.insights import whole_project
 from codekavach.server.jobs.reports import ReportTask
 from codekavach.server.provider_keys import holds_key
 from codekavach.server.rbac import Permission
@@ -172,7 +174,9 @@ def scan_json(row: ScanRow, project: Project | None = None) -> dict[str, Any]:
         "languages": row.languages or [],
         "error": row.error,
         "core_scan_id": row.core_scan_id,
-        "mode": "branch" if from_git else "full",
+        "mode": "diff" if row.is_diff else "branch" if from_git else "full",
+        # What a diff scan was compared with: an earlier scan, or a branch, tag or commit.
+        "diff": {"scan_id": row.base_scan_id, "ref": row.base_ref} if row.is_diff else None,
         "ref": ref,
         "commit": record.get("git_commit"),
         "payloads": privacy.get("payloads") if privacy else None,
@@ -195,6 +199,36 @@ def scan_json(row: ScanRow, project: Project | None = None) -> dict[str, Any]:
         if privacy
         else None,
     }  # fmt: skip
+
+
+def _diff_base(
+    session: Session, project: Project, body: ScanCreate
+) -> tuple[str | None, str | None]:
+    """``(scan id, git ref)`` a diff scan is compared with, one of them; both null otherwise."""
+    if body.mode == "full":
+        if body.diff_ref is not None:
+            raise ApiError(400, "diff_mode_required", "diff_ref is the base of a diff scan",
+                           hint="send mode as diff")  # fmt: skip
+        return None, None
+    if body.diff_ref is not None:
+        if project.source_type not in {"git", "github", "path"}:
+            raise ApiError(400, "diff_ref_unavailable", "the project's source has no git history",
+                           hint="leave diff_ref out to compare with the latest full "
+                                "scan")  # fmt: skip
+        try:
+            return None, check_ref(body.diff_ref)
+        except ValueError:
+            raise ApiError(400, "diff_ref_invalid", "the base is not a plain branch, tag or "
+                           "commit name") from None  # fmt: skip
+    base = session.scalars(
+        whole_project(select(ScanRow))
+        .where(ScanRow.project_id == project.id, ScanRow.status == "completed")
+        .order_by(ScanRow.finished_at.desc())
+    ).first()
+    if base is None:
+        raise ApiError(409, "no_full_scan", "a diff scan needs a completed full scan of the "
+                       "project to compare with", hint="run a full scan first")  # fmt: skip
+    return base.id, None
 
 
 def start_scan(
@@ -221,6 +255,7 @@ def start_scan(
     fallback = provider == defaults.get("default_provider") and not holds_key(
         session, project.tenant_id, provider
     )
+    base_scan_id, base_ref = _diff_base(session, project, body)
     scan_id = new_id("scn")
     row = ScanRow(
         id=scan_id,
@@ -232,6 +267,8 @@ def start_scan(
         model=body.model or (defaults.get("default_model") if fallback else None),
         send=send,
         rules=list(body.rules or []),
+        base_scan_id=base_scan_id,
+        base_ref=base_ref,
         workspace=str(state.config.scans_dir / scan_id),
         created_by=principal.user_id,
     )  # fmt: skip
@@ -244,8 +281,9 @@ def start_scan(
     session.add(row)
     session.commit()
     audit.record(state.db, actor=principal.username, action="scan.create", resource=scan_id,
-                 client=client, detail={"project": project.id, "provider": provider,
-                                        "level": level, "send": send})  # fmt: skip
+                 client=client,
+                 detail={"project": project.id, "provider": provider, "level": level,
+                         "send": send, "mode": body.mode})  # fmt: skip
     state.hub.log(scan_id).append(
         "log", {"level": "info", "message": f"Scan queued for {project.name}"}
     )
@@ -1298,6 +1336,9 @@ def download_delta(
     if base_row.id == row.id or base_row.project_id != row.project_id:
         raise ApiError(422, "baseline_invalid",
                        "the baseline must be another scan of the same project")  # fmt: skip
+    if row.is_diff or base_row.is_diff:
+        raise ApiError(409, "scan_partial", "a retest delta compares two full scans; a diff scan "
+                       "covers only some of the files")  # fmt: skip
     paths, core_id = _completed(row)
     base_paths, base_core = _completed(base_row)
 

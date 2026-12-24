@@ -59,6 +59,20 @@ def warnings_of(bus: CollectingBus) -> list[str]:
     return [e.code for e in bus.events if isinstance(e, WarningRaised)]
 
 
+def test_files_the_caller_compared_are_scanned_without_asking_git(tmp_path: Path) -> None:
+    """The tree holds no history, so the stage could not have resolved the base itself."""
+    root = make_tree(PROJECT)
+    chosen = ("src/app.py", "gone.py")
+    store, bus, _ = run_stage(
+        str(root), tmp_path / "s", project_root=root, diff_since="main", diff_paths=chosen
+    )
+    assert paths_of(store) == ["src/app.py"]
+    assert "diff_base_unresolved" not in warnings_of(bus)
+    coverage = store.get_json(keys.INGEST_COVERAGE)
+    assert isinstance(coverage, dict)
+    assert (coverage["diff_base"], coverage["diff_excluded"]) == ("main", len(PROJECT) - 1)
+
+
 # --- sources that own their root -----------------------------------------------------------------
 
 

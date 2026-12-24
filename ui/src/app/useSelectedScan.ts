@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useScan, useScans } from "@/api/queries";
 import { useCurrentProject } from "./project-context";
+import { isFullScan } from "@/lib/domain";
 import type { Scan } from "@/api/types";
 
 /**
  * The scan a page shows: `?scan=` in the URL (so views can be linked), else
- * the latest completed scan of the project selected in the top bar.
+ * the latest completed scan (of all files, when there is one) of the project selected in the top bar.
  */
 /**
  * When a linked scan (`?scan=`) belongs to another project than the one in the
@@ -47,5 +48,5 @@ export function pickDefault(scans: Scan[]): Scan | undefined {
   const sorted = [...scans].sort((a, b) =>
     (b.created_at ?? b.started_at ?? "").localeCompare(a.created_at ?? a.started_at ?? ""),
   );
-  return sorted.find((s) => s.status === "completed") ?? sorted[0];
+  return sorted.find(isFullScan) ?? sorted.find((s) => s.status === "completed") ?? sorted[0];
 }

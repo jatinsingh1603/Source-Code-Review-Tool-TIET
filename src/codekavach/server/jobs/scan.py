@@ -34,7 +34,9 @@ from codekavach.server.db.tenancy import DEFAULT_TENANT, tenant_of
 from codekavach.server.events import EventLog
 from codekavach.server.github import resolved_reference
 from codekavach.server.insights import carry_triage
+from codekavach.server.jobs.changes import Changes, since_ref, since_scan
 from codekavach.server.jobs.workspace import (
+    BASE_REF,
     SAMPLE_IGNORE,
     ArchiveLimits,
     IntakeError,
@@ -59,6 +61,8 @@ from codekavach.server.results import (
 )
 
 if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
+
     from codekavach.core.pipeline.cancel import CancellationToken
     from codekavach.core.pipeline.events import Event
     from codekavach.server.config import ServerConfig
@@ -373,11 +377,13 @@ class _Progress:
         )
 
 
-def _clone(project: Project, into: Path, config: "ServerConfig") -> GitMetadata:
+def _clone(
+    project: Project, into: Path, config: "ServerConfig", base: str | None = None
+) -> GitMetadata:
     """Clone the project's repository; a ``github`` one with the server's own token."""
     if project.source_type == "git":
         url = assert_safe_clone_url(project.source_url or "", config.git_allowed_hosts)
-        return clone_git(url, into, ref=project.source_ref)
+        return clone_git(url, into, ref=project.source_ref, base=base)
     if tenant_of(project) != DEFAULT_TENANT:  # the token belongs to the operator (ADR-0014)
         raise IntakeError(
             "github_source_forbidden",
@@ -388,11 +394,35 @@ def _clone(project: Project, into: Path, config: "ServerConfig") -> GitMetadata:
     if token is None:
         raise IntakeError("github_token_missing", "the server has no GitHub token")
     url = assert_safe_clone_url(project.source_url or "", ("github.com",))
-    return clone_git(url, into, ref=project.source_ref, token=token)
+    return clone_git(url, into, ref=project.source_ref, token=token, base=base)
 
 
-def _materialise(project: Project, paths: ScanPaths, job: ScanJob) -> GitMetadata:
-    """Bring the project's source into the scan workspace; returns the revision it is of."""
+def _copy_directory(
+    project: Project, into: Path, config: "ServerConfig", since: "_Base | None"
+) -> GitMetadata:
+    """Copy the directory on the server that an operator pointed the project at."""
+    if not config.allow_local_paths:
+        raise IntakeError("path_source_disabled", "local path sources are disabled")
+    if tenant_of(project) != DEFAULT_TENANT:  # saved before only operators could (ADR-0014)
+        raise IntakeError(
+            "path_source_forbidden",
+            "only a project of the default organisation may read a directory on the server",
+        )
+    original = Path(project.source_path or "")
+    copy_tree(original, into)
+    if since is not None and since.ref is not None:
+        since.changes = since_ref(original, since.ref, name=since.ref)
+    return read_git_metadata(original, check_dirty=True)
+
+
+def _materialise(
+    project: Project, paths: ScanPaths, job: ScanJob, since: "_Base | None" = None
+) -> GitMetadata:
+    """Bring the project's source into the scan workspace; returns the revision it is of.
+
+    For a diff scan, ``since.changes`` then holds the files that differ from its base.
+    """
+    base_ref = since.ref if since is not None else None
     revision = GitMetadata()
     config = job.state.config
     source = paths.source
@@ -404,16 +434,7 @@ def _materialise(project: Project, paths: ScanPaths, job: ScanJob) -> GitMetadat
             raise IntakeError("sample_missing", "the KavachBank sample is not installed")
         copy_tree(sample, source, ignore=SAMPLE_IGNORE)
     elif project.source_type == "path":
-        if not config.allow_local_paths:
-            raise IntakeError("path_source_disabled", "local path sources are disabled")
-        if tenant_of(project) != DEFAULT_TENANT:  # saved before only operators could (ADR-0014)
-            raise IntakeError(
-                "path_source_forbidden",
-                "only a project of the default organisation may read a directory on the server",
-            )
-        original = Path(project.source_path or "")
-        copy_tree(original, source)
-        revision = read_git_metadata(original, check_dirty=True)
+        revision = _copy_directory(project, source, config, since)
     elif project.source_type == "upload":
         archive = config.uploads_dir / project.id / (project.upload_name or "")
         if not project.upload_name or not archive.is_file():
@@ -425,11 +446,40 @@ def _materialise(project: Project, paths: ScanPaths, job: ScanJob) -> GitMetadat
         )
         extract_archive(archive, source, limits)
     elif project.source_type in {"git", "github"}:
-        revision = _clone(project, source, config)
+        revision = _clone(project, source, config, base_ref)
+        if since is not None and base_ref is not None:
+            since.changes = since_ref(source, BASE_REF, name=base_ref)
     else:
         raise IntakeError("source_type_unknown", f"unknown source type {project.source_type}")
+    if since is not None and base_ref is None:
+        since.changes = since_scan(source, since.state_dir, since.core_scan_id)
     mark_revision(source, revision)
     return revision
+
+
+@dataclass
+class _Base:
+    """What a diff scan is compared with: a git ref, or an earlier scan's records."""
+
+    ref: str | None = None
+    label: str = ""
+    state_dir: Path | None = None
+    core_scan_id: str | None = None
+    changes: Changes | None = None
+
+
+def _base_of(session: "Session", row: ScanRow) -> _Base | None:
+    """The base of a diff scan; ``None`` for a scan of everything."""
+    if row.base_ref is not None:
+        return _Base(ref=row.base_ref, label=row.base_ref)
+    if row.base_scan_id is None:
+        return None
+    base = session.get(ScanRow, row.base_scan_id)
+    return _Base(
+        label="SCN-" + row.base_scan_id.removeprefix("scn_")[:6].upper(),
+        state_dir=Path(base.state_dir) if base is not None and base.state_dir else None,
+        core_scan_id=base.core_scan_id if base is not None else None,
+    )
 
 
 def server_policy(data_dir: Path) -> Path | None:
@@ -535,6 +585,7 @@ def execute_scan(job: ScanJob) -> None:
             if project is None:
                 row.status, row.error = "failed", "project deleted"
                 return
+            since = _base_of(session, row)
             row.status, row.started_at, row.stage, row.progress = "running", utcnow(), "intake", 1
             session.expunge(project)
             scan: dict[str, Any] = {
@@ -557,11 +608,15 @@ def execute_scan(job: ScanJob) -> None:
             "stage", {"name": "intake", "status": "started", "label": STAGE_LABELS["intake"]}
         )
         log.append("log", {"level": "info", "message": f"Source type: {project.source_type}"})
-        revision = _materialise(project, paths, job)
+        revision = _materialise(project, paths, job, since)
+        ingest: dict[str, object] = {} if revision.dirty is None else {"dirty": revision.dirty}
+        if since is not None and since.changes is not None:
+            ingest |= since.changes.ingest_options()
+            log.append("log", {"level": "info", "message": since.changes.words(since.label)})
         log.append("stage", {"name": "intake", "status": "completed", "label": "Source ready"})
         if job.token.is_cancelled:
             raise ScanCancelled
-        _run_and_store(job, scan, project, paths, progress, revision.dirty)
+        _run_and_store(job, scan, project, paths, progress, ingest)
         _finish(job, "completed")
         _log.info("server_scan_completed", scan_id=job.scan_id)
     except ScanCancelled:
@@ -690,7 +745,7 @@ def _run_and_store(  # noqa: PLR0917 - the parts of one run
     project: Project,
     paths: ScanPaths,
     progress: _Progress,
-    dirty: bool | None,
+    ingest: dict[str, object],
 ) -> None:
     """Run the pipeline and store its result, with the organisation's own secrets at hand.
 
@@ -716,7 +771,7 @@ def _run_and_store(  # noqa: PLR0917 - the parts of one run
             if vault_access.needs_passphrase(overrides)
             else live
         )
-        outcome, settings = _run_pipeline(job, scan, used, paths, progress, dirty)
+        outcome, settings = _run_pipeline(job, scan, used, paths, progress, ingest)
         remember_provider(paths, settings)
         if outcome.result.status.value == "cancelled" or job.token.is_cancelled:
             raise ScanCancelled
@@ -732,7 +787,7 @@ def _run_pipeline(  # noqa: PLR0917 - the parts of one run
     overrides: dict[str, Any],
     paths: ScanPaths,
     progress: _Progress,
-    dirty: bool | None,
+    ingest: dict[str, object],
 ) -> tuple[Any, Any]:
     from codekavach.config import load_settings  # noqa: PLC0415
     from codekavach.core.pipeline.context import ConsentDecision  # noqa: PLC0415
@@ -780,7 +835,7 @@ def _run_pipeline(  # noqa: PLR0917 - the parts of one run
             consent=consent,
             persist=False,
             no_send=not scan["send"],
-            ingest_options=None if dirty is None else {"dirty": dirty},
+            ingest_options=ingest or None,
             policy_file=server_policy(state.config.data_dir),
         )
     finally:

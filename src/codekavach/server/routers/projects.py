@@ -29,6 +29,7 @@ from codekavach.server.db.models import Project, ScanRow, utcnow
 from codekavach.server.db.tenancy import visible, where_visible
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.github import resolved_reference
+from codekavach.server.insights import whole_project
 from codekavach.server.jobs.workspace import (
     ARCHIVE_SUFFIXES,
     ArchiveLimits,
@@ -63,6 +64,16 @@ def project_json(session: Session, project: Project) -> dict[str, Any]:
         .order_by(ScanRow.created_at.desc())
         .limit(1)
     ).first()
+    # A diff scan read some of the files only: their number and languages are not the project's.
+    whole = (
+        last
+        if last is None or not last.is_diff
+        else session.scalars(
+            whole_project(select(ScanRow).where(ScanRow.project_id == project.id))
+            .order_by(ScanRow.created_at.desc())
+            .limit(1)
+        ).first()
+    )
     return {
         "id": project.id,
         "name": project.name,
@@ -78,8 +89,8 @@ def project_json(session: Session, project: Project) -> dict[str, Any]:
         "updated_at": as_utc(project.updated_at),
         "scans": scans or 0,
         "scan_count": scans or 0,
-        "languages": (last.languages or []) if last is not None else [],
-        "files": last.files if last is not None else 0,
+        "languages": (whole.languages or []) if whole is not None else [],
+        "files": whole.files if whole is not None else 0,
         "last_scan": scan_json(last, project) if last is not None else None,
     }
 

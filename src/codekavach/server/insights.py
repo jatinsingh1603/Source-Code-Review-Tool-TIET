@@ -22,7 +22,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
 
-from sqlalchemy import select
+from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
 from codekavach.core.log import get_logger
@@ -50,14 +50,23 @@ _EXAMPLE: Final = re.compile(r"Secure example:\s*```([a-z0-9]*)\n(.*?)\n```", re
 # --- baseline -------------------------------------------------------------------------------
 
 
+def whole_project(stmt: Select[Any]) -> Select[Any]:
+    """``stmt`` without the diff scans.
+
+    A diff scan says nothing about the files it left out, so it is never what a project looks
+    like now, nor what a later scan is compared with.
+    """
+    return stmt.where(ScanRow.base_scan_id.is_(None), ScanRow.base_ref.is_(None))
+
+
 def previous_scan(session: Session, row: ScanRow) -> ScanRow | None:
     """The completed scan of the same project to compare ``row`` with, finished before it started.
 
     The latest one of the same branch. The first scan of a branch, and a scan whose branch is not
     known, is compared with the latest one of any branch: for a pull request that is what it
-    started from.
+    started from. A diff scan is never the one compared with.
     """
-    query = (
+    query = whole_project(
         select(ScanRow)
         .where(
             ScanRow.project_id == row.project_id,
@@ -68,6 +77,7 @@ def previous_scan(session: Session, row: ScanRow) -> ScanRow | None:
     )
     cutoff = as_utc(row.started_at or row.created_at)
     latest: ScanRow | None = None
+    candidate: ScanRow
     for candidate in session.scalars(query):
         finished = as_utc(candidate.finished_at)
         if cutoff is not None and finished is not None and finished > cutoff:
@@ -92,7 +102,8 @@ def baseline_states(
     """``(baseline scan id, finding id -> new|unchanged, fixed finding ids of the baseline)``.
 
     ``baseline_id`` names the scan to compare with; ``None`` picks the previous completed scan
-    of the project. Without a baseline every state is absent.
+    of the project. Without a baseline every state is absent. A diff scan has no fixed findings:
+    it did not look at the other files.
 
     Raises:
         ApiError: 404 when ``baseline_id`` is not a scan of the same project, whoever owns it.
@@ -102,6 +113,9 @@ def baseline_states(
     base = session.get(ScanRow, baseline_id) if baseline_id else previous_scan(session, scan)
     if baseline_id and (base is None or base.project_id != scan.project_id):
         raise ApiError(404, "baseline_not_found", "the baseline is not a scan of this project")
+    if base is not None and base.is_diff:
+        raise ApiError(400, "baseline_partial", "a diff scan covers only some of the files, so "
+                       "nothing can be compared with it", hint="choose a full scan")  # fmt: skip
     if base is None or base.id == scan.id:
         return None, {}, []
     before = fingerprints(session, base.id)
@@ -109,7 +123,7 @@ def baseline_states(
     delta = compute_delta(before, after)
     states = {after[fp]: "new" for fp in delta.new}
     states.update({after[fp]: "unchanged" for fp in delta.unchanged})
-    return base.id, states, [before[fp] for fp in delta.fixed]
+    return base.id, states, [] if scan.is_diff else [before[fp] for fp in delta.fixed]
 
 
 # A reviewer's decision that still holds when the same finding is reported again. ``fixed`` is
@@ -137,10 +151,31 @@ def _decision_reason(session: Session, row: FindingRow) -> str | None:
     return (text.partition(_REASON_MARK)[2] if event.action == "carried" else text).strip() or None
 
 
+def _diffs_between(session: Session, base: ScanRow, scan: ScanRow) -> list[str]:
+    """The diff scans of the branch that finished after ``base`` and before ``scan`` began."""
+    query = select(ScanRow).where(
+        ScanRow.project_id == scan.project_id,
+        ScanRow.status == "completed",
+        ScanRow.id != scan.id,
+        or_(ScanRow.base_scan_id.is_not(None), ScanRow.base_ref.is_not(None)),
+        ScanRow.finished_at > base.finished_at,
+    )
+    if scan.git_branch is not None:
+        query = query.where(ScanRow.git_branch == scan.git_branch)
+    begun = as_utc(scan.started_at or scan.created_at)
+    return [
+        row.id
+        for row in session.scalars(query)
+        if begun is None or (as_utc(row.finished_at) or begun) <= begun
+    ]
+
+
 def carry_triage(session: Session, scan: ScanRow) -> int:
     """Copy status and assignee from the previous scan to unchanged findings of ``scan``.
 
-    A finding with the same fingerprint as one the reviewer already triaged keeps that decision,
+    The diff scans since the previous scan count too: of the rows with one fingerprint, the one
+    changed last holds the reviewer's latest word. A finding with the same fingerprint as one the
+    reviewer already triaged keeps that decision,
     with a history entry naming the scan it came from and the reviewer's reason. An accepted risk
     keeps the day it ends, and one that has ended is not carried. Returns the number of findings
     carried.
@@ -148,14 +183,23 @@ def carry_triage(session: Session, scan: ScanRow) -> int:
     base = previous_scan(session, scan)
     if base is None:
         return 0
-    before = {
+    since = [base.id, *_diffs_between(session, base, scan)]
+    latest = {
         str(item.fingerprint): item
-        for item in session.scalars(select(FindingRow).where(FindingRow.scan_id == base.id))
-        if item.fingerprint and (item.status in CARRIED_STATUSES or item.assignee)
+        for item in session.scalars(
+            select(FindingRow)
+            .where(FindingRow.scan_id.in_(since))
+            .order_by(FindingRow.updated_at, FindingRow.scan_id == base.id)
+        )
+        if item.fingerprint
+    }
+    before = {
+        fingerprint: item
+        for fingerprint, item in latest.items()
+        if item.status in CARRIED_STATUSES or item.assignee
     }
     if not before:
         return 0
-    label = "SCN-" + base.id.removeprefix("scn_")[:6].upper()
     carried = 0
     for row in session.scalars(select(FindingRow).where(FindingRow.scan_id == scan.id)):
         old = before.get(str(row.fingerprint))
@@ -166,6 +210,7 @@ def carry_triage(session: Session, scan: ScanRow) -> int:
         if status == row.status and not old.assignee:
             continue
         reason = _decision_reason(session, old) if status != row.status else None
+        label = "SCN-" + old.scan_id.removeprefix("scn_")[:6].upper()
         row.status = status
         row.risk_expires_on = old.risk_expires_on if status == "accepted_risk" else None
         row.assignee = old.assignee

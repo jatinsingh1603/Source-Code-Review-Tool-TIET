@@ -27,6 +27,7 @@ from codekavach.server.insights import (
     sla,
     sla_policy,
     verdict_word,
+    whole_project,
 )
 from codekavach.server.results import finding_summary, shown_frameworks
 
@@ -79,9 +80,10 @@ class FindingFilters:
 
 
 def latest_scan_ids(session: Session) -> list[str]:
-    """The latest completed scan of every project."""
+    """The latest completed scan of every project (not a diff scan)."""
     latest: dict[str, str] = {}
-    query = select(ScanRow).where(ScanRow.status == "completed").order_by(ScanRow.finished_at)
+    completed = whole_project(select(ScanRow).where(ScanRow.status == "completed"))
+    query = completed.order_by(ScanRow.finished_at)
     for row in session.scalars(where_visible(session, query, ScanRow)):
         latest[row.project_id] = row.id
     return list(latest.values())

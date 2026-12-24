@@ -62,7 +62,7 @@ def _link(event: str, scan_id: str) -> str:
         return f"/findings?scan={scan_id}&view=crit"
     if event == EXPOSURE_BUDGET:
         return f"/privacy?scan={scan_id}"
-    return f"/ledger?scan={scan_id}"
+    return f"/privacy/ledger?scan={scan_id}"
 
 
 def record(session: Session, scan: ScanRow, event: str, count: int = 1) -> None:
