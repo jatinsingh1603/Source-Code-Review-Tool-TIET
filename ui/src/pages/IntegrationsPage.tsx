@@ -21,7 +21,7 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@cae4abaf2f8138b70799df26c9ef78ee0790aa16 # main, 2026-12-24
+      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@858216db1e82dfec32a259b7fb0f81f2788fea23 # main, 2026-12-24
         id: ck
         with:
           privacy-level: L3
@@ -32,7 +32,7 @@ jobs:
 
 const PRECOMMIT = `repos:
   - repo: https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET
-    rev: cae4abaf2f8138b70799df26c9ef78ee0790aa16 # main, 2026-12-24
+    rev: 858216db1e82dfec32a259b7fb0f81f2788fea23 # main, 2026-12-24
     hooks:
       - id: codekavach
         args: ["--fail-on", "high"]`;
