@@ -265,7 +265,7 @@ def test_a_subset_of_attackers_gives_no_score(toy: Path) -> None:
 def test_results_say_where_they_come_from(toy: Path) -> None:
     results = run_leakage(dataset=str(toy), levels=["L3"], ablations=False)
     block = results["provenance"]
-    assert block["command"].endswith("--provider mock --level L3")
+    assert "--provider mock --level L3 --dictionary none --seed " in block["command"]
     assert len(block["dataset_sha256"]) == 64 and block["generated_at"] and block["tool_version"]
     entry = results["levels"]["L3"]
     assert entry["score_reason"] is None and 0 <= entry["privacy_score"] <= 100

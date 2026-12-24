@@ -210,6 +210,8 @@ def _show_leakage(console: Console, report: dict[str, Any], out: str | None) -> 
     scan = report.get("scan")
     console.print(f"scan {scan}" if scan else f"dataset {report.get('dataset')}", markup=False)
     verdict = {True: "passed", False: "FAILED", None: "incomplete"}[report.get("zero_leak")]
+    if report.get("arm"):
+        console.print(f"arm {report['arm']}", markup=False)
     console.print(f"payloads {report.get('payloads')}, zero-leak gate {verdict}", markup=False)
     if report.get("gate_note"):
         console.print(report["gate_note"], markup=False)
@@ -226,6 +228,20 @@ def _show_leakage(console: Console, report: dict[str, Any], out: str | None) -> 
     }
     levels = report.get("levels") or []
     _table(console, levels, columns)
+    leaked = [{"level": row["level"], **row["leaked"]} for row in levels if row.get("leaked")]
+    if leaked:
+        console.print("planted values that got out, of those in the code used:", markup=False)
+        _table(
+            console,
+            leaked,
+            {
+                "level": "Level",
+                "secret": "Secrets",
+                "pii": "Personal data",
+                "term": "Business terms",
+                "identifier": "Names",
+            },
+        )
     for row in levels:
         if row.get("seq"):
             seqs = ", ".join(map(str, row["seq"]))
@@ -284,6 +300,24 @@ def leakage_command(  # noqa: PLR0917 - Typer maps each parameter to one option
             help="Also scan the dataset with one privacy setting changed at a time.",
         ),
     ] = True,
+    dictionary: Annotated[
+        str | None,
+        typer.Option(
+            "--dictionary",
+            metavar="ARM",
+            help="What the privacy layer is told of the planted business terms: none (blind, the "
+            "default) or supplied. Only with --dataset.",
+        ),
+    ] = None,
+    seed: Annotated[
+        int | None,
+        typer.Option(
+            "--seed",
+            min=0,
+            help="Seed of the held-out planted values; drawn and recorded when not given. Only "
+            "with --dataset.",
+        ),
+    ] = None,
     out: Annotated[str | None, typer.Option("--out", metavar="PATH", help=OUT_HELP)] = None,
     accept_egress: AcceptOption = False,
 ) -> None:
@@ -294,8 +328,12 @@ def leakage_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     not both; without either it uses the latest scan. A client scan has no labels, so its sector
     inference and detection quality are not applicable.
 
-    Exits with code 3 when a secret, personal datum, listed business term or, from L2 up, an
-    original identifier is found in a payload.
+    A dataset is measured blind: the privacy layer is told none of the business terms planted in
+    it, and values made up for this run are planted as well. --dictionary supplied measures the
+    other arm, where the terms are listed.
+
+    Exits with code 3 when a secret, personal datum, business term or, from L2 up, an original
+    identifier is found in a payload.
     """
     if scan is not None and dataset is not None:
         raise UsageError("give --scan or --dataset, not both", code="scan_dataset_conflict")
@@ -306,13 +344,17 @@ def leakage_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         check_dataset(dataset)
     else:
         scan = check_scan(scan or "latest")
-        if levels or provider is not None or not ablations:
+        given = (levels, provider is not None, not ablations, dictionary, seed is not None)
+        if any(given):
             raise UsageError(
-                "--level, --provider and --no-ablations apply to --dataset only",
+                "--level, --provider, --no-ablations, --dictionary and --seed apply to --dataset "
+                "only",
                 code="level_with_scan",
             )
         if not Path(target).is_dir():
             raise UsageError(f"project directory does not exist: {target}", code="target_not_found")
+    if dictionary not in {None, "none", "supplied"}:
+        raise UsageError("--dictionary is none or supplied", code="unknown_dictionary")
     if provider is not None:
         check_names([provider], option="--provider")
     report = _run(
@@ -329,6 +371,8 @@ def leakage_command(  # noqa: PLR0917 - Typer maps each parameter to one option
             "target": target,
             "provider": provider,
             "ablations": ablations,
+            "dictionary": dictionary or "none",
+            "seed": seed,
             "controls": _controls(ctx, accept=accept_egress),
             "progress": get_output(ctx).info,
         },

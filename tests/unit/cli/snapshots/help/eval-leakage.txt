@@ -8,29 +8,41 @@
  not both; without either it uses the latest scan. A client scan has no labels, so its sector
  inference and detection quality are not applicable.
 
- Exits with code 3 when a secret, personal datum, listed business term or, from L2 up, an
- original identifier is found in a payload.
+ A dataset is measured blind: the privacy layer is told none of the business terms planted in
+ it, and values made up for this run are planted as well. --dictionary supplied measures the
+ other arm, where the terms are listed.
+
+ Exits with code 3 when a secret, personal datum, business term or, from L2 up, an original
+ identifier is found in a payload.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────────────────────────╮
 │   [TARGET]      <str>  Project whose stored scan to attack. [default: .]                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────────────────────────╮
-│ --scan                                 [SCAN_ID|latest]  A stored scan to attack.                │
-│ --dataset                              NAME_OR_PATH      A dataset to prepare and attack.        │
-│ --level                                Lx                Privacy level to evaluate; repeat for   │
-│                                                          several (L0 to L4). Only with           │
-│                                                          --dataset.                              │
-│ --provider                             ID                Provider of the scans of a dataset.     │
-│ --attacker                             NAME              Attack to run: canary, identifier,      │
-│                                                          inference or stitching; repeat for      │
-│                                                          several.                                │
-│ --ablations          --no-ablations                      Also scan the dataset with one privacy  │
-│                                                          setting changed at a time.              │
-│                                                          [default: ablations]                    │
-│ --out                                  PATH              Directory to write the results to.      │
-│ --accept-egress                                          Approve sending the dataset's sanitised │
-│                                                          payloads to the remote provider.        │
-│ --help           -h                                      Show this message and exit.             │
+│ --scan                                 [SCAN_ID|latest]    A stored scan to attack.              │
+│ --dataset                              NAME_OR_PATH        A dataset to prepare and attack.      │
+│ --level                                Lx                  Privacy level to evaluate; repeat for │
+│                                                            several (L0 to L4). Only with         │
+│                                                            --dataset.                            │
+│ --provider                             ID                  Provider of the scans of a dataset.   │
+│ --attacker                             NAME                Attack to run: canary, identifier,    │
+│                                                            inference or stitching; repeat for    │
+│                                                            several.                              │
+│ --ablations          --no-ablations                        Also scan the dataset with one        │
+│                                                            privacy setting changed at a time.    │
+│                                                            [default: ablations]                  │
+│ --dictionary                           ARM                 What the privacy layer is told of the │
+│                                                            planted business terms: none (blind,  │
+│                                                            the default) or supplied. Only with   │
+│                                                            --dataset.                            │
+│ --seed                                 <int range> [x>=0]  Seed of the held-out planted values;  │
+│                                                            drawn and recorded when not given.    │
+│                                                            Only with --dataset.                  │
+│ --out                                  PATH                Directory to write the results to.    │
+│ --accept-egress                                            Approve sending the dataset's         │
+│                                                            sanitised payloads to the remote      │
+│                                                            provider.                             │
+│ --help           -h                                        Show this message and exit.           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Global options ─────────────────────────────────────────────────────────────────────────────────╮
 │ --config                        PATH                        Configuration file to use instead of │

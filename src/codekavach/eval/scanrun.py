@@ -12,6 +12,13 @@ self-contained (state directory, report directory, vault passphrase). ``authoris
 first scan: it loads the settings of every arm, so a policy floor stops the run before anything is
 sent, and a remote provider is used only when remote providers are allowed and
 ``RunControls.approve`` has returned a consent decision.
+
+**The privacy layer is not given the answer key.** ``dictionary`` says what it is told of the
+business terms planted in the dataset. ``none``, the default, is the blind arm: nothing. The
+harness lists no term, and a configuration, file or variable that lists a planted one is refused.
+Terms that are not planted stay in effect: the arm never sends more than the configuration allows.
+``supplied`` is the arm of a client who listed the terms. It is measured on request, under its own
+label.
 """
 
 import os
@@ -22,7 +29,7 @@ import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, Literal, get_args
 
 from codekavach.config import ConfigError, LoadedConfig, Settings, load_settings
 from codekavach.config.merge import deep_merge
@@ -42,10 +49,15 @@ from codekavach.eval.corpus import PayloadCorpus, PayloadView, ScanFacts
 from codekavach.eval.datasets.layouts import Dataset
 from codekavach.eval.decontaminate import Decontaminator
 from codekavach.eval.errors import EvaluationError, PrivacyRefusal
+from codekavach.privacy.detect.terms import fold
 
 EVAL_SALT_HEX: Final = "5e" * 32  # pragma: allowlist secret
 PASSPHRASE_VARIABLE: Final = "CODEKAVACH_EVAL_PASSPHRASE"  # noqa: S105 - a variable name
 DEFAULT_LEVELS: Final = ("L1", "L2", "L3", "L4")
+Dictionary = Literal["none", "supplied"]
+"""What the privacy layer is told of the planted business terms: nothing, or all of them."""
+DICTIONARIES: Final[tuple[Dictionary, ...]] = get_args(Dictionary)
+TERMS_VARIABLE: Final = "CODEKAVACH_PRIVACY__DOMAIN_TERMS_FILE"
 
 
 # Left out of the copy: what an earlier scan of the dataset directory itself wrote there.
@@ -104,6 +116,19 @@ class ScanArtifacts:
     tell_tales_removed: int = 0
     prepared: int = 0
     """The candidates a payload was prepared for, so that the model could review them."""
+    dictionary: Dictionary = "none"
+    """What the privacy layer was told of the planted business terms."""
+    sources: dict[str, str] = field(default_factory=dict, repr=False)
+    """The text of each scanned file a payload was made from. Client code: memory only."""
+
+    def code(self) -> list[str]:
+        """The lines the payloads were made from, one text per run of lines."""
+        spans = sorted({span for payload in self.payloads for span in payload.basis})
+        return [
+            "\n".join(self.sources[path].split("\n")[start - 1 : end])
+            for path, start, end in spans
+            if path in self.sources
+        ]
 
 
 def _overrides(
@@ -364,19 +389,43 @@ def copy_dataset(dataset: Dataset, root: Path) -> Decontaminator:
     return cleaner
 
 
-def _harness_env(dataset: Dataset, work: Path) -> dict[str, str]:
+def _harness_env(dataset: Dataset, work: Path, dictionary: Dictionary) -> dict[str, str]:
     env = {
         "CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE": "passphrase",
         "CODEKAVACH_PRIVACY__VAULT__PASSPHRASE": f"env:{PASSPHRASE_VARIABLE}",
     }
-    # A client lists its business terms, so the harness does. It never lists the planted secrets:
-    # the detectors must find those, and a listed secret would hide a detector that does not.
+    # Only the terms of the dataset, and only when asked. Never a planted secret, and never a value
+    # the harness adds itself: a listed one would hide a detector that does not find it.
     listed = [canary.value for canary in dataset.canaries if canary.category == "term"]
-    if listed:
+    if dictionary == "supplied" and listed:
         terms = work / "terms.txt"
         terms.write_text("\n".join(listed) + "\n", encoding="utf-8")
-        env["CODEKAVACH_PRIVACY__DOMAIN_TERMS_FILE"] = str(terms)
+        env[TERMS_VARIABLE] = str(terms)
     return env
+
+
+def _check_blind(settings: Settings, dataset: Dataset) -> None:
+    """Refuse a blind arm whose configuration lists a term that would reveal a planted value."""
+    planted = [fold(canary.value) for canary in dataset.canaries]
+    known = [form for term in settings.privacy.domain_terms if len(form := fold(term)) >= 4]
+    if any(form in value for form in known for value in planted):
+        raise EvaluationError(
+            "the configuration lists a business term that is planted in this dataset, so the "
+            "privacy layer would have been told the answer",
+            code="blind_arm_has_terms",
+            hint="remove it from privacy.domain_terms, or use --no-user-config, or measure the "
+            "other arm with --dictionary supplied",
+        )
+
+
+def _read(root: Path, payloads: Iterable[PayloadView]) -> dict[str, str]:
+    """The files of the scanned copy that ``payloads`` were made from."""
+    paths = {path for payload in payloads for path, _, _ in payload.basis}
+    return {
+        path: (root / path).read_text(encoding="utf-8", errors="replace")
+        for path in sorted(paths)
+        if (root / path).is_file()
+    }
 
 
 def scan_dataset(
@@ -391,6 +440,7 @@ def scan_dataset(
     inject: Mapping[str, str] | None = None,
     controls: RunControls | None = None,
     consent: ConsentDecision | None = None,
+    dictionary: Dictionary = "none",
 ) -> ScanArtifacts:
     """Scan ``dataset`` once. ``inject`` adds files (relative path to text) to the scanned copy.
 
@@ -417,8 +467,10 @@ def scan_dataset(
                 provider=provider,
                 llm=llm,
                 extra=extra,
-                env=_harness_env(dataset, work),
+                env=_harness_env(dataset, work, dictionary),
             )
+            if dictionary == "none":
+                _check_blind(loaded.settings, dataset)
             if llm:
                 provider_id, chosen = _provider_of(loaded.settings)
                 if chosen.is_remote and not (consent is not None and consent.granted):
@@ -452,6 +504,7 @@ def scan_dataset(
                 settings=loaded.settings,
                 original_path=cleaner.original,
                 tell_tales_removed=cleaner.removed,
+                dictionary=dictionary,
                 prepared=len(
                     {stub.candidate_id for stub in store.get_list(keys.PAYLOAD_INDEX, PayloadStub)}
                     if store.has(keys.PAYLOAD_INDEX)
@@ -464,6 +517,7 @@ def scan_dataset(
                 )
                 found.payloads = list(corpus)
                 found.facts = ScanFacts.from_store(layout, scan_id)
+                found.sources = _read(root, found.payloads)
             return found
         finally:
             if previous is None:

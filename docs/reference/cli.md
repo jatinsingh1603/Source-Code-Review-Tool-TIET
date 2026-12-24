@@ -714,7 +714,9 @@ Measure what a curious provider could reconstruct from the prepared payloads.
 
 Attacks the payloads of a stored scan of TARGET, read from its egress ledger, or scans a labelled dataset at each requested privacy level and attacks that. Takes --scan or --dataset, not both; without either it uses the latest scan. A client scan has no labels, so its sector inference and detection quality are not applicable.
 
-Exits with code 3 when a secret, personal datum, listed business term or, from L2 up, an original identifier is found in a payload.
+A dataset is measured blind: the privacy layer is told none of the business terms planted in it, and values made up for this run are planted as well. --dictionary supplied measures the other arm, where the terms are listed.
+
+Exits with code 3 when a secret, personal datum, business term or, from L2 up, an original identifier is found in a payload.
 
 ```text
 Usage: codekavach eval leakage [OPTIONS] [TARGET]
@@ -736,6 +738,8 @@ Usage: codekavach eval leakage [OPTIONS] [TARGET]
 | `--provider` | ID |  | Provider of the scans of a dataset. |
 | `--attacker` | NAME (repeatable) |  | Attack to run: canary, identifier, inference or stitching; repeat for several. |
 | `--ablations / --no-ablations` | flag | on | Also scan the dataset with one privacy setting changed at a time. |
+| `--dictionary` | ARM |  | What the privacy layer is told of the planted business terms: none (blind, the default) or supplied. Only with --dataset. |
+| `--seed` | INTEGER >= 0 |  | Seed of the held-out planted values; drawn and recorded when not given. Only with --dataset. |
 | `--out` | PATH |  | Directory to write the results to. |
 | `--accept-egress` | flag | off | Approve sending the dataset's sanitised payloads to the remote provider. |
 

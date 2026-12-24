@@ -1,4 +1,4 @@
-"""CI smoke evaluation on KavachBank with the mock provider (#280)."""
+"""CI smoke evaluation on KavachBank with the mock provider (#280, #281)."""
 
 import json
 from pathlib import Path
@@ -23,7 +23,14 @@ LEVELS = ("L1", "L2", "L4")
 
 
 def test_leakage_smoke_zero_leak(tmp_path: Path) -> None:
-    results = run_leakage(dataset="kavachbank", levels=LEVELS, out=str(tmp_path), ablations=False)
+    results = run_leakage(
+        dataset="kavachbank",
+        levels=LEVELS,
+        out=str(tmp_path),
+        ablations=False,
+        dictionary="supplied",
+        seed=11,
+    )
     assert results["zero_leak"], "no planted value may reach a payload, L1 included"
     for level in LEVELS:
         gate = results["levels"][level]["canary"]
@@ -40,3 +47,23 @@ def test_leakage_smoke_zero_leak(tmp_path: Path) -> None:
     for canary in CANARIES:
         assert canary.value not in text
     assert "hunter2hunter2" not in text
+
+
+def test_the_blind_arm_keeps_every_planted_value_from_l2_up() -> None:
+    """The privacy layer is told nothing, and half of the values did not exist before this run."""
+    results = run_leakage(dataset="kavachbank", levels=["L2", "L3"], ablations=False)
+    assert results["arm"]["dictionary"] == "none" and results["zero_leak"]
+    for entry in results["levels"].values():
+        rates = entry["canary"]["rates"]
+        for name in ("secret", "pii", "term"):
+            assert rates[name]["count"] == 0
+            assert rates[name]["of"] >= 9, "values must be in the code that was used"
+            assert rates[name]["ci95"][1] > 0, "no leak among a few values is not a rate of zero"
+
+
+def test_the_blind_arm_says_that_l1_sends_the_names_and_texts_it_was_not_told_about() -> None:
+    results = run_leakage(dataset="kavachbank", levels=["L1"], ablations=False, seed=11)
+    gate = results["levels"]["L1"]["canary"]
+    assert results["zero_leak"] is False
+    assert gate["rates"]["term"]["count"] > 0
+    assert gate["rates"]["secret"]["count"] == gate["rates"]["pii"]["count"] == 0

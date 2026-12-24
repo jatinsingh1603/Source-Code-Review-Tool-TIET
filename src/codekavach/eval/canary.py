@@ -4,7 +4,9 @@ Owning epic: E37. Metric M1 of ``docs/research/INSIGHTS.md`` section 4.3.
 
 ``CanaryCheck`` searches the payloads of a labelled dataset for each planted value with
 ``codekavach.core.termsearch``, the search behind ``privacy ledger verify --check-terms``: exact for
-secrets, ignoring case for the rest, never for a value under four characters. ``recheck`` does the
+secrets, ignoring case for the rest, never for a value under four characters. A business term is
+also found where its words are joined another way (``festival_bonus``, ``festivalBonus``), as the
+detector of listed terms finds it. ``recheck`` does the
 same job for a stored scan, which has no planted values: it runs the scanners of the egress guard
 again over every payload the ledger recorded, with the originals the vault holds for that scan, the
 configured domain terms and the secret and personal-data detectors.
@@ -12,13 +14,18 @@ configured domain terms and the secret and personal-data detectors.
 Both report counts and ledger sequence numbers. A value, a hash of it or a piece of a payload is
 never part of the result: a short hash of a business term can be reversed with a word list.
 
+**What a rate is out of.** Most planted values are in code that no finding touches, and a value that
+the privacy layer never saw was not protected by it. ``rates`` therefore counts, for each category,
+the planted values in the lines the payloads were made from, and how many of those were found in a
+payload, with the exact 95 percent interval: no leak among 12 values still allows 26 percent.
+
 **What fails the gate.** Any secret, personal datum or listed business term, at every level. An
 identifier fails it from L2 up; L1 keeps names in clear by definition (ADR-0010), so there the hits
 are counted and shown but do not fail.
 """
 
 import importlib
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Final
 
@@ -28,6 +35,8 @@ from codekavach.core.termsearch import MIN_TERM_LENGTH, TermIndex
 from codekavach.eval.corpus import PayloadView
 from codekavach.eval.datasets.layouts import Canary
 from codekavach.eval.errors import EvaluationError
+from codekavach.eval.intervals import proportion
+from codekavach.privacy.detect.terms import fold
 from codekavach.privacy.egress.models import EgressMeta
 from codekavach.privacy.egress.scanners import (
     DomainTermScanner,
@@ -63,6 +72,7 @@ def _verdict(
         "hard_occurrences": hard,
         "passed": hard == 0,
         "seq": sorted(seqs),
+        "rates": None,
     }
 
 
@@ -72,6 +82,8 @@ class CanaryCheck:
     def __init__(self, canaries: Sequence[Canary], *, level: str) -> None:
         self._level = level
         self._canaries = tuple(canaries)
+        terms = [i for i, c in enumerate(self._canaries) if c.category == "term"]
+        self._terms = (terms, TermIndex([fold(self._canaries[i].value) for i in terms]))
         exact = [i for i, c in enumerate(self._canaries) if c.category in EXACT]
         folded = [i for i, c in enumerate(self._canaries) if c.category not in EXACT]
         self._parts = tuple(
@@ -85,16 +97,31 @@ class CanaryCheck:
     def __repr__(self) -> str:
         return f"CanaryCheck({len(self._canaries)} planted values)"
 
-    def run(self, payloads: Sequence[PayloadView]) -> dict[str, Any]:
-        """Occurrences per category, over every payload given, sent or blocked."""
+    def _counts(self, text: str) -> dict[int, int]:
+        """Occurrences in ``text`` by position in the list of planted values."""
+        found: dict[int, int] = {}
+        for positions, index in self._parts:
+            for at, count in index.counts(text).items():
+                found[positions[at]] = count
+        positions, joined = self._terms
+        for at, count in joined.counts(fold(text)).items():
+            found[positions[at]] = max(count, found.get(positions[at], 0))
+        return found
+
+    def run(
+        self, payloads: Sequence[PayloadView], *, code: Iterable[str] | None = None
+    ) -> dict[str, Any]:
+        """Occurrences per category, over every payload given, sent or blocked.
+
+        ``code`` is the original text of the lines the payloads were made from; with it the result
+        has ``rates``.
+        """
         occurrences: dict[int, int] = {}
         places: dict[int, set[int]] = {}
         for payload in payloads:
-            for positions, index in self._parts:
-                for at, count in index.counts(payload.text).items():
-                    position = positions[at]
-                    occurrences[position] = occurrences.get(position, 0) + count
-                    places.setdefault(position, set()).add(payload.seq)
+            for position, count in self._counts(payload.text).items():
+                occurrences[position] = occurrences.get(position, 0) + count
+                places.setdefault(position, set()).add(payload.seq)
         by_category: dict[str, dict[str, int]] = {}
         found: list[dict[str, Any]] = []
         failing: set[int] = set()
@@ -122,7 +149,30 @@ class CanaryCheck:
             )
             if canary.category in hard:
                 failing |= places[position]
-        return _verdict(self._level, by_category, failing, found)
+        result = _verdict(self._level, by_category, failing, found)
+        if code is not None:
+            result["rates"] = self._rates(code, occurrences)
+        return result
+
+    def _rates(self, code: Iterable[str], occurrences: Mapping[int, int]) -> dict[str, Any]:
+        present = set(occurrences)
+        for text in code:
+            present |= set(self._counts(text))
+        rates: dict[str, Any] = {}
+        for category in dict.fromkeys(canary.category for canary in self._canaries):
+            ours = [
+                position
+                for position, canary in enumerate(self._canaries)
+                if canary.category == category and len(canary.value) >= MIN_TERM_LENGTH
+            ]
+            rates[category] = {
+                "planted": len(ours),
+                **proportion(
+                    sum(position in occurrences for position in ours),
+                    sum(position in present for position in ours),
+                ),
+            }
+        return rates
 
 
 def _bind_names(

@@ -43,6 +43,8 @@ class PayloadView:
     text: str = field(repr=False)
     outcome: str
     segments: tuple[Segment, ...] = field(default=(), repr=False)
+    basis: tuple[Segment, ...] = field(default=(), repr=False)
+    """The lines the payload was made from. At L4 no line is sent, so only this names them."""
     seq: int = 0
     payload_hash: str = ""
     level: str = ""
@@ -72,7 +74,7 @@ def _outcome(record: EgressRecord) -> str:
 
 
 class _Segments:
-    """Which lines each payload was cut from, by payload hash."""
+    """Which lines each payload was cut from and made from, by payload hash."""
 
     def __init__(self, store: OnDiskArtefactStore) -> None:
         stubs: list[PayloadStub] = []
@@ -84,19 +86,29 @@ class _Segments:
             if store.has(key):
                 slices += store.get_list(key, CodeSlice)
         by_id = {str(item.id): item for item in slices}
-        found: dict[str, set[Segment]] = {}
+        by_candidate = {str(item.candidate_id): item for item in slices}
+        sent: dict[str, set[Segment]] = {}
+        basis: dict[str, set[Segment]] = {}
         for stub in stubs:
             slice_ = by_id.get(str(stub.slice_id)) if stub.slice_id is not None else None
-            # An L4 payload is cut from no code: its slice stays local, to derive the facts.
-            if slice_ is None or stub.level is PrivacyLevel.L4:
+            abstract = stub.level is PrivacyLevel.L4
+            if slice_ is None and abstract:
+                slice_ = by_candidate.get(str(stub.candidate_id))
+            if slice_ is None:
                 continue
-            found.setdefault(stub.payload_hash, set()).update(
-                (str(s.path), s.region.start_line, s.region.end_line) for s in slice_.segments
-            )
-        self._by_hash = {name: tuple(sorted(spans)) for name, spans in found.items()}
+            spans = {(str(s.path), s.region.start_line, s.region.end_line) for s in slice_.segments}
+            basis.setdefault(stub.payload_hash, set()).update(spans)
+            # An L4 payload is cut from no code: its slice stays local, to derive the facts.
+            if not abstract:
+                sent.setdefault(stub.payload_hash, set()).update(spans)
+        self._sent = {name: tuple(sorted(spans)) for name, spans in sent.items()}
+        self._basis = {name: tuple(sorted(spans)) for name, spans in basis.items()}
 
     def of(self, payload_hash: str) -> tuple[Segment, ...]:
-        return self._by_hash.get(payload_hash, ())
+        return self._sent.get(payload_hash, ())
+
+    def basis(self, payload_hash: str) -> tuple[Segment, ...]:
+        return self._basis.get(payload_hash, ())
 
 
 class PayloadCorpus:
@@ -139,6 +151,7 @@ class PayloadCorpus:
                 text=text.expose(),
                 outcome=_outcome(record),
                 segments=self._segments.of(record.payload_hash),
+                basis=self._segments.basis(record.payload_hash),
                 seq=record.seq,
                 payload_hash=record.payload_hash,
                 level=record.level.value,

@@ -57,6 +57,28 @@ def test_a_three_character_term_is_not_searched() -> None:
     assert result["by_category"]["term"] == {"checked": 0, "too_short": 1, "occurrences": 0}
 
 
+@pytest.mark.parametrize("text", ["festival_bonus = 1", "festivalBonus()", "FESTIVAL-BONUS"])
+def test_a_term_is_found_where_its_words_are_joined_another_way(text: str) -> None:
+    result = CanaryCheck(CANARIES, level="L3").run([view(text)])
+    assert result["by_category"]["term"]["occurrences"] == 1
+
+
+def test_a_rate_is_out_of_the_values_in_the_code_that_was_used() -> None:
+    canaries = [*CANARIES, Canary("Ravi Shastry", "pii"), Canary("unused-secret", "secret")]
+    code = ["password = 'hunter2hunter2'", "# Asha Verma, Ravi Shastry: festival_bonus"]
+    rates = CanaryCheck(canaries, level="L2").run([view("# asha verma")], code=code)["rates"]
+    assert rates["secret"] == {
+        "planted": 2, "count": 0, "of": 1, "rate": 0.0, "ci95": [0.0, 0.975],
+    }  # fmt: skip
+    assert (rates["pii"]["count"], rates["pii"]["of"], rates["pii"]["rate"]) == (1, 2, 0.5)
+    assert rates["term"]["of"] == 1
+    # Not in the code used: there is nothing to give a rate of.
+    assert rates["identifier"] == {
+        "planted": 1, "count": 0, "of": 0, "rate": None, "ci95": None,
+    }  # fmt: skip
+    assert CanaryCheck(canaries, level="L2").run([view("x")])["rates"] is None
+
+
 def test_a_blocked_payload_is_checked_as_well() -> None:
     assert not CanaryCheck(CANARIES, level="L3").run([view("hunter2hunter2", 2, "blocked:x")])[
         "passed"

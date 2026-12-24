@@ -59,10 +59,21 @@ Datasets are read from local directories; nothing is downloaded. What is scanned
 
 **What is attacked.** Name one of the two:
 
-- `--dataset`: the harness scans the dataset at each level, with a canary module added to the copy (unique identifiers, an email address and a made-up API key). It knows every planted value.
+- `--dataset`: the harness scans the dataset at each level, with its own modules added to the copy: one with unique identifiers, an email address and a made-up API key, and two with **held-out values**, which are made up from a seed when the run starts (keys, passwords, an email address, a card number, a phone number, a date of birth, and business terms in a comment, a text and a name). No detector can have been written against a value that did not exist. It knows every planted value.
 - `--scan ID` or `--scan latest`, with the project directory as an optional argument; this is the default. The latest scan is the newest finished one that read that directory. The payloads are read from the egress ledger of that scan, in order, and nothing is scanned or sent again. The ground truth is what the project keeps locally: the originals in its vault, the configured domain terms, and the symbol table of the scan. They stay in memory and appear in no output. A client's code has no labels, so sector inference, the detection F1 and the score are not applicable.
 
-**The canary gate runs first.** It searches every payload for what must never leave: secrets (exact), personal data, listed business terms and, from L2 up, original identifiers (ignoring case). Values under four characters are not searched. At L1 names are visible by design, so identifier hits are counted there and do not fail. For a stored scan the gate runs the scanners of the egress guard again over what was sent. When it fails, at any level or in an ablation:
+**Two arms.** What the privacy layer is told of the business terms planted in the dataset decides what a result means, so every results file and every table names its arm.
+
+| `--dictionary` | Arm | What the figure says |
+|----------------|-----|----------------------|
+| `none` (default) | blind | What the tool protects by itself. A configuration that lists a planted term is refused. |
+| `supplied` | supplied | What it protects when the client has listed every term. It says nothing about terms nobody listed. |
+
+A stored scan has the arm `configured`: the terms the project itself lists. The detection and technique runs use the supplied arm; they measure the review, not what gets out.
+
+**The rates.** For each level and each category (secrets, personal data, business terms, names) the report gives how many planted values got out, out of those in the code the payloads were made from, with the exact 95 percent interval. A count of zero is printed with the highest rate it still allows: 0 of 12 does not rule out 26 percent.
+
+**The canary gate runs first.** It searches every payload for what must never leave: secrets (exact), personal data, business terms (also with their words joined another way, as in `festivalBonus`) and, from L2 up, original identifiers (ignoring case). In the blind arm it fails at L1 on any code that has a business term in a comment, a text or a name: L1 replaces secrets, personal data and *listed* terms, and nothing else. Values under four characters are not searched. At L1 names are visible by design, so identifier hits are counted there and do not fail. For a stored scan the gate runs the scanners of the egress guard again over what was sent. When it fails, at any level or in an ablation:
 
 - no attacker and no further ablation runs, and no score is given;
 - with a remote provider no further level is sent, and the report lists the levels that were not run;

@@ -162,8 +162,8 @@ def compare_levels(
     if provider not in _COMPARE_PROVIDERS:
         msg = f"the {L4_VS_L3} ablation runs offline only; got provider {provider!r}"
         raise ValueError(msg)
-    low = scan_dataset(dataset, level=baseline, provider=provider)
-    high = scan_dataset(dataset, level=candidate, provider=provider)
+    low = scan_dataset(dataset, level=baseline, provider=provider, dictionary="supplied")
+    high = scan_dataset(dataset, level=candidate, provider=provider, dictionary="supplied")
     before, after = verdicts(low), verdicts(high)
     shared = sorted(before.keys() & after.keys())
     agree = to_yes = to_no = abstained = 0
@@ -233,7 +233,12 @@ def run_detection(
             evaluate_arm(
                 ds,
                 scan_dataset(
-                    ds, level=ENGINES_LEVEL, llm=False, keep_payloads=False, controls=controls
+                    ds,
+                    level=ENGINES_LEVEL,
+                    llm=False,
+                    keep_payloads=False,
+                    controls=controls,
+                    dictionary="supplied",
                 ),
                 arm=ENGINES_ONLY,
             )
@@ -247,6 +252,7 @@ def run_detection(
             keep_payloads=False,
             controls=controls,
             consent=consents[provider],
+            dictionary="supplied",
         )
         arms.append(evaluate_arm(ds, art, arm=f"{provider}@{level}"))
     arms.append(

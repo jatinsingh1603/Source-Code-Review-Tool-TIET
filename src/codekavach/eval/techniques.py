@@ -309,6 +309,7 @@ def measure(
                 extra=deep_merge({}, overrides),
                 controls=controls,
                 consent=consent,
+                dictionary="supplied",
             )
         return scans[key]
 

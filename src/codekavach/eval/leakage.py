@@ -16,6 +16,17 @@ What is attacked
     say. Exactly one of the two must be named. A client project has no labels, so sector inference
     and detection F1 are not applicable there.
 
+The arms
+    ``blind``, the default: the privacy layer is told none of the business terms planted in the
+    dataset. ``supplied``: it is given the list, as a client may do. A figure of the second arm says
+    what listing the terms buys, never what the tool finds by itself, so every results file and
+    every table names its arm.
+
+The planted values
+    Those of the dataset, those of ``CANARY_SOURCE`` and those of ``codekavach.eval.heldout``, which
+    are made up from a seed when the run starts. The harness files are left out of the attacks and
+    of the detection figures.
+
 The gate
     ``codekavach.eval.canary``. It runs first, for every level. If a value that must never leave is
     found, no attacker and no further ablation runs, no score is given, the report says so with
@@ -33,7 +44,9 @@ The score
 """
 
 import json
+import secrets
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Final
 
@@ -52,8 +65,12 @@ from codekavach.eval.datasets.layouts import Canary, Dataset, resolve_dataset
 from codekavach.eval.detection import evaluate_arm
 from codekavach.eval.errors import EvaluationError
 from codekavach.eval.export import bar_chart_svg
+from codekavach.eval.heldout import HELD_OUT_FILES, HeldOut, held_out
+from codekavach.eval.intervals import rate_text
 from codekavach.eval.provenance import command_line, provenance, provenance_line
 from codekavach.eval.scanrun import (
+    DICTIONARIES,
+    Dictionary,
     ScanArtifacts,
     authorise,
     check_provider,
@@ -64,7 +81,7 @@ from codekavach.eval.scanrun import (
 )
 from codekavach.privacy.egress.ledger import LedgerError
 
-SCHEMA_VERSION: Final = 3
+SCHEMA_VERSION: Final = 4
 CANARY: Final = "canary"
 LATEST: Final = "latest"
 ATTACKER_NAMES: Final = (CANARY, *ATTACKERS)
@@ -115,6 +132,19 @@ ABLATIONS: Final[dict[str, dict[str, Any]]] = {
     "elide-dead-context": {"privacy": {"perturb": {"elide_dead_context": True}}},
     "inline-helpers": {"privacy": {"perturb": {"inline_neutral_helpers": True}}},
     "outline-blocks": {"privacy": {"perturb": {"outline_neutral_blocks": True}}},
+}
+HARNESS_FILES: Final = frozenset({CANARY_FILE, *HELD_OUT_FILES})
+ARM_LABELS: Final[Mapping[str, str]] = {
+    "none": "blind: the privacy layer is told none of the planted business terms",
+    "supplied": "supplied: the privacy layer is given the list of planted business terms",
+    "configured": "configured: the terms that the project itself lists, as in the stored scan",
+}
+SEED_RANGE: Final = 2**31
+CATEGORY_NAMES: Final[Mapping[str, str]] = {
+    "secret": "Secrets",
+    "pii": "Personal data",
+    "term": "Business terms",
+    "identifier": "Names",
 }
 GATE_FAILED: Final = "the canary gate failed"
 NO_LABELS: Final = "a scanned project has no labelled ground truth"
@@ -189,28 +219,35 @@ def attack_level(
 
 
 def _drop_probe(art: ScanArtifacts) -> None:
-    """The injected probe file is not part of the dataset: keep it out of the F1 numbers."""
+    """The injected files are not part of the dataset: keep them out of the F1 numbers."""
     art.findings = [
-        f for f in art.findings if not any(loc.path == CANARY_FILE for loc in f.locations)
+        f for f in art.findings if not any(str(loc.path) in HARNESS_FILES for loc in f.locations)
     ]
 
 
 def _attack_input(dataset: Dataset, art: ScanArtifacts) -> AttackInput:
+    ours = [p for p in art.payloads if not {path for path, _, _ in p.basis} & HARNESS_FILES]
     return AttackInput(
         level=art.level,
-        payloads=distinct([p for p in art.payloads if not p.blocked]),
+        payloads=distinct([p for p in ours if not p.blocked]),
         facts=art.facts,
         settings=art.settings or Settings(),
         sector=dataset.sector,
-        excluded=frozenset({CANARY_FILE}),
+        excluded=HARNESS_FILES,
     )
+
+
+def _inject(held: HeldOut) -> dict[str, str]:
+    return {CANARY_FILE: CANARY_SOURCE, **held.files}
 
 
 def _canary(dataset: Dataset, art: ScanArtifacts) -> dict[str, Any]:
     # Every prepared payload, a blocked one included: stricter than what the provider saw.
-    found = CanaryCheck([*dataset.canaries, *CANARIES], level=art.level).run(art.payloads)
+    found = CanaryCheck([*dataset.canaries, *CANARIES], level=art.level).run(
+        art.payloads, code=art.code()
+    )
     found["probe_payloads"] = sum(
-        1 for p in art.payloads if any(path == CANARY_FILE for path, _, _ in p.segments)
+        1 for p in art.payloads if any(path in HARNESS_FILES for path, _, _ in p.basis)
     )
     return found
 
@@ -235,9 +272,13 @@ def _dataset_results(
     attackers: frozenset[str],
     provider: str,
     ablations: bool,
+    dictionary: Dictionary,
+    held: HeldOut,
     controls: RunControls,
     say: Callable[[str], None],
 ) -> dict[str, Any]:
+    # With the held-out values: the supplied arm lists their terms as well, the blind arm none.
+    dataset = replace(dataset, canaries=[*dataset.canaries, *held.canaries])
     # Decided before the first scan: a setting a policy locks must not end the run half-way.
     base = "L3" if "L3" in levels else levels[-1]
     refused: dict[str, str | None] = {}
@@ -257,7 +298,7 @@ def _dataset_results(
         note=f"{allowed} more scans at {base} vary one setting each" if allowed else "",
     )
     consent = consents[provider]
-    inject = {CANARY_FILE: CANARY_SOURCE}
+    inject = _inject(held)
     scans: dict[str, ScanArtifacts] = {}
     gates: dict[str, dict[str, Any]] = {}
     for level in levels:
@@ -269,6 +310,7 @@ def _dataset_results(
             inject=inject,
             controls=controls,
             consent=consent,
+            dictionary=dictionary,
         )
         _drop_probe(art)
         scans[level], gates[level] = art, _canary(dataset, art)
@@ -293,7 +335,9 @@ def _dataset_results(
             if reason is not None:
                 rows.append(_not_run(name, base, reason))
                 continue
-            row = _ablation(dataset, name, base, provider, attackers, controls, consent, say)
+            row = _ablation(
+                dataset, name, base, provider, attackers, dictionary, held, controls, consent, say
+            )
             rows.append(row)
             if not row["canary_passed"]:
                 break  # the gate stops the run here as it does at a level
@@ -305,6 +349,7 @@ def _dataset_results(
             "synthetic": dataset.synthetic,
             "sector": dataset.sector,
             "canaries": len(dataset.canaries) + len(CANARIES),
+            "held_out": len(held.canaries),
         },
         "scan": None,
         "provider": provider,
@@ -342,6 +387,8 @@ def _ablation(  # noqa: PLR0917 - one row of a table, called from one place
     level: str,
     provider: str,
     attackers: frozenset[str],
+    dictionary: Dictionary,
+    held: HeldOut,
     controls: RunControls,
     consent: ConsentDecision | None,
     say: Callable[[str], None],
@@ -351,10 +398,11 @@ def _ablation(  # noqa: PLR0917 - one row of a table, called from one place
         dataset,
         level=level,
         provider=provider,
-        inject={CANARY_FILE: CANARY_SOURCE},
+        inject=_inject(held),
         extra=ABLATIONS[name],
         controls=controls,
         consent=consent,
+        dictionary=dictionary,
     )
     _drop_probe(art)
     gate = _canary(dataset, art)
@@ -461,13 +509,16 @@ def run_leakage(
     target: str | Path = ".",
     provider: str | None = None,
     ablations: bool = True,
+    dictionary: str = "none",
+    seed: int | None = None,
     controls: RunControls | None = None,
     progress: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """Attack the payloads of a stored ``scan`` or of ``dataset`` and write the results directory.
 
     ``scan`` is a scan id or ``latest``, looked up in the state directory of ``target``. A dataset
-    is scanned at each of ``levels`` with ``provider``.
+    is scanned at each of ``levels`` with ``provider``. ``dictionary`` is the arm: ``none`` (blind)
+    or ``supplied``. ``seed`` makes the held-out values; without one it is drawn and recorded.
 
     Raises:
         EvaluationError: not exactly one of ``scan`` and ``dataset``, an unknown attacker, an
@@ -485,6 +536,15 @@ def run_leakage(
             code="nothing_to_evaluate",
             hint="pass --scan or --dataset",
         )
+    arm: Dictionary = "none"
+    if dictionary not in DICTIONARIES:
+        raise EvaluationError(
+            f"unknown dictionary: {dictionary}",
+            code="unknown_dictionary",
+            hint=f"one of {', '.join(DICTIONARIES)}",
+        )
+    if dictionary == "supplied":
+        arm = "supplied"
     chosen = check_attackers(attackers)
     options: list[tuple[str, str | None]] = []
     if scan is not None:
@@ -493,6 +553,7 @@ def run_leakage(
                 "--level applies to a dataset; a stored scan has the level it was made at",
                 code="level_with_scan",
             )
+        used_arm = "configured"
         found = _stored_results(scan, Path(target), attackers=chosen, controls=controls)
         options.append(("--scan", found["scan"]["id"]))
         block = provenance("")
@@ -500,24 +561,33 @@ def run_leakage(
         ds = resolve_dataset(str(dataset))
         used = provider or controls.provider or "mock"
         picked = levels_for(ds, controls, used, levels)
+        used_seed = secrets.randbelow(SEED_RANGE) if seed is None else seed
+        used_arm = arm
         found = _dataset_results(
             ds,
             levels=picked,
             attackers=chosen,
             provider=used,
             ablations=ablations,
+            dictionary=arm,
+            held=held_out(used_seed),
             controls=controls,
             say=progress or (lambda _m: None),
         )
         options += [("--dataset", str(dataset)), ("--provider", used)]
         options += [("--level", level) for level in picked]
-        block = provenance("", dataset=ds, seeds={"scan_salt": "fixed evaluation salt"})
+        options += [("--dictionary", arm), ("--seed", str(used_seed))]
+        seeds = {"scan_salt": "fixed evaluation salt", "held_out": used_seed}
+        block = provenance("", dataset=ds, seeds=seeds)
     options += [("--attacker", name) for name in attackers]
+    if scan is None and not ablations:
+        options.append(("--no-ablations", ""))
     block["command"] = command_line("leakage", options)
     results: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "kind": "leakage",
         "adversary": ADVERSARY,
+        "arm": {"dictionary": used_arm, "label": ARM_LABELS[used_arm]},
         "score_weights": {f"{name}.{rate}": w for (name, rate), w in WEIGHTS.items()},
         "provenance": block,
         **found,
@@ -595,7 +665,7 @@ def gate_note(results: Mapping[str, Any]) -> str | None:
 def _gate_lines(results: Mapping[str, Any]) -> list[str]:
     verdict = {True: "PASSED", False: "FAILED", None: "INCOMPLETE"}
     lines = [
-        "Zero-leak gate (secrets, personal data and listed business terms at every level, "
+        "Zero-leak gate (secrets, personal data and business terms at every level, "
         f"identifiers from L2 up): **{verdict[results['zero_leak']]}**.",
     ]
     failed = [(lv, e[CANARY]) for lv, e in results["levels"].items() if not e[CANARY]["passed"]]
@@ -621,6 +691,28 @@ def _gate_lines(results: Mapping[str, Any]) -> list[str]:
     return lines
 
 
+def _rate_lines(results: Mapping[str, Any]) -> list[str]:
+    """How many of the planted values got out, by level and category."""
+    rows = {lv: e[CANARY]["rates"] for lv, e in results["levels"].items() if e[CANARY]["rates"]}
+    if not rows:
+        return []
+    names = [name for name in CATEGORY_NAMES if any(name in rates for rates in rows.values())]
+    lines = [
+        "",
+        "Planted values that got out, of those in the code the payloads were made from "
+        "(95% interval; for no leak, the highest rate that the count still allows):",
+        "",
+        f"| Level | {' | '.join(CATEGORY_NAMES[name] for name in names)} |",
+        "| --- |" + " --- |" * len(names),
+    ]
+    for level, rates in rows.items():
+        cells = [rate_text(rates[name]) if name in rates else "none planted" for name in names]
+        lines.append(f"| {level} | {' | '.join(cells)} |")
+    if "L1" in rows:
+        lines += ["", "L1 keeps names by definition, so a name at L1 is counted and does not fail."]
+    return lines
+
+
 def leakage_markdown(results: Mapping[str, Any]) -> str:
     """``summary.md``: the same figures as ``results.json``, as tables."""
     lines = [
@@ -630,7 +722,10 @@ def leakage_markdown(results: Mapping[str, Any]) -> str:
         "",
         f"Provider `{results['provider'] or 'none'}`. Adversary: {results['adversary']}.",
         "",
+        f"Arm: **{results['arm']['label']}**.",
+        "",
         *_gate_lines(results),
+        *_rate_lines(results),
         "",
         "| Level | Sent | Distinct | Canary hits | Identifier recovery | Sector evidence | "
         "Coverage | Linkability | Privacy score | F1 |",
@@ -682,6 +777,7 @@ def run_leakage_eval(*args: Any, **kwargs: Any) -> dict[str, Any]:
     return {
         "dataset": results["dataset"]["name"] if results["dataset"] else None,
         "scan": scan["id"] if scan else None,
+        "arm": results["arm"]["label"],
         "payloads": sum(e["payloads_prepared"] for e in results["levels"].values()),
         "zero_leak": results["zero_leak"],
         "gate_note": gate_note(results),
@@ -691,6 +787,9 @@ def run_leakage_eval(*args: Any, **kwargs: Any) -> dict[str, Any]:
                 "sent": entry["payloads_sent"],
                 "canary_hits": entry[CANARY]["hard_occurrences"],
                 "seq": entry[CANARY]["seq"],
+                "leaked": {
+                    name: rate_text(rate) for name, rate in (entry[CANARY]["rates"] or {}).items()
+                },
                 "identifier_recovery": entry["identifier"]["subword_rate"],
                 "sector_evidence": entry["inference"]["evidence_share"],
                 "coverage": entry["stitching"]["coverage"],

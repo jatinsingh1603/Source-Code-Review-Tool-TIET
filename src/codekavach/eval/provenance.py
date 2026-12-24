@@ -42,11 +42,11 @@ def _git(root: Path, *arguments: str) -> str | None:
 
 
 def command_line(name: str, options: Sequence[tuple[str, str | None]]) -> str:
-    """``codekavach eval <name>`` with the options that were in effect."""
+    """``codekavach eval <name>`` with the options that were in effect; ``""`` marks a flag."""
     words = ["codekavach", "eval", name]
     for option, value in options:
         if value is not None:
-            words += [option, value]
+            words += [option, value] if value else [option]
     return shlex.join(words)
 
 
