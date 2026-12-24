@@ -1,10 +1,10 @@
 line 43
 <?php // file_1
 use Illuminate\Http\Request;
-// ... elided ...
+// [...]
 final class FestivalController extends BaseLedgerController
 {
-// ... elided ...
+// [...]
     public function findPayee(Request $request, $conn)
     {
         $payeeName = $_GET['payee_name'];
@@ -16,7 +16,7 @@ final class FestivalController extends BaseLedgerController
         } else {
             audit_payee($payeeName);
         }
-// ... elided ...
+// [...]
         try {
             $rows = mysqli_query($conn, "SELECT * FROM payees WHERE name = '" . $payeeName . "'");
         } catch (\Exception $failure) {
@@ -24,7 +24,7 @@ final class FestivalController extends BaseLedgerController
         } finally {
             audit_payee('done');
         }
-// ... elided ...
+// [...]
     }
 }
 

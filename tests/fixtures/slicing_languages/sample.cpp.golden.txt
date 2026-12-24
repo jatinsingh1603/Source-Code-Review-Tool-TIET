@@ -4,21 +4,21 @@ namespace examplebank::festival {
 
 template <typename PayeeKey>
 class PayeeStore : public BaseLedger {
-// ... elided ...
+// [...]
     int storePayee(const char *payeeName) {
         char festivalBuffer[32];
         if (payeeName == nullptr) {
             throw std::runtime_error("payee missing");
         }
-// ... elided ...
+// [...]
         try {
             strcpy(festivalBuffer, payeeName);
         } catch (const std::exception &failure) {
             std::cerr << "boom " << failure.what();
         }
-// ... elided ...
+// [...]
     }
-// ... elided ...
+// [...]
 };
-// ... elided ...
+// [...]
 }  // namespace

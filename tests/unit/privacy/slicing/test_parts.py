@@ -81,9 +81,9 @@ class TestBudget:
 
 class TestElision:
     def test_markers_are_comments_in_each_language(self) -> None:
-        assert elision_marker(Language.PYTHON) == "# ... elided ..."
-        assert elision_marker(Language.JAVASCRIPT) == "// ... elided ..."
-        assert elision_marker(Language.TYPESCRIPT) == "// ... elided ..."
+        assert elision_marker(Language.PYTHON) == "# [...]"
+        assert elision_marker(Language.JAVASCRIPT) == "// [...]"
+        assert elision_marker(Language.TYPESCRIPT) == "// [...]"
         with pytest.raises(ValueError):
             elision_marker(Language.UNKNOWN)
 
@@ -91,12 +91,12 @@ class TestElision:
         text = "\n".join(f"l{n}" for n in range(1, 11))
         result = elide_region(text, [(2, 3), (7, 7)], Language.PYTHON)
         assert result.split("\n") == [
-            "# ... elided ...",
+            "# [...]",
             "l2",
             "l3",
-            "# ... elided ...",
+            "# [...]",
             "l7",
-            "# ... elided ...",
+            "# [...]",
         ]
 
     def test_keeping_everything_adds_no_marker(self) -> None:
@@ -105,7 +105,7 @@ class TestElision:
         assert elide_region(text, [(1, 1), (2, 3)], Language.PYTHON) == text
 
     def test_keeping_nothing_leaves_one_marker(self) -> None:
-        assert elide_region("a\nb", [], Language.JAVASCRIPT) == "// ... elided ..."
+        assert elide_region("a\nb", [], Language.JAVASCRIPT) == "// [...]"
 
     def test_ranges_are_clamped_and_may_overlap(self) -> None:
         assert elide_region("a\nb\nc", [(0, 2), (2, 99)], Language.PYTHON) == "a\nb\nc"
@@ -139,7 +139,7 @@ class TestAssembly:
             language=Language.PYTHON,
             labels=numbered_labels(["a.py"]),
         )
-        assert text == "# file_1\nline 1\nline 2\nline 3\n# ... elided ...\nline 9"
+        assert text == "# file_1\nline 1\nline 2\nline 3\n# [...]\nline 9"
 
     def test_files_are_labelled_by_the_callback_and_separated_by_a_blank_line(self) -> None:
         text = assemble(
@@ -177,7 +177,7 @@ class TestAssembly:
 
     def test_file_text_has_no_label(self) -> None:
         assert file_text([segment("a.py", 1, 1), segment("a.py", 5, 5)], Language.PYTHON) == (
-            "line 1\n# ... elided ...\nline 5"
+            "line 1\n# [...]\nline 5"
         )
 
 

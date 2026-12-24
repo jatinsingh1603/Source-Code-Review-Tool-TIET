@@ -4,7 +4,7 @@ purpose: triage
 fallback: None
 recall: path_steps_total=2 path_steps_included=2 defuse_found=8 defuse_included=5 path_steps_withheld=0
 truncated: True
-tokens: 62
+tokens: 60
 ---
 # file_1
 def big(req):
@@ -13,7 +13,7 @@ def big(req):
     a3 = a2 + "2"
     a4 = a3 + "3"
     a5 = a4 + "4"
-# ... elided ...
+# [...]
     if not req.user.ok:
         raise Forbidden()
     cur.execute("SELECT " + a8)

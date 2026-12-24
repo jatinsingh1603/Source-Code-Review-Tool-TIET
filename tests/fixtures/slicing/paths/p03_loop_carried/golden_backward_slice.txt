@@ -4,13 +4,13 @@ purpose: triage
 fallback: None
 recall: path_steps_total=2 path_steps_included=2 defuse_found=4 defuse_included=4 path_steps_withheld=0
 truncated: False
-tokens: 53
+tokens: 48
 ---
 # file_1
 def report(rows):
-# ... elided ...
+# [...]
     clause = ""
     for row in rows:
         clause = clause + row.filter
-# ... elided ...
+# [...]
     cur.execute("SELECT * FROM t WHERE " + clause)

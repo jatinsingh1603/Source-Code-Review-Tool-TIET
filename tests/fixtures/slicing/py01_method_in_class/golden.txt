@@ -1,6 +1,6 @@
 status: slice
 truncated: False
-tokens: 111
+tokens: 106
 segments:
   imports file_1 1-2
   context file_1 6-6
@@ -9,9 +9,9 @@ segments:
 # file_1
 import os
 from flask import route
-# ... elided ...
+# [...]
 class AccountService:
-# ... elided ...
+# [...]
     @route("/accrue")
     def accrue(self, account_id):
         rate = os.environ.get("RATE")

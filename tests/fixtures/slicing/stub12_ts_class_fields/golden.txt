@@ -1,6 +1,6 @@
 status: slice
 truncated: False
-tokens: 121
+tokens: 116
 segments:
   context file_1 1-1
   primary file_1 7-12
@@ -8,14 +8,14 @@ segments:
 ---
 // file_1
 export class LimitGuard extends Guard {
-// ... elided ...
+// [...]
   check(amount: number): boolean {
     if (amount > this.limit) {
       return this.refuse(amount);
     }
     return true;
   }
-// ... elided ...
+// [...]
 }
 
 // class_context

@@ -1,6 +1,6 @@
 status: slice
 truncated: False
-tokens: 40
+tokens: 35
 segments:
   context file_1 1-1
   primary file_1 3-5
@@ -8,9 +8,9 @@ segments:
 ---
 // file_1
 function charge(items) {
-// ... elided ...
+// [...]
   function total(list) {
     return eval(list.join('+')) + fee;
   }
-// ... elided ...
+// [...]
 }

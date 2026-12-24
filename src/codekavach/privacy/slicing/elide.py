@@ -4,7 +4,9 @@ Owning epic: E11.
 
 A removed region is replaced by one comment line, never by a bare ``...``: a comment parses in every
 language and cannot be mistaken for code by a model or by the renamer (E09). The marker starts at
-column 0, so it never changes the indentation the surrounding lines rely on.
+column 0, so it never changes the indentation the surrounding lines rely on. It holds no word: a
+word here would be equal to some client's name (a parameter called ``elided``), and a payload that
+contains an original name is refused, so that client's finding would never be reviewed.
 
 Syntactic coherence (the rule the slicing strategies keep and the tests check by re-parsing):
 
@@ -33,8 +35,8 @@ from codekavach.privacy.slicing.phptags import (
     starts_in_code,
 )
 
-_HASH_COMMENT: Final = "# ... elided ..."
-_SLASH_COMMENT: Final = "// ... elided ..."
+_HASH_COMMENT: Final = "# [...]"
+_SLASH_COMMENT: Final = "// [...]"
 _BY_LANGUAGE: Final = {
     Language.PYTHON: _HASH_COMMENT,
     Language.JAVASCRIPT: _SLASH_COMMENT,

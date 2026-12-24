@@ -9,7 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	pq "github.com/lib/pq"
 )
-// ... elided ...
+// [...]
 func (s *PayeeStore) FindPayee(c *gin.Context) error {
 	payeeName := c.Query("payeeName")
 	if payeeName == "" {
@@ -21,15 +21,15 @@ func (s *PayeeStore) FindPayee(c *gin.Context) error {
 	for i := 0; i < 3; i++ {
 		s.auditShard(i)
 	}
-// ... elided ...
+// [...]
 	switch payeeName {
 	case "GOLD_TIER":
 		s.auditShard(1)
 	default:
 		return nil
 	}
-// ... elided ...
+// [...]
 	go func() { s.auditShard(2) }()
 	rows, err := s.DB.Query("SELECT * FROM payees WHERE name = '" + payeeName + "'")
-// ... elided ...
+// [...]
 }

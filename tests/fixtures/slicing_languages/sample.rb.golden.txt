@@ -2,7 +2,7 @@ line 38
 # file_1
 module ExampleBank
   class FestivalController < BaseLedgerController
-# ... elided ...
+# [...]
     def find_payee(params, conn)
       payee_name = params[:payee_name]
       if payee_name.nil?
@@ -13,9 +13,9 @@ module ExampleBank
         audit(payee_name)
       end
       return nil unless payee_name
-# ... elided ...
+# [...]
       while payee_name.empty?
-# ... elided ...
+# [...]
       end
       begin
         rows = conn.execute("SELECT * FROM payees WHERE name = '#{payee_name}'")
@@ -24,7 +24,7 @@ module ExampleBank
       ensure
         conn.close
       end
-# ... elided ...
+# [...]
     end
   end
 end

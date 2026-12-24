@@ -4,12 +4,12 @@ purpose: triage
 fallback: None
 recall: path_steps_total=3 path_steps_included=3 defuse_found=3 defuse_included=3 path_steps_withheld=0
 truncated: False
-tokens: 58
+tokens: 56
 ---
 # file_1
 def handler(req):
     name = req.args["name"]
-# ... elided ...
+# [...]
     return lookup(name)
 
 

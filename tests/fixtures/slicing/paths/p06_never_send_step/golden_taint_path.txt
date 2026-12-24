@@ -4,7 +4,7 @@ purpose: triage
 fallback: None
 recall: path_steps_total=4 path_steps_included=3 defuse_found=4 defuse_included=4 path_steps_withheld=1
 truncated: False
-tokens: 53
+tokens: 51
 ---
 # file_1
 from secrets_store.keys import wrap
@@ -13,7 +13,7 @@ from secrets_store.keys import wrap
 def post(req):
     token = req.args["t"]
     wrapped = wrap(token)
-# ... elided ...
+# [...]
 def run(command):
     import os
     os.system(command)

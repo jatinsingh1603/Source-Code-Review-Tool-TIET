@@ -4,11 +4,11 @@ purpose: triage
 fallback: None
 recall: None
 truncated: False
-tokens: 70
+tokens: 68
 ---
 // file_1
 export class Users {
-// ... elided ...
+// [...]
   find(req: Request): Promise<Row[]> {
     const name: string = req.params.name;
     const clean = name.trim();

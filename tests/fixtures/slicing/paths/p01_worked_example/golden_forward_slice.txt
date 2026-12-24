@@ -4,12 +4,12 @@ purpose: triage
 fallback: None
 recall: path_steps_total=2 path_steps_included=2 defuse_found=1 defuse_included=1 path_steps_withheld=0
 truncated: False
-tokens: 109
+tokens: 106
 ---
 # file_1
 def transfer(req):
     amount = req.json["amount"]
-# ... elided ...
+# [...]
     if not is_admin(req.user):
         raise Forbidden()
     cur.execute("UPDATE accounts SET bal = bal - " + amount)

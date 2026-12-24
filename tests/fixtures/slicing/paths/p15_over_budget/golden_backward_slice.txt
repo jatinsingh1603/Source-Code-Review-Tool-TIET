@@ -2,13 +2,14 @@ status: slice
 strategy: backward_slice
 purpose: triage
 fallback: None
-recall: path_steps_total=2 path_steps_included=1 defuse_found=9 defuse_included=5 path_steps_withheld=0
+recall: path_steps_total=2 path_steps_included=1 defuse_found=9 defuse_included=6 path_steps_withheld=0
 truncated: True
-tokens: 61
+tokens: 63
 ---
 # file_1
 def big(req):
-# ... elided ...
+# [...]
+    a3 = a2 + "2"
     a4 = a3 + "3"
     a5 = a4 + "4"
     a6 = a5 + "5"

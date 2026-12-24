@@ -4,17 +4,17 @@ purpose: triage
 fallback: None
 recall: path_steps_total=3 path_steps_included=3 defuse_found=1 defuse_included=1 path_steps_withheld=0
 truncated: False
-tokens: 84
+tokens: 78
 ---
 # file_1
 def handler(req):
     name = req.args["name"]
-# ... elided ...
+# [...]
     return lookup(name)
 
 
 def lookup(term):
-# ... elided ...
+# [...]
     return cur.execute(sql)
 
 # out_of_slice

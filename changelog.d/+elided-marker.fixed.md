@@ -1,0 +1,1 @@
+A finding whose code has a variable or parameter named `elided` is now reviewed by the model. The line that stands for removed code in a payload is now `# [...]` (or `// [...]`), which holds no word that a program could use as a name.

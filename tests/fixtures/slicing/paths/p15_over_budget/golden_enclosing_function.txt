@@ -4,9 +4,9 @@ purpose: triage
 fallback: None
 recall: None
 truncated: True
-tokens: 21
+tokens: 18
 ---
 # file_1
 def big(req):
-# ... elided ...
+# [...]
     cur.execute("SELECT " + a8)

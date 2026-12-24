@@ -117,9 +117,9 @@ class TestWorkedExample:
                 "# file_1",
                 "import os",
                 "from flask import route",
-                "# ... elided ...",
+                "# [...]",
                 "class AccountService:",
-                "# ... elided ...",
+                "# [...]",
                 '    @route("/accrue")',
                 "    def accrue(self, account_id):",
                 '        rate = os.environ.get("RATE")',
@@ -267,7 +267,7 @@ class TestShrinkOrder:
         tight = build({"m.py": LONG}, ("m.py", 13), budget=70)
         assert tight.truncated
         shown = text_of(tight)
-        assert "# ... elided ..." in shown
+        assert "# [...]" in shown
         assert "audit.flush()" not in shown.split("def settle")[1].split("if ledger")[0]
 
     def test_the_same_input_always_shrinks_the_same_way(self) -> None:
