@@ -46,7 +46,7 @@ from codekavach.integrations.github.render import (
 from codekavach.integrations.github.sarif import build_sarif, upload_sarif
 from codekavach.integrations.github.state import SyncState, load_state
 from codekavach.integrations.github.transport import DEFAULT_API_URL, GitHubClient, GitHubError
-from codekavach.integrations.store import failing_unread
+from codekavach.integrations.store import applied_fail_on, failing_unread
 
 _LOG = get_logger(__name__)
 _REF_PREFIXES: Final = ("env:", "file:", "keyring:")
@@ -506,6 +506,7 @@ class _Source:
     narrowed: bool = False
     failed_stages: tuple[str, ...] = ()
     unread_changed: int = 0
+    fail_on: str | None = None
     fail_on_unread: bool | None = None
     directory: str | None = None
     commit: str | None = None
@@ -551,6 +552,7 @@ def _source(scan: Any, settings: Any, target: Path) -> _Source:
         narrowed=stored.narrowed,
         failed_stages=stored.failed_stages,
         unread_changed=stored.unread_changed,
+        fail_on=stored.fail_on,
         fail_on_unread=stored.fail_on_unread,
         directory=subdirectory_of(inner, top),
         commit=stored.git_commit,
@@ -874,7 +876,8 @@ def run_github_sync(
             report.update(
                 _publish(
                     findings, client=reader, repo=repo, parts=parts, options=options,
-                    source=source, commit=sha, ref=where, fail_on=_fail_on(settings),
+                    source=source, commit=sha, ref=where,
+                    fail_on=applied_fail_on(source.fail_on, settings),
                 )
             )  # fmt: skip
         report["notes"] = [*notes, *report["notes"]]
@@ -884,8 +887,3 @@ def run_github_sync(
     finally:
         if owned:
             api.close()
-
-
-def _fail_on(settings: Any) -> str:
-    value = settings.scan.fail_on
-    return str(getattr(value, "value", value))

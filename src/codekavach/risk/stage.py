@@ -777,7 +777,7 @@ class RateStage:
     """Turns candidates and their restored verdicts into rated findings and a scan summary."""
 
     name = "rate"
-    version = "6"
+    version = "7"
     requires = frozenset({keys.CANDIDATES})
     optional_requires = frozenset(
         {
@@ -847,6 +847,7 @@ class RateStage:
             exploit_snapshot_date=rater.snapshot_date,
             files_left_out=_left_out(ctx),
             changed_files_unread=_changed_unread(ctx, files),
+            fail_on=ctx.config.scan.fail_on,
             fail_on_unread=ctx.config.scan.fail_on_unread,
             analyses_failed=gaps(ctx.stage_runs(), ctx.item_failures.snapshot()),
             files_without_rules=without_rules,

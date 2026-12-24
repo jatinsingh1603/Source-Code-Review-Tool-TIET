@@ -1,0 +1,1 @@
+GitHub: the check run and the summary on a pull request use the severity threshold the scan applied. They read `scan.fail_on` from the checked-out project file, so a pull request that set it to `none` got a green check, and the threshold of the GitHub Action (`fail-on`) did not reach them.

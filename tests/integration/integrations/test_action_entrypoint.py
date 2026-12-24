@@ -282,6 +282,17 @@ def test_a_changed_file_that_nobody_can_read_fails_the_job(  # noqa: PLR0917
     )
 
 
+def test_the_check_and_the_comment_state_the_gate_of_the_job(
+    checkout: Path, action: Callable[..., Run], pull_request: dict[str, str]
+) -> None:
+    run = {**pull_request, "CK_PULL": "7", "CK_HEAD": git(checkout, "rev-parse", "feature")}
+    for fail_on in ("info", "none"):
+        result = action(CK_FAIL_ON=fail_on, **run)
+        assert result.code == 0, result.log
+        report = json.loads(Path(result.outputs["pull-request-report"]).read_text("utf-8"))
+        assert report["fail_on"] == fail_on
+
+
 def test_a_checkout_without_the_base_counts_everything_and_says_why(
     checkout: Path, action: Callable[..., Run]
 ) -> None:

@@ -192,12 +192,12 @@ if [ -z "${CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE:-}" ]; then
   export CODEKAVACH_PRIVACY__VAULT__PASSPHRASE=env:CK_RUN_VAULT_PASSPHRASE
 fi
 
-# The gate is applied below, after the results are written, so the scan itself ends with 0, with an
-# error, or with 1 when the configuration of the base makes a changed file that cannot be read fail
-# (scan.fail_on_unread). Its result is complete in that case and is read like any other.
+# The scan ends with 1 when its gate fails. Its result is complete in that case and is read like any
+# other; the outcome of the job is decided below, after the results are written. The scan records the
+# threshold, so that the check run and the comment on the pull request state the same gate.
 args=(--json)
 [ "$offline" = "false" ] || args+=(--offline)
-args+=(scan "$target" --privacy-level "$level" --fail-on none)
+args+=(scan "$target" --privacy-level "$level" --fail-on "$fail_on")
 case "$provider" in
   none) args+=(--no-llm) ;;
   *) args+=(--provider "$provider") ;;

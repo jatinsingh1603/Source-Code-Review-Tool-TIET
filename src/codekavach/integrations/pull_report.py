@@ -25,7 +25,7 @@ from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.fingerprint import FINGERPRINT_PATTERN
 from codekavach.core.models.paths import RepoPath
 from codekavach.integrations.github.findings import FindingView
-from codekavach.integrations.store import failing_unread
+from codekavach.integrations.store import applied_fail_on, failing_unread
 
 if TYPE_CHECKING:
     from codekavach.integrations.store import StoredScan
@@ -238,7 +238,7 @@ def build_report(
         raise ReportRefused(f"the scan has more than {MAX_FINDINGS} findings")
     decided = [row["decision"]["state"] for row in stored.suppressed_and_known.get("rows", ())]
     level = settings.privacy.level
-    fail_on = str(getattr(settings.scan.fail_on, "value", settings.scan.fail_on))
+    fail_on = applied_fail_on(stored.fail_on, settings)
     return PullReport.model_validate(
         {
             "repository": repository,

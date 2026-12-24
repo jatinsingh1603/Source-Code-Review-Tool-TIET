@@ -38,8 +38,9 @@ class StoredScan:
     directory were left out on request, and ``failed_stages`` names the stages that failed and the
     engines that did not finish (``analyse-engines:<engine>``), whose findings are missing.
     ``unread_changed`` counts the source files of the change that nothing could be looked for in,
-    and ``fail_on_unread`` is the setting about them as the scan applied it, not as the change words
-    it. ``change`` says what a change scan was compared with and ``suppressed_and_known`` who
+    and ``fail_on_unread`` is the setting about them. It and ``fail_on``, the severity threshold,
+    are what the scan applied, not what the change under review words; ``fail_on`` is ``None`` in a
+    scan of an older version. ``change`` says what a change scan was compared with and ``suppressed_and_known`` who
     suppressed what, why and until when, in the words of the reports.
     """
 
@@ -52,6 +53,7 @@ class StoredScan:
     narrowed: bool = False
     failed_stages: tuple[str, ...] = ()
     unread_changed: int = 0
+    fail_on: str | None = None
     fail_on_unread: bool | None = None
     git_commit: str | None = None
     git_branch: str | None = None
@@ -130,6 +132,17 @@ def _decided(
     if not compared.asked:
         return None, said
     return {**compared.model_dump(mode="json"), "summary": compared.sentence}, said
+
+
+def applied_fail_on(applied: str | None, settings: Any) -> str:
+    """The severity threshold for the gate of a stored scan.
+
+    ``applied`` is the one the scan was judged by. The project file that ``settings`` were read from
+    can be that of the change under review, which must not choose its own gate, so ``settings`` count
+    only for a scan of an older version, which did not record it.
+    """
+    value = settings.scan.fail_on if applied is None else applied
+    return str(getattr(value, "value", value))
 
 
 def failing_unread(unread: int, setting: bool | None, fail_on: str) -> int:
@@ -226,6 +239,7 @@ def stored_scan(
         narrowed=stored.partial,
         failed_stages=_gaps(stored, state_dir),
         unread_changed=unread,
+        fail_on=stored.summary.fail_on if stored.summary else None,
         fail_on_unread=stored.summary.fail_on_unread if stored.summary else None,
         git_commit=stored.git_commit,
         git_branch=stored.git_branch,

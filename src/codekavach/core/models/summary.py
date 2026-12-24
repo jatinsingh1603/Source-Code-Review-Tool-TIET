@@ -214,6 +214,12 @@ class ScanSummary(KavachModel):
         description="Source files of the change under review that nothing was looked for in: they "
         "could not be read or not be parsed (ADR-0030).",
     )
+    fail_on: Severity | Literal["none"] | None = Field(
+        default=None,
+        description="The severity threshold this scan was judged by: --fail-on or scan.fail_on of "
+        "the base, which the change under review cannot decide; null in a scan of an older "
+        "version.",
+    )
     fail_on_unread: bool | None = Field(
         default=None,
         description="scan.fail_on_unread as this scan applied it, which the change under review "
@@ -285,6 +291,7 @@ class ScanSummary(KavachModel):
         taint_functions_skipped: int = 0,
         files_left_out: tuple[tuple[str, int], ...] = (),
         changed_files_unread: int = 0,
+        fail_on: Severity | Literal["none"] | None = None,
         fail_on_unread: bool | None = None,
         analyses_failed: tuple[str, ...] = (),
         files_without_rules: tuple[tuple[str, int], ...] = (),
@@ -342,6 +349,7 @@ class ScanSummary(KavachModel):
             taint_functions_skipped=taint_functions_skipped,
             files_left_out=files_left_out,
             changed_files_unread=changed_files_unread,
+            fail_on=fail_on,
             fail_on_unread=fail_on_unread,
             analyses_failed=analyses_failed,
             files_without_rules=files_without_rules,

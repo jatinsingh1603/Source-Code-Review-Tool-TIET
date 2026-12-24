@@ -168,6 +168,39 @@ def test_the_check_run_follows_the_setting_of_the_base(
     assert (checks["status"], checks["conclusion"]) == ("planned", conclusion), planned.stderr
 
 
+def sync(repo: Path, *args: str) -> dict[str, Any]:
+    done = run_cli(
+        ["--json", "sync", *args, "--repo", "o/r"],
+        cwd=repo,
+        env={"CODEKAVACH_HOME": str(repo.parent / "home")},
+    )
+    assert done.exit_code == 0, done.stderr
+    data: dict[str, Any] = json.loads(done.stdout)["data"]
+    return data
+
+
+@pytest.mark.parametrize("hidden", [False, True], ids=["finding", "unread-file"])
+def test_a_change_cannot_lower_the_threshold_of_its_own_check(
+    repo: Path, tmp_path: Path, hidden: bool
+) -> None:
+    set_base(repo, {CONFIG: '[scan]\nfail_on = "low"\n'})
+    waived = {CONFIG: '[scan]\nfail_on = "none"\n', "new.py": NUL if hidden else FLAW}
+    commit_files(repo, waived, "change")
+    result = scan(repo)
+    assert result.exit_code == (0 if hidden else 1)
+    number = json.loads(result.stdout)["data"]["scan_id"]
+    checks = sync(repo, "github", str(repo), "--scan", number, "--checks", "--no-issues")["checks"]
+    assert checks["conclusion"] == "failure"
+    out = tmp_path / "report.json"
+    head = git(repo, "rev-parse", "HEAD").strip()
+    sync(
+        repo, "pull-request", str(repo), "--scan", number, "--pull", "7", "--commit", head,
+        "--export", str(out),
+    )  # fmt: skip
+    written = json.loads(out.read_text(encoding="utf-8"))
+    assert (written["fail_on"], written.get("unread_files", 0)) == ("low", int(hidden))
+
+
 def test_the_report_of_a_pull_request_settles_nothing_and_carries_the_gate(
     repo: Path, tmp_path: Path
 ) -> None:

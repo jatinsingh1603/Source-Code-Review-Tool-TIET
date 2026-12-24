@@ -100,6 +100,7 @@
     "taint_functions_skipped": 0,
     "files_left_out": [],
     "changed_files_unread": 0,
+    "fail_on": null,
     "fail_on_unread": null,
     "analyses_failed": [],
     "files_without_rules": [],

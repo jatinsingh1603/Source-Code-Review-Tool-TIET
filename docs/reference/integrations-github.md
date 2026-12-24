@@ -35,7 +35,7 @@ preview is likewise the default and whose token must be one an administrator all
 ## Checks and code scanning
 
 `--checks` creates one completed check run named *CodeKavach* on the scanned commit. It fails when
-an open finding reaches `scan.fail_on` and carries an annotation for each of the 500 most severe
+an open finding reaches the threshold the scan ran with (`--fail-on`, else `scan.fail_on`) and carries an annotation for each of the 500 most severe
 findings, which GitHub shows on the lines of a pull request. It needs a token with the permission
 `checks: write`, which only a GitHub App or the token of a workflow can have; with another token
 the part is reported as `skipped` and the rest of the run stands. For the scan of a change
@@ -46,7 +46,7 @@ summary counts the ones that existed before, and those that are suppressed or in
 scanning closes the alerts an upload does not repeat, so the scan of a sub-directory gets a
 category of its own (`codekavach/services/pay`), a scan narrowed with `--diff-files-only` or
 `--subproject` is refused with `scan_narrowed`, and one with a failed stage with `scan_incomplete`.
-The check run of a scan with a failed stage fails, whatever `scan.fail_on` says. It also fails when the scanned change holds a source file that could not be read or parsed, unless `scan.fail_on` is `none` or the scan ran with `scan.fail_on_unread = false`.
+The check run of a scan with a failed stage fails, whatever the threshold is. It also fails when the scanned change holds a source file that could not be read or parsed, unless the threshold is `none` or the scan ran with `scan.fail_on_unread = false`. Both settings are the ones the scan applied, which for a change are those of its base: a `codekavach.toml` that the change edits does not turn its own check green, here or in the summary on the pull request.
 
 Both are attached to a commit, so the scan must know it. A scan of files with uncommitted changes
 is refused (`uncommitted_changes`), as are a scan without a commit (`commit_unknown`) and a SARIF
@@ -63,9 +63,12 @@ on lines of the diff, one summary comment and, with `--checks`, a check run. It 
 change, approves, pushes or opens anything.
 
 ```console
-$ codekavach scan . --diff-since "$BASE_SHA" --fail-on none
+$ codekavach scan . --diff-since "$BASE_SHA"
 $ codekavach sync pull-request . --repo OWNER/NAME --pull 7 --commit "$HEAD_SHA" --apply
 ```
+
+The scan exits with 1 when its gate fails, so a script must go on after that code to report it. With
+`--fail-on none` the scan exits with 0, and the summary and the check run have no threshold either.
 
 `--commit` is the newest commit of the pull request's branch (`github.event.pull_request.head.sha`)
 and not the merge commit the workflow checked out. When the pull request has another commit by the
