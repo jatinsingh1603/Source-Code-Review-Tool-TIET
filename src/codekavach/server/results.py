@@ -129,6 +129,8 @@ class PrivacySummary:
     chain_ok: bool | None = None  # None: there was no ledger entry to verify
     chain_status: str = "not_checked"  # verified, broken or not_checked
     chain_reason: str | None = None
+    chain_guarantee: str | None = None  # what a verified chain was checked against, in words
+    chain_seal: str = "none"  # keyed, not_run or none
     chain_entries: int = 0
     ledger_head: str | None = None
     zero_leak: dict[str, Any] = field(default_factory=dict)
@@ -894,13 +896,18 @@ class ScanResults:
                 _log.info("server_payloads_unreadable", error_type=type(error).__name__)
         return out
 
-    def chain(self) -> "ChainCheck":
-        """The chain walk, compared with what the scan and its reviews say they sent."""
+    def chain(self, recorded_head: str | None = None) -> "ChainCheck":
+        """The chain walk, compared with what the scan and its reviews say they sent.
+
+        ``recorded_head`` is the last entry of the scan as the server's database holds it.
+        """
         from codekavach.privacy.chain import check_chain  # noqa: PLC0415
 
-        return check_chain(self.layout, self.scan_ids, reader=self.reader)
+        return check_chain(
+            self.layout, self.scan_ids, reader=self.reader, recorded_head=recorded_head
+        )
 
-    def verify(self, terms_file: Path | None) -> list[Any]:
+    def verify(self, terms_file: Path | None, expect_head: str | None = None) -> list[Any]:
         """The ledger verification steps (chain, payloads, listed terms)."""
         from codekavach.cli.ledger import VERIFY_STEPS, VerifyContext, run_verify  # noqa: PLC0415
 
@@ -911,6 +918,7 @@ class ScanResults:
                 "terms_files": [terms_file] if terms_file and terms_file.is_file() else [],
                 "ignore_case": True,
                 "include_blocked": True,
+                "expect_head": expect_head,
             },
         )
         return run_verify(context, VERIFY_STEPS)
@@ -958,6 +966,7 @@ class ScanResults:
         chain = self.chain()
         summary.chain_ok, summary.chain_status = chain.ok, chain.status
         summary.chain_reason, summary.chain_entries = chain.detail, chain.entries
+        summary.chain_guarantee, summary.chain_seal = chain.guarantee, chain.seal
         results = self.verify(terms_file)
         terms = next((result for result in results if result.name == "terms"), None)
         hits = terms.data.get("hits", []) if terms is not None else []
@@ -1144,6 +1153,7 @@ def attestation(summary: PrivacySummary) -> str:
         chain = (
             f"The egress ledger hash chain verified intact over {summary.chain_entries} entries"
             + (f" (head {summary.ledger_head[:16]})" if summary.ledger_head else "")
+            + (f", {summary.chain_guarantee}" if summary.chain_guarantee else "")
         )
     elif summary.chain_ok is None:
         chain = "The egress ledger holds no entry, so there was no hash chain to verify"

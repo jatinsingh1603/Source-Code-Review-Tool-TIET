@@ -18,9 +18,9 @@ import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Final
+from typing import Annotated, Any, Final
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -30,6 +30,7 @@ from codekavach.config.snapshot import with_scanned_providers
 from codekavach.core.log import get_logger
 from codekavach.core.store.layout import StateLayout, StateLayoutError
 from codekavach.ingest.sources.git import check_ref
+from codekavach.privacy.chain import EXPECTED_ENTRY_MISSING, ChainCheck
 from codekavach.server import audit, notices
 from codekavach.server.auth.dependencies import (
     Principal,
@@ -784,11 +785,24 @@ def terms_file_for(state: ServerState, session: Session, row: ScanRow) -> Path |
     return None
 
 
-def verification(state: ServerState, session: Session, row: ScanRow) -> dict[str, Any]:
-    """The full ledger verification of a scan: chain, payload hashes, listed terms."""
+def verification(
+    state: ServerState, session: Session, row: ScanRow, expect_head: str | None = None
+) -> dict[str, Any]:
+    """The full ledger verification of a scan: chain, payload hashes, listed terms.
+
+    ``expect_head`` is an entry hash the reader kept, for example from a report. The last entry
+    the database recorded when the scan finished is compared in any case.
+    """
     results = scan_payloads(state, row, "verify the stored payloads")
-    steps = results.verify(terms_file_for(state, session, row))
-    chain = results.chain()
+    steps = results.verify(terms_file_for(state, session, row), expect_head)
+    recorded = (row.privacy or {}).get("ledger_head")
+    chain = results.chain(recorded)
+    if (
+        chain.ok is not False
+        and expect_head is not None
+        and all(record.entry_hash != expect_head for record in results.reader.records(None))
+    ):
+        chain = ChainCheck(False, chain.entries, EXPECTED_ENTRY_MISSING)
     held = {step.name: step.ok for step in steps}
     if chain.ok is False or held.get("payloads") is False:
         notices.record(session, row, notices.LEDGER_BROKEN)
@@ -806,6 +820,11 @@ def verification(state: ServerState, session: Session, row: ScanRow) -> dict[str
         "chain_reason": chain.detail,
         "entries": chain.entries,
         "reason": chain.reason,
+        "chain_guarantee": chain.guarantee,
+        "chain_seal": chain.seal,
+        "recorded_head": recorded,
+        "expected_head": expect_head,
+        "payloads_orphaned": len(results.reader.orphaned_payloads()),
         "first_bad_seq": (data.get("chain") or {}).get("first_bad_seq"),
         "hashes_ok": int(payloads.get("checked", 0)) - len(payloads.get("mismatched", [])),
         "hashes_mismatched": len(payloads.get("mismatched", [])),
@@ -819,7 +838,12 @@ def verification(state: ServerState, session: Session, row: ScanRow) -> dict[str
         "head_hash": records[-1].entry_hash if records else None,
         "message": "; ".join(str(step.summary or step.message) for step in steps),
         "steps": [
-            {"name": step.name, "ok": step.ok, "summary": step.summary or step.message}
+            {
+                "name": step.name,
+                "ok": step.ok,
+                "summary": step.summary or step.message,
+                "warnings": [text for _code, text in step.warnings],
+            }
             for step in steps
         ],
         "verified_at": utcnow(),
@@ -840,17 +864,30 @@ def _chain_sentence(result: dict[str, Any]) -> str:
     return f"Chain: {state} over {result['entries']} entries; head {result['head_hash'] or '-'}"
 
 
+def _expected_head(value: str | None) -> str | None:
+    if value is None or not value.strip():
+        return None
+    head = value.strip().lower()
+    if re.fullmatch(r"[0-9a-f]{64}", head) is None:
+        raise ApiError(422, "expect_head_invalid", "an entry hash has 64 hexadecimal characters")
+    return head
+
+
 @router.post("/scans/{scan_id}/ledger/verify")
 def verify_ledger(
     scan_id: str,
     request: Request,
     state: StateDep,
     session: SessionDep,
+    expect_head: Annotated[
+        str | None,
+        Query(description="An entry hash you kept (a report prints one) that must still exist."),
+    ] = None,
     principal: Any = LedgerDep,
 ) -> dict[str, Any]:
     """Walk the hash chain, re-hash every stored payload and search for the listed terms now."""
     row = get_scan_row(session, scan_id)
-    result = verification(state, session, row)
+    result = verification(state, session, row, _expected_head(expect_head))
     audit.record(state.db, actor=principal.username, action="privacy.verify_ledger",
                  resource=scan_id, client=client_of(request))  # fmt: skip
     return result
@@ -877,6 +914,7 @@ def verification_report(
             f"Verified at {result['verified_at'].isoformat()}",
             f"Result: {_verdict(result)}",
             _chain_sentence(result),
+            *([f"Guarantee: {result['chain_guarantee']}"] if result["chain_guarantee"] else []),
             f"Payload hashes: {result['hashes_ok']} match, {result['hashes_mismatched']} "
             f"mismatch, {result['payloads_missing']} missing ({result['payloads_sent']} payloads "
             f"sent, {result['payloads_distinct']} distinct; identical payloads are stored and "
@@ -886,6 +924,7 @@ def verification_report(
             "(verbatim search only)",
             "",
             *[f"[{'ok' if step['ok'] else 'FAIL'}] {step['summary']}" for step in result["steps"]],
+            *[f"[warning] {text}" for step in result["steps"] for text in step["warnings"]],
         ]
         media, body, suffix = "text/plain; charset=utf-8", "\n".join(lines) + "\n", "txt"
     elif format == "json":

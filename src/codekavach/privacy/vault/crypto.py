@@ -44,6 +44,7 @@ COUNTER_BYTES = 8
 COUNTER_LIMIT = 2**63 - 1  # the largest integer SQLite stores in the header
 INDEX_BYTES = 16
 _INDEX_LABEL = b"ck-vault-index-v1"
+_DERIVE_LABEL = b"ck-derive-v1"
 WRAP_CONTEXT = b"ck-vault-data-key-v1"
 
 
@@ -90,13 +91,14 @@ def record_aad(scan_id: str, pseudonym: str) -> bytes:
 class RecordCipher:
     """Seals and opens records under one data key; holds the key and nothing else secret."""
 
-    __slots__ = ("_aead", "_index_key")
+    __slots__ = ("_aead", "_derive_key", "_index_key")
 
     def __init__(self, data_key: bytes) -> None:
         if len(data_key) != KEY_BYTES:
             raise VaultKeyError("the data key has the wrong length")
         self._aead: AESGCM | None = AESGCM(data_key)
         self._index_key: bytes | None = hmac.new(data_key, _INDEX_LABEL, hashlib.sha256).digest()
+        self._derive_key: bytes | None = hmac.new(data_key, _DERIVE_LABEL, hashlib.sha256).digest()
 
     def __repr__(self) -> str:
         return "RecordCipher(<redacted>)"
@@ -125,7 +127,14 @@ class RecordCipher:
         ).digest()
         return digest[:INDEX_BYTES]
 
+    def subkey(self, label: bytes) -> bytes:
+        """The 256-bit key for one other purpose, named by ``label``, under the same data key."""
+        if self._derive_key is None:
+            raise VaultKeyError("the vault is closed")
+        return hmac.new(self._derive_key, label, hashlib.sha256).digest()
+
     def close(self) -> None:
         """Drop the key references; the garbage collector decides when the bytes go."""
+        self._derive_key = None
         self._aead = None
         self._index_key = None

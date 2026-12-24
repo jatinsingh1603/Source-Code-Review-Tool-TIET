@@ -106,6 +106,7 @@ class LedgerSummary:
     zero_leak: ZeroLeak = field(default_factory=ZeroLeak)
     chain_ok: bool | None = None
     chain_detail: str | None = None
+    chain_guarantee: str | None = None
     requests_sent: int = 0
     requests_blocked: int = 0
     tokens_prompt: int = 0
@@ -324,6 +325,7 @@ def summarise_ledger(
         zero_leak=zero_leak or ZeroLeak(),
         chain_ok=chain.ok,
         chain_detail=chain.detail,
+        chain_guarantee=chain.guarantee,
         requests_sent=sent,
         requests_blocked=blocked,
         tokens_prompt=prompt,
@@ -401,6 +403,7 @@ def _attestation(
         retention=retention,
         chain_ok=summary.chain_ok,
         chain_detail=summary.chain_detail,
+        chain_guarantee=summary.chain_guarantee,
         requests_sent=summary.requests_sent,
         requests_blocked=summary.requests_blocked,
         tokens_prompt=summary.tokens_prompt,

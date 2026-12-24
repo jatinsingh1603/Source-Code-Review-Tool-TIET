@@ -132,7 +132,9 @@
           "L0",
           0
         ]
-      ]
+      ],
+      "last_seq": null,
+      "last_entry_hash": null
     },
     "duration_seconds": 4.0
   }

@@ -25,7 +25,7 @@ Rules:
 
 | Control | Modules |
 |---|---|
-| Ledger tamper evidence | `test_ledger_tamper.py` |
+| Ledger tamper evidence | `test_ledger_tamper.py`, `test_ledger_seal.py` |
 | External engines are isolated (repository configuration hidden, no secret-shaped value in the child, loopback only where namespaces work) | `test_engine_isolation.py` |
 | Git runs no program that the scanned repository names, and fetches nothing for it | `test_hostile_git_repository.py` |
 | Policy can only tighten | `test_policy_floor.py` |

@@ -2341,6 +2341,7 @@
   ],
   "privacy_attestation": {
     "chain_detail": null,
+    "chain_guarantee": null,
     "chain_ok": null,
     "comments_retained": false,
     "default_level": "L3",

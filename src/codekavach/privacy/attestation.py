@@ -86,6 +86,8 @@ class Attestation(BaseModel):
     chain_ok: bool | None = None  # None: there was no ledger entry to verify
     chain_status: ChainStatus = "not_checked"
     chain_reason: str | None = None  # why the chain is broken, in words
+    chain_guarantee: str | None = None  # what a verified chain was checked against, in words
+    chain_seal: str = "none"  # keyed, not_run or none
     chain_entries: int = 0  # entries of the whole ledger, which holds every scan of the project
     ledger_entries: int = 0
     ledger_head_hash: str | None = None
@@ -114,6 +116,8 @@ class Attestation(BaseModel):
             "chain_ok": self.chain_ok,
             "chain_status": self.chain_status,
             "chain_reason": self.chain_reason,
+            "chain_guarantee": self.chain_guarantee,
+            "chain_seal": self.chain_seal,
             "chain_entries": self.chain_entries,
             "zero_leak": {
                 "checked": self.zero_leak.terms_checked,
@@ -195,7 +199,7 @@ def _chain_line(att: dict[str, Any]) -> str:
         return f"Ledger chain: {NOT_CHECKED_TEXT}. {policy}"
     counts = f"{count_words(check.entries, 'entry', 'entries')}, {att['entries']} of this scan"
     if check.ok:
-        return f"Ledger chain: verified ({counts}). {policy}"
+        return f"Ledger chain: verified ({counts}), {check.guarantee}. {policy}"
     return f"Ledger chain: NOT verified, {check.detail} ({counts}). {policy}"
 
 
@@ -429,6 +433,8 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
         chain_ok=chain.ok,
         chain_status=chain.status,
         chain_reason=chain.detail,
+        chain_guarantee=chain.guarantee,
+        chain_seal=chain.seal,
         chain_entries=chain.entries,
         ledger_entries=entries,
         ledger_head_hash=head,

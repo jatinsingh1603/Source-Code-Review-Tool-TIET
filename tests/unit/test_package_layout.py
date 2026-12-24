@@ -388,6 +388,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.risk.taxonomy.mapper",
         "codekavach.privacy.egress.guard",
         "codekavach.privacy.egress.ledger",
+        "codekavach.privacy.egress.seal",
         "codekavach.privacy.egress.models",
         "codekavach.privacy.egress.scanners",
         "codekavach.privacy.egress.session",

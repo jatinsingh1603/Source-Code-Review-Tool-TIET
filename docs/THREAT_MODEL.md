@@ -225,7 +225,7 @@ is left with the control in place.
 | P10 Renderers | T: model text becomes active content in HTML, Markdown or PDF | One escaping contract for every format | E31, #248 | Formats added without the contract |
 | P11 Integrations | I: report text notifies third parties | Mentions and references escaped; least-privilege tokens | E34, #248 | Content the operator chose to publish |
 | D1 Vault | I: mapping read by another account | Encrypted at rest, private file modes | E10 | An attacker with the operator's account |
-| D2 Ledger | R, T: what was sent is denied or rewritten | Hash chain with an external head anchor | E12 | Truncation is visible only with the anchor |
+| D2 Ledger | R, T: what was sent is denied or rewritten | Hash chain whose end is sealed with the ledger's key; the scan summary and the server's database keep the last entry's hash | E12 | A holder of the key, or an older copy of the whole directory, is found only by a head hash kept elsewhere |
 | D3 Databases | I: findings with evidence read by others | Private file modes; server roles | E32 | Backups outside the tool's control |
 | D4 Configuration and keys | I: provider key in logs or reports | Keys from the environment or the encrypted key store, log redaction | ADR-0005, ADR-0006 | Keys in the operator's shell history |
 

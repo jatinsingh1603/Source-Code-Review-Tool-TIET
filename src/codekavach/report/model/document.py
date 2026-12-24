@@ -186,6 +186,7 @@ class PrivacyAttestation(KavachModel):
     not_covered: str = NOT_COVERED
     chain_ok: bool | None = None
     chain_detail: str | None = None
+    chain_guarantee: str | None = None  # what a verified chain was checked against
     requests_sent: int = Field(default=0, ge=0)
     requests_blocked: int = Field(default=0, ge=0)
     tokens_prompt: int = Field(default=0, ge=0)
@@ -220,7 +221,8 @@ class PrivacyAttestation(KavachModel):
         if self.chain_ok is None:
             return "not checked: there is no ledger entry to verify"
         if self.chain_ok:
-            return "verified: every entry links to its predecessor and its hash recomputes"
+            text = "verified: every entry links to its predecessor and its hash recomputes"
+            return f"{text}; {self.chain_guarantee}" if self.chain_guarantee else text
         return f"FAILED: {self.chain_detail or 'the chain does not verify'}"
 
     def figure(self, name: str, default: str = "n/a") -> str:

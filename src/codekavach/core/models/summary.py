@@ -19,7 +19,7 @@ from pydantic import Field, model_validator
 
 from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.discovery import DiscoveryResults
-from codekavach.core.models.egress import EgressRecord
+from codekavach.core.models.egress import HEX64_PATTERN, EgressRecord
 from codekavach.core.models.enums import (
     ChangeState,
     EgressOutcome,
@@ -48,6 +48,15 @@ class EgressTotals(KavachModel):
     completion_tokens: int = Field(ge=0)
     tokens_estimated: bool
     levels: tuple[tuple[PrivacyLevel, int], ...]
+    last_seq: int | None = Field(
+        default=None, ge=1, description="Ledger sequence number of the scan's last entry."
+    )
+    last_entry_hash: str | None = Field(
+        default=None,
+        pattern=HEX64_PATTERN,
+        description="Hash of that entry, which covers every entry before it; a ledger that was "
+        "cut or rewritten later no longer holds it.",
+    )
 
     @model_validator(mode="after")
     def _check_levels(self) -> Self:
@@ -104,6 +113,8 @@ class EgressTotals(KavachModel):
             completion_tokens=completion_tokens,
             tokens_estimated=estimated,
             levels=tuple((level, levels[level]) for level in LEVEL_ORDER),
+            last_seq=entries[-1].seq if entries else None,
+            last_entry_hash=entries[-1].entry_hash if entries else None,
         )
 
 

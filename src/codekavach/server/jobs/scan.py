@@ -733,7 +733,7 @@ def _chain_words(privacy: Any) -> str:
     if privacy.chain_ok is None:
         return "No ledger entries, so there was no chain to verify"
     if privacy.chain_ok:
-        return "Ledger chain intact"
+        return f"Ledger chain intact, {privacy.chain_guarantee}"
     return f"Ledger chain BROKEN ({privacy.chain_reason})"
 
 

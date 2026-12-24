@@ -6,6 +6,7 @@ On disk, below the state directory (``StateLayout``)::
 
     ledger/header.json                  format, ledger id, key source, wrapped data key
     ledger/chain.ndjson                 the authority: one sealed EgressRecord per line
+    ledger/head.json                    how far the chain goes, under a key (``egress.seal``)
     ledger/index.sqlite3                a lookup index, rebuilt from the chain when lost or stale
     ledger/payloads/<aa>/<hash>         one body per payload hash (AES-256-GCM when encrypted)
     ledger/payloads/<aa>/<hash>.pruned  tombstone left when a body is pruned by age
@@ -16,17 +17,26 @@ verdict. Directories are created 0o700 and files 0o600 (POSIX), through the help
 
 **What the chain proves, and what it does not.** Each entry's hash covers the entry and the hash of
 its predecessor, so a modification, insertion, deletion, reordering or cut inside a line changes
-what a walk reads at a specific ``seq``. The chain is tamper-*evident*. It is not tamper-*proof*:
-the hashes are unkeyed and nothing outside this directory anchors the head, so whole entries cut
-off the end, a deleted chain file, or a chain rewritten by someone who recomputes every hash all
-pass the walk. A cut at the end leaves payload files that no entry names, which
-``orphaned_payloads`` lists, unless those files are removed too. Keeping the head hash elsewhere
-(the report and the verification file print it) is the check; external anchoring is future work.
+what a walk reads at a specific ``seq``. Those hashes need no key, so the walk alone passes a chain
+that was cut at the end, deleted, or rewritten by someone who recomputes every hash. The sealed
+head (``codekavach.privacy.egress.seal``) finds those: it authenticates the last entry with a key
+derived from the ledger's data key, and an append is refused when the chain does not fit it. Three
+limits stay, and ``ChainReport.seal`` says which guarantee a report has:
+
+- a ledger that is not encrypted has no key and therefore no sealed head (``none``);
+- a ledger from an earlier release has none until its next append, and ``keyed_from`` then says
+  from which entry on the stronger guarantee holds;
+- an older copy of the whole directory passes, and so does what a holder of the key writes.
+
+Keeping the head hash elsewhere (the report and the verification file print it) finds the last.
+Payload files that no entry names are listed by ``orphaned_payloads``.
 
 **Crash safety.** An append writes the payload body first (atomic rename after fsync), then the
-chain line, fsyncs it, and only then returns. A crash before the chain line leaves an orphaned
-payload, which ``verify_payloads`` lists and which does not affect the chain. A chain line whose
-payload is missing is a hard failure. A partial last line makes the writer refuse to append: it is
+chain line, fsyncs it, replaces the sealed head, and only then returns. A crash before the chain
+line leaves an orphaned payload, which ``verify_payloads`` lists and which does not affect the
+chain. A crash before the head is replaced leaves one entry after the sealed one: it is accepted,
+reported (``ChainReport.unsealed``) and sealed by the next append. A chain line whose payload is
+missing is a hard failure. A partial last line makes the writer refuse to append: it is
 not repaired silently, because a silent repair would erase the evidence of a truncation.
 
 **Payloads.** A payload is stored once per distinct hash; the index keeps a reference count of the
@@ -55,7 +65,7 @@ import sqlite3
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
@@ -65,6 +75,7 @@ from pydantic import SecretStr, ValidationError
 from codekavach.config import Settings
 from codekavach.core.log import get_logger
 from codekavach.core.models.egress import (
+    GENESIS_PREV_HASH,
     HEX64_PATTERN,
     EgressRecord,
     RetentionBasis,
@@ -77,6 +88,19 @@ from codekavach.core.models.ids import CandidateId, ScanId
 from codekavach.core.models.summary import EgressTotals
 from codekavach.core.models.text import SanitisedText
 from codekavach.core.store.layout import FILE_MODE, StateLayout, atomic_write_bytes, secure_mkdir
+from codekavach.privacy.egress.seal import (
+    ENTRIES_CUT,
+    HEAD_FILE,
+    SEAL_INVALID,
+    SEAL_KEY_LABEL,
+    SEAL_MISMATCH,
+    SEAL_MISSING,
+    SEAL_REASONS,
+    SEAL_REMOVED,
+    UNSEALED_ENTRIES,
+    SealedHead,
+    SealState,
+)
 from codekavach.privacy.vault.crypto import (
     NONCE_BYTES,
     RecordCipher,
@@ -116,13 +140,18 @@ INDEX_FILE: Final = "index.sqlite3"
 LOCK_FILE: Final = ".lock"
 PAYLOAD_DIR: Final = "payloads"
 TOMBSTONE_SUFFIX: Final = ".pruned"
-FORMAT_VERSION: Final = 1
+PLAIN_VERSION: Final = 1  # no sealed head: not encrypted, or written by an earlier release
+SEALED_VERSION: Final = 2
+SEAL_ATTEMPTS: Final = 3  # a scan may append while the chain is walked
 LOCK_TIMEOUT_SECONDS: Final = 30.0
 LOCK_POLL_SECONDS: Final = 0.005
 TAIL_CHUNK_BYTES: Final = 64 * 1024
 _HEX64 = re.compile(HEX64_PATTERN)
 _LEDGER_ID = re.compile(r"^[0-9a-f]{16}$")
 _PAYLOAD_AAD_PREFIX: Final = b"ck-ledger-payload-v1\x00"
+# Bodies written beside a sealed head. They open only as such, so a header that was changed to say
+# "never sealed" is contradicted by the bodies, which nobody can write again without the key.
+_SEALED_AAD_PREFIX: Final = b"ck-ledger-payload-v2\x00"
 _TIMESTAMP_FORMAT: Final = "%Y-%m-%dT%H:%M:%S.%f"
 _INDEX_SCHEMA: Final = (
     "CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
@@ -184,13 +213,19 @@ class EgressDraft:
 class ChainReport:
     """The result of walking the chain.
 
-    ``first_bad_seq`` and ``reason`` are set only when ``ok`` is false.
+    ``reason`` is set only when ``ok`` is false, and ``first_bad_seq`` when an entry can be named.
+    ``seal`` says whether the end of the chain was checked with the ledger's key, ``keyed_from``
+    from which entry on that holds, and ``unsealed`` counts a last entry an interrupted append
+    left without its seal.
     """
 
     ok: bool
     entries: int
     first_bad_seq: int | None
     reason: str | None
+    seal: SealState = "none"
+    keyed_from: int | None = None
+    unsealed: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -224,11 +259,15 @@ class _Header:
     key_source: str
     kdf: dict[str, Any] | None
     wrapped: bytes | None
+    sealed: bool = False  # the chain has a sealed head
 
     @classmethod
     def from_json(cls, data: object) -> "_Header":
         try:
-            if not isinstance(data, dict) or data.get("format_version") != FORMAT_VERSION:
+            if not isinstance(data, dict):
+                raise ValueError
+            version = data.get("format_version")
+            if type(version) is not int or version not in {PLAIN_VERSION, SEALED_VERSION}:
                 raise ValueError
             ledger_id = data["ledger_id"]
             encrypted = data["encrypted"]
@@ -240,13 +279,16 @@ class _Header:
             if not isinstance(encrypted, bool) or not isinstance(key_source, str):
                 raise ValueError
             wrapped = None if wrapped_hex is None else bytes.fromhex(str(wrapped_hex))
-            return cls(ledger_id, encrypted, key_source, kdf, wrapped)
+            sealed = version == SEALED_VERSION
+            if sealed and not encrypted:
+                raise ValueError
+            return cls(ledger_id, encrypted, key_source, kdf, wrapped, sealed)
         except (KeyError, TypeError, ValueError):
             raise LedgerIntegrityError("the ledger header is invalid") from None
 
     def to_json(self) -> bytes:
         document = {
-            "format_version": FORMAT_VERSION,
+            "format_version": SEALED_VERSION if self.sealed else PLAIN_VERSION,
             "ledger_id": self.ledger_id,
             "encrypted": self.encrypted,
             "key_source": self.key_source,
@@ -319,20 +361,25 @@ def _decode(raw: bytes) -> EgressRecord | None:
         return None
 
 
-def _seal_payload(cipher: RecordCipher, ledger_id: str, data: bytes) -> bytes:
+def _payload_aad(ledger_id: str, sealed: bool) -> bytes:
+    return (_SEALED_AAD_PREFIX if sealed else _PAYLOAD_AAD_PREFIX) + ledger_id.encode()
+
+
+def _seal_payload(cipher: RecordCipher, header: _Header, data: bytes) -> bytes:
     nonce = secrets.token_bytes(NONCE_BYTES)
-    return nonce + cipher.seal(nonce, _PAYLOAD_AAD_PREFIX + ledger_id.encode(), data)
+    return nonce + cipher.seal(nonce, _payload_aad(header.ledger_id, header.sealed), data)
 
 
-def _open_payload(cipher: RecordCipher, ledger_id: str, blob: bytes) -> bytes:
+def _open_payload(cipher: RecordCipher, header: _Header, blob: bytes) -> bytes:
     if len(blob) <= NONCE_BYTES:
         raise LedgerIntegrityError("a stored payload is too short to be valid")
-    try:
-        return cipher.open(
-            blob[:NONCE_BYTES], _PAYLOAD_AAD_PREFIX + ledger_id.encode(), blob[NONCE_BYTES:]
-        )
-    except (ValueError, VaultError):
-        raise LedgerIntegrityError("a stored payload cannot be authenticated") from None
+    # A ledger that got its seal later still holds bodies from before.
+    for sealed in (True, False) if header.sealed else (False,):
+        with contextlib.suppress(ValueError, VaultError):
+            return cipher.open(
+                blob[:NONCE_BYTES], _payload_aad(header.ledger_id, sealed), blob[NONCE_BYTES:]
+            )
+    raise LedgerIntegrityError("a stored payload cannot be authenticated")
 
 
 def _key_bytes(key: SecretStr) -> SecretBytes:
@@ -561,6 +608,7 @@ class LedgerReader:
         self._dir = layout.contain(layout.root / LEDGER_DIR)
         self._chain = self._dir / CHAIN_FILE
         self._header_path = self._dir / HEADER_FILE
+        self._head_path = self._dir / HEAD_FILE
         self._payloads = self._dir / PAYLOAD_DIR
         self._index = _Index(self._dir / INDEX_FILE, self._chain)
         self._key = key
@@ -642,33 +690,136 @@ class LedgerReader:
                 yield offset, body, complete
                 offset += len(raw)
 
+    def _read_head(self) -> bytes | None:
+        try:
+            return self._head_path.read_bytes()
+        except FileNotFoundError:
+            return None
+
     def verify_chain(self) -> ChainReport:
-        """Walk every entry in ``seq`` order and stop at the first divergence (no payload text)."""
+        """Walk every entry in ``seq`` order, then compare the end with the sealed head.
+
+        The walk stops at the first divergence. The comparison uses the ledger's key when it is
+        available here; ``ChainReport.seal`` says which check was made. No payload text is read
+        into the report, and nothing is written.
+        """
+        report = self._verify_once(self._read_head())
+        for _attempt in range(SEAL_ATTEMPTS - 1):
+            if report.reason != UNSEALED_ENTRIES:
+                break
+            report = self._verify_once(self._read_head())
+        return report
+
+    def _verify_once(self, raw: bytes | None) -> ChainReport:
+        """One walk against the head read before it (a scan may append meanwhile)."""
+        head: SealedHead | None = None
+        with contextlib.suppress(ValueError):
+            head = None if raw is None else SealedHead.from_json(raw)
+        report, sealed_hash = self._walk(head.seq if head is not None else 0)
+        if not report.ok:
+            return report
+        key: bytes | None = None
+        try:
+            header = self._load_header()
+            with contextlib.suppress(LedgerKeyError):
+                key = None if header is None else self._seal_key(header)
+        except LedgerIntegrityError:
+            return replace(report, ok=False, reason="header_invalid")
+        reason = self._seal_reason(raw, head, header, key)
+        if reason is not None:
+            return replace(report, ok=False, reason=reason)
+        if head is None:
+            return report
+        report = replace(
+            report, seal="not_run" if key is None else "keyed", keyed_from=head.keyed_from
+        )
+        bad: tuple[int, str] | None = None
+        if report.entries < head.seq:
+            bad = report.entries + 1, ENTRIES_CUT
+        elif sealed_hash != head.entry_hash:
+            bad = head.seq, SEAL_MISMATCH
+        elif report.entries > head.seq + 1:
+            bad = head.seq + 1, UNSEALED_ENTRIES
+        if bad is not None:
+            return replace(report, ok=False, first_bad_seq=bad[0], reason=bad[1])
+        return replace(report, unsealed=report.entries - head.seq)
+
+    def _seal_reason(
+        self, raw: bytes | None, head: SealedHead | None, header: _Header | None, key: bytes | None
+    ) -> str | None:
+        """Why the head itself cannot be relied on, or ``None`` (also when there is none)."""
+        if raw is None:
+            if header is None:
+                return None
+            if header.sealed:
+                return SEAL_MISSING
+            return SEAL_REMOVED if self._seal_was_removed(header) else None
+        if head is None or header is None:
+            return SEAL_INVALID
+        if key is not None and not head.authentic(key, header.ledger_id):
+            return SEAL_INVALID
+        return None
+
+    def _seal_key(self, header: _Header) -> bytes | None:
+        """The key of the sealed head; ``None`` for a ledger that is not encrypted."""
+        cipher = self._cipher_for(header)
+        return None if cipher is None else cipher.subkey(SEAL_KEY_LABEL)
+
+    def _seal_was_removed(self, header: _Header) -> bool:
+        """True when a stored payload was written beside a sealed head the header denies."""
+        if not self._payloads.is_dir():
+            return False
+        try:
+            cipher = self._cipher_for(header)
+        except LedgerError:
+            return False
+        if cipher is None:
+            return False
+        for body in self._payloads.glob("??/*"):
+            if not _HEX64.fullmatch(body.name):
+                continue
+            blob = body.read_bytes()
+            with contextlib.suppress(ValueError, VaultError):
+                cipher.open(
+                    blob[:NONCE_BYTES], _payload_aad(header.ledger_id, True), blob[NONCE_BYTES:]
+                )
+                return True
+        return False
+
+    def _walk(self, sealed_seq: int) -> tuple[ChainReport, str]:
+        """The keyless walk, and the hash of entry ``sealed_seq`` as it reads now."""
         prev: EgressRecord | None = None
         expected = 1
         walked = 0
+        sealed_hash = GENESIS_PREV_HASH if sealed_seq == 0 else ""
+
+        def bad(reason: str) -> tuple[ChainReport, str]:
+            return ChainReport(False, walked, expected, reason), sealed_hash
+
         for _offset, raw, complete in self._lines():
             if not complete:
-                return ChainReport(False, walked, expected, "truncated_line")
+                return bad("truncated_line")
             try:
                 document = json.loads(raw)
             except ValueError:
-                return ChainReport(False, walked, expected, "malformed_line")
+                return bad("malformed_line")
             seq = document.get("seq") if isinstance(document, dict) else None
             if type(seq) is not int or seq != expected:
-                return ChainReport(False, walked, expected, "seq_gap")
+                return bad("seq_gap")
             try:
                 record = load_egress_record(raw)  # a chain may mix schema versions
             except ValidationError as error:
-                return ChainReport(False, walked, expected, _entry_reason(error))
+                return bad(_entry_reason(error))
             try:
                 record.verify_link(prev)
             except ModelError as error:
-                return ChainReport(False, walked, expected, _link_reason(str(error)))
+                return bad(_link_reason(str(error)))
             prev = record
             walked += 1
             expected += 1
-        return ChainReport(True, walked, None, None)
+            if walked == sealed_seq:
+                sealed_hash = record.entry_hash
+        return ChainReport(True, walked, None, None), sealed_hash
 
     def records(self, scan_id: str | None = None) -> Iterator[EgressRecord]:
         """Records in ``seq`` order, of one scan or of all scans.
@@ -689,7 +840,8 @@ class LedgerReader:
         """Totals for the report's privacy attestation; the chain must be intact."""
         report = self.verify_chain()
         if not report.ok:
-            raise LedgerIntegrityError(f"the chain is not intact at seq {report.first_bad_seq}")
+            where = "" if report.first_bad_seq is None else f" at seq {report.first_bad_seq}"
+            raise LedgerIntegrityError(f"the chain is not intact{where}")
         return EgressTotals.from_records(self.records(scan_id))
 
     def _read_span(self, offset: int, length: int, seq: int) -> EgressRecord:
@@ -749,7 +901,7 @@ class LedgerReader:
         cipher = self._cipher_for(header)
         if cipher is None:  # pragma: no cover - an encrypted header always yields a cipher
             raise LedgerKeyError("the payload key is unavailable")
-        return _open_payload(cipher, header.ledger_id, blob)
+        return _open_payload(cipher, header, blob)
 
     def payload_text(self, payload_hash: str) -> SanitisedText | None:
         """The payload exactly as it was serialised, or ``None`` when it is not stored or pruned.
@@ -919,7 +1071,8 @@ class LedgerWriter(LedgerReader):
                     raise LedgerKeyError(str(error) or "the ledger key is unavailable") from None
                 wrapped = wrap_data_key(master.reveal(), data_key)
             self._cipher = RecordCipher(data_key)
-            header = _Header(ledger_id, True, source, kdf_record, wrapped)
+            header = _Header(ledger_id, True, source, kdf_record, wrapped, sealed=True)
+            self._write_head(header, 0, GENESIS_PREV_HASH, keyed_from=1)
         atomic_write_bytes(self._header_path, header.to_json())
         return header
 
@@ -958,13 +1111,76 @@ class LedgerWriter(LedgerReader):
             raise LedgerIntegrityError("the last entry cannot be read; run verify_chain")
         return record
 
+    # --- the sealed head ------------------------------------------------------------------
+
+    def _write_head(self, header: _Header, seq: int, entry_hash: str, *, keyed_from: int) -> None:
+        key = self._seal_key(header)
+        if key is None:  # pragma: no cover - only an encrypted ledger has a head
+            raise LedgerKeyError("the ledger key is unavailable")
+        head = SealedHead.seal(
+            key, header.ledger_id, seq=seq, entry_hash=entry_hash, keyed_from=keyed_from
+        )
+        atomic_write_bytes(self._head_path, head.to_json())
+
+    def _adopt(self, header: _Header, last: EgressRecord | None) -> _Header:
+        """Give a ledger of an earlier release its sealed head, when its chain is intact."""
+        report = self.verify_chain()
+        if not report.ok:
+            raise LedgerIntegrityError(
+                f"the chain does not verify ({report.reason}); not appending"
+            )
+        if self._read_head() is None:
+            seq, entry_hash = (0, "") if last is None else (last.seq, last.entry_hash)
+            self._write_head(header, seq, entry_hash, keyed_from=seq + 1)
+        header = replace(header, sealed=True)
+        atomic_write_bytes(self._header_path, header.to_json())
+        self._header_value = header
+        _LOG.info("ledger_sealed", entries=report.entries)
+        return header
+
+    def _checked_head(self, header: _Header, last: EgressRecord | None) -> SealedHead:
+        """The sealed head, after checking that the chain on disk still fits it.
+
+        Raises:
+            LedgerIntegrityError: entries were removed, rewritten or added without the key.
+        """
+        raw = self._read_head()
+        reason: str | None = None
+        head: SealedHead | None = None
+        key = self._seal_key(header)
+        if raw is None:
+            reason = SEAL_MISSING
+        else:
+            with contextlib.suppress(ValueError):
+                head = SealedHead.from_json(raw)
+            if head is None or key is None or not head.authentic(key, header.ledger_id):
+                reason = SEAL_INVALID
+        if head is not None and reason is None:
+            seq, entry_hash = (
+                (0, GENESIS_PREV_HASH) if last is None else (last.seq, last.entry_hash)
+            )
+            if seq < head.seq:
+                reason = ENTRIES_CUT
+            elif seq > head.seq + 1:
+                reason = UNSEALED_ENTRIES
+            elif head.entry_hash != (
+                entry_hash if seq == head.seq or last is None else last.prev_hash
+            ):
+                reason = SEAL_MISMATCH
+        if head is None or reason is not None:
+            raise LedgerIntegrityError(
+                f"{SEAL_REASONS[reason or SEAL_INVALID]}; not appending. Keep the ledger "
+                "directory as evidence and move it away to start a new one"
+            )
+        return head
+
     def _write_body(self, header: _Header, payload_hash: str, data: bytes) -> None:
         path = self._body_path(payload_hash)
         tombstone = self._tombstone(payload_hash)
         if path.is_file() and not tombstone.exists():
             return  # content-addressed: an identical payload is already stored once
         cipher = self._cipher_for(header)
-        blob = data if cipher is None else _seal_payload(cipher, header.ledger_id, data)
+        blob = data if cipher is None else _seal_payload(cipher, header, data)
         atomic_write_bytes(path, blob)
         tombstone.unlink(missing_ok=True)
 
@@ -1010,6 +1226,10 @@ class LedgerWriter(LedgerReader):
         with _FileLock(self._lock_path):
             header = self._current_header()
             previous = self._last_record()  # from the chain file; the index is not on this path
+            if header.encrypted and not header.sealed:
+                header = self._load_header() or header  # another process may have sealed it
+                header = header if header.sealed else self._adopt(header, previous)
+            head = self._checked_head(header, previous) if header.sealed else None
             timestamp = _utc(draft.timestamp)
             if previous is not None and timestamp < previous.timestamp:
                 timestamp = previous.timestamp  # clocks of two writers may disagree; never regress
@@ -1046,6 +1266,8 @@ class LedgerWriter(LedgerReader):
                 retention_basis=draft.retention_basis,
             )
             self._write_line(sealed)  # the index catches up on its next use, from the chain
+            if head is not None:
+                self._write_head(header, sealed.seq, sealed.entry_hash, keyed_from=head.keyed_from)
         _LOG.info("ledger_append", seq=sealed.seq, outcome=sealed.outcome.value)
         return sealed
 

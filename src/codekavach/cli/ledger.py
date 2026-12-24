@@ -10,8 +10,10 @@ streamed: only the previous record, the payload hashes and a map from ``seq`` to
 are kept. A failure means an entry was altered, removed or inserted after it was written, or the
 file is corrupt; the tool cannot tell which, and says so without speaking of an attack. The entries
 are also compared with what the stored scans say they sent, so a chain that was cut or deleted
-fails, and a ledger with no entry is reported as having nothing to verify, never as intact. Neither
-command opens the vault or de-pseudonymises anything (I3); failures exit 3.
+fails, and a ledger with no entry is reported as having nothing to verify, never as intact. The end
+of the chain is checked against its sealed head with the ledger's key, and the result says so when
+that check could not be made. Neither command opens the vault or de-pseudonymises anything (I3);
+failures exit 3.
 
 ``verify`` is a list of ``VerifyStep`` callables: ``chain``, ``payloads`` and, with
 ``--check-terms``, ``terms`` (E05-18), which searches stored payloads for listed sensitive terms
@@ -41,6 +43,7 @@ if TYPE_CHECKING:
     from codekavach.core.models.egress import EgressRecord
     from codekavach.core.models.text import SanitisedText
     from codekavach.core.store.layout import StateLayout
+    from codekavach.privacy.egress.ledger import ChainReport
 
 LOCAL_KINDS = frozenset({"mock", "replay"})
 NEWLINE = chr(10)
@@ -190,7 +193,10 @@ def chain_step(context: VerifyContext) -> StepResult:
             "(entries were removed, or the chain was rewritten)",
             data={"ok": False, "first_bad_seq": None, "reason": "expected_entry_missing"},
         )
-    reason = _evidence_gap(context)
+    seal = _sealed_end(context)
+    reason = seal.reason if seal is not None else None
+    gap = "" if reason else " (entries were removed, or the ledger was deleted)"
+    reason = reason or _evidence_gap(context)
     if reason is not None:
         from codekavach.privacy.chain import REASON_TEXT  # noqa: PLC0415
 
@@ -198,9 +204,12 @@ def chain_step(context: VerifyContext) -> StepResult:
             name="chain",
             ok=False,
             error_code="ledger_chain_broken",
-            message=f"ledger integrity check failed: {REASON_TEXT[reason]} "
-            "(entries were removed, or the ledger was deleted)",
-            data={"ok": False, "first_bad_seq": None, "reason": reason},
+            message=f"ledger integrity check failed: {REASON_TEXT.get(reason, reason)}{gap}",
+            data={
+                "ok": False,
+                "first_bad_seq": seal.first_bad_seq if seal is not None else None,
+                "reason": reason,
+            },
         )
     if not context.records:
         return StepResult(
@@ -209,12 +218,25 @@ def chain_step(context: VerifyContext) -> StepResult:
             data={"ok": None, "first_bad_seq": None, "reason": None},
             summary=EMPTY_LEDGER,
         )
-    return StepResult(
-        name="chain",
-        ok=True,
-        data={"ok": True, "first_bad_seq": None, "reason": None},
-        summary=f"chain intact: {context.records} records",
-    )
+    data: dict[str, Any] = {"ok": True, "first_bad_seq": None, "reason": None}
+    summary = f"chain intact: {context.records} records"
+    warnings: list[tuple[str, str]] = []
+    if seal is not None:
+        from codekavach.privacy.egress.seal import guarantee  # noqa: PLC0415
+
+        words = guarantee(seal.seal, seal.keyed_from, seal.unsealed)
+        data |= {"seal": seal.seal, "keyed_from": seal.keyed_from, "guarantee": words}
+        summary += f"; {words}"
+        if seal.unsealed:
+            warnings.append(("ledger_tail_unsealed", f"entry {seal.entries} is not sealed yet"))
+    data["head_hash"] = prev.entry_hash if prev is not None else None
+    return StepResult(name="chain", ok=True, data=data, warnings=warnings, summary=summary)
+
+
+def _sealed_end(context: VerifyContext) -> "ChainReport | None":
+    """The check of the chain's end with the ledger's key; ``None`` for a reader without one."""
+    check: Callable[[], ChainReport] | None = getattr(context.reader, "verify_chain", None)
+    return None if check is None else check()
 
 
 def _evidence_gap(context: VerifyContext) -> str | None:

@@ -106,31 +106,27 @@ contains an entry with that hash.
 Fixed since (2026-12-24): the attestation, the report, the dashboard and `privacy ledger verify`
 compare the ledger with the scan's own stored records. A chain that was deleted, or cut below the
 number of requests or response tokens the scan counted, is reported as broken, and a ledger with no
-entry at all is reported as not checked and given no privacy score.
+entry at all is reported as not checked and given no privacy score. The end of the chain is sealed
+with the ledger's key, and a scan's stored summary holds the hash of its last entry.
 
 Not fixed:
 
-- **The ledger chain is unkeyed and its head is not anchored inside the state directory
-  (medium).** Entry hashes are plain SHA-256. Someone who can write the whole state directory can
-  rewrite the chain and recompute every hash, or cut or delete it and also alter the scan's own
-  records (its summary, payload stubs and stored payloads), and every check then passes. Changing
-  the ledger alone is found when it removes a request the scan counted, removes a response with a
-  token count, or leaves a stored payload unnamed; an entry whose contents are changed and the
-  chain resealed is not. What detects the rest: the head hash kept outside the directory (the
-  report, its `report.manifest.json` and the verification file print it) checked with
-  `--expect-head`. The dashboard has no expected-head field. A keyed chain (HMAC under the
-  ledger data key) or a signed, externally stored head is the real fix.
-- **A writer appends to a cut chain without complaint (low).** After whole entries are removed
-  from the end, the next append continues from the new last entry. Only a partial last line stops
-  the writer. The index is rebuilt silently when it is ahead of the chain, so it keeps no trace.
+- **The seal of the ledger does not stop everyone (medium).** An encrypted ledger records after
+  every append how far its chain goes, under an HMAC whose key comes from the ledger's data key
+  (`ledger/head.json`). Entries cut off the end, a deleted chain, a chain rewritten with fresh
+  hashes and a removed seal are found, and nothing is appended to such a ledger. Three cases pass
+  the check. A ledger that is not encrypted has no key and no seal. A ledger from an earlier
+  release has none until its next append, and its older entries were then checked only against each
+  other; every verification says so ("no keyed check", "from entry N on"). An older copy of the
+  whole state directory, and anything written by somebody who holds the ledger's key, is
+  consistent. The last is found by an entry hash kept elsewhere: the server compares with the
+  entry its database recorded when the scan finished, and `--expect-head` compares with one from a
+  report. Where the key is not available, the check runs without it and says so.
 - **The attestation digest and the report manifest are unkeyed (medium).** `Attestation.digest()`
   is SHA-256 of the attestation and `report.manifest.json` / `SHA256SUMS` are SHA-256 of the report
   files. They show accidental change and let a recipient compare against a copy received by
   another route; anyone who alters a report can regenerate both. `Attestation.sign()` (HMAC)
   exists but nothing calls it, and no command verifies a signature.
-- **The attestation is rebuilt on every request (low).** Its `ledger_head_hash` is the scan's last
-  entry at the time of the call, not a value recorded when the scan finished, so the server holds
-  no earlier head to compare with.
 - **The server keeps the vault passphrase in a file next to the data (medium).** Without
   `CODEKAVACH_VAULT_PASSPHRASE` in the environment, the server writes a random passphrase to
   `<data_dir>/vault.passphrase` (mode 0600). A copy of the whole data directory therefore includes

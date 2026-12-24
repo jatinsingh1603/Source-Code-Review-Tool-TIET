@@ -4,7 +4,8 @@ An empty hash chain has no broken link, so "every entry verifies" is true of a l
 deleted. This module keeps the three cases apart (``ChainCheck.status``):
 
 - ``verified``: the ledger has entries, each links to the one before it, and the ledger holds at
-  least the requests, and the response tokens, that the scan's own records count;
+  least the requests, the response tokens and the last entry that the scan's own records name.
+  ``ChainCheck.guarantee`` says whether the end of the chain was checked with the ledger's key;
 - ``broken``: an entry does not verify, or the scan's records name requests or stored payloads
   that no entry accounts for (entries, or the whole chain file, were removed);
 - ``not_checked``: there is no ledger entry, and nothing in the scan's records says there should
@@ -12,7 +13,8 @@ deleted. This module keeps the three cases apart (``ChainCheck.status``):
 
 The scan's records are the ``Scan`` summary, whose egress totals were counted from the ledger when
 the scan was rated, and the payload stubs. They live in the same state directory as the ledger, so
-this finds a ledger that was cut or deleted alone; it does not stop someone who rewrites both.
+they find a ledger that was cut or deleted alone. Someone who rewrites both is found by the sealed
+head (``privacy.egress.seal``), unless the ledger has none or its key was used.
 Only counts and hashes are read, never a payload's text (I3 is not touched: no vault access).
 """
 
@@ -32,6 +34,7 @@ from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
 from codekavach.privacy.egress.ledger import LedgerReader, open_reader
+from codekavach.privacy.egress.seal import SEAL_REASONS, SealState, guarantee
 
 _log = get_logger(__name__)
 
@@ -41,7 +44,13 @@ ENTRIES_MISSING: Final = "entries_missing"
 RESPONSES_MISSING: Final = "responses_missing"
 PAYLOAD_UNRECORDED: Final = "payload_unrecorded"
 UNREADABLE: Final = "unreadable"
+RECORDED_ENTRY_MISSING: Final = "recorded_entry_missing"
+EXPECTED_ENTRY_MISSING: Final = "expected_entry_missing"
 REASON_TEXT: Final[dict[str, str]] = {
+    **SEAL_REASONS,
+    "header_invalid": "the ledger header is invalid",
+    EXPECTED_ENTRY_MISSING: "no entry has the expected hash",
+    RECORDED_ENTRY_MISSING: "the last entry that a finished scan recorded is gone or was changed",
     ENTRIES_MISSING: "the scan's own record counts more requests than the ledger holds",
     RESPONSES_MISSING: "the scan's own record counts more response tokens than the ledger holds",
     PAYLOAD_UNRECORDED: "a stored payload is named by no ledger entry",
@@ -58,6 +67,14 @@ class ChainCheck:
     entries: int = 0  # entries of the whole chain, which every scan of a state directory shares
     reason: str | None = None
     first_bad_seq: int | None = None
+    seal: SealState = "none"  # whether the end of the chain was checked with the ledger's key
+    keyed_from: int | None = None
+    unsealed: int = 0
+
+    @property
+    def guarantee(self) -> str | None:
+        """What a verified chain is worth, in words; ``None`` when it is not verified."""
+        return guarantee(self.seal, self.keyed_from, self.unsealed) if self.ok else None
 
     @property
     def status(self) -> ChainStatus:
@@ -70,7 +87,8 @@ class ChainCheck:
         if self.ok is not False:
             return None
         if self.first_bad_seq is not None:
-            return f"{self.reason} at entry {self.first_bad_seq}"
+            words = REASON_TEXT.get(self.reason or "", self.reason)
+            return f"{words} at entry {self.first_bad_seq}"
         return REASON_TEXT.get(self.reason or "", "the chain does not verify")
 
 
@@ -116,7 +134,9 @@ def missing_evidence(
     """
     held: dict[str, Counter[EgressOutcome]] = {}
     answered: Counter[str] = Counter()  # completion tokens, as EgressTotals counts them
+    hashes: set[str] = set()
     for record in records:
+        hashes.add(record.entry_hash)
         held.setdefault(str(record.scan_id), Counter())[record.outcome] += 1
         if record.outcome is EgressOutcome.COMPLETED:
             answered[str(record.scan_id)] += record.token_counts.completion or 0
@@ -139,6 +159,9 @@ def missing_evidence(
                 return RESPONSES_MISSING
         if unnamed and len(unnamed & _stub_hashes(store)) > (1 if summary is None else 0):
             return PAYLOAD_UNRECORDED
+        last = None if summary is None else summary.egress.last_entry_hash
+        if last is not None and last not in hashes:
+            return RECORDED_ENTRY_MISSING
     return PAYLOAD_UNRECORDED if not held and len(unnamed) > 1 else None
 
 
@@ -148,8 +171,12 @@ def check_chain(
     settings: Settings | None = None,
     *,
     reader: LedgerReader | None = None,
+    recorded_head: str | None = None,
 ) -> ChainCheck:
-    """Walk the chain, then compare it with what the scans' own records say was sent."""
+    """Walk the chain, then compare it with what the scans' own records say was sent.
+
+    ``recorded_head`` is an entry hash kept outside the state directory (the server's database).
+    """
     try:
         reader = reader or open_reader(layout, settings=settings)
         report = reader.verify_chain()
@@ -157,9 +184,18 @@ def check_chain(
             return ChainCheck(False, report.entries, report.reason, report.first_bad_seq)
         orphans = reader.orphaned_payloads()
         reason = missing_evidence(layout, reader.records(), orphans, scan_ids)
+        if reason is None and recorded_head is not None:
+            held = any(record.entry_hash == recorded_head for record in reader.records())
+            reason = None if held else RECORDED_ENTRY_MISSING
     except Exception as error:  # noqa: BLE001 - a ledger that cannot be read is not intact
         _log.warning("chain_unreadable", error_type=type(error).__name__)
         return ChainCheck(False, 0, UNREADABLE)
     if reason is not None:
         return ChainCheck(False, report.entries, reason)
-    return ChainCheck(True if report.entries else None, report.entries)
+    return ChainCheck(
+        True if report.entries else None,
+        report.entries,
+        seal=report.seal,
+        keyed_from=report.keyed_from,
+        unsealed=report.unsealed,
+    )

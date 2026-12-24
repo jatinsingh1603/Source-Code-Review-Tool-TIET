@@ -85,7 +85,7 @@ src/codekavach/
     ir/                abstract IR for L4
     vault/             encrypted mapping vault; lifecycle (status, key rotation, destroy, retention) and the optional key-management source
     restore/           de-pseudonymisation of model output, slice-to-file line mapping
-    egress/            guard (pre-flight leak checks), ledger (hash chain), transport (the only way out)
+    egress/            guard (pre-flight leak checks), ledger (hash chain), seal (the ledger's sealed head), transport (the only way out)
   llm/
     providers/         base protocol + adapters
     tasks/             triage, discover, explain, remediate, classify, summarise

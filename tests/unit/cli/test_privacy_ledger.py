@@ -81,7 +81,10 @@ def test_verify_intact(cli: Cli, project: Path, reader: FakeReader) -> None:
     assert "chain intact: 3 records" in result.stdout
     assert "payloads: 1 checked, 0 mismatches" in result.stdout
     data = ledger(cli, project, "verify", "--json").json["data"]
-    assert data["chain"] == {"ok": True, "first_bad_seq": None, "reason": None}
+    assert data["chain"] == {
+        "ok": True, "first_bad_seq": None, "reason": None,
+        "head_hash": reader.chain[-1].entry_hash,
+    }  # fmt: skip
     assert (data["records"], data["payloads_checked"]) == (3, 1)
 
 

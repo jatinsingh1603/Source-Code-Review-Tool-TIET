@@ -13,7 +13,7 @@ import pytest
 from codekavach.config import Settings
 from codekavach.core.models.canonical import sha256_hex
 from codekavach.core.models.disclosure import PayloadStub
-from codekavach.core.models.egress import TokenCounts
+from codekavach.core.models.egress import EgressRecord, TokenCounts
 from codekavach.core.models.enums import EgressOutcome, PrivacyLevel, ScanStatus
 from codekavach.core.models.ids import new_candidate_id, new_payload_id, new_scan_id
 from codekavach.core.models.scan import Scan
@@ -26,6 +26,7 @@ from codekavach.privacy.attestation import Attestation, UnknownScanError, build_
 from codekavach.privacy.chain import (
     ENTRIES_MISSING,
     PAYLOAD_UNRECORDED,
+    RECORDED_ENTRY_MISSING,
     RESPONSES_MISSING,
     check_chain,
 )
@@ -224,3 +225,41 @@ def test_privacy_ledger_verify_fails_on_a_deleted_chain(layout: StateLayout) -> 
     gone = run_cli(["privacy", "ledger", "verify", str(project)], cwd=project)
     assert gone.exit_code == 3
     assert "ledger was deleted" in gone.stderr
+
+
+def test_a_rewritten_chain_no_longer_holds_the_entry_the_scan_recorded(
+    layout: StateLayout,
+) -> None:
+    scan = _stored(layout, sent=2)
+    summary = scan.summary
+    assert summary is not None and summary.egress.last_seq == 2
+    chain = [
+        EgressRecord.model_validate_json(line) for line in _chain(layout).read_bytes().splitlines()
+    ]
+    rewritten: list[EgressRecord] = []
+    for record in chain:
+        fields = {
+            name: getattr(record, name)
+            for name in type(record).model_fields
+            if name not in {"seq", "prev_hash", "entry_hash", "schema_version"}
+        }
+        prev = rewritten[-1] if rewritten else None
+        rewritten.append(EgressRecord.seal(prev=prev, **{**fields, "model": "another"}))
+    _chain(layout).write_bytes(b"".join(r.model_dump_json().encode() + b"\n" for r in rewritten))
+    assert open_reader(layout).verify_chain().ok  # not encrypted: the walk alone finds nothing
+    check = check_chain(layout, (scan.id,))
+    assert (check.ok, check.reason) == (False, RECORDED_ENTRY_MISSING)
+    attestation = build_attestation(layout, scan.id, SETTINGS)
+    assert (attestation.chain_status, attestation.chain_guarantee) == ("broken", None)
+
+
+def test_the_attestation_says_what_a_verified_chain_was_checked_against(
+    layout: StateLayout,
+) -> None:
+    scan = _stored(layout, sent=1)
+    attestation = build_attestation(layout, scan.id, SETTINGS)
+    assert attestation.chain_seal == "none"
+    assert "no keyed check" in (attestation.chain_guarantee or "")
+    assert attestation.chain_guarantee is not None
+    assert attestation.chain_guarantee in attestation.attestation_text
+    assert attestation.to_api()["chain_guarantee"] == attestation.chain_guarantee

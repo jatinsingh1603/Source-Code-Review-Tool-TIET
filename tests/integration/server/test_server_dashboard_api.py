@@ -290,6 +290,44 @@ def test_a_deleted_ledger_is_reported_as_broken_never_as_verified(
         kept.replace(chain)
     again = client.post(f"{API}/scans/{scan['id']}/ledger/verify", headers=admin).json()
     assert (again["ok"], again["chain_status"]) == (True, "verified")
+    assert again["chain_seal"] == "keyed"
+    assert again["chain_guarantee"] == "checked with the ledger's key"
+    assert again["recorded_head"] == again["head_hash"]
+
+
+def test_verification_compares_the_ledger_with_an_entry_hash_the_reader_kept(
+    server: tuple[TestClient, Any], admin: dict[str, str], scan: dict[str, Any]
+) -> None:
+    client, _state = server
+    url = f"{API}/scans/{scan['id']}/ledger/verify"
+    head = client.post(url, headers=admin).json()["head_hash"]
+    kept = client.post(url, params={"expect_head": f" {head.upper()} "}, headers=admin).json()
+    assert (kept["ok"], kept["expected_head"]) == (True, head)
+    other = client.post(url, params={"expect_head": "0" * 64}, headers=admin).json()
+    assert (other["ok"], other["chain_status"]) == (False, "broken")
+    assert other["chain_reason"] == "no entry has the expected hash"
+    refused = client.post(url, params={"expect_head": "abc"}, headers=admin)
+    assert refused.status_code == 422
+    assert refused.json()["error"]["code"] == "expect_head_invalid"
+
+
+def test_verification_finds_a_chain_that_lost_the_entry_the_database_recorded(
+    server: tuple[TestClient, Any], admin: dict[str, str], scan: dict[str, Any]
+) -> None:
+    client, state = server
+    with state.db.session() as session:
+        row = session.get(ScanRow, scan["id"])
+        before = dict(row.privacy)
+        row.privacy = {**before, "ledger_head": "0" * 64}
+        session.commit()
+    try:
+        url = f"{API}/scans/{scan['id']}/ledger/verify"
+        result = client.post(url, headers=admin).json()
+        assert (result["ok"], result["reason"]) == (False, "recorded_entry_missing")
+    finally:
+        with state.db.session() as session:
+            session.get(ScanRow, scan["id"]).privacy = before
+            session.commit()
 
 
 def test_a_stored_summary_without_a_status_is_not_read_as_verified() -> None:

@@ -213,14 +213,15 @@ def test_no_passing_report_for_any_chain_mutation(state: Path) -> None:
 
 
 def test_cutting_whole_entries_off_the_end_leaves_named_orphans(state: Path) -> None:
-    # The walk cannot see this cut (nothing anchors the head); the payload store can.
+    # The sealed head finds this cut, and the payload store names what the entries carried.
     reader = open_reader(state)
     assert reader.orphaned_payloads() == ()
     assert payloads_step(VerifyContext(reader)).warnings == []
 
     write_lines(state, lines_of(state)[:2])
     reader = open_reader(state)
-    assert chain_report(state).ok
+    report = chain_report(state)
+    assert (report.ok, report.reason, report.first_bad_seq) == (False, "entries_cut", 3)
     assert set(reader.orphaned_payloads()) == {sha256_hex(text_of(3)), sha256_hex(text_of(4))}
     result = payloads_step(VerifyContext(reader))
     assert result.ok
