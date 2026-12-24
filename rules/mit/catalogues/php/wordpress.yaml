@@ -26,7 +26,7 @@ sanitisers:
   - {id: php.sanitiser.esc-url-raw, symbol: esc_url_raw, covers: [url]}
   - {id: php.sanitiser.esc-js, symbol: esc_js, covers: [js, html, html_attr]}
   - {id: php.sanitiser.esc-textarea, symbol: esc_textarea, covers: [html, html_attr]}
-  - {id: php.sanitiser.esc-sql, symbol: esc_sql, covers: [sql]}
+  - {id: php.sanitiser.esc-sql, symbol: esc_sql, covers: [sql], quotes: true}
   - {id: php.sanitiser.wp-kses, symbol: wp_kses, covers: [html]}
   - {id: php.sanitiser.wp-kses-post, symbol: wp_kses_post, covers: [html]}
   - {id: php.sanitiser.sanitize-text-field, symbol: sanitize_text_field, covers: [html]}

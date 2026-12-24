@@ -5,6 +5,7 @@ from pydantic import ValidationError
 
 from codekavach.analysis.taint.ir import (
     ANY_INDEX,
+    MAX_SHAPE,
     Assign,
     Const,
     IRBlock,
@@ -89,7 +90,7 @@ def test_a_module_survives_a_json_round_trip() -> None:
 
 def test_the_shape_of_a_string_is_bounded() -> None:
     with pytest.raises(ValidationError):
-        Const(kind="str", shape="x" * 1000)
+        Const(kind="str", shape="x" * (MAX_SHAPE + 1))
 
 
 def test_taint_settings_defaults_and_bounds() -> None:

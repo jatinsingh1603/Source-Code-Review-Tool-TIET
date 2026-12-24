@@ -76,6 +76,7 @@ class Step:
     note: str | None = None
     covers: frozenset[str] = frozenset()
     symbol: str | None = None  # the function the step is in, when it is not the analysed one
+    quotes: bool = False  # a sanitiser that is adequate between quotes only
 
 
 @dataclass(frozen=True, slots=True)

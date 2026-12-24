@@ -19,7 +19,7 @@ from hypothesis import strategies as st
 from codekavach.analysis.authz import extract
 from codekavach.analysis.iac import docker
 from codekavach.analysis.taint import strings
-from codekavach.analysis.taint.lower import csharp, php
+from codekavach.analysis.taint.lower import csharp
 from codekavach.analysis.verify import evidence, example
 from codekavach.config.plaintext import VALUE_DETECTORS
 from codekavach.core.models.payload import PLACEHOLDER_PATTERN
@@ -177,10 +177,24 @@ CASES: dict[str, Case] = {
         ("a" * LENGTH, "a " * LENGTH, "a" + " " * LENGTH),
     ),
     "a conversion of sprintf": Case(
-        every(r"%(?:(?P<at>\d{1,3})\$)?(?:[-+ 0]|'.)*\d*(?:\.\d*)?(?P<kind>[a-zA-Z])"),
-        every(php.CONVERSION),
-        "% 0 1 12 $ - + ' . d s x SPACE LINE",
-        ("%" + "0" * LENGTH, "%" + "0" * LENGTH + "." + "0" * LENGTH),
+        every(
+            r"%%|%(?:(?P<at>\d{1,3})\$)?(?:[-+ 0#]|'.){0,16}\d{0,9}(?:\.\d{0,9})?(?P<kind>[a-zA-Z])"
+        ),
+        every(strings.CONVERSION),
+        "% 0 1 12 $ - + # ' . d s x SPACE LINE",
+        ("%" + "0" * LENGTH, "%" + "0" * LENGTH + "." + "0" * LENGTH, "%'" * LENGTH),
+    ),
+    "a placeholder of a .NET format": Case(
+        every(r"\{\{|\}\}|\{(?P<at>\d{1,3})[^{}]*\}"),
+        every(strings.BRACES),
+        "{ } 0 12 , : D3 a SPACE LINE",
+        ("{" * LENGTH, "{0" * LENGTH, "{0" + "a" * LENGTH),
+    ),
+    "the end of a query where a value follows": Case(
+        anywhere(strings.UNQUOTED_PLACE.pattern.replace(r"\Z", r"\s*\Z"), re.IGNORECASE),
+        strings.unquoted_place,
+        "= < ( , ` - by and LIMIT a ' SPACE LINE",
+        ("=" + " " * LENGTH + "a", "= " * LENGTH + "a", " " * LENGTH),
     ),
     "a directory with its separator": Case(
         whole(r"[^.].*[/\\]", re.DOTALL),

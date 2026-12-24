@@ -114,15 +114,20 @@ sanitisers:
   - {id: php.sanitiser.htmlentities, symbol: htmlentities, covers: [html, html_attr]}
   - {id: php.sanitiser.strip-tags, symbol: strip_tags, covers: [html]}
   - {id: php.sanitiser.basename, symbol: basename, covers: [path]}
-  - {id: php.sanitiser.mysqli-real-escape-string, symbol: mysqli_real_escape_string, covers: [sql]}
-  - {id: php.sanitiser.mysqli-object-real-escape-string, symbol: mysqli.real_escape_string, covers: [sql]}
-  - {id: php.sanitiser.mysqli-escape-string, symbol: mysqli.escape_string, covers: [sql]}
-  - {id: php.sanitiser.mysql-real-escape-string, symbol: mysql_real_escape_string, covers: [sql]}
+  # a connection is no text: the password it was opened with does not come back out of it
+  - {id: php.sanitiser.mysqli-connect, symbol: mysqli_connect, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.mysql-connect, symbol: mysql_connect, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.pg-connect, symbol: pg_connect, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.pg-pconnect, symbol: pg_pconnect, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.mysqli-real-escape-string, symbol: mysqli_real_escape_string, covers: [sql], quotes: true}
+  - {id: php.sanitiser.mysqli-object-real-escape-string, symbol: mysqli.real_escape_string, covers: [sql], quotes: true}
+  - {id: php.sanitiser.mysqli-escape-string, symbol: mysqli.escape_string, covers: [sql], quotes: true}
+  - {id: php.sanitiser.mysql-real-escape-string, symbol: mysql_real_escape_string, covers: [sql], quotes: true}
   - {id: php.sanitiser.pdo-quote, symbol: PDO.quote, covers: [sql]}
-  - {id: php.sanitiser.pg-escape-string, symbol: pg_escape_string, covers: [sql]}
+  - {id: php.sanitiser.pg-escape-string, symbol: pg_escape_string, covers: [sql], quotes: true}
   - {id: php.sanitiser.pg-escape-literal, symbol: pg_escape_literal, covers: [sql]}
   - {id: php.sanitiser.pg-escape-identifier, symbol: pg_escape_identifier, covers: [sql]}
-  - {id: php.sanitiser.sqlite3-escape-string, symbol: SQLite3.escapeString, covers: [sql]}
+  - {id: php.sanitiser.sqlite3-escape-string, symbol: SQLite3.escapeString, covers: [sql], quotes: true}
   - {id: php.sanitiser.urlencode, symbol: urlencode, covers: [url, html, html_attr, path]}
   - {id: php.sanitiser.rawurlencode, symbol: rawurlencode, covers: [url, html, html_attr, path]}
   - {id: php.sanitiser.http-build-query, symbol: http_build_query, covers: [url, html, html_attr]}

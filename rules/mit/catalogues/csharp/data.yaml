@@ -70,4 +70,4 @@ sinks:
 sanitisers:
   - {id: csharp.sanitiser.quote-identifier, symbol: System.Data.SqlClient.SqlCommandBuilder.QuoteIdentifier, covers: [sql]}
   - {id: csharp.sanitiser.microsoft-quote-identifier, symbol: Microsoft.Data.SqlClient.SqlCommandBuilder.QuoteIdentifier, covers: [sql]}
-  - {id: csharp.sanitiser.mysql-escape-string, symbol: MySql.Data.MySqlClient.MySqlHelper.EscapeString, covers: [sql]}
+  - {id: csharp.sanitiser.mysql-escape-string, symbol: MySql.Data.MySqlClient.MySqlHelper.EscapeString, covers: [sql], quotes: true}

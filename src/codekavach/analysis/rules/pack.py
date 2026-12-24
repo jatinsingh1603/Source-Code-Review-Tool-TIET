@@ -121,6 +121,9 @@ class CatalogueEntry(_RuleModel):
     (``$request->name`` of Laravel). That of a sanitiser may too: every method of the class, such as
     one that gives rows of the database.
 
+    A sanitiser with ``quotes`` only escapes quotation marks, so what it returns is harmless
+    between quotes and nowhere else: ``id = '$id'`` and not ``id = $id``.
+
     An entry whose last but one segment is a class also matches a call of that method on an object
     whose type is not known. With ``needs_type`` it does not, which suits a static method
     (``Files.delete``) and a method name that many classes have.
@@ -149,6 +152,7 @@ class CatalogueEntry(_RuleModel):
     text_only: bool = False
     binds: bool = False
     needs_type: bool = False
+    quotes: bool = False
     description: str = Field(default="", max_length=500)
 
     @model_validator(mode="after")

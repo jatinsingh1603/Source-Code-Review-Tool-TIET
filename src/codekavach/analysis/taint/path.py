@@ -69,9 +69,11 @@ def _sink_note(witness: FlowWitness) -> str:
 
 def _sanitiser_note(step: Step, witness: FlowWitness) -> str:
     covered = ",".join(sorted(step.covers)) or "none"
+    if step.quotes:
+        covered += " between quotes"
     note = f"{step.note or 'sanitiser'}; covers={covered}"
     required = witness.sink.context
-    if required is not None and required not in step.covers:
+    if required is not None and (step.quotes or required not in step.covers):
         note += f"; sanitiser.inadequate required_context={required} covered={covered}"
     return note
 

@@ -48,6 +48,7 @@ from codekavach.analysis.taint.lower.typed import (
     command_line,
     simple,
 )
+from codekavach.analysis.taint.strings import conversions
 from codekavach.core.models import Language
 
 CLOSURES: Final = frozenset({"anonymous_function", "arrow_function"})
@@ -74,6 +75,8 @@ ENDS_REQUEST: Final = frozenset({"abort", "dd", "die", "wp_die", "wp_send_json_e
 """Functions that do not return."""
 FILLS: Final = {"parse_str": (0, 1), "preg_match": (1, 2), "preg_match_all": (1, 2)}
 """Functions that store what they read of one argument in another: (read, written)."""
+TEXT_PARTS: Final = ("string_content", "escape_sequence", "nowdoc_body")
+"""What the text of a string without variables is made of."""
 CHECKED_FILTERS: Final = re.compile(
     r"\bFILTER_VALIDATE_(?:INT|FLOAT|BOOLEAN|BOOL|IP|MAC)\b|\bFILTER_SANITIZE_NUMBER_INT\b"
 )
@@ -83,12 +86,8 @@ ESCAPING_FILTERS: Final = re.compile(
 )
 EXTERNAL_ENTITIES: Final = re.compile(r"\bLIBXML_(?:NOENT|DTDLOAD|DTDATTR)\b")
 """The options with which the XML parsers of PHP read external entities; by default they do not."""
-CONVERSION: Final = re.compile(
-    r"%(?:(?P<at>\d{1,3})\$)?(?:[-+ 0]|'.)*+\d*+(?:\.\d*+)?+(?P<kind>[a-zA-Z])"
-)
-"""One conversion in the format of ``sprintf``."""
 NUMERIC_KINDS: Final = frozenset("bdeEfFgGhHouxX")
-"""Those that print their argument as a number, whatever it was."""
+"""The conversions of ``sprintf`` that print their argument as a number, whatever it was."""
 XML_READERS: Final = frozenset(
     {"simplexml_load_string", "simplexml_load_file", "loadXML", "load", "XML"}
 )
@@ -335,11 +334,9 @@ class PhpLowerer(TypedLowerer):
             return args
         if any(isinstance(item, Op) and item.operator == "..." for item in args):
             return args
-        following, kinds = 1, dict[int, set[str]]()
-        for match in CONVERSION.finditer(first.shape.replace("%%", "")):
-            at = int(match["at"] or following)
-            following += 0 if match["at"] else 1
-            kinds.setdefault(at, set()).add(match["kind"])
+        kinds: dict[int, set[str]] = {}
+        for _, kind, at in conversions(first.shape):
+            kinds.setdefault(at, set()).add(kind)
         return tuple(
             self.emit_call(node, NARROW, (item,))
             if kinds.get(at) and kinds[at] <= NUMERIC_KINDS and not isinstance(item, Const)
@@ -463,7 +460,7 @@ class PhpLowerer(TypedLowerer):
         kind = node.type
         field = node.child_by_field_name
         if kind in {"string", "nowdoc"}:
-            text = "".join(map(self.ctx.text, children(node, "string_content", "nowdoc_body")))
+            text = "".join(map(self.ctx.text, children(node, *TEXT_PARTS)))
             return const_of("str", self.ctx.shape(text))
         if kind in {"encapsed_string", "heredoc", "shell_command_expression"}:
             value = self.interpolated(field("value") or node)
@@ -539,7 +536,7 @@ class PhpLowerer(TypedLowerer):
         """A string with variables in it."""
         operands: list[Expr] = []
         for part in children(node):
-            if part.type in {"string_content", "escape_sequence"}:
+            if part.type in TEXT_PARTS:
                 operands.append(const_of("str", self.ctx.shape(self.ctx.text(part))))
             elif part.type not in {"heredoc_start", "heredoc_end"}:
                 operands.append(self.expr(part))

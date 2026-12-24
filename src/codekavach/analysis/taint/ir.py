@@ -23,7 +23,7 @@ from pydantic import Field
 from codekavach.core.models import DataClassification, KavachModel, Location
 
 ANY_INDEX: Final = "[*]"
-MAX_SHAPE: Final = 200
+MAX_SHAPE: Final = 1000
 MAX_SIGNATURE: Final = 300
 UNKNOWN_FUNCTION: Final = "<unknown>"
 MODULE_FUNCTION: Final = "<module>"

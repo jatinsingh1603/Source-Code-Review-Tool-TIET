@@ -125,6 +125,12 @@ which it arrives harmless; a route parameter is always text and covers `nosql`. 
 unless the call resolves to another library. An npm scope or subpath is written with dots, so
 `@prisma/client` is `prisma.client`.
 
+A sanitiser with `quotes: true` only escapes quotation marks (`mysqli_real_escape_string`,
+`MySqlHelper.EscapeString`), so its result is harmless in `name = '$name'` and not in `id = $id`. The
+engine reads the literal text in front of the value: after `=`, `(`, `,`, `ORDER BY` and the like, outside
+quotes, the value counts as untrusted again. Where the text does not say, for example when the piece
+before it comes from another function, the value stays harmless and no flow is reported.
+
 Authoring helpers beyond E16-02: a catalogue id ending in `.*` selects every entry with that
 prefix (`python.sink.shell.*`); the kinds `parameter`, `request_derived`, `dynamic_string` and
 `constant_binding` (a literal, or a name assigned exactly one literal); `function_regex` on a

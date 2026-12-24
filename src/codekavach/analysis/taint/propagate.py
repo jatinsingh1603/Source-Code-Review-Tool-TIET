@@ -34,6 +34,7 @@ from codekavach.analysis.taint.defuse import places_in
 from codekavach.analysis.taint.escapes import escaped
 from codekavach.analysis.taint.ir import (
     ANY_INDEX,
+    MAX_SHAPE,
     Assign,
     Branch,
     Call,
@@ -64,6 +65,7 @@ from codekavach.analysis.taint.strings import (
     ANY_CONTEXT,
     CLOSED_PREFIX,
     ELEMENT_READS,
+    ESCAPED_QUOTES,
     FILE_CONTENT_CLEARS,
     FIXED_HOST,
     KNOWN_HOST,
@@ -78,6 +80,8 @@ from codekavach.analysis.taint.strings import (
     last_segment,
     method_label,
     operation_of,
+    places_of,
+    stands_in_quotes,
 )
 from codekavach.analysis.taint.vocabulary import NUMBER
 from codekavach.config.models.taint import TaintSettings
@@ -719,8 +723,81 @@ def _eval(run: _Run, expr: Expr, location: Location, state: TaintState) -> Facts
         )
     if operation_of(expr) is None:  # a comparison yields a boolean
         return {}
-    facts = merge(*(_eval(run, operand, location, state) for operand in expr.operands))
+    parts = [_eval(run, operand, location, state) for operand in expr.operands]
+    if expr.is_string or expr.operator == "+":
+        parts = [
+            _placed(facts, _literal_text(expr.operands[:at])) if facts else facts
+            for at, facts in enumerate(parts)
+        ]
+    facts = merge(*parts)
     return _as_text(expr, facts) if facts and expr.style in TEXT_STYLES else facts
+
+
+def _literal_text(operands: tuple[Expr, ...]) -> str | None:
+    """The literal text of the parts of a string, or ``None`` when it was too long to keep."""
+    found = []
+    for operand in operands:
+        text: str | None = ""
+        if isinstance(operand, Const):
+            text = operand.shape or ""
+            if len(text) >= MAX_SHAPE:
+                return None
+        elif isinstance(operand, Op):
+            text = _literal_text(operand.operands)
+        if text is None:
+            return None
+        found.append(text or " ? ")  # a value: it does not end the text before it
+    return "".join(found)
+
+
+def _placed(facts: Facts, before: str | None) -> Facts:
+    """The facts of a value put behind the text ``before``.
+
+    Escaping the quotes of a value protects a query only if the value stands between quotes.
+    """
+    if before is None or not any(ESCAPED_QUOTES in fact.cleared for fact in facts.values()):
+        return facts
+    quoted = stands_in_quotes(before)
+    if quoted is None:
+        return facts
+    out: Facts = {}
+    for origin, fact in facts.items():
+        if ESCAPED_QUOTES in fact.cleared:
+            safe = quoted or _cleared_as_number(fact)
+            gone = {ESCAPED_QUOTES} if safe else {ESCAPED_QUOTES, "sql"}
+            out[origin] = replace(fact, cleared=fact.cleared - gone)
+        else:
+            out[origin] = fact
+    return out
+
+
+def _formatted(run: _Run, call: Call, method: str, args: list[Facts]) -> list[Facts]:
+    """What ``sprintf("id = '%s'", $id)`` is given, each value seen where it is put."""
+    first = call.args[0] if call.args else None
+    text = _literal_text((first,)) if isinstance(first, Const) and first.kind == "str" else None
+    if text is None or run.binding.words.strings.get(method) != "format":
+        return args
+    seen: dict[int, list[Facts]] = {}
+    for before, at in places_of(text, braces=run.binding.language == "csharp"):
+        if at < len(args) and args[at]:
+            seen.setdefault(at, []).append(_placed(args[at], before))
+    return [_least_cleared(seen[at]) if at in seen else facts for at, facts in enumerate(args)]
+
+
+def _least_cleared(places: list[Facts]) -> Facts:
+    """The facts of a value that stands in several places: harmless where all of them are."""
+    first, *others = places
+    for other in others:
+        first = {
+            origin: replace(fact, cleared=fact.cleared & other[origin].cleared)
+            for origin, fact in first.items()
+        }
+    return first
+
+
+def _cleared_as_number(fact: Fact) -> bool:
+    """Whether the value is a number or one of a list: harmless wherever it stands."""
+    return ANY_CONTEXT in fact.cleared or NUMBER.clears <= fact.cleared
 
 
 def _as_text(expr: Op, facts: Facts) -> Facts:
@@ -810,6 +887,8 @@ def _call(run: _Run, call: Call, state: TaintState, *, record: bool) -> None:
     method = last_segment(name)
     source = _source_called(run, call)
     args = [_eval(run, arg, call.location, state) for arg in call.args]
+    if any(args):
+        args = _formatted(run, call, method, args)
     kwargs = [(key, _eval(run, value, call.location, state)) for key, value in call.kwargs]
     receiver = _read(run, call.receiver, call.location, state) if call.receiver is not None else {}
     _note_validator(run, call, method, args)
@@ -1065,6 +1144,21 @@ def _mutate_receiver(  # noqa: PLR0917
     state.write(call.receiver.extend(ANY_INDEX, run.settings.max_access_path), stepped)
 
 
+def _sanitised(entry: CatalogueEntry, inputs: Facts, method: str, where: Location) -> Facts:
+    """What a sanitiser returns: harmless in the contexts it covers, if need be between quotes."""
+    covers = frozenset(entry.covers)
+    note = f"sanitiser {method}"[:120]
+    done = with_step(inputs, Step(TaintRole.SANITISER, where, note, covers, quotes=entry.quotes))
+    if not entry.quotes:
+        return done
+    return {
+        origin: fact
+        if "sql" in inputs[origin].cleared
+        else replace(fact, cleared=fact.cleared | {ESCAPED_QUOTES})
+        for origin, fact in done.items()
+    }
+
+
 def _result(run: _Run, call: Call, method: str, inputs: Facts) -> Facts:
     """The facts of a call's result given the facts of its receiver and arguments."""
     if not inputs:
@@ -1072,9 +1166,7 @@ def _result(run: _Run, call: Call, method: str, inputs: Facts) -> Facts:
     where = call.location
     sanitiser = run.binding.sanitiser_for(call)
     if sanitiser is not None:
-        covers = frozenset(sanitiser.covers)
-        note = f"sanitiser {method}"
-        return with_step(inputs, Step(TaintRole.SANITISER, where, note[:120], covers))
+        return _sanitised(sanitiser, inputs, method, where)
     symbol = call.callee.symbol
     bare = call.receiver is None and (
         symbol is None or symbol == method or symbol.startswith(("builtins.", "globalThis."))

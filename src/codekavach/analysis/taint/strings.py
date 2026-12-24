@@ -14,6 +14,7 @@ context, which is why a cleared value flows on and is only dropped at a sink of 
 """
 
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Final
 
@@ -118,6 +119,23 @@ KNOWN_HOST: Final = "known_host"
 RESOLVED_PATH: Final = "resolved_path"
 """What it means that no ``..`` is left in a path that could lead out of the directory it begins
 with: only then does a test of how it begins say where it leads."""
+
+ESCAPED_QUOTES: Final = "escaped_quotes"
+"""What it means that only the quotation marks in a text were escaped, and nobody has seen yet
+whether it stands between quotes."""
+
+UNQUOTED_PLACE: Final = re.compile(
+    r"(?:[=<>(,+*/`-]"
+    r"|\b(?:limit|offset|by|and|or|not|in|like|between|where|select|from|join|into|set|asc|desc))"
+    r"\Z",
+    re.IGNORECASE,
+)
+"""How the text of a query ends where a value, a name or a number follows."""
+
+_GOES_ON: Final = re.compile(
+    r"\s*(?:[,)]|(?:and|or|where|order|group|having|limit|on|set)\b)", re.IGNORECASE
+)
+"""How a query goes on behind a quote that ends a value: ``$sql .= "' AND id = " . $id``."""
 
 FILE_CONTENT_CLEARS: Final = frozenset(CONTEXTS) - {"xml", "deserialisation"}
 """What the content of a file is harmless for when only its name came from outside. Whoever picks
@@ -248,6 +266,59 @@ def operation_of(op: Op) -> str | None:
     if op.style in STRING_STYLES:
         return STRING_STYLES[op.style]
     return OTHER_STYLES.get(op.style)
+
+
+CONVERSION: Final = re.compile(
+    r"%%|%(?:(?P<at>\d{1,3})\$)?(?:[-+ 0#]|'.){0,16}+\d{0,9}+(?:\.\d{0,9}+)?+(?P<kind>[a-zA-Z])"
+)
+
+
+def conversions(text: str) -> Iterator[tuple[str, str, int]]:
+    """Each conversion of a ``printf`` format: the text before it, its letter and its argument.
+
+    The argument is counted with the format as number 0.
+    """
+    following = 1
+    for match in CONVERSION.finditer(text):
+        if match["kind"] is None:  # ``%%``
+            continue
+        yield text[: match.start()], match["kind"], int(match["at"] or following)
+        following += 0 if match["at"] else 1
+
+
+BRACES: Final = re.compile(r"\{\{|\}\}|\{(?P<at>\d{1,3})[^{}]*+\}")
+
+
+def places_of(text: str, *, braces: bool) -> Iterator[tuple[str, int]]:
+    """Where a format puts each argument: the text before the place and the argument.
+
+    ``braces`` is for the ``{0}`` of .NET; the other form is that of ``printf``.
+    """
+    if not braces:
+        yield from ((before, at) for before, _, at in conversions(text))
+        return
+    for match in BRACES.finditer(text):
+        if match["at"] is not None:
+            yield text[: match.start()], int(match["at"]) + 1
+
+
+def unquoted_place(before: str) -> bool:
+    """Whether a query ends where a value, a name or a number follows, spaces or not."""
+    return UNQUOTED_PLACE.search(before.rstrip()[-32:]) is not None
+
+
+def stands_in_quotes(before: str) -> bool | None:
+    """Whether what follows ``before`` in a query is between quotes; ``None`` if it does not say.
+
+    A backslash is not looked at: the text is source code, where it belongs to the literal.
+    """
+    quote, opened = "", 0
+    for at, char in enumerate(before):
+        if char in "'\"" and quote in {"", char}:
+            quote, opened = ("", at) if quote else (char, at)
+    if quote and not (before[:opened].strip(" ?\\") == "" and _GOES_ON.match(before, opened + 1)):
+        return True
+    return False if unquoted_place(before) else None
 
 
 def last_segment(callee_text: str) -> str:

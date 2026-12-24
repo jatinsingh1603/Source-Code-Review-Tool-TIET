@@ -1,0 +1,1 @@
+A value whose quotation marks were escaped (`mysqli_real_escape_string`, `pg_escape_string`, `esc_sql`, `MySqlHelper.EscapeString`) but which stands in the query without quotes, as in `WHERE id = $id`, is now reported as SQL injection; between quotes it still counts as safe.
