@@ -324,7 +324,7 @@ def run_redaction(
             outcomes.append(sanitise(sample, level, controls))
         found[level] = score(samples, outcomes)
     block = provenance(
-        command_line("eval redaction", [("--level", level) for level in chosen]),
+        command_line("redaction", [("--level", level) for level in chosen]),
         seeds={"scan_salt": "fixed evaluation salt"},
     )
     block["dataset_sha256"] = corpus.sha256

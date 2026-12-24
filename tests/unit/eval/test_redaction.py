@@ -235,6 +235,9 @@ def test_the_run_goes_through_the_product_and_sends_nothing(
         assert entry["by_form"]["sql"] == {"samples": 1, "blocked": 1, "marks": 0, "leaked": 0}
         assert entry["marks_in_blocked_samples"] == 2
     assert results["arm"] == {"dictionary": "none", "label": "blind"}
+    # The command in a published result is one that a reader can type.
+    command = results["provenance"]["command"]
+    assert command == "codekavach eval redaction --level L1 --level L2"
     summary = (out / "summary.md").read_text()
     assert summary == redaction_markdown(results)
     assert "Arm: **blind**" in summary and "is no success" in summary
