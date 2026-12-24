@@ -409,8 +409,8 @@ export class ApiClient {
   get<T>(path: string, query?: RequestOptions["query"], signal?: AbortSignal): Promise<T> {
     return this.request<T>("GET", path, { query, signal });
   }
-  post<T>(path: string, body?: unknown): Promise<T> {
-    return this.request<T>("POST", path, { body });
+  post<T>(path: string, body?: unknown, query?: RequestOptions["query"]): Promise<T> {
+    return this.request<T>("POST", path, query ? { body, query } : { body });
   }
   put<T>(path: string, body?: unknown): Promise<T> {
     return this.request<T>("PUT", path, { body });

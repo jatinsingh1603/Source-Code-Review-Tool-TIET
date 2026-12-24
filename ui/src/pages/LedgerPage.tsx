@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { t } from "@/i18n";
+import { plural, t } from "@/i18n";
 import { Link, useSearchParams } from "react-router-dom";
 import { useCan, useRole } from "@/app/session";
 import { useSelectedScan } from "@/app/useSelectedScan";
@@ -94,7 +94,12 @@ export default function LedgerPage() {
   const providers = useProviders().data;
   const verify = useVerifyLedger();
   const toast = useToast();
-  const [result, setResult] = useState<LedgerVerifyResult | null>(null);
+  const [verified, setVerified] = useState<{ scanId: string; result: LedgerVerifyResult } | null>(null);
+  // A result belongs to the scan it was asked for, not to one selected later.
+  const result = verified && verified.scanId === scanId ? verified.result : null;
+  const [expected, setExpected] = useState("");
+  const expectHead = expected.trim().toLowerCase();
+  const expectedValid = expectHead === "" || /^[0-9a-f]{64}$/.test(expectHead);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<string[]>([]);
   const [prov, setProv] = useState<string[]>([]);
@@ -131,6 +136,7 @@ export default function LedgerPage() {
     : privacy
       ? chainStatus(privacy)
       : undefined;
+  const guarantee = chain !== "verified" ? null : result ? result.chain_guarantee : privacy?.chain_guarantee;
   const brokenWhy = result ? result.chain_reason : privacy?.chain_reason;
   const chainTone = chain === "broken" ? "bad" : chain === "not_checked" ? "neutral" : "ok";
   const head =
@@ -146,10 +152,10 @@ export default function LedgerPage() {
   };
 
   const runVerify = () => {
-    if (!scanId) return;
-    verify.mutate(scanId, {
+    if (!scanId || !expectedValid) return;
+    verify.mutate({ scanId, expectHead: expectHead || undefined }, {
       onSuccess: (r) => {
-        setResult(r);
+        setVerified({ scanId, result: r });
         if (r.ok === null) toast.info("Nothing to verify", "The ledger holds no entry for this scan.");
         else if (r.ok)
           toast.success(
@@ -189,7 +195,7 @@ export default function LedgerPage() {
           </p>
         </div>
         <div className="row">
-          <Button onClick={runVerify} loading={verify.isPending} disabled={!scanId}>
+          <Button onClick={runVerify} loading={verify.isPending} disabled={!scanId || !expectedValid}>
             Verify again
           </Button>
           <Button
@@ -266,6 +272,16 @@ export default function LedgerPage() {
                 : "Checked when the scan finished"}
               {head ? ` against head ${fmtHash(head)}` : ""}
             </div>
+            {guarantee ? (
+              <div className="xs faint" style={{ marginTop: 2 }}>
+                {t("ledgerPage.guarantee", { guarantee })}
+              </div>
+            ) : null}
+            {result?.expected_head && chain === "verified" ? (
+              <div className="xs faint" style={{ marginTop: 2 }}>
+                {t("ledgerPage.expected_found", { hash: fmtHash(result.expected_head) })}
+              </div>
+            ) : null}
           </div>
           <div>
             <div className="xs faint">{t("ledgerPage.chain_links")}</div>
@@ -300,6 +316,29 @@ export default function LedgerPage() {
                   : "no listed terms"}
             </StatusDot>
           </div>
+        </div>
+      )}
+      {result?.payloads_orphaned ? (
+        <div className="banner warn sm" role="status">
+          {plural("ledgerPage.orphaned", result.payloads_orphaned)}
+        </div>
+      ) : null}
+      {entries.length > 0 && (
+        <div className="fld" style={{ maxWidth: 620 }}>
+          <label htmlFor="expected-head">{t("ledgerPage.expected_label")}</label>
+          <input
+            id="expected-head"
+            className="inp mono"
+            value={expected}
+            spellCheck={false}
+            autoComplete="off"
+            aria-describedby="expected-head-help"
+            aria-invalid={!expectedValid}
+            onChange={(e) => setExpected(e.target.value)}
+          />
+          <span id="expected-head-help" className={expectedValid ? "xs faint" : "xs badc"}>
+            {expectedValid ? t("ledgerPage.expected_help") : t("ledgerPage.expected_invalid")}
+          </span>
         </div>
       )}
       {mock && (

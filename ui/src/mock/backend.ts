@@ -348,6 +348,7 @@ function privacy(scanId: string) {
     tokens_sent: ledger.filter((e) => !e.outcome?.startsWith("blocked")).reduce((a, e) => a + e.tokens, 0),
     chain_ok: ledger.length ? true : null,
     chain_status: ledger.length ? "verified" : "not_checked",
+    chain_guarantee: ledger.length ? "checked with the ledger's key" : null,
     chain_entries: ledger.length,
     zero_leak: { checked: ledger.length ? 18 : 0, occurrences: 0, passed: true },
     privacy_score: !ledger.length ? null : level === "L4" ? 95 : level === "L3" ? 87 : level === "L2" ? 76 : 60,
@@ -651,7 +652,7 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
       if (d === "verify") {
         return delay(
           entries.length
-            ? { ok: true, chain_ok: true, chain_status: "verified", entries: entries.length, first_bad_seq: null, message: "Hash chain intact", verified_at: iso(now()) }
+            ? { ok: true, chain_ok: true, chain_status: "verified", chain_guarantee: "checked with the ledger's key", entries: entries.length, first_bad_seq: null, message: "Hash chain intact", verified_at: iso(now()) }
             : { ok: null, chain_ok: null, chain_status: "not_checked", entries: 0, first_bad_seq: null, message: "The ledger holds no entry", verified_at: iso(now()) },
           700,
         );

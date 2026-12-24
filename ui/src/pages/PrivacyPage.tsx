@@ -487,7 +487,7 @@ export default function PrivacyPage() {
                   <dt>{t("privacyPage.checks")}</dt>
                   <dd className="sm">
                     Ledger chain {CHAIN_WORDS[chainStatus(p)]}
-                    {p.chain_reason ? `: ${p.chain_reason}` : ""}; zero-leak check ({fmtInt(p.zero_leak.checked)} terms){" "}
+                    {p.chain_reason ? `: ${p.chain_reason}` : p.chain_guarantee ? `, ${p.chain_guarantee}` : ""}; zero-leak check ({fmtInt(p.zero_leak.checked)} terms){" "}
                     {p.zero_leak.passed
                       ? "passed"
                       : p.payloads === 0

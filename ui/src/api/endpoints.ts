@@ -213,8 +213,13 @@ export const endpoints = {
     unwrapList<LedgerEntry>(await api.get(`/scans/${enc(scanId)}/ledger`), "entries"),
   ledgerEntry: (scanId: string, seq: number) =>
     api.get<LedgerDetail>(`/scans/${enc(scanId)}/ledger/${seq}`),
-  verifyLedger: (scanId: string) =>
-    api.post<LedgerVerifyResult>(`/scans/${enc(scanId)}/ledger/verify`),
+  /** `expectHead` is an entry hash kept elsewhere, for example the one a report prints. */
+  verifyLedger: (scanId: string, expectHead?: string) =>
+    api.post<LedgerVerifyResult>(
+      `/scans/${enc(scanId)}/ledger/verify`,
+      undefined,
+      expectHead ? { expect_head: expectHead } : undefined,
+    ),
 
   // reports
   reports: async (scanId: string, audience: Audience = "technical"): Promise<ReportListing> => {

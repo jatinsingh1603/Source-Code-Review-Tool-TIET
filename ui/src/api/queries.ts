@@ -278,8 +278,9 @@ function stripUndef<T extends object>(o: T): Partial<T> {
 export function useVerifyLedger() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (scanId: string) => endpoints.verifyLedger(scanId),
-    onSuccess: (_r, scanId) => void qc.invalidateQueries({ queryKey: qk.privacy(scanId) }),
+    mutationFn: ({ scanId, expectHead }: { scanId: string; expectHead?: string }) =>
+      endpoints.verifyLedger(scanId, expectHead),
+    onSuccess: (_r, { scanId }) => void qc.invalidateQueries({ queryKey: qk.privacy(scanId) }),
   });
 }
 

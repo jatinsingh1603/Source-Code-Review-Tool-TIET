@@ -56,4 +56,44 @@ describe("ledger chain status", () => {
     expect(await screen.findByText("Nothing to verify")).toBeTruthy();
     expect(screen.queryByText("Ledger chain verified")).toBeNull();
   });
+
+  it("states what a verified chain was checked against, and warns of payloads without an entry", async () => {
+    const { id, privacy } = await completedScan();
+    const weak = "no keyed check: this ledger is not encrypted";
+    await serveApi({
+      [`GET /scans/${id}/privacy`]: { ...privacy, chain_guarantee: weak },
+      [`POST /scans/${id}/ledger/verify`]: {
+        ok: true, chain_ok: true, chain_status: "verified", entries: 2, chain_guarantee: weak, payloads_orphaned: 2,
+      },
+    });
+    renderPage(<LedgerPage />, `/privacy/ledger?scan=${id}`);
+    expect(await screen.findByText(`What the check rests on: ${weak}.`)).toBeTruthy();
+    expect(screen.queryByText(/named by no ledger entry/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Verify again" }));
+    expect(await screen.findByText(/^2 stored payloads are named by no ledger entry/)).toBeTruthy();
+  });
+
+  it("sends an entry hash the reader kept, and refuses text that is not one", async () => {
+    const { id } = await completedScan();
+    const asked: unknown[] = [];
+    const head = "ab".repeat(32);
+    await serveApi({
+      [`POST /scans/${id}/ledger/verify`]: (_body: unknown, query: Record<string, unknown>) => {
+        asked.push(query.expect_head);
+        return {
+          ok: false, chain_ok: false, chain_status: "broken", entries: 2, expected_head: head,
+          chain_reason: "no entry has the expected hash",
+        };
+      },
+    });
+    renderPage(<LedgerPage />, `/privacy/ledger?scan=${id}`);
+    const field = await screen.findByLabelText("Entry hash you kept elsewhere");
+    const button = screen.getByRole("button", { name: "Verify again" }) as HTMLButtonElement;
+    fireEvent.change(field, { target: { value: "not a hash" } });
+    expect(button.disabled).toBe(true);
+    fireEvent.change(field, { target: { value: ` ${head.toUpperCase()} ` } });
+    fireEvent.click(button);
+    expect(await screen.findByText("Chain broken: no entry has the expected hash")).toBeTruthy();
+    expect(asked).toEqual([head]);
+  });
 });

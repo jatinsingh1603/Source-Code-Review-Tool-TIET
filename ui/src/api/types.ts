@@ -578,6 +578,8 @@ export interface PrivacySummary {
   chain_status?: ChainStatus | null;
   /** Why the chain is broken, in words. */
   chain_reason?: string | null;
+  /** What a verified chain was checked against, in words; absent from an older server. */
+  chain_guarantee?: string | null;
   zero_leak: { checked: number; occurrences: number; passed: boolean };
   privacy_score?: number | null;
   provider: string;
@@ -677,6 +679,13 @@ export interface LedgerVerifyResult {
   chain_ok?: boolean | null;
   chain_status?: ChainStatus;
   chain_reason?: string | null;
+  chain_guarantee?: string | null;
+  /** The last entry the server's database recorded when the scan finished. */
+  recorded_head?: string | null;
+  /** The entry hash the reader asked for, when one was given. */
+  expected_head?: string | null;
+  /** Stored payloads that no ledger entry names. */
+  payloads_orphaned?: number;
   entries: number;
   first_bad_seq?: number | null;
   message?: string;
