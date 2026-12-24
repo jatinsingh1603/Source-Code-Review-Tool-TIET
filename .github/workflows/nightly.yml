@@ -71,9 +71,10 @@ jobs:
       - run: uv sync --locked --all-extras
       - name: Install Gitleaks, checked against its pinned digest before the first run
         run: |
-          url="$(uv run python tools/install_gitleaks.py --url)"
+          url="$(uv run python tools/install_pinned.py --pin tools/secret_engines/gitleaks.toml --url)"
           curl --fail --silent --show-error --location --output "$RUNNER_TEMP/gitleaks.tar.gz" "$url"
-          uv run python tools/install_gitleaks.py "$RUNNER_TEMP/gitleaks.tar.gz" "$RUNNER_TEMP/engines"
+          uv run python tools/install_pinned.py --pin tools/secret_engines/gitleaks.toml \
+            "$RUNNER_TEMP/gitleaks.tar.gz" "$RUNNER_TEMP/engines"
           echo "$RUNNER_TEMP/engines" >> "$GITHUB_PATH"
         env:
           UV_NO_SYNC: "1"

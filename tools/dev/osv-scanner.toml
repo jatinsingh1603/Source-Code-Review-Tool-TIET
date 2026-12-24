@@ -1,0 +1,6 @@
+# The OSV-Scanner release that `make security` uses (linux x86_64). The digest is the one in
+# osv-scanner_SHA256SUMS of the release.
+version = "2.8.1"
+url = "https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64"
+sha256 = "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f"  # pragma: allowlist secret
+member = "osv-scanner"

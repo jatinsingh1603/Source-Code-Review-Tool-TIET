@@ -1,0 +1,10 @@
+# Published advisories that `make security` accepts for a while (docs/security/dependency-policy.md).
+# Each entry needs all five fields. After `expires` the advisory fails the audit again, and an entry
+# that no longer matches an advisory fails it too, so that nothing stays here unread.
+
+[[exception]]
+id = "GHSA-rr9w-vmjp-9cg9"
+package = "pillow"
+reason = "No fixed release exists. The defect is in PIL.ImageMath, which neither CodeKavach nor WeasyPrint, the only package that brings Pillow in, imports."
+expires = 2027-02-22
+approved_in = "#290"

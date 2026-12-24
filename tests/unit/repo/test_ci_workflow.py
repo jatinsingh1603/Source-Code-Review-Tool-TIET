@@ -49,6 +49,15 @@ def test_the_privacy_suite_job_runs_the_tier_and_gates_ci_ok() -> None:
     assert "HYPOTHESIS_PROFILE=nightly uv run pytest -m privacy" in makefile
 
 
+def test_the_security_job_runs_the_same_audit_as_make_security() -> None:
+    jobs = load_workflow(CI)["jobs"]
+    assert any(s.get("run") == "make security-tools security" for s in jobs["security"]["steps"])
+    makefile = (REPO_ROOT / "Makefile").read_text()
+    recipe = makefile.split("\nsecurity: ", 1)[1].split("\n\n", 1)[0]
+    for part in ("check_pins.py", "check_licences.py", "audit_dependencies.py", "zizmor"):
+        assert part in recipe, part
+
+
 def test_environment() -> None:
     workflow = load_workflow(CI)
     env = workflow["env"]

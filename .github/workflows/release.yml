@@ -35,12 +35,13 @@ jobs:
         run: python3 tools/dev/release_gate.py version "$GITHUB_REF_NAME"
 
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: ui/package-lock.json
+          package-manager-cache: false   # nothing another run left behind enters a release
 
       - name: Build the dashboard (the wheel carries it)
         working-directory: ui
@@ -57,14 +58,9 @@ jobs:
 
       - name: Build the VS Code extension (.vsix)
         run: |
-          if [ -f extensions/vscode/package.json ]; then
-            cd extensions/vscode
-            npm ci
-            npm run build
-            npx --yes @vscode/vsce package --no-dependencies --out ../../dist/
-          else
-            echo "extensions/vscode/package.json not present; skipping the .vsix"
-          fi
+          cd extensions/vscode
+          npm ci --no-audit --no-fund
+          npm run package -- --out ../../dist/   # builds first; vsce comes from package-lock.json
           ls -l "$GITHUB_WORKSPACE/dist"
 
       - name: Build the static sample report

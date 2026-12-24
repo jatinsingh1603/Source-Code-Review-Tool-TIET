@@ -23,8 +23,10 @@ rather than remembered.
    chart, `uv.lock` and the npm packages carry it too: `tests/unit/repo/test_versions_agree.py`
    names each one that was forgotten. It also keeps the pages for readers from promising downloads
    while the version is a development version.
-6. Tag with `make release-tag TAG=vX.Y.Z` and push the tag.
-7. Move the published pins of the GitHub Action to the commit of the tag, as below, and push that
+6. The pins that Dependabot does not renew are renewed and `make security` passes
+   ([dependency policy](../security/dependency-policy.md#renewing)).
+7. Tag with `make release-tag TAG=vX.Y.Z` and push the tag.
+8. Move the published pins of the GitHub Action to the commit of the tag, as below, and push that
    commit to `main`.
 
 ## Pins of the GitHub Action and the pre-commit hook

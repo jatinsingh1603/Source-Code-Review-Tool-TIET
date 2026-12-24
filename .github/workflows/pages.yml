@@ -29,8 +29,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # One deployment at a time; a newer push waits rather than cancelling a deploy half-way.
 concurrency:
@@ -90,6 +88,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      pages: write     # publish the site
+      id-token: write  # prove to Pages which workflow publishes it
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

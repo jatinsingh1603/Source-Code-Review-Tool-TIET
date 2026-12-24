@@ -137,7 +137,9 @@ The reasons are in [ADR-0001](docs/adr/0001-technology-stack.md), "Dependency po
 
 The gate is an engineering control, not legal advice.
 
-Dependabot opens grouped pull requests every Monday for Python dependencies and GitHub Actions (`.github/dependabot.yml`). They are the exception to direct-to-main work:
+`make security` (and the CI job `security`) also checks the pins and looks every locked package up in the published advisories; run `make security-tools` once before it. [`docs/security/dependency-policy.md`](docs/security/dependency-policy.md) says what to do when it fails.
+
+Dependabot opens grouped pull requests every Monday for Python and npm dependencies, GitHub Actions and container images (`.github/dependabot.yml`). They are the exception to direct-to-main work:
 
 - CI has to be green.
 - For a runtime dependency, read the upstream changelog first.

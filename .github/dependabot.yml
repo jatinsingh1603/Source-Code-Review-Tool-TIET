@@ -1,16 +1,14 @@
-# Dependabot version updates (E01-28). Grouped, weekly pull requests for Python dependencies and
-# GitHub Actions. The commit prefix "infra" makes the subjects pass the commit message check
+# Dependabot version updates (E01-28). Grouped, weekly pull requests for Python dependencies, the
+# npm packages of the dashboard and the VS Code extension, GitHub Actions and container images. The commit prefix "infra" makes the subjects pass the commit message check
 # (tools/dev/check_commit_msg.py). How these pull requests are handled: CONTRIBUTING.md,
 # section 9.
 #
 # Major version updates are deliberately not grouped: each arrives as its own pull request and
 # deserves a read of the upstream changelog.
 #
-# Ecosystems to add later, each by the epic that creates the manifest (Dependabot reports an
-# error for a directory without a manifest):
-#   - npm           for /ui                  (E33)
-#   - npm           for /extensions/vscode   (E35)
-#   - docker        for /deploy              (E39)
+# A release is proposed only after seven days (cooldown): a package that was taken over is usually
+# noticed and withdrawn sooner. Security updates do not wait. What may be merged, and which images
+# Dependabot does not renew: docs/security/dependency-policy.md.
 #
 # The devcontainer (E01-29) is covered below: the devcontainers ecosystem updates the features in
 # .devcontainer/devcontainer.json and the docker ecosystem the digest-pinned images in
@@ -27,6 +25,8 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "Asia/Kolkata"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: "infra"
@@ -46,6 +46,8 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "Asia/Kolkata"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 3
     commit-message:
       prefix: "infra"
@@ -61,6 +63,8 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "Asia/Kolkata"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 2
     commit-message:
       prefix: "infra"
@@ -73,6 +77,8 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "Asia/Kolkata"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 2
     commit-message:
       prefix: "infra"
@@ -81,4 +87,56 @@ updates:
       # The image tag carries the Python version (3.12, ADR-0001). Only digest and patch
       # updates are taken; moving to another Python minor version is a deliberate change.
       - dependency-name: "mcr.microsoft.com/devcontainers/python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: "npm"
+    directory: "/ui"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Asia/Kolkata"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "infra"
+    labels: ["type:infra", "area:packaging"]
+    groups:
+      minor-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "npm"
+    directory: "/extensions/vscode"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Asia/Kolkata"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "infra"
+    labels: ["type:infra", "area:packaging"]
+    groups:
+      minor-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "docker"
+    directory: "/deploy/docker"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Asia/Kolkata"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "infra"
+    labels: ["type:infra", "area:packaging"]
+    ignore:
+      # The Python version of the images is a deliberate choice (ADR-0001), as in the devcontainer.
+      - dependency-name: "python"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]

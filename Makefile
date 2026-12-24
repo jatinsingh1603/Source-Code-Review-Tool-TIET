@@ -16,6 +16,7 @@ PYTEST_ARGS ?=
 
 .PHONY: help setup fmt fmt-check lint type contracts test test-unit test-integration test-e2e \
 	test-privacy test-security test-fuzz fuzz hostile privacy privacy-nightly privacy-record release-tag cov cov-privacy perf check lock-check build adr clean hooks hooks-update schemas schemas-check licences telemetry-check \
+	security security-offline security-snapshot security-tools \
 	changelog-draft changelog-check docs-check docs docs-serve claims prepush
 
 help: ## Show this help
@@ -114,6 +115,31 @@ telemetry-check: ## Check uv.lock for telemetry packages against the deny list i
 
 licences: ## Check dependency licences against the policy in pyproject.toml (E01-30)
 	uv run python tools/dev/check_licences.py
+
+# OSV-Scanner is a single executable for linux x86_64; elsewhere install it and set OSV_SCANNER.
+OSV_SCANNER ?= build/tools/osv-scanner
+OSV_SNAPSHOT ?= build/osv
+
+security: ## Audit our own supply chain: pins, licences, advisories (online) and the workflow files
+	uv run python tools/dev/check_pins.py --write-export build/requirements.txt
+	uv run python tools/dev/check_licences.py
+	uv run python tools/dev/audit_dependencies.py --export build/requirements.txt \
+		--osv-scanner "$(OSV_SCANNER)" $(AUDIT_ARGS)
+	uv run --group audit zizmor --offline .github action
+
+security-offline: ## The same audit against the local copy of the advisories; no connection
+	$(MAKE) security AUDIT_ARGS="--snapshot $(OSV_SNAPSHOT)"
+
+security-snapshot: ## Renew the local copy of the advisories (about 265 MB) and audit against it
+	uv run python tools/dev/check_pins.py --write-export build/requirements.txt
+	uv run python tools/dev/audit_dependencies.py --export build/requirements.txt \
+		--osv-scanner "$(OSV_SCANNER)" --snapshot $(OSV_SNAPSHOT) --fetch
+
+security-tools: ## Download OSV-Scanner into build/tools and check it against its pinned digest
+	mkdir -p build/tools
+	url="$$(uv run python tools/install_pinned.py --pin tools/dev/osv-scanner.toml --url)" && \
+		curl --fail --silent --show-error --location --output build/tools/download "$$url"
+	uv run python tools/install_pinned.py --pin tools/dev/osv-scanner.toml build/tools/download build/tools
 
 lock-check: ## Check that uv.lock matches pyproject.toml
 	uv lock --check

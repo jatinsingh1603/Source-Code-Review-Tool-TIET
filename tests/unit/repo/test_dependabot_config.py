@@ -1,5 +1,6 @@
 """The Dependabot configuration: ecosystems, schedule, commit prefix and labels (E01-28)."""
 
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +13,15 @@ CONFIG = REPO_ROOT / ".github" / "dependabot.yml"
 # Labels of the project that Dependabot may put on a pull request. A label that does not exist
 # in the repository is a configuration error on GitHub's side, so the list is kept here.
 ALLOWED_LABELS = frozenset({"type:infra", "area:packaging", "area:core", "area:hardening"})
-FUTURE_ECOSYSTEMS = ("/ui", "/extensions/vscode", "/deploy")
+ECOSYSTEMS = [
+    ("uv", "/"),
+    ("github-actions", "/"),
+    ("devcontainers", "/"),
+    ("docker", "/.devcontainer"),
+    ("npm", "/ui"),
+    ("npm", "/extensions/vscode"),
+    ("docker", "/deploy/docker"),
+]
 
 
 @pytest.fixture(scope="module")
@@ -24,10 +33,21 @@ def config() -> dict[str, Any]:
 
 def test_version_and_ecosystems(config: dict[str, Any]) -> None:
     assert config["version"] == 2
-    ecosystems = [entry["package-ecosystem"] for entry in config["updates"]]
-    assert ecosystems == ["uv", "github-actions", "devcontainers", "docker"]
-    directories = [entry["directory"] for entry in config["updates"]]
-    assert directories == ["/", "/", "/", "/.devcontainer"]
+    entries = [(entry["package-ecosystem"], entry["directory"]) for entry in config["updates"]]
+    assert entries == ECOSYSTEMS
+
+
+def test_every_manifest_of_the_repository_is_covered() -> None:
+    tracked = subprocess.run(
+        ["git", "ls-files", "*package-lock.json", "*Dockerfile*"],  # noqa: S607
+        cwd=REPO_ROOT, capture_output=True, text=True, check=True,
+    ).stdout.splitlines()  # fmt: skip
+    ours = {
+        ("npm" if path.endswith(".json") else "docker", f"/{Path(path).parent.as_posix()}")
+        for path in tracked
+        if not path.startswith(("fixtures/", "tests/", "docs/", "src/"))
+    }
+    assert ours <= set(ECOSYSTEMS), ours - set(ECOSYSTEMS)
 
 
 def test_every_entry_is_weekly_prefixed_limited_and_labelled(config: dict[str, Any]) -> None:
@@ -37,6 +57,7 @@ def test_every_entry_is_weekly_prefixed_limited_and_labelled(config: dict[str, A
         assert entry["schedule"]["interval"] == "weekly", name
         assert entry["schedule"]["day"] == "monday", name
         assert entry["schedule"]["timezone"] == "Asia/Kolkata", name
+        assert entry["cooldown"]["default-days"] >= 7, name
         assert isinstance(entry["open-pull-requests-limit"], int), name
         assert entry["open-pull-requests-limit"] > 0, name
         assert entry["labels"], name
@@ -72,23 +93,23 @@ def test_prefix_gives_subjects_that_pass_the_commit_check() -> None:
     )
 
 
-def test_comment_block_names_future_ecosystems_and_the_guide_documents_handling() -> None:
-    text = CONFIG.read_text(encoding="utf-8")
-    header = text.split("version: 2", 1)[0]
-    for directory in FUTURE_ECOSYSTEMS:
-        assert directory in header, directory
-    for epic in ("E33", "E35", "E39", "E01-29"):
-        assert epic in header, epic
+def test_the_guide_documents_handling() -> None:
     guide = (REPO_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
     section = guide.split("## 9. Dependencies", 1)[1].split("\n## ", 1)[0]
     for phrase in ("Dependabot", "`infra:` prefix", "auto-merge", "upstream changelog"):
         assert phrase in section, phrase
 
 
-def test_devcontainer_image_keeps_its_python_version(config: dict[str, Any]) -> None:
-    docker = next(e for e in config["updates"] if e["package-ecosystem"] == "docker")
+@pytest.mark.parametrize(
+    ("directory", "image"),
+    [("/.devcontainer", "mcr.microsoft.com/devcontainers/python"), ("/deploy/docker", "python")],
+)
+def test_the_images_keep_their_python_version(
+    config: dict[str, Any], directory: str, image: str
+) -> None:
+    docker = next(e for e in config["updates"] if e["directory"] == directory)
     (rule,) = docker["ignore"]
-    assert rule["dependency-name"] == "mcr.microsoft.com/devcontainers/python"
+    assert rule["dependency-name"] == image
     assert set(rule["update-types"]) == {
         "version-update:semver-major",
         "version-update:semver-minor",

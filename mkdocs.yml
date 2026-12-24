@@ -214,6 +214,7 @@ nav:
       - Threat model: THREAT_MODEL.md
       - Security: security/index.md
       - Hostile input review: security/hostile-input-review.md
+      - Dependency policy: security/dependency-policy.md
       - Writing rules: developer/writing-rules.md
       - Publishing a plugin: developer/publishing-a-plugin.md
       - Process:

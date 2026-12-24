@@ -6,6 +6,7 @@ How CodeKavach protects the code it reviews, and how it protects itself.
   not defend against.
 - [Hostile input review](hostile-input-review.md): how the tool behaves when the code it scans is
   written to attack it.
+- [Dependency policy](dependency-policy.md): how what we build from is pinned, audited and renewed.
 - [Known limits](../about/known-limits.md) of the privacy design.
 
 To report a vulnerability in CodeKavach itself, follow the

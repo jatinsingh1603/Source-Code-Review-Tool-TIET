@@ -597,6 +597,28 @@ jobs:
         env:
           UV_NO_SYNC: "1"
 
+  security:
+    # Our own supply chain (#290): pins, licences, published advisories and the workflow files.
+    # An advisory published overnight fails it: docs/security/dependency-policy.md says what to do.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - run: uv sync --locked --all-extras --group audit
+      - run: make security-tools security
+        env:
+          UV_NO_SYNC: "1"
+
   airgapped:
     # The air-gapped bundle end to end (#288): built here with the network, then installed and run
     # in a container with no network at all. tools/bundle/no_egress.py names any address the run
@@ -649,9 +671,11 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [lint, typecheck, contracts, hooks, commits, test, perf, privacy-suite, hostile, fuzz, ui, docker, setup-scripts, build, licences, selftest, detector-eval, provider-conformance, docs, airgapped]
+    needs: [lint, typecheck, contracts, hooks, commits, test, perf, privacy-suite, hostile, fuzz, ui, docker, setup-scripts, build, licences, selftest, detector-eval, provider-conformance, docs, security, airgapped]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - run: |
-          echo '${{ toJSON(needs) }}' | python3 -c "import json,sys; r=json.load(sys.stdin); bad=[k for k,v in r.items() if v['result']!='success']; print('failed:', bad); sys.exit(1 if bad else 0)"
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          printf '%s' "$NEEDS" | python3 -c "import json,sys; r=json.load(sys.stdin); bad=[k for k,v in r.items() if v['result']!='success']; print('failed:', bad); sys.exit(1 if bad else 0)"

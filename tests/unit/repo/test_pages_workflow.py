@@ -23,8 +23,10 @@ def test_every_action_is_pinned_with_a_version_comment() -> None:
 
 def test_permissions_are_only_what_a_pages_deploy_needs() -> None:
     workflow = load_workflow(PAGES)
-    assert workflow["permissions"] == {"contents": "read", "pages": "write", "id-token": "write"}
-    assert all("permissions" not in job for job in workflow["jobs"].values())
+    assert workflow["permissions"] == {"contents": "read"}
+    # Only the job that publishes may write; the build runs npm and Python packages.
+    assert "permissions" not in workflow["jobs"]["build"]
+    assert workflow["jobs"]["deploy"]["permissions"] == {"pages": "write", "id-token": "write"}
     text = PAGES.read_text(encoding="utf-8")
     assert "pull_request_target" not in text
     assert "secrets." not in text
