@@ -170,15 +170,23 @@ def _decision_reason(session: Session, row: FindingRow) -> str | None:
     return (text.partition(_REASON_MARK)[2] if event.action == "carried" else text).strip() or None
 
 
-def _diffs_between(session: Session, base: ScanRow, scan: ScanRow) -> list[str]:
-    """The diff scans of the branch that finished after ``base`` and before ``scan`` began."""
+def _diffs_between(session: Session, base: ScanRow | None, scan: ScanRow) -> list[str]:
+    """The diff scans of the branch that finished after ``base`` and before ``scan`` began.
+
+    When ``base`` is of another branch (a pull request is compared with where it started), or there
+    is none, all earlier ones of the branch: what was decided on them, ``base`` never saw.
+    """
+    same = base is not None and scan.git_branch in (None, base.git_branch)
+    if not same and scan.git_branch is None:
+        return []
     query = select(ScanRow).where(
         ScanRow.project_id == scan.project_id,
         ScanRow.status == "completed",
         ScanRow.id != scan.id,
         or_(ScanRow.base_scan_id.is_not(None), ScanRow.base_ref.is_not(None)),
-        ScanRow.finished_at > base.finished_at,
     )
+    if base is not None and same:
+        query = query.where(ScanRow.finished_at > base.finished_at)
     if scan.git_branch is not None:
         query = query.where(ScanRow.git_branch == scan.git_branch)
     begun = as_utc(scan.started_at or scan.created_at)
@@ -200,15 +208,14 @@ def carry_triage(session: Session, scan: ScanRow) -> int:
     carried.
     """
     base = previous_scan(session, scan)
-    if base is None:
-        return 0
-    since = [base.id, *_diffs_between(session, base, scan)]
+    base_id = base.id if base is not None else ""
+    since = [base_id, *_diffs_between(session, base, scan)]
     latest = {
         str(item.fingerprint): item
         for item in session.scalars(
             select(FindingRow)
             .where(FindingRow.scan_id.in_(since))
-            .order_by(FindingRow.updated_at, FindingRow.scan_id == base.id)
+            .order_by(FindingRow.updated_at, FindingRow.scan_id == base_id)
         )
         if item.fingerprint
     }

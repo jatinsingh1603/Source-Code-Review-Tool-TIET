@@ -3,6 +3,7 @@
 from datetime import timedelta
 from pathlib import Path
 
+import pytest
 from sqlalchemy import select
 
 from codekavach.server.db.engine import Database
@@ -56,6 +57,42 @@ def test_the_latest_word_counts_also_when_it_was_given_on_a_diff_scan(tmp_path: 
             "decided-on-full": "confirmed",
             "taken-back": "open",
             "only-on-diff": "false_positive",
+        }
+    db.dispose()
+
+
+@pytest.mark.parametrize("main_scanned_at", [None, 0, 3])
+def test_a_decision_on_a_pull_request_lasts_whatever_main_does(
+    tmp_path: Path, main_scanned_at: int | None
+) -> None:
+    db = Database(tmp_path / "server.db")
+    start = utcnow()
+
+    def scan(name: str, minute: int, branch: str, base: str | None = None) -> ScanRow:
+        at = start + timedelta(minutes=minute)
+        return ScanRow(id=name, project_id="prj_a", status="completed", base_ref=base,
+                       git_branch=branch, started_at=at,
+                       finished_at=at + timedelta(seconds=5))  # fmt: skip
+
+    with db.transaction() as session:
+        session.add(Project(id="prj_a", name="A", source_type="sample"))
+        session.flush()
+        session.add_all([scan("scn_first1", 1, "pull/7", "c1"), scan("scn_other1", 1, "pull/8",
+                         "c1"), scan("scn_again1", 9, "pull/7", "c2")])  # fmt: skip
+        if main_scanned_at is not None:
+            session.add(scan("scn_main01", main_scanned_at, "main"))
+        session.flush()
+        session.add_all([
+            _finding("scn_first1", "one", "false_positive"), _finding("scn_again1", "one"),
+            _finding("scn_other1", "two", "false_positive"), _finding("scn_again1", "two"),
+        ])  # fmt: skip
+        session.flush()
+        last = session.get_one(ScanRow, "scn_again1")
+        assert carry_triage(session, last) == 1
+        rows = session.scalars(select(FindingRow).where(FindingRow.scan_id == "scn_again1"))
+        assert {row.fingerprint: row.status for row in rows} == {
+            "one": "false_positive",
+            "two": "open",
         }
     db.dispose()
 
