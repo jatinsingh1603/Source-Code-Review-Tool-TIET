@@ -52,6 +52,8 @@ CASES = [
          "the self-test"),
     Case("eval redaction", ["eval", "redaction"], "codekavach.eval.run_redaction", "E37",
          "the redaction evaluation"),
+    Case("sync pull-request", ["sync", "pull-request", "--commit", "a" * 40],
+         "codekavach.integrations.github.run_pull_request", "E34", "GitHub sync"),
 ]  # fmt: skip
 IDS = [case.name for case in CASES]
 MISSING: list[Case] = []  # every back end is part of this build
@@ -75,6 +77,10 @@ DOCUMENTED = {
         "--scan", "--repo", "--project", "--issues", "--no-issues", "--board", "--no-board",
         "--dry-run", "--apply", "--checks", "--no-checks", "--sarif", "--no-sarif", "--commit",
         "--ref", "--max-issues", "[target]",
+    ],
+    "sync pull-request": [
+        "--scan", "--repo", "--pull", "--commit", "--checks", "--no-checks", "--dry-run", "--apply",
+        "--export", "--from", "[target]",
     ],
     "eval detection": [
         "--dataset", "--level", "--provider", "--out", "--limit", "--accept-egress",
@@ -184,6 +190,7 @@ def test_a_present_back_end_is_called_once_and_its_report_rendered(
     # Each evaluation and sync github render their own view; the others print the report as is.
     shown = {
         "sync github": "to create",
+        "sync pull-request": "applied",
         "eval redaction": "nothing was sent",
         "eval detection": "dataset",
         "eval leakage": "gate incomplete",

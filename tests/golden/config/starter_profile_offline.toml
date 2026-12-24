@@ -780,6 +780,10 @@ level = "L3"
 # sarif_upload = false
 #~ Create a check run with annotations when --checks is not given.
 # checks = false
+#~ Largest number of open comments on the lines of one pull request, the most severe findings first; the summary comment lists the others.
+# max_review_comments = 20
+#~ Detail of the comments on a pull request: auto is minimal in a public repository and in an exported report, and detail_level elsewhere.
+# review_detail = "auto"
 
 #~ The MCP server.
 [integrations.mcp]

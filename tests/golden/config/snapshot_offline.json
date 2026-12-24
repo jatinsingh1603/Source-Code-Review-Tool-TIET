@@ -342,6 +342,12 @@
       "line": null,
       "source": null
     },
+    "integrations.github.max_review_comments": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "integrations.github.min_severity_for_issues": {
       "contributors": [],
       "layer": "default",
@@ -373,6 +379,12 @@
       "source": null
     },
     "integrations.github.repository": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "integrations.github.review_detail": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1880,12 +1892,14 @@
         "issue_sync": false,
         "labels_prefix": "codekavach",
         "max_issues_per_run": 50,
+        "max_review_comments": 20,
         "min_severity_for_issues": "medium",
         "parent_issue": false,
         "project_number": null,
         "project_owner": null,
         "public_repo_ack": false,
         "repository": null,
+        "review_detail": "auto",
         "sarif_upload": false
       },
       "mcp": {

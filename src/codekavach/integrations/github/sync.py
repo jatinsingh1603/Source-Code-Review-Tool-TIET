@@ -692,13 +692,16 @@ def _publish(
         planned = {
             "commit": commit,
             "conclusion": conclusion_for(findings, fail_on, source.failed_stages),
-            "annotations": min(len(kept), MAX_ANNOTATIONS),
+            "annotations": min(sum(f.counts for f in kept), MAX_ANNOTATIONS),
             "guard_refused": refused,
         }
         if client is not None and not parts.dry_run and commit is not None:
+            # The gate counts every finding, also one whose text the guard holds back.
+            shown = sorted((f for f in kept if f.counts), key=lambda f: -f.rank)
             done = create_check_run(
-                client, repo, commit, kept, fail_on=fail_on, failed_stages=source.failed_stages
-            )
+                client, repo, commit, findings, fail_on=fail_on,
+                failed_stages=source.failed_stages, annotate=shown,
+            )  # fmt: skip
             status = "skipped" if done["skipped"] else "created"
             report["checks"] = {**planned, **done, "status": status}
         else:
@@ -721,7 +724,7 @@ def _publish(
     return report
 
 
-def _confidential_terms(settings: Any, target: Path) -> tuple[str, ...]:
+def confidential_terms(settings: Any, target: Path) -> tuple[str, ...]:
     """The words the project lists as confidential: domain terms and the zero-leak terms file."""
     from codekavach.cli.report import TERMS_FILE  # noqa: PLC0415
     from codekavach.cli.term_check import load_terms  # noqa: PLC0415
@@ -738,7 +741,7 @@ def _version() -> str:
     return codekavach_version()
 
 
-def _token(gh: Any) -> str | None:
+def github_token(gh: Any) -> str | None:
     """The token behind the configured reference, else ``GITHUB_TOKEN`` or ``GH_TOKEN``."""
     from codekavach.config.errors import SecretResolutionError  # noqa: PLC0415
     from codekavach.config.keys import effective_key_refs  # noqa: PLC0415
@@ -791,7 +794,7 @@ def run_github_sync(
     and ``dry_run`` are the options of the run; ``None`` means ``[integrations.github]`` decides,
     whose defaults write nothing. ``commit`` and ``ref`` default to those of the scan record.
     In a public repository no item may contain one of the project's confidential terms (see
-    ``_confidential_terms``); in the client's private one they are the code being described.
+    ``confidential_terms``); in the client's private one they are the code being described.
 
     Raises:
         UsageError: the integration is off or nothing is selected (real runs only), the scan,
@@ -810,7 +813,7 @@ def run_github_sync(
     if parts.checks or parts.sarif:
         sha, where = _revision(source, parts, notes, commit, ref)
     owner, number = _project(gh, repo, project, board)
-    resolved = _token(gh) if client is None and not offline else None
+    resolved = github_token(gh) if client is None and not offline else None
     if client is None and resolved is None and not parts.dry_run:
         raise UsageError(
             "no GitHub token: set GITHUB_TOKEN or integrations.github.token",
@@ -845,7 +848,7 @@ def run_github_sync(
     try:
         # Without the acknowledgement a public repository gets nothing, so there is nothing to ask.
         if gh.public_repo_ack and reader and repo_visibility(reader, repo) == "public":
-            options.protected = _confidential_terms(settings, target or Path.cwd())
+            options.protected = confidential_terms(settings, target or Path.cwd())
         if parts.issues:
             report = sync_scan(
                 findings,

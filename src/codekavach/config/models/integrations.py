@@ -111,6 +111,23 @@ class GitHubSettings(SectionModel):
     checks: bool = Field(
         default=False, description="Create a check run with annotations when --checks is not given."
     )
+    max_review_comments: Annotated[
+        int, in_range(0, 100, "integrations.github.max_review_comments")
+    ] = Field(
+        default=20,
+        description=(
+            "Largest number of open comments on the lines of one pull request, the most severe "
+            "findings first; the summary comment lists the others."
+        ),
+        json_schema_extra=bounds(0, 100),
+    )
+    review_detail: Literal["auto", "full", "minimal"] = Field(
+        default="auto",
+        description=(
+            "Detail of the comments on a pull request: auto is minimal in a public repository and "
+            "in an exported report, and detail_level elsewhere."
+        ),
+    )
 
     @field_validator("repository")
     @classmethod

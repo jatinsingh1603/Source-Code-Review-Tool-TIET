@@ -40,5 +40,7 @@
 │                                                             repeated.                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Commands ───────────────────────────────────────────────────────────────────────────────────────╮
-│ github  Send a scan's findings to GitHub: issues, a project board, a check run, code scanning.   │
+│ github        Send a scan's findings to GitHub: issues, a project board, a check run, code       │
+│               scanning.                                                                          │
+│ pull-request  Report the scan of a pull request on that pull request.                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

@@ -54,6 +54,68 @@ upload without a branch (`ref_unknown`). `--commit SHA` and `--ref refs/pull/7/m
 of this is checked before the first write. A public repository, `detail_level = "minimal"` and the
 guard described below apply to both as they do to issues.
 
+The gate of the check run counts every open finding, also one whose text the guard held back.
+
+## Comments on a pull request
+
+`codekavach sync pull-request` reports the scan of a change on its pull request. It writes comments
+on lines of the diff, one summary comment and, with `--checks`, a check run. It never suggests a
+change, approves, pushes or opens anything.
+
+```console
+$ codekavach scan . --diff-since "$BASE_SHA" --fail-on none
+$ codekavach sync pull-request . --repo OWNER/NAME --pull 7 --commit "$HEAD_SHA" --apply
+```
+
+`--commit` is the newest commit of the pull request's branch (`github.event.pull_request.head.sha`)
+and not the merge commit the workflow checked out. When the pull request has another commit by the
+time the command runs, nothing is written and the status is `outdated`: the run for that commit
+reports. The switches `enabled` and `dry_run`, the visibility rule, the guard and the escaping
+described below hold here too.
+
+- **What gets a comment.** Findings that the change introduced or exposed, the most severe first.
+  At most `max_review_comments` (20) are open at a time; the others are rows of the summary
+  and annotations of the check run. So are findings on lines the diff does not show, which GitHub
+  takes no comment on, and comments GitHub refuses: one refusal loses no other comment.
+- **The right line.** A workflow scans the change merged with its base, where a line can have
+  another number than in the diff. The text of the line decides, not its number.
+- **The next push.** Each comment opens with the marker of its finding, so a second run updates the
+  text and posts nothing twice. When the finding is gone, suppressed or part of the base, the thread
+  gets one answer that says so and is resolved. When it returns, the thread is opened again. Only
+  threads that this token started are touched, also when somebody copies a marker, and a thread
+  that a person resolved stays as it is. A scan that left files out or had a failed stage settles
+  nothing on the grounds that a finding is absent, and the scan of a directory settles only
+  threads on files in it.
+- **The summary.** One comment for each scanned directory, updated in place: the result of the gate,
+  the findings by what the change did, suppressions the change tries to add, the privacy level, how
+  many payloads were sent and blocked, and whether the chain of the egress ledger is intact.
+- **Detail.** `review_detail = "auto"` writes the title, severity, CWE and rule in a public
+  repository, and what `detail_level` says in another. `full` and `minimal` choose for both.
+- **Permissions.** `pull-requests: write`, and `checks: write` for the check run. GitHub does not
+  let every token resolve a thread; the answer is then written, the thread stays open and the
+  output says so.
+- **Rate limit.** The run ends with the status `partial`. The same command continues it, because
+  every run reads first what is already there.
+
+### Pull requests from a fork
+
+The workflow of a pull request from a fork has no token that may write, and must not have one: it
+runs what a stranger sent. The scan and the publishing are therefore two workflows.
+
+1. The first one runs on `pull_request`, scans, and writes the report to a file, which it uploads as
+   an artefact: `codekavach sync pull-request ... --export report.json`. It contacts nobody.
+2. The second one runs on `workflow_run` from the base branch. It checks out nothing, downloads the
+   file and publishes it: `codekavach sync pull-request --from report.json --commit "$HEAD_SHA"
+   --apply`, with `HEAD_SHA` from `github.event.workflow_run.head_sha`.
+
+The file is data from a stranger. It is read up to 8 MB, against a closed schema that limits every
+text, and refused when it is about another repository or commit; the pull request it names must
+have that commit as its newest. All text is escaped as everywhere else. What remains is that a pull
+request can alter its own workflow and so the content of the report. The summary says so, and the
+check run is `neutral`: do not make it a required check for forks. The file holds hashes of lines
+and no code. With `review_detail = "auto"` it leaves out impact and remediation, because
+anyone who may read the artefacts of the repository can read it.
+
 ## Privacy rules of this path
 
 This is the one outbound path where real identifiers are meant to travel, because the destination

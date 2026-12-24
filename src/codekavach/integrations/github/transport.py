@@ -230,13 +230,22 @@ class GitHubClient:
 
     def graphql(self, query: str, variables: Mapping[str, Any] | None = None) -> dict[str, Any]:
         """Run a GraphQL query; raises on transport or GraphQL errors."""
+        # GitHub Enterprise Server has REST under /api/v3 and GraphQL beside it.
+        server = self._base.removesuffix("/api/v3")
+        path = "/graphql" if server == self._base else f"{server}/api/graphql"
         response = self.request(
-            "POST", "/graphql", json={"query": query, "variables": dict(variables or {})}
+            "POST", path, json={"query": query, "variables": dict(variables or {})}
         )
         body = response.json()
         if body.get("errors"):
-            first = body["errors"][0].get("message", "unknown error")
-            raise GitHubError(f"GitHub GraphQL error: {first}", status=response.status_code)
+            first = body["errors"][0]
+            said = str(first.get("message", "unknown error"))[:200]
+            limited = first.get("type") == "RATE_LIMITED"  # answered with status 200
+            raise GitHubError(
+                f"GitHub GraphQL error: {said}",
+                status=response.status_code,
+                code="gh_rate_limited" if limited else "gh_http",
+            )
         data: dict[str, Any] = body.get("data") or {}
         return data
 

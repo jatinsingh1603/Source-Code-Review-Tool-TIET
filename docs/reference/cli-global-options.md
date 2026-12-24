@@ -93,6 +93,7 @@ No environment variable and no configuration key means "yes". Pre-approval is al
 | Command | What it does | Back end | Epic |
 |---------|--------------|----------|------|
 | `sync github` | Create or update one issue per finding in the client's repository and place the items on the client's Projects v2 board; create a check run; upload to code scanning. It previews unless `--apply` is given ([GitHub integration](integrations-github.md)). It does not modify code, open pull requests or push commits. | `codekavach.integrations.github.run_github_sync` | E34 |
+| `sync pull-request` | Report the scan of a change on its pull request: comments on lines of the diff, one summary comment and a check run. It previews unless `--apply` is given ([GitHub integration](integrations-github.md#comments-on-a-pull-request)). It does not modify code, suggest changes or push commits. | `codekavach.integrations.github.run_pull_request` | E34 |
 | `eval detection` | Measure detection quality on a labelled dataset, per privacy level and provider. | `codekavach.eval.run_detection_eval` | E36 |
 | `eval leakage` | Attack the payloads of a stored scan or of a dataset and report what an attacker recovers. | `codekavach.eval.run_leakage_eval` | E37 |
 | `eval redaction` | Count the names that get out of a published benchmark of marked code samples. | `codekavach.eval.run_redaction` | E37 |

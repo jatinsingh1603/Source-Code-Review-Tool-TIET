@@ -2,7 +2,8 @@
 
 It answers the requests the E34 sync makes: the repository read, issues and their comments,
 labels, sub-issues, draft security advisories, the issue search, and the Projects v2 GraphQL
-operations, check runs and SARIF uploads. Every request is logged as ``(method, path)``; GraphQL
+operations, check runs and SARIF uploads, and the conversation on one pull request
+(``FakePullRequest``). Every request is logged as ``(method, path)``; GraphQL
 calls log their operation (``graphql:addProjectV2ItemById`` and so on). ``fail_after`` makes the
 next writes answer with a persistent rate limit, which is how an interrupted run is simulated.
 """
@@ -22,8 +23,127 @@ _OPERATION = re.compile(
 )
 
 
+class FakePullRequest:
+    """Pull request ``number`` as GitHub keeps it: files, review threads and its own comments.
+
+    ``patches`` maps a changed file to its patch. A comment on a line that no patch shows gets 422,
+    as does one on a path in ``refuses``, and a review with one such comment is refused whole.
+    """
+
+    def __init__(self, head: str, patches: dict[str, str], *, number: int = 7) -> None:
+        self.number = number
+        self.head = head
+        self.patches = patches
+        self.refuses: set[str] = set()
+        self.can_resolve = True
+        self.threads: list[dict[str, Any]] = []
+        self.comments: list[dict[str, Any]] = []
+        self._next = 100
+
+    def post(self, body: str, *, path: str = "", mine: bool = True) -> dict[str, Any]:
+        """Add a thread on ``path``, or a comment on the pull request itself."""
+        self._next += 1
+        comment = {"fullDatabaseId": str(self._next), "body": body, "viewerDidAuthor": mine}
+        if path:
+            self.threads.append(
+                {"id": f"T_{self._next}", "path": path, "isResolved": False, "said": [comment]}
+            )
+        else:
+            self.comments.append(comment)
+        return comment
+
+    def _takes(self, comment: dict[str, Any]) -> bool:
+        from codekavach.integrations.github.pull_request import new_side  # noqa: PLC0415
+
+        shown = new_side(self.patches.get(comment["path"], ""))
+        start = comment.get("start_line", comment["line"])
+        return comment["path"] not in self.refuses and {start, comment["line"]} <= set(shown)
+
+    def _add(self, comment: dict[str, Any]) -> None:
+        self.post(comment["body"], path=comment["path"])
+        self.threads[-1] |= {"line": comment["line"], "start": comment.get("start_line")}
+
+    def rest(  # noqa: PLR0911 - one answer per call
+        self, method: str, path: str, body: dict[str, Any]
+    ) -> httpx.Response | None:
+        """The answer to a REST call about this pull request, else ``None``."""
+        base = f"/repos/o/r/pulls/{self.number}"
+        if (method, path) == ("GET", base):
+            return httpx.Response(200, json={"number": self.number, "head": {"sha": self.head}})
+        if (method, path) == ("GET", f"{base}/files"):
+            files = [{"filename": name, "patch": patch} for name, patch in self.patches.items()]
+            return httpx.Response(200, json=files)
+        if (method, path) == ("POST", f"{base}/reviews"):
+            assert body["event"] == "COMMENT" and body["commit_id"] == self.head
+            if not all(self._takes(comment) for comment in body["comments"]):
+                return httpx.Response(422, json={"message": "Unprocessable Entity"})
+            for comment in body["comments"]:
+                self._add(comment)
+            return httpx.Response(200, json={"id": 1})
+        if (method, path) == ("POST", f"{base}/comments"):
+            if not self._takes(body):
+                return httpx.Response(422, json={"message": "Validation Failed"})
+            self._add(body)
+            return httpx.Response(201, json={"id": self._next})
+        if (method, path) == ("POST", f"/repos/o/r/issues/{self.number}/comments"):
+            self.post(body["body"])
+            return httpx.Response(201, json={"id": self._next})
+        return self._existing(method, path, body)
+
+    def _existing(self, method: str, path: str, body: dict[str, Any]) -> httpx.Response | None:
+        reply = re.fullmatch(rf"/repos/o/r/pulls/{self.number}/comments/(\d+)/replies", path)
+        if method == "POST" and reply:
+            for thread in self.threads:
+                if thread["said"][0]["fullDatabaseId"] == reply[1]:
+                    thread["said"].append({**thread["said"][0], **body, "viewerDidAuthor": True})
+                    return httpx.Response(201, json={})
+        edit = re.fullmatch(r"/repos/o/r/(?:pulls|issues)/comments/(\d+)", path)
+        if method == "PATCH" and edit:
+            for comment in [*self.comments, *(t["said"][0] for t in self.threads)]:
+                if comment["fullDatabaseId"] == edit[1]:
+                    assert comment["viewerDidAuthor"], "a comment of someone else was changed"
+                    comment["body"] = body["body"]
+                    return httpx.Response(200, json={})
+        return None
+
+    def graphql(self, body: dict[str, Any]) -> tuple[str, httpx.Response] | None:
+        """The operation and its answer when the query is about review threads or comments."""
+        query, variables = body["query"], body.get("variables") or {}
+        for operation, resolved in (
+            ("unresolveReviewThread", False),
+            ("resolveReviewThread", True),
+        ):
+            if f"{operation}(" in query:
+                if not self.can_resolve:
+                    error = {"type": "FORBIDDEN", "message": "Resource not accessible"}
+                    return operation, httpx.Response(200, json={"errors": [error]})
+                for thread in self.threads:
+                    if thread["id"] == variables["thread"]:
+                        thread["isResolved"] = resolved
+                return operation, httpx.Response(200, json={"data": {operation: {}}})
+        if "pullRequest(" not in query:
+            return None
+        # One node per page, so that every read is a paged one.
+        at = int(variables["after"] or 0)
+        if "reviewThreads(" in query:
+            name, nodes = "reviewThreads", [
+                {
+                    **{key: thread[key] for key in ("id", "path", "isResolved")},
+                    "first": {"nodes": thread["said"][:1]},
+                    "last": {"nodes": thread["said"][-20:]},
+                }
+                for thread in self.threads
+            ]  # fmt: skip
+        else:
+            name, nodes = "comments", self.comments
+        info = {"hasNextPage": at + 1 < len(nodes), "endCursor": str(at + 1)}
+        page = {name: {"pageInfo": info, "nodes": nodes[at : at + 1]}}
+        data = {"data": {"repository": {"pullRequest": page}}}
+        return name, httpx.Response(200, json=data)
+
+
 class FakeGitHub:
-    """One repository and one Projects v2 board."""
+    """One repository, one Projects v2 board and at most one pull request."""
 
     def __init__(
         self,
@@ -47,6 +167,7 @@ class FakeGitHub:
         self.board_fields: list[dict[str, Any]] = board_fields if board_fields is not None else []
         self.check_runs: list[dict[str, Any]] = []
         self.sarif_uploads: list[dict[str, Any]] = []
+        self.pull: FakePullRequest | None = None
         self.log: list[tuple[str, str]] = []
         self.writes_left: int | None = None
 
@@ -76,7 +197,7 @@ class FakeGitHub:
         return {m for i in self.issues if (m := parse_marker(i.get("body") or ""))}
 
     # -- transport --------------------------------------------------------------------------
-    def __call__(self, request: httpx.Request) -> httpx.Response:  # noqa: PLR0911, PLR0912
+    def __call__(self, request: httpx.Request) -> httpx.Response:  # noqa: PLR0911, PLR0912, PLR0915
         path = request.url.path
         body = json.loads(request.content) if request.content else {}
         if request.method != "GET" and path != "/graphql" and self.writes_left is not None:
@@ -87,6 +208,11 @@ class FakeGitHub:
                 )
             self.writes_left -= 1
         if path == "/graphql":
+            if self.pull is not None and (answer := self.pull.graphql(body)) is not None:
+                operation, response = answer
+                if operation in ("resolveReviewThread", "unresolveReviewThread"):
+                    self.log.append(("POST", f"graphql:{operation}"))
+                return response
             return self._graphql(body)
         self.log.append((request.method, path))
         headers = {"x-ratelimit-remaining": "4999", "x-ratelimit-reset": "1700000000"}
@@ -95,6 +221,8 @@ class FakeGitHub:
             return httpx.Response(
                 200, json={"private": private, "visibility": self.visibility}, headers=headers
             )
+        if self.pull is not None and (reply := self.pull.rest(request.method, path, body)):
+            return reply
         if request.method == "GET" and path == "/repos/o/r/issues":
             label = request.url.params.get("labels")
             page = int(request.url.params.get("page", "1"))

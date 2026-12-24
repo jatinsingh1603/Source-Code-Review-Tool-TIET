@@ -1060,6 +1060,14 @@
           "title": "Max Issues Per Run",
           "type": "integer"
         },
+        "max_review_comments": {
+          "default": 20,
+          "description": "Largest number of open comments on the lines of one pull request, the most severe findings first; the summary comment lists the others.",
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Max Review Comments",
+          "type": "integer"
+        },
         "min_severity_for_issues": {
           "$ref": "#/$defs/Severity",
           "default": "medium",
@@ -1116,6 +1124,17 @@
           "default": null,
           "description": "Target repository written as owner/name.",
           "title": "Repository"
+        },
+        "review_detail": {
+          "default": "auto",
+          "description": "Detail of the comments on a pull request: auto is minimal in a public repository and in an exported report, and detail_level elsewhere.",
+          "enum": [
+            "auto",
+            "full",
+            "minimal"
+          ],
+          "title": "Review Detail",
+          "type": "string"
         },
         "sarif_upload": {
           "default": false,

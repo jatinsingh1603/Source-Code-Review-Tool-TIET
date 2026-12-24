@@ -92,6 +92,7 @@ Every command accepts `--help` / `-h`. The global options below are accepted bef
 - [codekavach suppress list](#codekavach-suppress-list)
 - [codekavach sync](#codekavach-sync)
 - [codekavach sync github](#codekavach-sync-github)
+- [codekavach sync pull-request](#codekavach-sync-pull-request)
 - [codekavach vault](#codekavach-vault)
 - [codekavach vault destroy](#codekavach-vault-destroy)
 - [codekavach vault rotate](#codekavach-vault-rotate)
@@ -1776,6 +1777,39 @@ Usage: codekavach sync github [OPTIONS] [target]
 | `--commit` | SHA |  | Commit for --checks and --sarif; default: the scanned commit. |
 | `--ref` | REF |  | Git reference for --sarif, such as refs/heads/main; default: the scanned branch. |
 | `--max-issues` | INTEGER >= 1 |  | Create or update at most this many issues. |
+
+Global options apply.
+
+## codekavach sync pull-request
+
+Report the scan of a pull request on that pull request.
+
+Writes a comment on each line of the diff where the change introduced or exposed a finding, and one summary comment. A second run updates its own comments, answers in the thread of a finding that is gone and resolves it. It does not modify code, suggest changes, approve or push commits. Without --apply, or dry_run = false in the configuration, it only shows what it would write. A real run also needs integrations.github.enabled = true and a token.
+
+A pull request from a fork has no token that may write. Its job writes the report with --export, and a job that runs on the base branch publishes it with --from. That file is treated as untrusted: --commit must come from the workflow event and not from the file.
+
+```text
+Usage: codekavach sync pull-request [OPTIONS] [target]
+```
+
+**Arguments**
+
+| Argument | Type | Default | Description |
+|---|---|---|---|
+| `TARGET` | TEXT | . | Project directory. |
+
+**Options**
+
+| Option | Type or choices | Default | Description |
+|---|---|---|---|
+| `--commit` | SHA | required | The newest commit of the pull request's branch. |
+| `--pull` | NUMBER |  | The pull request; not with --from. |
+| `--scan` | [SCAN_ID\|latest] | latest | The scan to report. |
+| `--repo` | OWNER/NAME |  | Repository of the pull request; default: integrations.github.repository. |
+| `--checks / --no-checks` | flag | off | Create a check run too; default: integrations.github.checks. |
+| `--dry-run / --apply` | flag | off | Show what would change, or write it; default: integrations.github.dry_run, which is true. |
+| `--export` | FILE |  | Write the report to a file for a later --from; GitHub is not contacted. |
+| `--from` | FILE |  | Publish the report of an earlier --export. |
 
 Global options apply.
 

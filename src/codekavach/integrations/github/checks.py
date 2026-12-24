@@ -54,14 +54,19 @@ def create_check_run(
     *,
     fail_on: str = "high",
     failed_stages: Sequence[str] = (),
+    annotate: Sequence[FindingView] | None = None,
+    conclusion: str | None = None,
 ) -> dict[str, Any]:
     """Create a completed check run and attach annotations in batches of 50.
 
     In the scan of a change only what the change introduced or exposed is annotated; the summary
-    counts what existed before and what is suppressed or in the baseline.
+    counts what existed before and what is suppressed or in the baseline. ``annotate`` names the
+    findings to annotate when the others are shown elsewhere, and ``conclusion`` replaces the one
+    of the gate.
     """
     active = sorted((f for f in findings if f.counts), key=lambda f: -f.rank)
-    annotations = [_annotation(f) for f in active[:MAX_ANNOTATIONS]]
+    chosen = active if annotate is None else annotate
+    annotations = [_annotation(f) for f in chosen[:MAX_ANNOTATIONS]]
     summary = f"{len(active)} open finding(s)."
     if existing := sum(f.is_open for f in findings) - len(active):
         summary += f" {existing} more existed before this change and do not count."
@@ -74,7 +79,7 @@ def create_check_run(
         "name": "CodeKavach",
         "head_sha": head_sha,
         "status": "completed",
-        "conclusion": conclusion_for(findings, fail_on, failed_stages),
+        "conclusion": conclusion or conclusion_for(findings, fail_on, failed_stages),
         "output": {**output, "annotations": annotations[:ANNOTATION_BATCH]},
     }
     try:

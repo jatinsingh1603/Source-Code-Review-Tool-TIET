@@ -207,6 +207,8 @@ def test_a_public_repository_gets_no_item_with_a_confidential_term(root: Path, l
     result, public = run("public")
     assert public.issues == [] and PATH not in str(public.check_runs) + str(public.sarif_uploads)
     assert result["checks"]["guard_refused"] == {"guard_protected_term": 1}
+    # Holding a finding's text back does not make the check pass.
+    assert public.check_runs[-1]["conclusion"] == "failure"
     # The private repository holds the code itself, so its names are no secret there.
     assert len(run("private")[1].issues) == 1
 
