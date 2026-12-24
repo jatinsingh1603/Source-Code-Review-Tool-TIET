@@ -47,7 +47,10 @@ These need a person with the rights to do them, and are open:
    counts, the address, the score and the residual-term count.
 9. Tag with `make release-tag TAG=vX.Y.Z` and push the tag.
 10. Approve the waiting jobs of the release and image workflows, and read the published release.
-11. Move the published pins of the GitHub Action to the commit of the tag, as below, and set the next
+11. Publish the documentation of the release: run the workflow *Pages* by hand and choose the tag.
+    It needs GitHub Pages switched on for the repository and an environment `github-pages` that
+    allows the tags `v*`; `make docs` builds the same site into `site/`.
+12. Move the published pins of the GitHub Action to the commit of the tag, as below, and set the next
     development version: `make release-prepare VERSION=X.Y.Z PREPARE_ARGS=--development`. Commit both.
 
 ## What the workflows do with a tag

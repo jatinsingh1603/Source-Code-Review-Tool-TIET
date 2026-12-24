@@ -8,8 +8,6 @@
 
 > Status: a working product: web dashboard, REST API, command line, VS Code extension, GitHub Action, privacy layer with an egress ledger, audit reports and an evaluation harness. You install it from this repository; no release has been tagged yet. What it does not protect is stated under [Known limits](#known-limits).
 
-**Hosted preview:** <https://jatinsingh1603.github.io/Source-Code-Review-Tool-TIET/> shows the dashboard on synthetic sample data. It is answered in your browser, with no server and no model behind it; choose *Explore the preview*. To scan code, [install CodeKavach](#quickstart).
-
 ## What it is
 
 CodeKavach finds vulnerabilities in source code with deterministic engines, lets a large language model judge and explain each candidate, and produces an audit-style report. Between the two it puts a **privacy layer**: secrets and personal data are redacted, identifiers are pseudonymised, only a minimal slice of code is prepared, an **egress guard** blocks anything that still contains a known secret or business term, and an **egress ledger** records each payload that was sent or blocked, so the claim "this is what the provider saw" can be checked.

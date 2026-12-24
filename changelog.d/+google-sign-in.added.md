@@ -1,1 +1,1 @@
-Optional Google sign-in for the dashboard (OpenID Connect with PKCE). It is off until `CODEKAVACH_GOOGLE_CLIENT_ID` and `CODEKAVACH_GOOGLE_CLIENT_SECRET` are set; allowed domains or addresses and the role of new accounts are configurable. The hosted preview gains a clearly labelled sample sign-in with Google.
+Optional Google sign-in for the dashboard (OpenID Connect with PKCE). It is off until `CODEKAVACH_GOOGLE_CLIENT_ID` and `CODEKAVACH_GOOGLE_CLIENT_SECRET` are set; allowed domains or addresses and the role of new accounts are configurable.

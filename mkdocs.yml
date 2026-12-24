@@ -11,7 +11,7 @@
 # Versioning: one current site; no version selector (see docs/about/index.md).
 site_name: CodeKavach
 site_description: Privacy-preserving, LLM-assisted secure source code review
-site_url: https://jatinsingh1603.github.io/Source-Code-Review-Tool-TIET/docs/
+site_url: https://jatinsingh1603.github.io/Source-Code-Review-Tool-TIET/
 docs_dir: docs
 site_dir: site
 strict: true
