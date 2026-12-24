@@ -59,11 +59,15 @@ from codekavach.analysis.taint.state import (
 )
 from codekavach.analysis.taint.strings import (
     ANY_CONTEXT,
+    CLOSED_PREFIX,
     ELEMENT_READS,
+    FILE_CONTENT_CLEARS,
     FIXED_HOST,
     KNOWN_HOST,
+    RESOLVED_PATH,
     SAME_SITE,
     SAME_TEXT,
+    SEPARATORS,
     TEXT_CLEARS,
     TEXT_OPERATIONS,
     TEXT_STYLES,
@@ -203,6 +207,12 @@ class _Run:
     """The value each place holds unchanged but for its case and the spaces around it."""
     addresses: dict[str, Place] = field(default_factory=dict)
     """The text each parsed address was made of."""
+    begins: dict[str, tuple[Place, bool]] = field(default_factory=dict)
+    """What each test of a directory looks at, and whether it needs no path without ``..``."""
+    files: dict[str, Place] = field(default_factory=dict)
+    """The value each path is another form of."""
+    inside: dict[int, tuple[tuple[Place, bool], ...]] = field(default_factory=dict)
+    """The paths a test before a block found to be in a directory."""
 
 
 def propagate(
@@ -450,6 +460,7 @@ def _guard(run: _Run, stmt: Branch, state: TaintState) -> None:
         origins.update(state.read(place))
     if origins:
         state.guard(origins, line)
+        _note_inside(run, stmt)
         decided = _note_vouched(run, stmt)
         if not decided and _bails_out(run, stmt):  # a form of test whose outcome is not read
             _accept(run, _listed(run, stmt.condition), state)
@@ -469,8 +480,49 @@ def _note_vouched(run: _Run, stmt: Branch) -> bool:
 
 def _vouch(run: _Run, block_id: int, before: tuple[int, ...], state: TaintState) -> None:
     """Take what the test before this block says about its values, if nothing else leads here."""
-    if block_id in run.vouched and len(before) == 1:
+    if len(before) != 1:
+        return
+    if block_id in run.vouched:
         _accept(run, run.vouched[block_id], state)
+    for place, always in run.inside.get(block_id, ()):
+        _accept_path(run, place, state, always=always)
+
+
+def _note_inside(run: _Run, stmt: Branch) -> None:
+    """``if p.startsWith(root)`` says where a path leads in the arm that runs when it does."""
+    for target, holds in ((stmt.then_block, True), (stmt.else_block, False)):
+        found = []
+        for test in _holding(stmt.condition, holds=holds):
+            place = test
+            if isinstance(test, Op):  # ``strpos($path, $root) === 0``
+                numbers = [o for o in test.operands if isinstance(o, Const) and o.kind == "int"]
+                places = [o for o in test.operands if isinstance(o, Place)]
+                if test.operator not in {"===", "!=="} or not numbers or not places:
+                    continue
+                place = places[0]
+            looked = run.begins.get(place.text) if isinstance(place, Place) else None
+            if looked is not None:
+                found.append(looked)
+        if found:
+            run.inside[target] = tuple(found)
+
+
+def _accept_path(run: _Run, place: Place, state: TaintState, *, always: bool) -> None:
+    """Take a path that was found to be in a directory as harmless in a file name.
+
+    Only a path without ``..`` stays where it begins: ``/data/../etc`` begins with ``/data/`` too.
+    """
+    facts = state.read(place)
+    if not always and any(RESOLVED_PATH not in fact.cleared for fact in facts.values()):
+        return
+    contexts = frozenset({"path"})
+    state.accept(place, contexts)
+    seen = {place.text}
+    while (earlier := run.files.get(place.text)) is not None and earlier.text not in seen:
+        seen.add(earlier.text)
+        if comes_from(facts, state.read(earlier)):
+            state.accept(earlier, contexts)
+        place = earlier
 
 
 def _accept(run: _Run, tested: tuple[Place, ...], state: TaintState) -> None:
@@ -690,6 +742,7 @@ def _call(run: _Run, call: Call, state: TaintState, *, record: bool) -> None:
     receiver = _read(run, call.receiver, call.location, state) if call.receiver is not None else {}
     _note_validator(run, call, method, args)
     _note_text(run, call, method)
+    _note_path(run, call, method, args)
     summary = run.lookup(call, run.function) if run.lookup is not None and source is None else None
     if source is None and summary is None and not _any(receiver, args, kwargs):
         if call.result is not None:
@@ -737,6 +790,13 @@ def _library_call(  # noqa: PLR0917 - the pieces of one call site
     result = _result(run, call, method, merge(receiver, *args, *(facts for _, facts in kwargs)))
     if not result:
         return result
+    if _resolves(run, call, method):
+        result = with_cleared(result, frozenset({RESOLVED_PATH}))
+    elif method not in SAME_TEXT and method not in run.binding.words.same_file:
+        # ``decode(resolve(name))`` can hold a new ``..``
+        result = {o: replace(f, cleared=f.cleared - {RESOLVED_PATH}) for o, f in result.items()}
+    if any(s.exact and s.kind == "path" for s in run.binding.sinks_for(call)):
+        result = with_cleared(result, FILE_CONTENT_CLEARS)  # what is in the file, not its name
     queries = {s.kind for s in run.binding.sinks_for(call) if s.exact} & QUERY_KINDS
     if queries and run.binding.typed:
         return {}  # the rows of the database, not the values that select them
@@ -779,6 +839,72 @@ def _note_text(run: _Run, call: Call, method: str) -> None:
         elif part is not None:
             address = None
     _note_taken(run, call.result, taken, address)
+
+
+def _resolves(run: _Run, call: Call, method: str) -> bool:
+    """Whether the result of a call is a path without ``..``."""
+    words = run.binding.words
+    if call.receiver is not None and not call.args and method in words.path_methods:
+        return True
+    return run.binding.names_one_of(call, words.resolvers)
+
+
+def _note_path(run: _Run, call: Call, method: str, args: list[Facts]) -> None:
+    """Remember which path a test of a directory looks at, and which form of a path this is."""
+    if call.result is None:
+        return
+    words = run.binding.words
+    run.begins.pop(call.result.text, None)
+    run.files.pop(call.result.text, None)
+    if call.args and run.binding.names_one_of(call, words.local_paths):
+        if isinstance(call.args[0], Place):
+            run.begins[call.result.text] = (call.args[0], True)
+        return
+    whole = method in words.directories or run.binding.names_one_of(call, words.directories)
+    if whole or method in words.prefixes or method in words.positions:
+        given = [*call.args[:2], *([None] * 2)]
+        facts = [*args[:2], {}, {}]
+        if method not in words.positions and call.receiver is not None and not _package(call):
+            given, facts = [call.receiver, *given], [{}, *facts]
+        tested, start = given[0], given[1]
+        if not isinstance(tested, Place) or start is None or facts[1]:
+            return
+        if _closed(start) or (whole and not _leads_up(start)):
+            run.begins[call.result.text] = (tested, False)
+        return
+    origin = call.receiver if not call.args else call.args[0]
+    if not isinstance(origin, Place) or len(call.args) > 1:
+        return
+    if _resolves(run, call, method) or (not call.args and method in words.same_file):
+        run.files[call.result.text] = origin
+
+
+def _package(call: Call) -> bool:
+    """Whether a function is called with its package before it, as in ``strings.HasPrefix``."""
+    return (
+        call.receiver is not None
+        and len(call.args) == 2
+        and (call.callee.symbol is not None and not call.callee.symbol.startswith("*."))
+    )
+
+
+def _leads_up(start: Expr) -> bool:
+    return isinstance(start, Const) and (start.shape or "").startswith(".")
+
+
+def _closed(start: Expr) -> bool:
+    """Whether a text ends where the name of a directory does."""
+    if isinstance(start, Const):
+        text = start.shape or ""
+        return CLOSED_PREFIX.fullmatch(text) is not None and any(map(str.isalnum, text))
+    if not isinstance(start, Op) or (not start.is_string and start.style != "binary"):
+        return False
+    first, last = start.operands[0], start.operands[-1]
+    if _leads_up(first) or len(start.operands) < 2:
+        return False
+    if isinstance(last, Place):
+        return last_segment(last.text) in SEPARATORS
+    return isinstance(last, Const) and (last.shape or "").endswith(("/", "\\"))
 
 
 def _element(call: Call, method: str) -> Place | None:

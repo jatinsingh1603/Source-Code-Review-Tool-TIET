@@ -111,6 +111,7 @@ class Pending:
     hidden: bool = False
     elements: tuple[str, ...] = ()  # parameters the enclosing function fills with an element
     prelude: Callable[["TypedLowerer"], None] | None = None  # runs before the body
+    given: tuple[tuple[str, str], ...] = ()  # name and type of the parameters of generated code
 
 
 @dataclass(slots=True)
@@ -979,7 +980,7 @@ class TypedLowering:
     """Lowers a parsed file of a language that declares types."""
 
     language: ClassVar[Language]
-    version: str = "3"
+    version: str = "4"
     grammar_version: str
     lowerer: ClassVar[type[TypedLowerer]]
 

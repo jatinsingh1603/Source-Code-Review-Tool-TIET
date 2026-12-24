@@ -91,4 +91,8 @@ function show(): void
     } finally {
         echo Status::Open->value;
     }
+    printf('%05d of %2$d', $_GET['page'], $_GET['pages']);
+    printf('%2$s has %1$d', $_GET['count'], 'x');
+    printf('%d %s', $_GET['count'], $_GET['name']); // taint: http_param.html
+    printf('%1$d %1$s', $_GET['count']); // taint: http_param.html
 }

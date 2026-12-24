@@ -1,0 +1,1 @@
+Data-flow analysis follows what a Lombok setter stores, knows that a number from a Java record or a Lombok getter is harmless, reports request data that `Response.WriteAsync` writes in ASP.NET Core, and knows that `%d` in PHP prints a number.

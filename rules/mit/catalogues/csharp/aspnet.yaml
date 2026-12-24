@@ -114,6 +114,7 @@ sinks:
   - {id: csharp.sink.redirect.results, symbol: Microsoft.AspNetCore.Http.Results.Redirect, arg: 0, kwargs: [url], context: url, needs_type: true}
   - {id: csharp.sink.redirect.typed-results, symbol: Microsoft.AspNetCore.Http.TypedResults.Redirect, arg: 0, kwargs: [url], context: url, needs_type: true}
   - {id: csharp.sink.html.response-write-async, symbol: Microsoft.AspNetCore.Http.HttpResponseWritingExtensions.WriteAsync, arg: 0, kwargs: [text], context: html, needs_type: true}
+  - {id: csharp.sink.html.http-response-write-async, symbol: Microsoft.AspNetCore.Http.HttpResponse.WriteAsync, arg: 0, kwargs: [text], context: html, needs_type: true}
   - {id: csharp.sink.html.web-response-write, symbol: System.Web.HttpResponse.Write, arg: 0, context: html, needs_type: true}
   - {id: csharp.sink.html.web-base-response-write, symbol: System.Web.HttpResponseBase.Write, arg: 0, context: html, needs_type: true}
   - {id: csharp.sink.html.html-string, symbol: Microsoft.AspNetCore.Html.HtmlString, arg: 0, kwargs: [value], context: html}

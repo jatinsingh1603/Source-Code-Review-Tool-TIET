@@ -62,6 +62,20 @@ class Vocabulary:
     """The members and methods of such an object that say which host it leads to."""
     address_part: str = ""
     """The second argument that makes such a function return the host alone."""
+    resolvers: frozenset[str] = frozenset()
+    """Qualified functions that take every ``..`` out of a path (``filepath.Clean``)."""
+    path_methods: frozenset[str] = frozenset()
+    """Methods without arguments that do so for the path that is their object."""
+    same_file: frozenset[str] = frozenset()
+    """Methods without arguments that return another form of the path that is their object."""
+    prefixes: frozenset[str] = frozenset()
+    """Tests of how a text begins, of which a directory needs its separator at the end."""
+    directories: frozenset[str] = frozenset()
+    """Tests whether a path is in a directory, which compare whole names."""
+    local_paths: frozenset[str] = frozenset()
+    """Qualified functions that say that a path does not lead out of where it is used."""
+    positions: frozenset[str] = frozenset()
+    """Functions that say where a text is found in another: at ``0`` it begins with it."""
     measures: frozenset[str] = frozenset()
     """Library methods that say something about a value and return nothing of its text."""
 
@@ -100,6 +114,13 @@ def _typed(
     addresses: str = "",
     hosts: str = "",
     address_part: str = "",
+    resolvers: str = "",
+    path_methods: str = "",
+    same_file: str = "",
+    prefixes: str = "",
+    directories: str = "",
+    local_paths: str = "",
+    positions: str = "",
 ) -> Vocabulary:
     return Vocabulary(
         strings=MappingProxyType(strings),
@@ -120,6 +141,13 @@ def _typed(
         addresses=_words(addresses),
         hosts=_words(hosts),
         address_part=address_part,
+        resolvers=_words(resolvers),
+        path_methods=_words(path_methods),
+        same_file=_words(same_file),
+        prefixes=_words(prefixes),
+        directories=_words(directories),
+        local_paths=_words(local_paths),
+        positions=_words(positions),
     )
 
 
@@ -136,6 +164,14 @@ DYNAMIC: Final = Vocabulary(
         "urllib.parse.urlsplit"
     ),
     hosts=_words("hostname host netloc origin"),
+    resolvers=_words(
+        "os.path.realpath os.path.abspath os.path.normpath path.resolve path.join path.normalize "
+        "node:path.resolve node:path.join node:path.normalize fs.realpathSync node:fs.realpathSync"
+    ),
+    path_methods=_words("resolve"),
+    same_file=_words("as_posix"),
+    prefixes=_words("startswith startsWith"),
+    directories=_words("is_relative_to"),
 )
 """Python, JavaScript and TypeScript."""
 
@@ -186,6 +222,10 @@ JAVA: Final = _typed(
     ),
     addresses="java.net.URI java.net.URI.create java.net.URL",
     hosts="getHost getAuthority",
+    path_methods="normalize toRealPath getCanonicalPath getCanonicalFile",
+    same_file="toPath toFile getPath toAbsolutePath getAbsolutePath getAbsoluteFile",
+    prefixes="startsWith",
+    directories="java.nio.file.Path.startsWith",
     getters=("get", "is"),
 )
 
@@ -228,6 +268,12 @@ GO: Final = _typed(
     not_lists="strings.Contains bytes.Contains",
     addresses="net.url.Parse net.url.ParseRequestURI",
     hosts="Host Hostname",
+    resolvers=(
+        "path.filepath.Join path.filepath.Clean path.filepath.Abs path.filepath.EvalSymlinks "
+        "path.Join path.Clean"
+    ),
+    prefixes="HasPrefix",
+    local_paths="path.filepath.IsLocal io.fs.ValidPath",
 )
 
 
@@ -236,6 +282,9 @@ PHP: Final = _typed(
     addresses="parse_url",
     hosts="host",
     address_part="PHP_URL_HOST",
+    resolvers="realpath",
+    prefixes="str_starts_with",
+    positions="strpos mb_strpos stripos",
     strings=_named(
         format="sprintf vsprintf date_format format",
         join="implode join",
@@ -336,6 +385,8 @@ CSHARP: Final = _typed(
     not_lists="System.String.Contains",
     addresses="Uri Uri.TryCreate",
     hosts="Host DnsSafeHost IdnHost Authority",
+    resolvers="System.IO.Path.GetFullPath Path.GetFullPath",
+    prefixes="StartsWith",
     mutators="Add AddRange Append Push Enqueue Insert Write WriteLine WriteAsync TryAdd",
     numbers=(
         "int long short byte sbyte uint ulong ushort float double decimal bool Int32 Int64 Int16 "

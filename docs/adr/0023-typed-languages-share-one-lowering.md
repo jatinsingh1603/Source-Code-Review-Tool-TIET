@@ -41,7 +41,11 @@ Data-flow analysis covered Python, JavaScript and TypeScript. There a sink is fo
 
 **C# leaves the package open.** A `using` names a namespace and not a class, so most types are written `*.SqlCommand`; an alias, a `using static` or a full name settles them. A property is a field, and writing one that runs its value (`command.CommandText = sql`) is a call of `set_CommandText` as well, which the catalogue names. A method that a library adds to classes of others (`FromSqlRaw`, `Query` of Dapper) carries the name of the class that defines it. A controller finds `Request` and `Response` in its base class, and a page the controls that its `.designer.cs` file declares. A parameter whose type is an interface or is named like a service is filled by the container and is no outside data; the list is in `rules/mit/catalogues/csharp/aspnet.yaml`, where `skip_types` may hold `*` and an exception after `!`.
 
-**A test of a value counts for the branch it leads to.** In every language, `if (allowed.Contains(x)) { use(x); }` vouches for `x` inside the braces, as `if (!allowed.Contains(x)) return;` does after it.
+**A test of a value counts for the branch it leads to.** In every language, `if (allowed.Contains(x)) { use(x); }` vouches for `x` inside the braces, as `if (!allowed.Contains(x)) return;` does after it. A path counts as harmless in a file name when it was resolved first (`normalize`, `filepath.Join`, `realpath`) and then found to begin with a directory that ends in a separator, or to be in it by a comparison of whole names (`Path.startsWith`, `is_relative_to`). Without the first step `/data/../etc` passes the test, and without the separator `/data-old` does, so both keep their finding. A call that never returns (`abort`, `os.Exit`, `process.exit`) ends the branch as `throw` does.
+
+**What a file holds is not its name.** The content read from a path that a request chose no longer counts as request data in a page, a query or a command. It still does for a parser that can run code, because whoever picks the file picks its content.
+
+**Accessors nobody wrote.** A record has a method for each component, and Lombok adds getters and setters. The Java lowering adds the same functions, so the declared type of the field and what a setter stored are known.
 
 ### Consequences (positive, negative, neutral)
 

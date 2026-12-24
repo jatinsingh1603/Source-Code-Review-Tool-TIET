@@ -292,6 +292,7 @@ class _Lowerer:
                 self.augmented(child)
             else:
                 self.expr(child, discard=True)
+                self.b.end_after(child)
 
     def assignment(self, node: Node) -> Place | None:
         left, right = node.child_by_field_name("left"), node.child_by_field_name("right")

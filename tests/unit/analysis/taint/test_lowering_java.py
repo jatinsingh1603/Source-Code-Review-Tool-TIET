@@ -192,10 +192,27 @@ def test_members_are_collected_with_what_the_other_files_need() -> None:
     names = [function.qualname for function in module.functions]
     assert {"C.<init>", "C.constructor", "C.constructor~2", "C.save~2", "C.Inner.go"} <= set(names)
     assert [f.qualname for f in module.functions if f.hidden] == [
-        "Filter.constructor", "C.<init>", "C.constructor", "C.constructor~2", "C.hide",
+        "Filter.constructor", "Filter.column", "Filter.limit",
+        "C.<init>", "C.constructor", "C.constructor~2", "C.hide",
     ]  # fmt: skip
     assert function_of(module, "C.hide").signature[0].decorators == ("Clean",)
     assert symbols(function_of(module, "C.Inner.go")) == ["C.save"]
+
+
+def test_the_accessors_that_lombok_writes_are_added() -> None:
+    code = (
+        "@lombok.Data class A { String name; final int size; static int all; boolean isOpen; }\n"
+        "class B { @Getter(AccessLevel.PUBLIC) String x; String y; }\n"
+        "@Getter @Setter class C { String z; String getZ() { return null; } }\n"
+        "record R(String a) { String a() { return null; } }\n"
+    )
+    module = lower_source(code, JAVA)
+    names = [f.qualname for f in module.functions if f.hidden and f.name != "constructor"]
+    assert names == [
+        "A.getName", "A.setName", "A.getSize", "A.isOpen", "A.setOpen", "B.getX", "C.setZ",
+    ]  # fmt: skip
+    (given,) = function_of(module, "A.setOpen").signature
+    assert (given.name, given.annotation) == ("isOpen", "boolean")
 
 
 def test_a_return_of_a_declared_number_returns_no_text() -> None:

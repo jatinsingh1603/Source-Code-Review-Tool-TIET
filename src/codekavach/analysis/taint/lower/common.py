@@ -45,6 +45,21 @@ CLOCK_EVERY: Final = 256
 MAX_TEXT: Final = 512
 NAME_NODES: Final = frozenset({"identifier", "shorthand_property_identifier", "name"})
 RECEIVERS: Final = frozenset({"self", "cls", "this"})
+CALL_NODES: Final = frozenset(
+    {"call", "call_expression", "method_invocation", "invocation_expression"}
+)
+NEVER_RETURN: Final = frozenset(
+    {
+        "flask.abort", "werkzeug.exceptions.abort", "sys.exit", "os._exit",  # Python
+        "process.exit", "process.abort",  # Node
+        "panic", "os.Exit", "log.Fatal", "log.Fatalf", "log.Fatalln", "log.Panic", "log.Panicf",
+        "log.Panicln", "runtime.Goexit",  # Go
+        "System.exit", "java.lang.System.exit",  # Java
+        "Environment.Exit", "System.Environment.Exit", "Environment.FailFast",
+        "System.Environment.FailFast",  # C#
+    }
+)  # fmt: skip
+"""Library functions that raise or end the program: nothing behind such a call runs."""
 _FIRST_NAME: Final = re.compile(r"(?:new )?[\w$]{1,200}")
 _METHOD_NAME: Final = re.compile(r"\.[\w$]{1,200}\Z")
 
@@ -276,6 +291,21 @@ class FunctionBuilder:
         self.blocks[self.current].append(stmt)
         if isinstance(stmt, TERMINATORS):
             self.closed.add(self.current)
+
+    def end_after(self, statement: Node) -> None:
+        """Leave the function after a statement that is nothing but a call that never returns.
+
+        ``if p not in ALLOWED: abort(400)`` turns the request away as ``raise`` does. A call inside
+        a larger expression (``ok || process.exit(1)``) may not run, so it does not count.
+        """
+        if statement.type not in CALL_NODES or self.current in self.closed:
+            return
+        last = self.blocks[self.current][-1] if self.blocks[self.current] else None
+        if not isinstance(last, Call):
+            return
+        name = (last.callee.symbol or last.callee.text).removeprefix("*.")
+        if name in NEVER_RETURN:
+            self.emit(Raise(handler=self.handler, location=last.location))
 
     def goto(self, target: int) -> None:
         """Jump to ``target`` unless the block already ends."""

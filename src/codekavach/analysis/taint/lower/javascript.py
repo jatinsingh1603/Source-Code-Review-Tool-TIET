@@ -371,9 +371,7 @@ class _Lowerer:
         if kind in TRIVIA:
             return
         handler: Callable[[Node], object] | None = {
-            "expression_statement": lambda n: [
-                self.expr(c, discard=True) for c in n.named_children
-            ],
+            "expression_statement": self.expression_statement,
             "lexical_declaration": self.declaration,
             "variable_declaration": self.declaration,
             "return_statement": self.return_statement,
@@ -785,6 +783,11 @@ class _Lowerer:
         self.b.emit(
             Return(value=self.expr(children[0]) if children else None, location=self.ctx.loc(node))
         )
+
+    def expression_statement(self, node: Node) -> None:
+        for item in node.named_children:
+            self.expr(item, discard=True)
+            self.b.end_after(item)
 
     def throw_statement(self, node: Node) -> None:
         children = node.named_children

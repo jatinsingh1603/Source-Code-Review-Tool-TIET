@@ -18,6 +18,7 @@ app.Use(async (HttpContext context, RequestDelegate next) =>
 {
     var target = context.Request.Query["next"];
     context.Response.Redirect(target); // taint: http_param.redirect
+    await context.Response.WriteAsync("<i>" + target + "</i>"); // taint: http_param.html
     await next(context);
 });
 app.Run();

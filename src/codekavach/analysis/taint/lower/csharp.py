@@ -823,6 +823,7 @@ class CSharpLowerer(TypedLowerer):
         """An expression used as a statement."""
         for item in children(node):
             self.expr(item)
+            self.b.end_after(item)
 
     def evaluate(self, node: Node | None) -> None:
         """An expression whose value is not used."""

@@ -15,7 +15,7 @@ from typing import ClassVar, Final
 
 from tree_sitter import Node
 
-from codekavach.analysis.taint.ir import Assign, Expr, IRParam, Op, Place
+from codekavach.analysis.taint.ir import Assign, Expr, IRParam, Op, Place, Return
 from codekavach.analysis.taint.lower.common import const_of, unknown, with_step
 from codekavach.analysis.taint.lower.typed import (
     CONSTRUCTOR,
@@ -391,6 +391,7 @@ class JavaLowerer(TypedLowerer):
         """An expression used as a statement."""
         for item in children(node):
             self.expr(item)
+            self.b.end_after(item)
 
     def if_statement(self, node: Node) -> None:
         self.branch(
@@ -549,6 +550,13 @@ class JavaLowerer(TypedLowerer):
         return self.ctx.text(node.child_by_field_name("type")) or None
 
     def signature(self, node: Node) -> tuple[IRParam, ...]:
+        if self.pending is not None and self.pending.given:
+            for name, kind in self.pending.given:
+                self.declare(name, kind)
+            return tuple(
+                IRParam(name=name, annotation=kind[:300] or None, position=position)
+                for position, (name, kind) in enumerate(self.pending.given)
+            )
         if node.type == "lambda_expression":
             found = []
             for position, (name, written) in enumerate(self.lambda_parameters(node)):
@@ -662,6 +670,69 @@ def collect_class(
     body = node.child_by_field_name("body")
     if body is not None:
         collect_members(unit, facts, body, outer)
+    unit.queue.extend(generated(unit, facts, node))
+
+
+WITH_GETTERS: Final = frozenset({"Data", "Value", "Getter"})
+WITH_SETTERS: Final = frozenset({"Data", "Setter"})
+"""The annotations with which Lombok writes the getters and setters of the fields."""
+
+
+def generated(unit: Unit, facts: ClassFacts, node: Node) -> list[Pending]:
+    """The accessors that are not written out: those of a record, and those Lombok adds."""
+    found: list[Pending] = []
+    written = frozenset(facts.methods)
+    if node.type == "record_declaration":
+        for param in children(node.child_by_field_name("parameters"), "formal_parameter"):
+            name = unit.ctx.text(param.child_by_field_name("name"))
+            found.append(_getter(facts, param, name, name))
+    of_class = _simple_names(unit, node)
+    for member in children(node.child_by_field_name("body"), "field_declaration"):
+        named = of_class | _simple_names(unit, member)
+        modifiers = unit.ctx.text(child(member, "modifiers")).split()
+        if "static" in modifiers or named.isdisjoint(WITH_GETTERS | WITH_SETTERS):
+            continue
+        for item in children(member, "variable_declarator"):
+            name = unit.ctx.text(item.child_by_field_name("name"))
+            truth = facts.fields.get(name) == "boolean"
+            stem = name[2:] if truth and re.match(r"is[A-Z]", name) else name[:1].upper() + name[1:]
+            if not named.isdisjoint(WITH_GETTERS):
+                getter = f"{'is' if truth else 'get'}{stem}"
+                found.append(_getter(facts, member, name, getter))
+            if not named.isdisjoint(WITH_SETTERS) and "final" not in modifiers:
+                found.append(_setter(facts, member, name, f"set{stem}"))
+    wanted = [pending for pending in found if pending.name not in written]
+    for pending in wanted:
+        pending.qualname = unit.unique(pending.qualname)
+    return wanted
+
+
+def _simple_names(unit: Unit, node: Node) -> frozenset[str]:
+    """The names of the annotations of a declaration, without package and arguments."""
+    written = annotations(unit, node)
+    return frozenset(name.partition("(")[0].rsplit(".", 1)[-1] for name in written)
+
+
+def _getter(facts: ClassFacts, node: Node, field: str, name: str) -> Pending:
+    facts.methods.setdefault(name, facts.fields.get(field, ""))
+
+    def run(lowerer: TypedLowerer) -> None:
+        value = Place(base=SELF, steps=(f".{field}",))
+        lowerer.b.emit(Return(value=value, location=lowerer.ctx.loc(node)))
+
+    return Pending(node, f"{facts.name}.{name}", name, owner=facts.name, hidden=True, prelude=run)
+
+
+def _setter(facts: ClassFacts, node: Node, field: str, name: str) -> Pending:
+    def run(lowerer: TypedLowerer) -> None:
+        target = Place(base=SELF, steps=(f".{field}",))
+        value = Place(base=field)
+        lowerer.b.emit(Assign(target=target, value=value, location=lowerer.ctx.loc(node)))
+
+    given = ((field, facts.fields.get(field, "")),)
+    return Pending(
+        node, f"{facts.name}.{name}", name, owner=facts.name, hidden=True, prelude=run, given=given
+    )
 
 
 def collect_members(  # noqa: PLR0912 - one branch per kind of member

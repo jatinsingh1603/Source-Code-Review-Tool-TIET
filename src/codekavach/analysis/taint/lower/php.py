@@ -21,7 +21,16 @@ from typing import ClassVar, Final
 
 from tree_sitter import Node
 
-from codekavach.analysis.taint.ir import Assign, Const, Expr, IRImport, IRParam, Op, Place
+from codekavach.analysis.taint.ir import (
+    MAX_SHAPE,
+    Assign,
+    Const,
+    Expr,
+    IRImport,
+    IRParam,
+    Op,
+    Place,
+)
 from codekavach.analysis.taint.lower.common import Context, const_of, unknown, with_step
 from codekavach.analysis.taint.lower.typed import (
     CONSTRUCTOR,
@@ -74,6 +83,12 @@ ESCAPING_FILTERS: Final = re.compile(
 )
 EXTERNAL_ENTITIES: Final = re.compile(r"\bLIBXML_(?:NOENT|DTDLOAD|DTDATTR)\b")
 """The options with which the XML parsers of PHP read external entities; by default they do not."""
+CONVERSION: Final = re.compile(
+    r"%(?:(?P<at>\d{1,3})\$)?(?:[-+ 0]|'.)*\d*(?:\.\d*)?(?P<kind>[a-zA-Z])"
+)
+"""One conversion in the format of ``sprintf``."""
+NUMERIC_KINDS: Final = frozenset("bdeEfFgGhHouxX")
+"""Those that print their argument as a number, whatever it was."""
 XML_READERS: Final = frozenset(
     {"simplexml_load_string", "simplexml_load_file", "loadXML", "load", "XML"}
 )
@@ -298,6 +313,8 @@ class PhpLowerer(TypedLowerer):
         ):
             return self.is_listed(node, first)
         args, named = self.arguments(shape.args), self.keywords(shape.args)
+        if not own and name in {"sprintf", "printf"}:
+            args = self.converted(node, args)
         if own:
             return self.emit_call(node, shape.name, args, dest=dest, kwargs=named)
         rule = FUNCTIONS.get(name)
@@ -310,6 +327,25 @@ class PhpLowerer(TypedLowerer):
         if name in ENDS_REQUEST:
             self.raise_(node, None)
         return result
+
+    def converted(self, node: Node, args: tuple[Expr, ...]) -> tuple[Expr, ...]:
+        """The arguments of ``sprintf``: what ``%d`` stands for is turned into a number."""
+        first = args[0] if args else None
+        if not isinstance(first, Const) or first.shape is None or len(first.shape) >= MAX_SHAPE:
+            return args
+        if any(isinstance(item, Op) and item.operator == "..." for item in args):
+            return args
+        following, kinds = 1, dict[int, set[str]]()
+        for match in CONVERSION.finditer(first.shape.replace("%%", "")):
+            at = int(match["at"] or following)
+            following += 0 if match["at"] else 1
+            kinds.setdefault(at, set()).add(match["kind"])
+        return tuple(
+            self.emit_call(node, NARROW, (item,))
+            if kinds.get(at) and kinds[at] <= NUMERIC_KINDS and not isinstance(item, Const)
+            else item
+            for at, item in enumerate(args)
+        )
 
     def with_callback(self, node: Node, name: str, shape: Shape, dest: Place | None) -> Expr:
         """``array_map('intval', $ids)``: the function is called with each element."""

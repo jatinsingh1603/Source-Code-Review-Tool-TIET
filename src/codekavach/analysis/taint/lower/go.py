@@ -293,6 +293,8 @@ class GoLowerer(TypedLowerer):
         """An expression used as a statement, or a call made by ``go`` and ``defer``."""
         for item in children(node):
             self.expr(item)
+            if node.type == "expression_statement":  # not one that ``defer`` puts off
+                self.b.end_after(item)
 
     def send(self, node: Node) -> None:
         """``channel <- value``."""

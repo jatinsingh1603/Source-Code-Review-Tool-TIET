@@ -1,0 +1,1 @@
+A file path that is resolved and then checked against its directory no longer raises a path finding, in all seven languages with data-flow analysis; the check still does not count when `..` was not taken out first or when the directory has no separator at its end.
