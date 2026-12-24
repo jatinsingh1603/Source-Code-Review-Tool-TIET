@@ -124,11 +124,11 @@ def _of_base(
         without_own_waiver,
     )
     from codekavach.ingest.base_tree import committed_file  # noqa: PLC0415
-    from codekavach.ingest.diff import base_commit  # noqa: PLC0415
+    from codekavach.ingest.diff import base_commit, is_scan_id  # noqa: PLC0415
 
     commit = base_commit(target, since)
     if commit is None:
-        return without_own_waiver(loaded, target=target)
+        return without_own_waiver(loaded, target=target, threshold=not is_scan_id(since))
     return with_base_settings(
         loaded,
         target=target,

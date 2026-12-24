@@ -21,7 +21,9 @@ from typing import Final
 from codekavach.config.constants import PROJECT_FILE_NAME
 from codekavach.config.errors import ConfigError
 from codekavach.config.loader import LoadedConfig, ProjectText
+from codekavach.config.models.scan import ScanSettings
 from codekavach.config.paths import find_project_config, repository_root_for
+from codekavach.core.models.enums import Severity
 
 SECTIONS: Final = (
     "scan",
@@ -38,6 +40,8 @@ SECTIONS: Final = (
 )
 """What decides which findings there are and which of them count."""
 UNREAD_KEY: Final = "scan.fail_on_unread"
+FAIL_ON_KEY: Final = "scan.fail_on"
+_LAXER: Final = frozenset({Severity.CRITICAL, "none"})  # than the default, ``high``
 
 
 def with_base_settings(
@@ -80,27 +84,42 @@ def with_base_settings(
     )
 
 
-def without_own_waiver(loaded: LoadedConfig, *, target: Path) -> LoadedConfig:
+def without_own_waiver(
+    loaded: LoadedConfig, *, target: Path, threshold: bool = True
+) -> LoadedConfig:
     """``loaded`` for a change whose base gives no project file to go by.
 
     A project file that says ``scan.fail_on_unread = false`` may have been written by the change
     that hides a file, and here nothing can show that the base says it too. It then counts as
     unset, which the GitHub Action takes for yes. ``true`` stays: it only makes the gate stricter.
+    With ``threshold`` the same holds for a ``scan.fail_on`` that lets more pass than the default.
     """
-    now = loaded.project_config
-    if now is None or loaded.settings.scan.fail_on_unread is not False:
+    now, scan = loaded.project_config, loaded.settings.scan
+    if now is None:
         return loaded
     top = (repository_root_for(target) or loaded.project_root).resolve()
     if not now.resolve().is_relative_to(top):
         return loaded
-    origin = loaded.origins.get(UNREAD_KEY)
-    if origin is not None and origin.layer in {"user", "env", "cli", "org-policy"}:
-        return loaded  # the operator or the organisation said so
-    scan = loaded.settings.scan.model_copy(update={"fail_on_unread": None})
-    origins = {key: at for key, at in loaded.origins.items() if key != UNREAD_KEY}
+    unset: dict[str, object] = {}
+    if scan.fail_on_unread is False and _of_project(loaded, UNREAD_KEY):
+        unset["fail_on_unread"] = None
+    if threshold and scan.fail_on in _LAXER and _of_project(loaded, FAIL_ON_KEY):
+        unset["fail_on"] = ScanSettings().fail_on
+    if not unset:
+        return loaded
     return replace(
-        loaded, settings=loaded.settings.model_copy(update={"scan": scan}), origins=origins
+        loaded,
+        settings=loaded.settings.model_copy(update={"scan": scan.model_copy(update=unset)}),
+        origins={
+            key: at for key, at in loaded.origins.items() if key.removeprefix("scan.") not in unset
+        },
     )
+
+
+def _of_project(loaded: LoadedConfig, key: str) -> bool:
+    """Whether neither the operator nor the organisation gave ``key``."""
+    origin = loaded.origins.get(key)
+    return origin is None or origin.layer not in {"user", "env", "cli", "org-policy"}
 
 
 def _in_base(

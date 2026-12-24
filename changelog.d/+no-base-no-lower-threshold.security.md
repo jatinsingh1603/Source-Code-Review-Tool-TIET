@@ -1,0 +1,1 @@
+Scan of a change: when git cannot find the base (a shallow clone, a wrong ref), a `scan.fail_on` of `critical` or `none` in the project file no longer applies, because the change itself may have written it. The default `high` is used; `--fail-on`, the environment and the user file still choose another threshold.

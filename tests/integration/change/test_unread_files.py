@@ -180,6 +180,26 @@ def test_a_waiver_that_only_the_change_holds_counts_as_unset(repo: Path) -> None
     assert unread(scan(repo, base="no-such-ref"))["fail"] is None
 
 
+@pytest.mark.parametrize(
+    ("config", "args", "env", "applied"),
+    [
+        ('fail_on = "none"', (), {}, "high"),
+        ('fail_on = "critical"', (), {}, "high"),
+        ('fail_on = "low"', (), {}, "low"),
+        ('fail_on = "low"', ("--fail-on", "none"), {}, "none"),
+        ('fail_on = "none"', (), {"CODEKAVACH_SCAN__FAIL_ON": "critical"}, "critical"),
+    ],
+)
+def test_without_a_base_a_change_cannot_raise_its_threshold(
+    repo: Path, config: str, args: tuple[str, ...], env: dict[str, str], applied: str
+) -> None:
+    commit_files(repo, {CONFIG: f"[scan]\n{config}\n", "flaw.py": FLAW}, "change")
+    result = scan(repo, *args, base="no-such-ref", env=env)
+    threshold = json.loads(result.stdout)["data"]["threshold"]
+    assert threshold["fail_on"] == applied, result.stderr
+    assert result.exit_code == (0 if applied == "none" else 1), result.stderr
+
+
 def test_a_waiver_of_the_base_is_in_effect(repo: Path) -> None:
     set_base(repo, {CONFIG: OFF})
     commit_files(repo, {"hidden.py": NUL}, "change")
