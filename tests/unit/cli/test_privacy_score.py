@@ -11,6 +11,7 @@ from codekavach.core.models import PrivacyLevel
 from codekavach.privacy.attest import ScoreInputs, compute_privacy_score
 from tests.support.cli import CliResult, run_cli
 
+SCAN = "scan_01ARYZ6S410000000000000000"
 SCORE = compute_privacy_score(
     ScoreInputs(
         payload_levels=(PrivacyLevel.L3,),
@@ -47,7 +48,7 @@ def stored(monkeypatch: pytest.MonkeyPatch) -> None:
         data = {"scan_id": scan_id, "score": SCORE.model_dump(mode="json")}
         return SimpleNamespace(score=SCORE, to_api=lambda: data)
 
-    monkeypatch.setattr("codekavach.core.store.artefacts.list_scan_ids", lambda _l: ["scan_a"])
+    monkeypatch.setattr("codekavach.core.store.artefacts.list_scan_ids", lambda _l: [SCAN])
     monkeypatch.setattr("codekavach.privacy.attestation.build_attestation", build)
 
 
@@ -55,7 +56,7 @@ def stored(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_the_human_form_lists_every_component_with_its_kind(project: Path) -> None:
     result = score(project)
     assert result.exit_code == 0, result.stderr
-    assert f"privacy score {SCORE.score}/100 for scan_a" in result.stdout
+    assert f"privacy score {SCORE.score}/100 for {SCAN}" in result.stdout
     for component in SCORE.components:
         assert component.name in result.stdout
     assert "[indicative]" in result.stdout and "[not_computed]" in result.stdout

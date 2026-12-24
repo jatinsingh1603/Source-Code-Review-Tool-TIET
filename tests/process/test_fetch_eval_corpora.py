@@ -3,6 +3,7 @@
 import hashlib
 import importlib.util
 import io
+import re
 import sys
 import tarfile
 import tomllib
@@ -45,13 +46,19 @@ def pins(digest: str, commit: str = COMMIT) -> str:
     return f'[corpus.demo]\nrepository = "owner/name"\ncommit = "{commit}"\nsha256 = "{digest}"\n'
 
 
-def test_the_shipped_pins_are_unfilled_so_nothing_can_be_fetched_by_accident() -> None:
+def test_a_shipped_pin_is_complete_or_refused() -> None:
     text = PIN_FILE.read_text(encoding="utf-8")
-    names = tomllib.loads(text)["corpus"]
-    assert names
-    for name in names:
+    shipped = tomllib.loads(text)["corpus"]
+    # Nobody has read the licence of these two yet, so they must not be fetchable by accident.
+    unread = {"creddata", "secretbench"}
+    assert unread < set(shipped)
+    for name in unread:
         with pytest.raises(tool.PinError):
             tool.read_pin(name, text)
+    for name in set(shipped) - unread:
+        tool.read_pin(name, text)
+        assert re.fullmatch(r"[0-9a-f]{40}", shipped[name]["commit"]), name
+        assert re.fullmatch(r"[0-9a-f]{64}", shipped[name]["sha256"]), name
 
 
 def test_a_matching_checksum_extracts_and_asks_for_the_pinned_commit(tmp_path: Path) -> None:

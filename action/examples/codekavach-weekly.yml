@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@858216db1e82dfec32a259b7fb0f81f2788fea23 # main, 2026-12-24
+      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@fa9bdc122d6f5151f71c2996e6f8e28c0014e9e3 # main, 2026-12-24
         env:
           CODEKAVACH_AGENTROUTER_API_KEY: ${{ secrets.CODEKAVACH_AGENTROUTER_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

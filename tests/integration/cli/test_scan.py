@@ -31,9 +31,9 @@ def test_json_data(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert set(data) == {
         "scan_id", "target", "privacy_level", "provider", "summary", "egress",
         "degraded_stages", "report_files", "state_dir", "threshold", "consent", "llm_usage",
-        "notices",
+        "notices", "change", "decisions",
     }  # fmt: skip
-    assert data["threshold"] == {"fail_on": "high", "exceeded": False, "counted": 0}
+    assert data["threshold"] == {"fail_on": "high", "exceeded": False, "counted": 0, "gate": "all"}
     assert data["consent"] == {"source": "not-required"}
     assert data["provider"] == {
         "id": "mock", "kind": "mock", "remote": False, "model": None,

@@ -8,7 +8,7 @@ composite action: it installs the CLI from this repository and calls `codekavach
 - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
   with:
     fetch-depth: 0        # a pull request is compared with its base, which needs the history
-- uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@858216db1e82dfec32a259b7fb0f81f2788fea23 # main, 2026-12-24
+- uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@fa9bdc122d6f5151f71c2996e6f8e28c0014e9e3 # main, 2026-12-24
   with:
     provider: none        # or agentrouter, openai, anthropic, ...
     privacy-level: L3
