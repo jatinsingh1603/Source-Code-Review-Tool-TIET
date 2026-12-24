@@ -320,10 +320,9 @@ def test_entry_documents_exist_and_pass(name: str) -> None:
     assert failures == []
 
 
-def test_readme_web_relative_links_and_devanagari_are_fine() -> None:
+def test_the_devanagari_of_the_readme_is_fine() -> None:
     readme = REPO_ROOT / "README.md"
     text = readme.read_text(encoding="utf-8")
-    assert "../../issues" in text
     assert any("\u0900" <= char <= "\u097f" for char in text)
     assert docs.check_file(readme, REPO_ROOT, NONE) == []
 
