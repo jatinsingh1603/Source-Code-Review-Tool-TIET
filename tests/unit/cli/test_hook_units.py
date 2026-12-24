@@ -9,6 +9,7 @@ import pytest
 
 from codekavach.cli import hook_check
 from codekavach.cli.errors import UsageError
+from codekavach.cli.hook import _exceeds
 from codekavach.cli.hook_check import Check, compare, files_of, inside
 from codekavach.cli.hook_events import (
     FORMATS,
@@ -48,6 +49,16 @@ def test_an_assistant_waits_longer_than_a_check_allows_itself() -> None:
         assert str(HOOK_TIMEOUT) in json.dumps(content)
         assert f"--event {target.value}" in json.dumps(content)
         assert FORMATS[Assistant(target.value)].event in content["hooks"]
+
+
+def test_a_gate_rule_decides_in_the_check_too() -> None:
+    def found(severity: str, mode: str | None) -> dict[str, Any]:
+        return {"severity": severity, "gate": {"mode": mode} if mode else None}
+
+    mixed = (found("critical", "monitor"), found("low", "block"), found("high", None))
+    assert _exceeds(mixed, "high") == 2  # the rule on the low one, the severity of the last
+    assert _exceeds(mixed, "none") == 1
+    assert _exceeds((found("critical", "comment"),), "info") == 0
 
 
 def event(assistant: Assistant, value: Any) -> tuple[str, ...]:

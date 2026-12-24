@@ -28,7 +28,7 @@ from codekavach.core.models.finding import Finding, LLMReviewRef, ModelDiscovery
 from codekavach.core.models.taxonomy import TaxonomyRef, format_cwe
 from codekavach.core.models.verdict import ConsensusSummary, Verification
 from codekavach.report.model.compliance import compliance_refs, shown_clauses, standard_schemes
-from codekavach.report.model.decisions import DecisionView, change_label
+from codekavach.report.model.decisions import DecisionView, change_label, gate_label
 from codekavach.report.model.library import (
     CweEntry,
     cwe_name,
@@ -511,6 +511,9 @@ class FindingView(KavachModel):
     change: str | None = None
     change_label: str | None = None
     decision: DecisionView | None = None
+    # What a gate rule or a team decision makes of it; absent when its severity alone decides.
+    gate_mode: str | None = None
+    gate_label: str | None = None
 
     @property
     def colour(self) -> str:
@@ -657,6 +660,8 @@ class FindingView(KavachModel):
             change=finding.change.value if finding.change else None,
             change_label=change_label(finding.change),
             decision=DecisionView.of(finding.decision) if finding.decision else None,
+            gate_mode=finding.gate.mode.value if finding.gate else None,
+            gate_label=gate_label(finding.gate),
         )
 
 

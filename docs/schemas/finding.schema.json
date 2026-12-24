@@ -10,6 +10,75 @@
       "title": "ActorKind",
       "type": "string"
     },
+    "AppliedDecision": {
+      "additionalProperties": false,
+      "description": "A team decision that covers a finding, whether or not it had an effect.",
+      "properties": {
+        "approver": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Approver",
+          "type": "string"
+        },
+        "author": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Author",
+          "type": "string"
+        },
+        "effect": {
+          "description": "lowered: the mode is one step milder because of it. expired: its last day has passed. refused: the policy of the organisation allows no team decisions. changed: the change under review touches the file of the function it is about.",
+          "enum": [
+            "lowered",
+            "expired",
+            "refused",
+            "changed"
+          ],
+          "title": "Effect",
+          "type": "string"
+        },
+        "expires": {
+          "format": "date",
+          "title": "Expires",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^dec_[0-9A-Za-z]{8,40}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "finding",
+            "rule",
+            "sanitiser",
+            "guard"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/DismissalReason"
+        },
+        "scope": {
+          "maxLength": 1200,
+          "title": "Scope",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "reason",
+        "scope",
+        "author",
+        "approver",
+        "expires",
+        "effect"
+      ],
+      "title": "AppliedDecision",
+      "type": "object"
+    },
     "CandidateKind": {
       "description": "Kind of candidate produced by deterministic analysis.",
       "enum": [
@@ -129,6 +198,18 @@
         "llm"
       ],
       "title": "DetectionOrigin",
+      "type": "string"
+    },
+    "DismissalReason": {
+      "description": "Why a reviewer says that a finding needs no fix.",
+      "enum": [
+        "test_code",
+        "framework_protects",
+        "trusted_input",
+        "accepted_risk",
+        "wrong_rule"
+      ],
+      "title": "DismissalReason",
       "type": "string"
     },
     "EngineRef": {
@@ -461,6 +542,76 @@
       ],
       "title": "FindingDecision",
       "type": "object"
+    },
+    "FindingGate": {
+      "additionalProperties": false,
+      "description": "What a finding does and which rule or decision says so.",
+      "properties": {
+        "before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FindingMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The mode before a team decision lowered it; null without one."
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AppliedDecision"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The team decision that covers the finding."
+        },
+        "mode": {
+          "$ref": "#/$defs/FindingMode"
+        },
+        "rule": {
+          "default": "",
+          "description": "The rule that decided.",
+          "maxLength": 300,
+          "title": "Rule",
+          "type": "string"
+        },
+        "source": {
+          "description": "Whose rule decided before the team decision: the organisation policy, the command line, the environment, the user file, or the project file, trusted or not. threshold: no rule matched, so the severity did.",
+          "enum": [
+            "threshold",
+            "policy",
+            "cli",
+            "env",
+            "user",
+            "project",
+            "untrusted"
+          ],
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "source"
+      ],
+      "title": "FindingGate",
+      "type": "object"
+    },
+    "FindingMode": {
+      "description": "What a finding does, from the mildest to the strictest.",
+      "enum": [
+        "monitor",
+        "comment",
+        "block"
+      ],
+      "title": "FindingMode",
+      "type": "string"
     },
     "FindingStatus": {
       "description": "Lifecycle status of a finding (unordered; transitions are defined in E02-16).",
@@ -1835,6 +1986,18 @@
       ],
       "default": null,
       "title": "First Seen Scan Id"
+    },
+    "gate": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FindingGate"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Whether the finding is monitored, commented on or blocks, and which gate rule or team decision says so. Null when neither is about it, so its severity decides."
     },
     "id": {
       "pattern": "^find_[0-7][0-9A-HJKMNP-TV-Z]{25}$",

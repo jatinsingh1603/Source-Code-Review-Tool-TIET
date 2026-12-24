@@ -5,7 +5,8 @@ Owning epic: E32.
 Every authenticated route declares one ``Permission`` through ``require``; the matrix below is the
 only place that says which role holds it. ``auditor`` may read the original-versus-sent pairs of
 the egress ledger (``privacy:read_original``); ``developer`` may run scans and triage findings but
-not read originals; ``viewer`` reads results only.
+not read originals; ``viewer`` reads results only. A developer proposes a decision about findings
+and never approves one (``finding:approve``).
 
 A role is held inside one organisation. ``SERVER_PERMISSIONS`` change the server itself, which every
 organisation shares, so only a role held in the default organisation carries them: an administrator
@@ -42,6 +43,7 @@ class Permission(StrEnum):
     sync = "sync:github"
     audit_read = "audit:read"
     finding_review = "finding:review"  # send one finding to the model on demand
+    finding_approve = "finding:approve"  # answer what another person proposed about findings
     protect = "privacy:protect"  # register content that is never sent, and end it
 
 
@@ -62,6 +64,7 @@ _AUDITOR = _DEVELOPER | {
     Permission.original_read,
     Permission.audit_read,
     Permission.finding_review,
+    Permission.finding_approve,
     Permission.protect,
 }
 _VIEWER = frozenset({Permission.read, Permission.report_read})

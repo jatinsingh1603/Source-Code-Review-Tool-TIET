@@ -55,6 +55,7 @@ DOCUMENTED = (
     "privacy.slice.**",
     "privacy.ir.**",
     "aggregate.**",
+    "gate.decisions_file",
     "taint.**",
     "analysis.**",
     "plugins.**",

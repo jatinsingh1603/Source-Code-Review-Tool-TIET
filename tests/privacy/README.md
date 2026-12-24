@@ -33,6 +33,7 @@ Rules:
 | Copies of registered code and registered values do not leave, and a store that cannot be trusted stops egress | `test_protected_content.py` |
 | Findings at L0 go to the model on the client's network only, and no failure or answer of it reaches a hosted one | `test_local_routing.py` |
 | Several judging models each get their own consent, guard and ledger entry, and one payload at the level of the strictest | `test_consensus_models.py` |
+| What reviewers write about findings, and in decisions of the team, reaches no payload and no file of a scan | `test_reviewer_words.py` |
 | Policy can only tighten | `test_policy_floor.py` |
 | The guard suite bites (planted defects fail named tests) | `test_guard_bites.py`, `test_mutation_harness.py` |
 | Minimisation does not quietly cost findings | `test_level_differential.py` |

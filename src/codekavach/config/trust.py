@@ -36,7 +36,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from codekavach.config.constants import TRUST_STORE_FILE_NAME
 from codekavach.config.errors import DEFAULT_SEVERITY, ConfigError, ConfigErrorCode, ConfigIssue
-from codekavach.config.introspect import flatten_leaves, keys_with_marker
+from codekavach.config.introspect import flatten_leaves, keys_with_marker, union_keys
 from codekavach.config.merge import deep_merge
 from codekavach.config.models.base import split_csv
 from codekavach.config.models.llm import BUILTIN_PROVIDERS, PRESETS
@@ -87,6 +87,7 @@ RESTRICTED_PATTERNS: tuple[str, ...] = (
     "privacy.slice.**",
     "privacy.ir.**",
     "aggregate.**",
+    "gate.decisions_file",
     "taint.**",
     "analysis.**",
     "plugins.**",
@@ -397,6 +398,10 @@ TIGHTEN_ONLY: Mapping[str, Comparator] = MappingProxyType(
         "llm.budget.max_total_output_tokens": _raised,
         "llm.budget.max_cost_usd": _raised,
         "llm.budget.max_cost_usd_per_day": _raised,
+        "gate.allow_decisions": _switched_on,
+        "gate.fail_on_blocked_payloads": _switched_off,
+        "gate.fail_on_ledger": _switched_off,
+        "gate.require_level": _level_looser,
         "scan.follow_symlinks": _switched_on,
         "scan.skip_stages": _skips_protected,
         # E24-01: the prompt-injection defence only ever gets stricter below the user file
@@ -543,7 +548,7 @@ def baseline_settings(user: Layer | None) -> dict[str, Any]:
     baseline: dict[str, Any] = Settings().model_dump(mode="json")
     if user is not None:
         data = {k: v for k, v in user.data.items() if k not in {"profile", "profiles"}}
-        baseline = deep_merge(baseline, data, union_keys=keys_with_marker(Settings, "union"))
+        baseline = deep_merge(baseline, data, union_keys=union_keys(Settings))
     return baseline
 
 

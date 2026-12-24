@@ -22,6 +22,10 @@ WireName = Literal[
     "azure-openai",
 ]
 StatusName = Literal["open", "confirmed", "false_positive", "accepted_risk", "fixed"]
+ReasonName = Literal[
+    "test_code", "framework_protects", "trusted_input", "accepted_risk", "wrong_rule"
+]
+"""Why a finding needs no fix; the values of ``DismissalReason``."""
 
 
 class _Body(BaseModel):
@@ -110,6 +114,8 @@ class FindingPatch(_Body):
     """``PATCH /findings/{id}``."""
 
     status: StatusName | None = None
+    # With false_positive or accepted_risk: why. A comment says it in words, one of them is needed.
+    reason: ReasonName | None = None
     comment: str | None = Field(default=None, max_length=4000)
     assignee: str | None = Field(default=None, max_length=64)
     # Required with a change to accepted_risk: the last day it holds (the finding opens after it).
@@ -121,11 +127,31 @@ class BulkTriage(_Body):
 
     ids: list[str] = Field(min_length=1, max_length=200)
     status: StatusName | None = None
+    reason: ReasonName | None = None
     # A user name of the organisation; empty takes the assignment away.
     assignee: str | None = Field(default=None, max_length=64)
     # Needed with a status: empty is then refused with reason_required.
     comment: str = Field(default="", max_length=4000)
     risk_expires_on: date | None = None
+
+
+class DecisionBody(_Body):
+    """``POST /findings/{id}/decisions``: a proposal, about this finding or about more like it."""
+
+    kind: Literal["finding", "rule", "sanitiser", "guard"]
+    reason: ReasonName
+    note: str = Field(default="", max_length=4000)
+    expires_on: date
+    cwe: int | None = Field(default=None, ge=1, le=100_000)  # else the finding's first
+    path: str | None = Field(default=None, min_length=1, max_length=512)  # kind rule
+    function: str | None = Field(default=None, min_length=1, max_length=256)  # the other two
+    function_file: str | None = Field(default=None, min_length=1, max_length=1024)
+
+
+class DecisionAnswer(_Body):
+    """``POST /decisions/{id}/approve``, ``reject`` or ``withdraw``."""
+
+    comment: str = Field(default="", max_length=4000)
 
 
 class VaultDestroyBody(_Body):

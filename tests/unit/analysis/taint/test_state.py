@@ -15,6 +15,7 @@ from codekavach.analysis.taint.state import (
     with_guard,
     with_step,
 )
+from codekavach.analysis.taint.strings import MARK
 from codekavach.core.models import Location, TaintRole
 
 
@@ -78,6 +79,18 @@ def test_a_value_nothing_checked_is_not_dropped_for_checked_ones() -> None:
     numbers = [with_cleared({f"b{n}": fact(1)}, frozenset({"sql", "path"})) for n in range(3)]
     merged = merge(*listed, *numbers, {"open": fact(1, 2, 3)})
     assert {"open", "b0", "b1", "b2"} < merged.keys()
+
+
+def test_the_note_of_a_team_decision_does_not_make_a_value_give_way() -> None:
+    """The decision lowers what its finding does; without the value there would be no finding."""
+    checked = [
+        with_cleared({f"a{n:02d}": fact(1)}, frozenset({"sql"})) for n in range(MAX_ORIGINS + 5)
+    ]
+    noted = with_cleared({"z": fact(1, 2, 3)}, frozenset({f"{MARK}dec_1", f"{MARK}dec_2"}))
+    assert "z" in merge(*checked, noted)
+    # One that no decision is about speaks for the sink, so it stays before one that has a note.
+    many = [with_cleared({f"a{n:02d}": fact(1)}, frozenset({f"{MARK}d"})) for n in range(12)]
+    assert "z" in merge(*many, {"z": fact(1, 2, 3)})
 
 
 def test_a_step_at_the_same_location_is_not_repeated_but_a_sanitiser_is_kept() -> None:

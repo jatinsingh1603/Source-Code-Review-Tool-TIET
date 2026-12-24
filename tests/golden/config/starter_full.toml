@@ -59,6 +59,42 @@ name = "payments-api"
 #~ Number of most recent scans whose cache entries survive pruning.
 # cache_keep_scans = 5
 
+#~ Which findings are watched, commented on or fail the gate.
+[gate]
+#~ File with the approved decisions of the team, exported from the server. Each lowers the mode of the findings it covers by one step.
+#? decisions_file = ""
+#~ Whether team decisions may lower the mode of a finding.
+# allow_decisions = true
+#~ Exit with 3 when the egress guard blocked a payload of the scan.
+# fail_on_blocked_payloads = false
+#~ Exit with 3 when a payload of the scan was sent at a lower privacy level than this.
+#? require_level = ""
+#~ Exit with 3 when the egress ledger of the scan is missing or was altered.
+# fail_on_ledger = false
+
+#~ example: gate.rules
+#~ Ordered rules with a mode for the findings they match. scan.fail_on decides what no rule matches.
+#~ mode: monitor: list the finding in the reports only. comment: also show it at the pull request. block: also fail the gate.
+#~ name: A name for the rule, shown with the finding.
+#~ rule: Rule ids, with `*` for any text: `taint.*.sql`.
+#~ cwe: Numbers of the weakness, such as 89.
+#~ engine: Analyser names, such as `bandit`.
+#~ path: Globs relative to the project root.
+#~ severity: Severities.
+#~ confidence: Confidences.
+#~ change: What the change did to the finding: introduced, exposed, existing or unknown. Such a rule matches nothing in a scan without a base.
+#~ source: Whose rule it is; written when the configuration is loaded.
+#~ owner: The organisation whose policy holds the rule; written like source.
+# [[gate.rules]]
+# name = "SQL injection always blocks"
+# cwe = [89]
+# mode = "block"
+#
+# [[gate.rules]]
+# rule = ["taint.http_param.ssrf*"]
+# mode = "monitor"
+#~ end of example
+
 #~ Baseline and suppression files applied after analysis.
 [aggregate]
 #~ Baseline of accepted findings, relative to the project root; findings in it are known and are not reviewed again.
@@ -602,7 +638,7 @@ level = "L3"
 #~ Start the file with a UTF-8 BOM for Excel.
 # bom = false
 #~ CSV columns in order; a subset or reordering of the documented set.
-# columns = ["report_id", "title", "severity", "confidence", "status", "cwe", "cwe_name", "owasp", "asvs", "cvss4_vector", "cvss4_score", "cvss4_nomenclature", "cvss31_vector", "epss", "kev", "ssvc_decision", "file", "start_line", "symbol", "component", "language", "detected_by", "first_seen_scan", "fingerprint", "compliance", "recommendation_short_term", "recommendation_long_term", "scan_id", "change", "decision", "decision_reason", "decision_approved_by", "decision_expires"]
+# columns = ["report_id", "title", "severity", "confidence", "status", "cwe", "cwe_name", "owasp", "asvs", "cvss4_vector", "cvss4_score", "cvss4_nomenclature", "cvss31_vector", "epss", "kev", "ssvc_decision", "file", "start_line", "symbol", "component", "language", "detected_by", "first_seen_scan", "fingerprint", "compliance", "recommendation_short_term", "recommendation_long_term", "scan_id", "change", "decision", "decision_reason", "decision_approved_by", "decision_expires", "gate_mode", "gate_reason"]
 
 #~ XLSX workbook options.
 [reporting.xlsx]

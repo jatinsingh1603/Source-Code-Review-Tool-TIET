@@ -262,6 +262,7 @@ def _detail_chunks(doc: ReportDocument) -> list[str]:
             f"- **Location:** `{md(v.location_label)}`",
             *([f"- **Change:** {md(v.change_label)}"] if v.change_label else []),
             *([f"- **Decision:** {md_prose(v.decision.sentence)}"] if v.decision else []),
+            *([f"- **Gate:** {md_prose(v.gate_label)}"] if v.gate_label else []),
             f"- **Remediation:** {md_prose(v.remediation_short_term)}",
         ]
         if v.rating.exploitation:

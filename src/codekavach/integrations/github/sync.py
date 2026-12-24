@@ -513,6 +513,7 @@ class _Source:
     commit: str | None = None
     branch: str | None = None
     dirty: bool | None = None
+    failed_checks: tuple[str, ...] = ()  # what [gate] asks of the egress ledger and is not met
 
 
 @dataclass(frozen=True)
@@ -523,6 +524,13 @@ class _Parts:
     checks: bool
     sarif: bool
     dry_run: bool
+
+
+def unmet(settings: Any, state_dir: Path, scan_id: str) -> tuple[str, ...]:
+    """What ``[gate]`` asks of the egress ledger of a scan and the scan does not meet."""
+    from codekavach.risk.egress_gate import failed_checks  # noqa: PLC0415 - opens the ledger
+
+    return tuple(item.message for item in failed_checks(settings, state_dir, scan_id))
 
 
 def _source(scan: Any, settings: Any, target: Path) -> _Source:
@@ -560,6 +568,7 @@ def _source(scan: Any, settings: Any, target: Path) -> _Source:
         commit=stored.git_commit,
         branch=stored.git_branch,
         dirty=stored.git_dirty,
+        failed_checks=unmet(settings, stored.state_dir, stored.scan_id),
     )
 
 
@@ -664,7 +673,7 @@ def _publishable(
     kept: list[FindingView] = []
     refused: dict[str, int] = {}
     for view in findings:
-        if not view.is_open:
+        if not view.announced:
             continue
         shown = view
         if options.detail == "minimal":
@@ -701,7 +710,9 @@ def _publish(
         unread = failing_unread(source.unread_changed, source.fail_on_unread, fail_on)
         planned = {
             "commit": commit,
-            "conclusion": conclusion_for(findings, fail_on, source.failed_stages, unread),
+            "conclusion": conclusion_for(
+                findings, fail_on, source.failed_stages, unread, source.failed_checks
+            ),
             "annotations": min(sum(f.counts for f in kept), MAX_ANNOTATIONS),
             "guard_refused": refused,
         }
@@ -710,7 +721,8 @@ def _publish(
             shown = sorted((f for f in kept if f.counts), key=lambda f: -f.rank)
             done = create_check_run(
                 client, repo, commit, findings, fail_on=fail_on,
-                failed_stages=source.failed_stages, annotate=shown, unread=unread,
+                failed_stages=source.failed_stages, failed_checks=source.failed_checks,
+                annotate=shown, unread=unread,
                 without_rules=source.without_rules,
             )  # fmt: skip
             status = "skipped" if done["skipped"] else "created"

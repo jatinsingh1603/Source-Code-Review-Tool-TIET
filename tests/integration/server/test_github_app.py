@@ -28,6 +28,7 @@ from sqlalchemy import select
 from codekavach.config import ConfigError
 from codekavach.integrations.github.events import Task
 from codekavach.integrations.github.transport import GitHubError
+from codekavach.risk.egress_gate import FailedCheck
 from codekavach.server import github_app
 from codekavach.server.app import create_app
 from codekavach.server.config import ServerConfig
@@ -379,6 +380,22 @@ def test_a_changed_file_that_nobody_can_read_fails_the_check(deploy: Deploy, com
     check = server.fake.check_runs[-1]
     assert check["conclusion"] == "failure"
     assert "1 source file(s) of this change could not be read" in check["output"]["summary"]
+
+
+@pytest.mark.parametrize("comments", ["true", "false"])
+def test_a_gate_on_the_egress_ledger_that_is_not_met_fails_the_check(
+    deploy: Deploy, monkeypatch: pytest.MonkeyPatch, comments: str
+) -> None:
+    unmet = FailedCheck("payloads_blocked", "the egress guard blocked 1 payload(s)")
+    monkeypatch.setattr("codekavach.risk.egress_gate.failed_checks", lambda *_, **__: (unmet,))
+    server = deploy(settings={"APP_COMMENTS": comments}, config_file="fail_on: critical\n")
+    assert server.fake.pull is not None
+    server.fake.pull.head = server.repository.push(OLD + "\n\nSAFE = 1\n")
+    server.pull()
+    assert server.settle() == ["completed"]
+    (check,) = server.fake.check_runs
+    assert check["conclusion"] == "failure"
+    assert "blocked 1 payload" in check["output"]["summary"]
 
 
 @pytest.mark.parametrize(

@@ -43,16 +43,19 @@ The scan renders its result first and decides the exit code afterwards, in one p
 | no | no | yes | | 0, warning `stage_degraded` |
 | no | no | yes | `--strict` | 4 |
 | yes | yes | yes | `--strict --strict-privacy` | 4 |
-| any | any | any | `--fail-on none` | not 1, unless `scan.fail_on_unread` fails |
+| any | any | any | `--fail-on none`, no gate rule | not 1, unless `scan.fail_on_unread` fails |
+| any | any | no | a condition of `[gate]` about the egress ledger is not met | 3 |
 
 - `--strict` also gives 4 when the model review was asked for, did not work and so left out every code finding: the vault did not open, the provider could not be reached, a detector that `privacy.detect` requires is missing, or requests stopped after a canary leaked. Without `--strict` such a scan keeps the exit code of its findings, which the analysis found without a model, and says in the terminal, in `data.review` and in the report that nothing was reviewed. A limit that leaves findings out is a setting and never changes the exit code.
 - An external engine that did not finish, or that `engines.enabled` names and this installation does not have, counts as a failed stage.
 - The threshold is `--fail-on`, else `scan.fail_on` (`high` by default; the `offline` profile sets `none`). Accepted values are `critical`, `high`, `medium`, `low`, `info` and `none`.
+- A [gate rule](../configuration/gate.md) that matches a finding decides instead of the threshold: `block` counts whatever the severity, also with `--fail-on none`; `comment` and `monitor` do not count. A team decision (`--decisions`) lowers the result by one step.
+- `gate.fail_on_blocked_payloads`, `gate.require_level` and `gate.fail_on_ledger` make the scan exit 3 when what they ask for is not met or cannot be verified; `failed_checks` in the JSON names them.
 - Only findings with status `open` or `confirmed` count. Findings that are `suppressed`, `accepted_risk`, `false_positive` or `fixed` do not fail the scan; the summary prints how many were not counted.
 - `--gate new`, the default with `--diff-since`, leaves out the findings the base has too. Findings that the change `introduced` or `exposed` count, and so does every finding whose state is `unknown` because the base could not be analysed. `--gate all` counts every open finding.
 - A suppression or baseline entry that the change itself adds or alters has no effect: its finding stays `open`, counts, and the summary says how many findings the change tries to suppress ([ADR-0029](../adr/0029-a-change-cannot-silence-its-own-findings.md)).
 - The gate compares the final severity of each finding. An LLM verdict does not lower it: a deterministic finding that a model judged harmless stays `open` until a person or a suppression rule changes its status.
-- The human summary ends with `threshold: high; 5 findings at or above it: failing (exit 1)` (or `passing`); the JSON `data` holds `"threshold": {"fail_on": "high", "exceeded": true, "counted": 5, "gate": "all", "unread": {"files": 0, "fail": null, "exceeded": false}}`.
+- The human summary ends with `threshold: high; 5 findings at or above it: failing (exit 1)` (or `passing`); the JSON `data` holds `"threshold": {"fail_on": "high", "exceeded": true, "counted": 5, "gate": "all", "unread": {"files": 0, "fail": null, "exceeded": false}}` and the counts `by_rule`, `commented`, `monitored` and `lowered_by_decision`.
 - With `--diff-since`, `scan.fail_on_unread = true` also exits 1 when the change adds or alters a source file that could not be read or parsed, whatever `--fail-on` says. `threshold.unread` holds the number of such files, the setting (`null` when nobody set it) and whether the gate fails on them. The change cannot decide the setting: it comes from the base, the operator or the organisation policy ([ADR-0030](../adr/0030-a-change-is-judged-by-its-base.md)).
 - `--strict-privacy` makes a blocked payload exit 3. The guard refuses the payload with or without the flag.
 

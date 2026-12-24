@@ -182,6 +182,7 @@ forbidden_modules =
     codekavach.core.models.evidence
     codekavach.core.models.candidate
     codekavach.core.models.change
+    codekavach.core.models.gate
     codekavach.core.models.finding
     codekavach.core.models.location
     codekavach.core.models.taint

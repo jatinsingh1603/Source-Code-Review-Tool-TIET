@@ -83,6 +83,8 @@ Roles: **admin** does everything; **auditor** and **developer** scan and triage,
 
 On a finding, set the status: **open**, **confirmed**, **false positive**, **accepted risk** or **fixed**, add a comment and assign it. An accepted risk can have an end date: after that day the finding opens again. Every change is kept in the finding's history with who and when.
 
+A rule that is wrong again and again, or a function that the analysis does not know, needs no click per finding: **Propose a decision** on one of them, and once a second person approves it, the findings it covers count one step less until the day you set. They stay in every report. See [Gate rules and team decisions](../configuration/gate.md).
+
 A finding the model judged not vulnerable stays visible with its reasoning, so a person can overrule it. A verdict with low or medium confidence reads **Needs review**. How much weight to give each kind of evidence is in the [auditor guide](auditor-guide.md#how-much-to-trust-a-finding).
 
 When you scan again, an unchanged finding keeps its status, and one that was marked fixed and is reported again opens again.

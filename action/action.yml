@@ -96,7 +96,7 @@ outputs:
     description: "true when every stage of the scan worked. While it is not, the SARIF file is not uploaded."
     value: ${{ steps.scan.outputs.complete }}
   outcome:
-    description: "passed, failed (a finding that counts reaches fail-on, or a source file of the change could not be read) or incomplete (a stage of the scan failed). Empty when the scan did not finish."
+    description: "passed, failed (the gate: fail-on, a gate rule, a source file of the change that could not be read, or a condition on the egress ledger) or incomplete (a stage of the scan failed). Empty when the scan did not finish."
     value: ${{ steps.scan.outputs.outcome }}
 
 runs:
@@ -153,7 +153,7 @@ runs:
         CK_UNREAD: ${{ steps.scan.outputs.unread-files }}
       run: |
         case "$CK_OUTCOME" in
-          failed) echo "::error::CodeKavach found findings that count at or above '$CK_FAIL_ON', or $CK_UNREAD source file(s) of the change that it could not read; see the job summary." ;;
+          failed) echo "::error::The gate of CodeKavach is not met (fail-on is '$CK_FAIL_ON', $CK_UNREAD source file(s) of the change could not be read), see the job summary." ;;
           incomplete) echo "::error::The CodeKavach scan is incomplete: a stage failed, see the job summary." ;;
           *) echo "::error::The CodeKavach scan did not finish, so nothing was checked." ;;
         esac

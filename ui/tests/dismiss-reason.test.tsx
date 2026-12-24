@@ -35,8 +35,10 @@ describe("Dismissing a finding", () => {
     expect(status.value).toBe("open");
     expect(calls).not.toContain(`PATCH /findings/${f.id}`);
     fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Validated upstream" } });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(dialog.getByLabelText("Category"), { target: { value: "trusted_input" } });
     fireEvent.click(confirm);
-    await waitFor(() => expect(sent).toEqual([{ status: "false_positive", comment: "Validated upstream" }]));
+    await waitFor(() => expect(sent).toEqual([{ status: "false_positive", reason: "trusted_input", comment: "Validated upstream" }]));
   });
 
   it("asks for the reason and the end date when Status is set to accepted risk", async () => {
@@ -50,7 +52,7 @@ describe("Dismissing a finding", () => {
     fireEvent.change(dialog.getByLabelText(/Accept until/), { target: { value: inDays(30) } });
     fireEvent.click(dialog.getByRole("button", { name: "Suppress" }));
     await waitFor(() =>
-      expect(sent).toEqual([{ status: "accepted_risk", comment: "Vendor patch due", risk_expires_on: inDays(30) }]),
+      expect(sent).toEqual([{ status: "accepted_risk", reason: "accepted_risk", comment: "Vendor patch due", risk_expires_on: inDays(30) }]),
     );
   });
 
@@ -65,9 +67,10 @@ describe("Dismissing a finding", () => {
     expect(sent).toEqual([]);
     const dialog = within(await screen.findByRole("dialog"));
     fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Test fixture" } });
+    fireEvent.change(dialog.getByLabelText("Category"), { target: { value: "test_code" } });
     fireEvent.click(dialog.getByRole("button", { name: "Mark false positive" }));
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]).toMatchObject({ status: "false_positive", comment: "Test fixture" });
+    expect(sent[0]).toMatchObject({ status: "false_positive", reason: "test_code", comment: "Test fixture" });
   });
 });
 
@@ -78,7 +81,8 @@ describe("An unsent comment", () => {
       await serveApi({}, as);
       const page = renderPage(<FindingDetailPage />, `/findings/${f.id}`, "/findings/:id");
       await screen.findByRole("combobox", { name: "Status" });
-      return { box: (await waitFor(() => document.querySelector("#fd-c")!)) as HTMLTextAreaElement, page };
+      // The page shows the box once it knows who is signed in.
+      return { box: (await screen.findByLabelText("Add a comment")) as HTMLTextAreaElement, page };
     };
     const first = await draft("admin");
     fireEvent.change(first.box, { target: { value: "Not a finding for the client" } });

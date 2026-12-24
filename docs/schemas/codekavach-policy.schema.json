@@ -1,9 +1,52 @@
 {
   "$defs": {
+    "ChangeState": {
+      "description": "What a change has to do with a finding, decided by comparing with the base (ADR-0030).",
+      "enum": [
+        "introduced",
+        "exposed",
+        "existing",
+        "unknown"
+      ],
+      "title": "ChangeState",
+      "type": "string"
+    },
+    "Confidence": {
+      "description": "Confidence in a candidate or verdict, in ascending order.",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "title": "Confidence",
+      "type": "string"
+    },
+    "FindingMode": {
+      "description": "What a finding does, from the mildest to the strictest.",
+      "enum": [
+        "monitor",
+        "comment",
+        "block"
+      ],
+      "title": "FindingMode",
+      "type": "string"
+    },
     "FindingRules": {
       "additionalProperties": false,
       "description": "Which suppressions and baselines may keep a finding out of the gate.",
       "properties": {
+        "approve_dismissals_from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Severity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "On the server, a finding of this severity or a higher one is closed as a false positive or an accepted risk only when a second person approves it."
+        },
         "forbid_inline_suppression": {
           "anyOf": [
             {
@@ -60,6 +103,187 @@
         }
       },
       "title": "FindingRules",
+      "type": "object"
+    },
+    "GateRule": {
+      "additionalProperties": false,
+      "description": "What to do with the findings that every given condition matches.",
+      "properties": {
+        "change": {
+          "description": "What the change did to the finding: introduced, exposed, existing or unknown. Such a rule matches nothing in a scan without a base.",
+          "items": {
+            "$ref": "#/$defs/ChangeState"
+          },
+          "title": "Change",
+          "type": "array"
+        },
+        "confidence": {
+          "description": "Confidences.",
+          "items": {
+            "$ref": "#/$defs/Confidence"
+          },
+          "title": "Confidence",
+          "type": "array"
+        },
+        "cwe": {
+          "description": "Numbers of the weakness, such as 89.",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Cwe",
+          "type": "array"
+        },
+        "engine": {
+          "description": "Analyser names, such as `bandit`.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Engine",
+          "type": "array"
+        },
+        "mode": {
+          "$ref": "#/$defs/FindingMode",
+          "description": "monitor: list the finding in the reports only. comment: also show it at the pull request. block: also fail the gate."
+        },
+        "name": {
+          "default": "",
+          "description": "A name for the rule, shown with the finding.",
+          "maxLength": 200,
+          "title": "Name",
+          "type": "string"
+        },
+        "owner": {
+          "default": "",
+          "description": "The organisation whose policy holds the rule; written like source.",
+          "maxLength": 200,
+          "title": "Owner",
+          "type": "string"
+        },
+        "path": {
+          "description": "Globs relative to the project root.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Path",
+          "type": "array"
+        },
+        "rule": {
+          "description": "Rule ids, with `*` for any text: `taint.*.sql`.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Rule",
+          "type": "array"
+        },
+        "severity": {
+          "description": "Severities.",
+          "items": {
+            "$ref": "#/$defs/Severity"
+          },
+          "title": "Severity",
+          "type": "array"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "enum": [
+                "policy",
+                "cli",
+                "env",
+                "user",
+                "project",
+                "untrusted"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whose rule it is; written when the configuration is loaded.",
+          "title": "Source"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "title": "GateRule",
+      "type": "object"
+    },
+    "GateRules": {
+      "additionalProperties": false,
+      "description": "What a finding does in every run, and what else must fail the gate.",
+      "properties": {
+        "allow_decisions": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "False: no team decision lowers the mode of a finding.",
+          "title": "Allow Decisions"
+        },
+        "fail_on_blocked_payloads": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "True: a payload the egress guard blocked fails the gate.",
+          "title": "Fail On Blocked Payloads"
+        },
+        "fail_on_ledger": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "True: a missing or altered egress ledger fails the gate.",
+          "title": "Fail On Ledger"
+        },
+        "require_level": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PrivacyLevel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Lowest privacy level a payload may be sent at; else the gate fails."
+        },
+        "rules": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/GateRule"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Ordered rules as in gate.rules; of these and the rules of every other source the strictest mode wins.",
+          "title": "Rules"
+        }
+      },
+      "title": "GateRules",
       "type": "object"
     },
     "IntegrationRules": {
@@ -290,6 +514,18 @@
       "title": "ProviderKind",
       "type": "string"
     },
+    "Severity": {
+      "description": "Severity of a candidate or finding, in ascending order.",
+      "enum": [
+        "info",
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "title": "Severity",
+      "type": "string"
+    },
     "TrustTier": {
       "description": "How far a provider sits from the client environment.",
       "enum": [
@@ -333,6 +569,10 @@
     "findings": {
       "$ref": "#/$defs/FindingRules",
       "description": "Suppression and baseline rules."
+    },
+    "gate": {
+      "$ref": "#/$defs/GateRules",
+      "description": "Rules for what a finding does."
     },
     "integrations": {
       "$ref": "#/$defs/IntegrationRules",

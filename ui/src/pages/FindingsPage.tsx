@@ -4,7 +4,8 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { qk, useAssignableUsers, useFindings } from "@/api/queries";
 import { endpoints, fetchReport, saveBlob } from "@/api/endpoints";
-import type { BulkTriageBody, ChangeState, Finding, SavedView, Severity } from "@/api/types";
+import { DISMISSAL_REASONS, type BulkTriageBody, type ChangeState, type DismissalReason, type Finding, type SavedView, type Severity } from "@/api/types";
+import { ReasonField } from "@/components/TeamDecisions";
 import { useSelectedScan } from "@/app/useSelectedScan";
 import { useSession } from "@/app/session";
 import { useCurrentProject } from "@/app/project-context";
@@ -796,7 +797,7 @@ export default function FindingsPage() {
           onClose={() => setDialog(null)}
           busy={busy}
           onSuppress={(reason, until) =>
-            void patchAll({ status: "accepted_risk", comment: reason, risk_expires_on: until }, `accepted as a risk until ${until}`)
+            void patchAll({ status: "accepted_risk", reason: "accepted_risk", comment: reason, risk_expires_on: until }, `accepted as a risk until ${until}`)
           }
         />
       )}
@@ -805,7 +806,7 @@ export default function FindingsPage() {
           open
           onClose={() => setDialog(null)}
           busy={busy}
-          onConfirm={(reason) => void patchAll({ status: "false_positive", comment: reason }, "marked false positive")}
+          onConfirm={(reason, comment) => void patchAll({ status: "false_positive", reason, comment }, "marked false positive")}
         />
       )}
       <SaveViewDialog
@@ -893,9 +894,10 @@ export function FalsePositiveDialog({
   open: boolean;
   onClose: () => void;
   busy?: boolean;
-  onConfirm: (reason: string) => void;
+  onConfirm: (reason: DismissalReason, comment: string) => void;
 }) {
   const [v, setV] = useState("");
+  const [reason, setReason] = useState<DismissalReason | "">("");
   return (
     <Dialog
       open={open}
@@ -907,12 +909,13 @@ export function FalsePositiveDialog({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" disabled={v.trim().length < 3} loading={busy} onClick={() => onConfirm(v.trim())}>
+          <Button variant="primary" disabled={v.trim().length < 3 || !reason} loading={busy} onClick={() => reason && onConfirm(reason, v.trim())}>
             {t("findingsPage.mark_false_positive")}
           </Button>
         </>
       }
     >
+      <ReasonField value={reason} reasons={DISMISSAL_REASONS.filter((r) => r !== "accepted_risk")} onChange={setReason} />
       <Field label={t("findingsPage.reason")}>
         {(id) => <Textarea id={id} rows={3} value={v} onChange={(e) => setV(e.target.value)} />}
       </Field>

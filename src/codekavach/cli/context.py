@@ -119,16 +119,13 @@ def _of_base(
     A base that is no commit gives no project file to go by; the scan then says that it could not
     compare anything, or, for an earlier scan, that the settings differ.
     """
-    from codekavach.config.of_base import (  # noqa: PLC0415
-        with_base_settings,
-        without_own_waiver,
-    )
+    from codekavach.config.of_base import with_base_settings, without_base  # noqa: PLC0415
     from codekavach.ingest.base_tree import committed_file  # noqa: PLC0415
     from codekavach.ingest.diff import base_commit, is_scan_id  # noqa: PLC0415
 
     commit = base_commit(target, since)
     if commit is None:
-        return without_own_waiver(loaded, target=target, threshold=not is_scan_id(since))
+        return without_base(loaded, target=target, threshold=not is_scan_id(since))
     return with_base_settings(
         loaded,
         target=target,

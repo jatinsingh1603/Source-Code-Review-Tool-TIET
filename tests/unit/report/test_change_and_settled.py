@@ -13,6 +13,12 @@ from codekavach.config import Settings
 from codekavach.core.models import AggregateDecisions, ChangeSet, ChangeState, Finding
 from codekavach.core.models.change import FindingDecision
 from codekavach.core.models.enums import FindingStatus, Severity
+from codekavach.core.models.gate import (
+    AppliedDecision,
+    DismissalReason,
+    FindingGate,
+    FindingMode,
+)
 from codekavach.report.model import build_report_document
 from codekavach.report.model.build import LedgerSummary
 from codekavach.report.model.document import ReportDocument
@@ -179,3 +185,25 @@ def test_client_words_are_escaped_and_secrets_in_them_masked(tmp_path: Path) -> 
     doc = document((leaky,), ChangeSet())
     assert key not in doc.settled.rows[0].decision.justification
     assert key not in json.dumps(doc.views[0].model_dump(mode="json"))
+
+
+@pytest.mark.parametrize("name", ["html", "markdown", "json", "sarif", "csv", "xlsx", "docx"])
+def test_every_format_keeps_a_monitored_finding_and_says_who_decided(
+    tmp_path: Path, name: str
+) -> None:
+    if name in {"xlsx", "docx"}:
+        pytest.importorskip({"xlsx": "xlsxwriter", "docx": "docx"}[name])
+    decision = AppliedDecision(
+        id="dec_0123456789ab", kind="rule", effect="lowered", reason=DismissalReason.WRONG_RULE,
+        scope="rule iac.open in infra/**, for CWE-284", author="asha", approver="ravi",
+        expires=date(2999, 1, 31),
+    )  # fmt: skip
+    gate = FindingGate(
+        mode=FindingMode.MONITOR, source="threshold", before=FindingMode.COMMENT, decision=decision
+    )
+    lowered = finding(5, ChangeState.INTRODUCED).model_copy(update={"gate": gate})
+    renderer = renderer_registry().get(name)
+    out = renderer.render(document((*FINDINGS, lowered)), tmp_path / f"report.{renderer.extension}")
+    said = text_of(out)
+    for word in ("Weakness 5", "dec_0123456789ab", "asha", "ravi", "2999-01-31"):
+        assert word in said, word

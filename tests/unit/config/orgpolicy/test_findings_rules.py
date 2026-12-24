@@ -43,7 +43,8 @@ def test_every_rule_reaches_its_setting_in_both_modes(mode: str, name: str, valu
 
 
 def test_every_rule_has_a_setting_of_the_same_name() -> None:
-    assert set(FindingRules.model_fields) <= set(DEFAULTS["aggregate"])
+    on_the_server = {"approve_dismissals_from"}  # a rule for people, not for a scan
+    assert set(FindingRules.model_fields) - on_the_server <= set(DEFAULTS["aggregate"])
 
 
 def test_a_policy_only_tightens() -> None:

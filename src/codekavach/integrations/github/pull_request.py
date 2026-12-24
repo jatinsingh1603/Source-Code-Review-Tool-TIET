@@ -22,7 +22,7 @@ from typing import Any, Final, TypedDict
 from codekavach.core.coverage import without_rules_sentence
 from codekavach.core.log import get_logger
 from codekavach.integrations.conversation import BACK, Outcome, Plan, Words, carry_out, plan
-from codekavach.integrations.github.checks import conclusion_for, create_check_run
+from codekavach.integrations.github.checks import create_check_run
 from codekavach.integrations.github.findings import normalize_all
 from codekavach.integrations.github.issues import guard_content
 from codekavach.integrations.github.render import (
@@ -329,16 +329,21 @@ def _gate(report: PullReport) -> tuple[str, str]:
     if report.failed_stages:
         names = ", ".join(f"`{md_code(name)}`" for name in report.failed_stages[:20])
         return "incomplete", f"The scan is incomplete, so findings may be missing. Failed: {names}."
+    unmet = [md_text(text) for text in report.failed_checks]
     if report.unread_files:
-        return (
-            "failed",
+        unmet.append(
             f"{report.unread_files} source file(s) of this change could not be read or parsed, so "
-            "nothing was looked for in them.",
+            "nothing was looked for in them"
         )
+    if unmet:
+        return "failed", f"{'; '.join(unmet)}."
     views = [finding.view for finding in report.findings]
+    failing = [view for view in views if view.fails(report.fail_on)]
+    if any(view.mode for view in failing):
+        return "failed", "At least one finding that counts is blocked by a gate rule."
     if report.fail_on == "none":
         return "none", "No severity is set that would fail the check."
-    if conclusion_for(views, report.fail_on) == "failure":
+    if failing:
         return "failed", f"At least one finding that counts is `{report.fail_on}` or worse."
     return "passed", f"No finding that counts is `{report.fail_on}` or worse."
 
@@ -365,6 +370,8 @@ def render_summary(report: PullReport, planned: Plan, *, trusted: bool) -> str:
             f"The scan has {count} open finding(s) and was not compared with a base, so it does "
             "not say which of them are of this change. None is commented on."
         )
+    if watched := sum(f.view.is_open and f.mode == "monitor" for f in report.findings):
+        said += ["", f"{watched} open finding(s) are only monitored and listed in the report."]
     said += ["", *_rows(planned)]
     if report.suppressions_attempted:
         said.append(
@@ -506,6 +513,7 @@ def _finish(
         check = create_check_run(
             client, report.repository, report.head_sha, [f.view for f in report.findings],
             fail_on=report.fail_on, failed_stages=report.failed_stages,
+            failed_checks=report.failed_checks,
             annotate=[f.view for f, why in planned.listed if why != "resolved"],
             conclusion=None if trusted else "neutral",
             unread=report.unread_files, without_rules=report.without_rules,

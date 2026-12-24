@@ -30,7 +30,7 @@ from codekavach.config.keys import held_secret
 from codekavach.config.models.llm import AUTO
 from codekavach.core.log import get_logger
 from codekavach.ingest.gitmeta import GitMetadata, read_git_metadata
-from codekavach.server import notices, vault_access
+from codekavach.server import decisions, notices, vault_access
 from codekavach.server.db.models import FindingRow, Project, ScanRow, Tenant, utcnow
 from codekavach.server.db.tenancy import DEFAULT_TENANT, tenant_of
 from codekavach.server.events import EventLog
@@ -748,6 +748,14 @@ def _log_policy_withheld(outcome: Any, paths: ScanPaths, core_id: str, log: Even
         )  # fmt: skip
 
 
+def _log_milder(count: int, log: EventLog) -> None:
+    """Say how many findings the decisions of the team made one step milder."""
+    if count:
+        are = "s are" if count != 1 else " is"
+        said = f"{count} finding{are} one step milder because of an approved decision of the team"
+        log.append("log", {"level": "info", "message": f"{said}; each says which"})
+
+
 def _safe_message(error: Exception) -> str:
     """A short error text that names the error and, for our own errors, their message."""
     name = type(error).__name__
@@ -861,6 +869,8 @@ def _run_and_store(  # noqa: PLR0917 - the parts of one run
         overrides = vault_access.described(scan["overrides"], tenant, job.state.config)
     overrides = described(job.state, owner, overrides)
     paths.workspace.mkdir(parents=True, exist_ok=True)
+    gate = decisions.for_scan(job.state, scan["project_id"], paths)
+    overrides["gate"] = {**overrides.get("gate", {}), **gate}
     paths.settings_json.write_text(json.dumps(overrides), encoding="utf-8")
     if vault_access.needs_passphrase(overrides) and job.vault_passphrase is None:
         raise IntakeError("vault_passphrase_required", "the organisation's vault passphrase is not "
@@ -1079,6 +1089,7 @@ def _store(  # noqa: PLR0917 - the parts of one result
             session.merge(FindingRow(scan_id=job.scan_id, tenant_id=row.tenant_id, **columns))
         session.flush()
         carried = carry_triage(session, row)
+        milder = decisions.count_hits(session, row.project_id, findings)
     if carried:
         log.append(
             "log",
@@ -1086,6 +1097,7 @@ def _store(  # noqa: PLR0917 - the parts of one result
              "message": f"{carried} unchanged finding{'s' if carried != 1 else ''} kept the "
              "reviewer's status from the previous scan"},
         )  # fmt: skip
+    _log_milder(milder, log)
     _log_policy_withheld(outcome, paths, core_id, log)
     for finding in findings:
         log.append(

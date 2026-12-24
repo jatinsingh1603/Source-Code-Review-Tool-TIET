@@ -4,12 +4,13 @@ Owning epic: E03.
 
 Enforcement works on ``settings.model_dump(mode="json")`` so that the loader can re-validate the
 result with every section validator. Some rules only ever tighten and are applied, never reported:
-``privacy.min_level`` raises the floor, ``privacy.never_send`` adds globs and the rules of
-``findings`` switch on the limits of ``[aggregate]`` (``apply_additions``). An entry that breaks
-such a limit does not stop a scan: the finding counts and the report says why. Every other rule is
-a check (``check_policy``): a configuration that breaks it is a violation, reported with the origin
-of the offending value. Levels, booleans, provider ids, kinds and host names are printed; other
-free text is not (CWE-532).
+``privacy.min_level`` raises the floor, ``privacy.never_send`` adds globs, the rules of ``findings``
+switch on the limits of ``[aggregate]``, and the rules of ``gate`` join those of ``gate.rules`` with
+their origin, beside its limits (``apply_additions``). An entry that breaks such a limit does not
+stop a scan: the finding counts and the report says why. Every other rule is a check
+(``check_policy``): a configuration that breaks it is a violation, reported with the origin of the
+offending value. Levels, booleans, provider ids, kinds and host names are printed; other free text
+is not (CWE-532).
 
 In ``enforcement = "clamp"`` mode (E03-30, ``clamp_policy``) clampable violations are fixed
 instead: a level is raised to the floor, an extra allow-list is emptied, remote use or the GitHub
@@ -70,12 +71,40 @@ def locked_keys_of(policy: OrgPolicy) -> set[str]:
     if policy.integrations.allow_github is not None:
         keys.add("integrations.github.enabled")
     keys |= {f"aggregate.{name}" for name in _finding_limits(policy)}
+    keys |= {f"gate.{name}" for name in _gate_limits(policy)}
+    if policy.gate.require_level is not None:
+        keys.add("gate.require_level")
     return keys
+
+
+def _gate_limits(policy: OrgPolicy) -> dict[str, bool]:
+    """The switches of ``[gate]`` that ``policy`` sets to their strict side."""
+    strict = {"allow_decisions": False, "fail_on_blocked_payloads": True, "fail_on_ledger": True}
+    return {name: value for name, value in strict.items() if getattr(policy.gate, name) is value}
+
+
+def _tighter_gate(
+    settings_data: Mapping[str, Any], policy: OrgPolicy
+) -> tuple[dict[str, Any], set[str]]:
+    """``[gate]`` with the rules of ``policy`` added and its limits switched on."""
+    section = dict(settings_data.get("gate", {}))
+    wanted: dict[str, Any] = _gate_limits(policy)
+    asked = policy.gate.require_level
+    current = _level(section.get("require_level"))
+    if asked is not None and (current is None or not current.at_least(asked)):
+        wanted["require_level"] = asked.value
+    if policy.gate.rules:
+        given = section.get("rules", [])
+        owner = {"source": "policy", "owner": policy.organisation}
+        rules = [{**rule.model_dump(mode="json"), **owner} for rule in policy.gate.rules]
+        wanted["rules"] = [*given, *(rule for rule in rules if rule not in given)]
+    changed = {name for name, value in wanted.items() if section.get(name) != value}
+    return {**section, **wanted}, {f"gate.{name}" for name in changed}
 
 
 def _finding_limits(policy: OrgPolicy) -> dict[str, bool | int]:
     """The limits of ``[aggregate]`` that ``policy`` asks for; the names are the same in both."""
-    asked = policy.findings.model_dump(exclude_none=True)
+    asked = policy.findings.model_dump(exclude_none=True, exclude={"approve_dismissals_from"})
     return {name: value for name, value in asked.items() if value is not False}
 
 
@@ -115,10 +144,12 @@ def apply_additions(
         privacy["never_send"] = [*existing, *missing]
         changed.add("privacy.never_send")
     aggregate, limited = _tighter_findings(settings_data, policy)
-    changed |= limited
+    gate, gated = _tighter_gate(settings_data, policy)
+    changed |= limited | gated
     if not changed:
         return dict(settings_data), changed
-    return {**settings_data, "privacy": privacy, "aggregate": aggregate}, changed
+    tighter = {"privacy": privacy, "aggregate": aggregate, "gate": gate}
+    return {**settings_data, **tighter}, changed
 
 
 def _level_rules(data: Mapping[str, Any], policy: OrgPolicy, name: str) -> list[Violation]:

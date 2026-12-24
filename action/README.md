@@ -30,7 +30,7 @@ commit.
 | `privacy-level` | `L3` | L0 to L4; what may leave your machine to an LLM. L1 sends the code with its own names and every business term that is not listed or recognised, and the job says so before it runs |
 | `provider` | `none` | `none` runs deterministic analysis only; otherwise a provider id |
 | `model` |  | Model override |
-| `fail-on` | `high` | Fail the job at or above this severity (`none` never fails) |
+| `fail-on` | `high` | Fail the job at or above this severity. `none` switches this threshold off, not the rules of [`[gate]`](../docs/configuration/gate.md) |
 | `base` | `auto` | What the change is compared with, see below: `auto`, `none` or a git ref |
 | `config` |  | Configuration file to use instead of the `codekavach.toml` of the target, relative to the checkout or absolute. A file inside the project may not set providers, endpoints or executables; one outside, which an earlier step wrote, is trusted |
 | `profile` |  | Profile to apply, for example `ci` or `bank-strict` |
@@ -85,6 +85,15 @@ accept such a file, review it and merge `fail_on_unread = false` in the `[scan]`
 `codekavach.toml` to the base branch first: the value in the pull request itself has no effect. With
 `fail-on: none` the job does not fail on it, unless the base says `fail_on_unread = true`.
 
+## Gate rules
+
+`[gate]` in the configuration says per rule, flaw type, engine, path, severity, confidence or change
+whether a finding is only monitored, commented on or blocks. What a pull request writes into the
+`codekavach.toml` of the project cannot make its own gate milder: a milder rule needs to be on the
+base, in the file of the input `config` outside the checkout, or in the policy of the organisation.
+A monitored finding is in the reports and the job summary, and in no comment, annotation, issue or
+code scanning alert. See [Gate rules and team decisions](../docs/configuration/gate.md).
+
 ## Comments on the pull request
 
 With `comment: "true"` each finding that the change introduced or exposed becomes a comment on its
@@ -105,8 +114,8 @@ The last step of the action lets the job pass only when `outcome` is `passed`:
 
 | `outcome` | Meaning | Job |
 |---|---|---|
-| `passed` | The scan is complete and no finding that counts reaches `fail-on` | passes |
-| `failed` | A finding that counts is at or above `fail-on`, or the change holds a source file that could not be read | fails |
+| `passed` | The scan is complete and nothing that counts fails the gate | passes |
+| `failed` | A finding that counts is at or above `fail-on` or blocked by a [gate rule](../docs/configuration/gate.md), the change holds a source file that could not be read, or the scan does not meet what `[gate]` asks of the egress ledger | fails |
 | `incomplete` | A stage of the scan failed, or an external engine did not finish or is not installed although `engines.enabled` names it, so something was not looked for; the job summary names it | fails, also with `fail-on: none` |
 | empty | The scan or reading its result failed, or an input has a value that does not exist | fails |
 

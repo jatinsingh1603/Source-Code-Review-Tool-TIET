@@ -26,6 +26,9 @@ import type {
   Severity,
   User,
   ProtectedEntry,
+  TeamDecision,
+  DecisionKind,
+  DismissalReason,
   SarifImport,
 } from "@/api/types";
 import { sampleEvaluation } from "@/lib/sampleEval";
@@ -38,6 +41,15 @@ import {
   PIPELINE_STAGES,
 } from "./fixtures";
 
+/** The words of the server, core/models/gate.py. */
+const REASON_LABELS: Record<string, string> = {
+  test_code: "Only test code",
+  framework_protects: "The framework protects it",
+  trusted_input: "The input is trusted",
+  accepted_risk: "The risk is accepted",
+  wrong_rule: "The rule is wrong here",
+};
+
 const day = 86_400_000;
 const iso = (t: number) => new Date(t).toISOString();
 const now = () => Date.now();
@@ -49,6 +61,7 @@ interface State {
   scans: Scan[];
   sarif: Record<string, SarifImport[]>;
   protected: Record<string, ProtectedEntry[]>;
+  decisions: TeamDecision[];
   findings: Map<string, Finding[]>;
   history: Map<string, FindingHistoryEntry[]>;
   ledgers: Map<string, LedgerEntry[]>;
@@ -164,6 +177,7 @@ function seed(): State {
     scans: [],
     sarif: {},
     protected: {},
+    decisions: [],
     findings: new Map(),
     history: new Map(),
     ledgers: new Map(),
@@ -621,6 +635,19 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
       state.protected[p.id] = [...entries, made];
       return delay(made);
     }
+    if (c === "decisions") return delay({ schema_version: 1, project: p.name, exported_at: iso(now()), decisions: state.decisions.filter((x) => x.project_id === p.id && x.state === "approved").map(({ id, kind, reason, cwe, author }) => ({ id, kind, reason, cwe, author })) });
+    if (c === "rules") {
+      const latest = state.scans.find((s) => s.project_id === p.id && s.status === "completed");
+      const found = latest ? (state.findings.get(latest.id) ?? []) : [];
+      const of = (rule: string, status?: FindingStatus) => found.filter((f) => f.rule_id === rule && (!status || f.status === status)).length;
+      const decided = (rule: string, wanted: TeamDecision["state"]) => state.decisions.filter((x) => x.project_id === p.id && x.finding_rule === rule && x.state === wanted).length;
+      const rules = [...new Set(found.map((f) => String(f.rule_id)))].sort().map((rule) => ({
+        rule_id: rule, findings: of(rule), open: of(rule, "open"), confirmed: of(rule, "confirmed"), false_positive: of(rule, "false_positive"),
+        accepted_risk: of(rule, "accepted_risk"), suppressed: of(rule, "suppressed"), fixed: of(rule, "fixed"),
+        proposed: decided(rule, "proposed"), active: decided(rule, "approved"), expired: decided(rule, "expired"), made_milder: 0,
+      }));
+      return delay({ scan_id: latest?.id ?? null, rules });
+    }
     if (c === "sarif") {
       const logs = (state.sarif[p.id] ??= []);
       if (method === "GET") return delay([...logs]);
@@ -750,6 +777,18 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
     }
   }
 
+  if (a === "decisions") {
+    if (!b) return delay(state.decisions.filter((x) => (!q.finding_id || x.finding_id === q.finding_id) && (!q.project_id || x.project_id === q.project_id)));
+    const decision = state.decisions.find((x) => x.id === b) ?? err(404, "not_found", "decision not found");
+    if (c === "withdraw") decision.state = "withdrawn";
+    else {
+      requireRole("admin", "auditor");
+      if (decision.author === user.username) err(403, "self_approval", "another person than its author answers a proposal");
+      Object.assign(decision, { state: c === "approve" ? "approved" : "rejected", decided_by: user.username, decided_at: iso(now()), answer: String(body.comment ?? "") || null });
+    }
+    return delay(decision);
+  }
+
   if (a === "findings" && b === "bulk") {
     requireRole("admin", "auditor", "developer");
     const { ids, ...patch } = body as { ids: string[] };
@@ -764,6 +803,35 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
       return delay(
         state.history.get(f.id) ?? [{ at: f.created_at ?? iso(now()), actor: "codekavach", action: "created", to_status: "open" as FindingStatus }],
       );
+    }
+    if (c === "decisions") {
+      requireRole("admin", "auditor", "developer");
+      const kind = body.kind as DecisionKind;
+      const cwe = Number(body.cwe);
+      const covers = kind === "finding" ? "this finding" : kind === "rule" ? `rule ${f.rule_id} in ${String(body.path)}` : `${String(body.function)} of ${String(body.function_file)} as a ${kind}`;
+      const made: TeamDecision = {
+        id: `dec_${String(state.decisions.length + 1).padStart(12, "0")}`,
+        project_id: state.scans.find((s) => s.id === f.scan_id)?.project_id ?? "",
+        finding_id: f.id,
+        finding_rule: String(f.rule_id),
+        kind,
+        reason: body.reason as DismissalReason,
+        reason_label: REASON_LABELS[String(body.reason)] ?? String(body.reason),
+        note: String(body.note ?? ""),
+        cwe,
+        scope: `${covers}, for CWE-${cwe}`,
+        state: "proposed",
+        author: user.username,
+        created_at: iso(now()),
+        decided_by: null,
+        decided_at: null,
+        answer: null,
+        expires_on: String(body.expires_on),
+        hits: 0,
+        last_hit_at: null,
+      };
+      state.decisions.unshift(made);
+      return delay(made);
     }
     if (method === "PATCH") {
       requireRole("admin", "auditor", "developer");

@@ -80,6 +80,8 @@ _CELLS: Final[dict[str, Callable[[FindingView, str], object]]] = {
     "decision_reason": lambda v, _: (v.decision.reason or v.decision.why) if v.decision else "",
     "decision_approved_by": lambda v, _: _optional(v.decision and v.decision.approved_by),
     "decision_expires": lambda v, _: _optional(v.decision and v.decision.expires),
+    "gate_mode": lambda v, _: _optional(v.gate_mode),
+    "gate_reason": lambda v, _: _optional(v.gate_label),
 }
 
 

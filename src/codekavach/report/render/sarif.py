@@ -254,6 +254,8 @@ def _log(  # noqa: PLR0912, PLR0915 - one run, written part by part
             result["baselineState"] = "unchanged" if view.change == "existing" else "new"
         if view.decision:
             props["decision"] = view.decision.model_dump(mode="json")
+        if view.gate_mode:
+            props["gate"] = {"mode": view.gate_mode, "reason": view.gate_label}
         if view.status in _SUPPRESSED:
             result["suppressions"] = [_suppression(view)]
         results.append(result)

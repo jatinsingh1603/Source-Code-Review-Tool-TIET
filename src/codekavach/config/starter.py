@@ -66,6 +66,16 @@ EXAMPLE_BLOCKS: Mapping[str, str] = MappingProxyType(
             '# pattern = "config/hsm/**"\n'
             "# never_send = true\n"
         ),
+        "gate.rules": (
+            "# [[gate.rules]]\n"
+            '# name = "SQL injection always blocks"\n'
+            "# cwe = [89]\n"
+            '# mode = "block"\n'
+            "#\n"
+            "# [[gate.rules]]\n"
+            '# rule = ["taint.http_param.ssrf*"]\n'
+            '# mode = "monitor"\n'
+        ),
         "llm.providers": (
             "# [llm.providers.primary]\n"
             '# kind = "anthropic"\n'

@@ -1,5 +1,6 @@
 """The issue transition table, grouping, budgets and the pre-write guard (E34-02)."""
 
+import json
 from typing import Any
 
 import pytest
@@ -15,6 +16,7 @@ from codekavach.integrations.github.issues import (
     plan_issues,
 )
 from codekavach.integrations.github.render import render_issue
+from codekavach.integrations.github.sarif import build_sarif
 from codekavach.integrations.tracker import TrackerAdapter
 
 KEY = f"ckfp1:{1:032x}"
@@ -134,3 +136,14 @@ def test_the_github_tracker_implements_the_contract() -> None:
 
 def test_an_empty_plan_counts_nothing() -> None:
     assert IssuePlan().requests() == 0
+
+
+def test_a_monitored_finding_gets_no_issue_and_keeps_the_one_it_has() -> None:
+    watched = normalize(finding(1, gate={"mode": "monitor"}))
+    shown = normalize(finding(2, gate={"mode": "comment"}))
+    wanted, reported, skipped = build_items([watched, shown])
+    assert [item.key for item in wanted] == [shown.fingerprint]
+    assert KEY in reported  # so an issue it had is not closed as if the flaw were gone
+    assert [(skip.fingerprint, skip.reason) for skip in skipped] == [(KEY, "monitored")]
+    (result,) = build_sarif([watched, shown])["runs"][0]["results"]
+    assert "(2)" in json.dumps(result)

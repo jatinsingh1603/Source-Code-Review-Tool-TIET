@@ -77,6 +77,9 @@ old findings.
   inline marker or a baseline entry works once it is on the base branch. Until then the finding
   counts and the summary says that the change tries to suppress it. To accept a finding, merge the
   entry in a pull request of its own that somebody reviews.
+- A rule can be watched before it blocks: `[[gate.rules]]` with `mode = "monitor"` lists its findings
+  in the reports only, `"comment"` shows them at the pull request without failing the job. Rules
+  count once they are on the base branch; see [gate rules](../configuration/gate.md).
 - The same holds for `codekavach.toml`: what is excluded, which analysers run and what counts follows
   the file on the base branch. Privacy settings of the pull request apply at once.
 

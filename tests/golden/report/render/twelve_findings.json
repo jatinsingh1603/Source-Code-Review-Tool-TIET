@@ -206,6 +206,8 @@
           "symbol": "AccountRepo.find_by_owner"
         }
       ],
+      "gate_label": null,
+      "gate_mode": null,
       "impact": "An attacker can read, modify or delete database records outside their authorisation, bypass authentication and, on some engines, execute commands on the database host.",
       "impact_level": 4,
       "kind": "vulnerability",
@@ -369,6 +371,8 @@
       "fingerprint_path": null,
       "first_seen_scan_id": null,
       "flow": [],
+      "gate_label": null,
+      "gate_mode": null,
       "impact": "Anyone with access to the repository, a build artefact or a decompiled binary obtains the credential; rotating it requires a code change and redeployment.",
       "impact_level": 4,
       "kind": "vulnerability",
@@ -510,6 +514,8 @@
       "fingerprint_path": null,
       "first_seen_scan_id": null,
       "flow": [],
+      "gate_label": null,
+      "gate_mode": null,
       "impact": "Attackers can exploit the known vulnerability, for which public exploit code is often available, without finding a flaw in the application's own code.",
       "impact_level": 4,
       "kind": "vulnerability",
@@ -711,6 +717,8 @@
           "symbol": "AccountRepo.find_by_owner"
         }
       ],
+      "gate_label": null,
+      "gate_mode": null,
       "impact": "An attacker can run arbitrary commands with the privileges of the application process, read or alter any data the process can reach, and use the host as a foothold for lateral movement.",
       "impact_level": 4,
       "kind": "vulnerability",
@@ -910,6 +918,8 @@
           "symbol": "AccountRepo.find_by_owner"
         }
       ],
+      "gate_label": null,
+      "gate_mode": null,
       "impact": "An attacker can read or overwrite files outside the intended directory, including configuration files, credentials and other customers' documents.",
       "impact_level": 4,
       "kind": "vulnerability",
@@ -1113,6 +1123,8 @@
           "symbol": "AccountRepo.find_by_owner"
         }
       ],
+      "gate_label": null,
+      "gate_mode": null,
       "impact": "An attacker can execute script in a victim's browser session, steal session tokens, perform actions as the victim and deface or phish from a trusted origin.",
       "impact_level": 4,
       "kind": "vulnerability",
@@ -1311,6 +1323,8 @@
           "symbol": "AccountRepo.find_by_owner"
         }
       ],
+      "gate_label": null,
+      "gate_mode": null,
       "impact": "Attackers can use the trusted domain to redirect victims to phishing pages.",
       "impact_level": 4,
       "kind": "vulnerability",
@@ -1512,6 +1526,8 @@
           "symbol": "AccountRepo.find_by_owner"
         }
       ],
+      "gate_label": null,
+      "gate_mode": null,
       "impact": "An attacker can cause a logged-in user's browser to perform actions on their behalf.",
       "impact_level": 4,
       "kind": "vulnerability",
@@ -1715,6 +1731,8 @@
           "symbol": "AccountRepo.find_by_owner"
         }
       ],
+      "gate_label": null,
+      "gate_mode": null,
       "impact": "An attacker can read, modify or delete database records outside their authorisation, bypass authentication and, on some engines, execute commands on the database host.",
       "impact_level": 4,
       "kind": "vulnerability",
@@ -1916,6 +1934,8 @@
           "symbol": "AccountRepo.find_by_owner"
         }
       ],
+      "gate_label": null,
+      "gate_mode": null,
       "impact": "Protected data such as password hashes can be reversed or forged at low cost, exposing customer credentials after any database disclosure.",
       "impact_level": 4,
       "kind": "vulnerability",
@@ -2116,6 +2136,8 @@
           "symbol": "AccountRepo.find_by_owner"
         }
       ],
+      "gate_label": null,
+      "gate_mode": null,
       "impact": "Attackers learn internal structure, versions and paths that ease further attacks.",
       "impact_level": 4,
       "kind": "vulnerability",
@@ -2314,6 +2336,8 @@
           "symbol": "AccountRepo.find_by_owner"
         }
       ],
+      "gate_label": null,
+      "gate_mode": null,
       "impact": "Debug endpoints and verbose errors disclose internals and can allow code execution.",
       "impact_level": 4,
       "kind": "vulnerability",

@@ -70,6 +70,7 @@ from codekavach.analysis.taint.strings import (
     FILE_CONTENT_CLEARS,
     FIXED_HOST,
     KNOWN_HOST,
+    MARK,
     RESOLVED_PATH,
     SAME_SITE,
     SAME_TEXT,
@@ -184,6 +185,7 @@ class FlowWitness:
     sink_symbol: str | None = None
     entry: tuple[str, int] | None = None  # the kind and line of the entry point it starts in
     direct: bool = False  # the sink takes only text and gets a parameter of the function as it is
+    marks: frozenset[str] = frozenset()  # the team decisions about a function it went through
 
     @property
     def sort_key(self) -> tuple[int, int, str]:
@@ -1408,6 +1410,7 @@ def _record_reach(  # noqa: PLR0917 - the pieces of one flow
                 depth=reach.depth + 1,
                 sink_symbol=reach.symbol,
                 direct=direct,
+                marks=marks_of(fact.cleared) | reach.marks,
             )
         )
 
@@ -1483,6 +1486,11 @@ def _apply_param_to_param(  # noqa: PLR0917 - the pieces of one call site
                 uncertain=summary.degraded or not callee.certain,
             )
             state.write(target.extend(ANY_INDEX, run.settings.max_access_path), stepped)
+
+
+def marks_of(cleared: frozenset[str]) -> frozenset[str]:
+    """The ids of the team decisions whose function every way of the value went through."""
+    return frozenset(c.removeprefix(MARK) for c in cleared if c.startswith(MARK))
 
 
 def _harmless(sink: SinkMatch, fact: Fact) -> bool:
@@ -1637,4 +1645,5 @@ def _flow(origin: str, fact: Fact, sink: SinkMatch, call: Call, index: int) -> F
         uncertain=fact.uncertain,
         guards=fact.guards,
         covered=covered,
+        marks=marks_of(fact.cleared),
     )

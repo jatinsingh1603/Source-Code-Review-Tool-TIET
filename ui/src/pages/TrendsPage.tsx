@@ -4,6 +4,7 @@ import { endpoints } from "@/api/endpoints";
 import type { PostureTrendPoint, Trends } from "@/api/types";
 import { fmtInt } from "@/lib/display";
 import { formatDate, plural, t } from "@/i18n";
+import { RuleTable } from "@/components/RuleTable";
 import { Card, Content, DataTable, Empty, Kpi, PageHeader, Skeleton, type Column } from "@/components/ui";
 
 const SEVERITIES = ["critical", "high", "medium", "low"] as const;
@@ -49,6 +50,7 @@ const COLUMNS: Column<PostureTrendPoint>[] = [
 export default function TrendsPage() {
   const projects = useProjects().data ?? [];
   const [project, setProject] = useState("");
+  const picked = projects.find((p) => p.id === project);
   const q = useOptional(`trends-${project || "all"}`, () => endpoints.trends(project || undefined));
   const data: Trends | null | undefined = q.data;
   const points = data?.scans ?? [];
@@ -107,6 +109,7 @@ export default function TrendsPage() {
           </Card>
         </div>
       )}
+      {picked && <RuleTable key={picked.id} project={picked} />}
     </Content>
   );
 }

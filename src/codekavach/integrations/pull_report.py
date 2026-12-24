@@ -59,6 +59,9 @@ class PullFinding(KavachModel):
     severity: Literal["critical", "high", "medium", "low", "info"]
     status: Word
     change: Literal["introduced", "exposed", "existing", "unknown", ""] = ""
+    mode: Literal["monitor", "comment", "block", ""] = Field(
+        default="", description="What a gate rule or a team decision says; empty without one."
+    )
     path: RepoPath
     start_line: int = Field(ge=1, le=10_000_000)
     end_line: int = Field(ge=1, le=10_000_000)
@@ -81,8 +84,8 @@ class PullFinding(KavachModel):
 
     @property
     def shown(self) -> bool:
-        """Whether it becomes a comment: open, and caused by the change."""
-        return self.view.is_open and self.change in ("introduced", "exposed")
+        """Whether it becomes a comment: open, caused by the change and not only monitored."""
+        return self.view.announced and self.change in ("introduced", "exposed")
 
     @property
     def view(self) -> FindingView:
@@ -104,6 +107,7 @@ class PullFinding(KavachModel):
             model_contributed=self.model_contributed,
             earlier_fingerprints=self.earlier_fingerprints,
             change=self.change,
+            mode=self.mode,
         )
 
 
@@ -137,6 +141,11 @@ class PullReport(KavachModel):
         default=(),
         max_length=100,
         description="Files of the scanned directory that no code analysis covers, by language.",
+    )
+    failed_checks: tuple[Short, ...] = Field(
+        default=(),
+        max_length=10,
+        description="What the gate asks of the egress ledger and the scan does not meet.",
     )
     detail: Literal["full", "minimal"]
     privacy_level: Literal["L0", "L1", "L2", "L3", "L4"]
@@ -186,11 +195,12 @@ def _finding(view: FindingView, root: Path, detail: str) -> dict[str, Any]:
         "severity": view.severity,
         "status": view.status,
         "change": view.change,
+        "mode": view.mode,
         "path": view.path,
         "start_line": view.start_line,
         "end_line": max(view.start_line, view.end_line),
     }
-    if not (view.is_open and view.change in ("introduced", "exposed")):
+    if not (view.announced and view.change in ("introduced", "exposed")):
         return kept
     kept |= {
         "anchors": _anchors(root, view),
@@ -240,6 +250,8 @@ def build_report(
     Raises:
         ReportRefused: the scan has more findings than a report may hold.
     """
+    from codekavach.risk.egress_gate import failed_checks  # noqa: PLC0415 - opens the ledger
+
     if len(findings) > MAX_FINDINGS:
         raise ReportRefused(f"the scan has more than {MAX_FINDINGS} findings")
     decided = [row["decision"]["state"] for row in stored.suppressed_and_known.get("rows", ())]
@@ -260,6 +272,9 @@ def build_report(
             "fail_on": fail_on,
             "unread_files": failing_unread(stored.unread_changed, stored.fail_on_unread, fail_on),
             "without_rules": stored.without_rules[:100],
+            "failed_checks": [
+                item.message for item in failed_checks(settings, stored.state_dir, stored.scan_id)
+            ],
             "detail": detail,
             "privacy_level": getattr(level, "value", level),
             "suppressions_attempted": sum(state in ("proposed", "refused") for state in decided),

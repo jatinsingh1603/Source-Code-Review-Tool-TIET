@@ -21,7 +21,7 @@ from types import MappingProxyType
 from typing import Final
 
 from codekavach.analysis.taint.ir import ANY_INDEX, Place
-from codekavach.analysis.taint.strings import ANY_CONTEXT
+from codekavach.analysis.taint.strings import ANY_CONTEXT, MARK
 from codekavach.core.models import Location, TaintRole
 
 MAX_ORIGINS: Final = 8
@@ -123,9 +123,15 @@ def _prefer(left: Fact, right: Fact) -> Fact:
     )
 
 
-def _worth(fact: Fact, origin: str) -> tuple[bool, int, int, str]:
-    """The order in which origins are kept when there are too many."""
-    return ANY_CONTEXT in fact.cleared, len(fact.cleared), len(fact.chain), origin
+def _worth(fact: Fact, origin: str) -> tuple[bool, int, bool, int, str]:
+    """The order in which origins are kept when there are too many.
+
+    The note of a team decision clears nothing, so a value that has one is no less worth keeping
+    than one that was cleared somewhere. It only comes after its equals without a note.
+    """
+    contexts = sum(not name.startswith(MARK) for name in fact.cleared)
+    marked = contexts < len(fact.cleared)
+    return ANY_CONTEXT in fact.cleared, contexts, marked, len(fact.chain), origin
 
 
 def merge(*parts: Facts) -> Facts:

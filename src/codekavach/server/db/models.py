@@ -182,7 +182,8 @@ class FindingRow(ServerBase):
     fingerprint: Mapped[str] = mapped_column(String(128), default="")
     status: Mapped[str] = mapped_column(String(24), default="open")
     assignee: Mapped[str | None] = mapped_column(String(64), default=None)
-    # An accepted risk that ends: past this day the finding opens again (expire_risk_acceptances).
+    # An accepted risk, or a false positive that a second person approved, that ends: past this day
+    # the finding opens again (expire_dismissals).
     risk_expires_on: Mapped[date | None] = mapped_column(default=None)
     data: Mapped[dict[str, Any]] = mapped_column(default=dict)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow)
@@ -204,6 +205,47 @@ class FindingEvent(ServerBase):
     to_status: Mapped[str | None] = mapped_column(String(24), default=None)
     assignee: Mapped[str | None] = mapped_column(String(64), default=None)
     comment: Mapped[str | None] = mapped_column(Text, default=None)
+    # Why a finding was dismissed, from the closed list of ``DismissalReason``.
+    reason: Mapped[str | None] = mapped_column(String(32), default=None)
+
+
+class TeamDecisionRow(ServerBase):
+    """What a reviewer proposed about findings and another person answered (ADR-0047).
+
+    Only an ``approved`` one that has not ended reaches a scan, as a ``TeamDecision``. ``note`` and
+    ``answer`` are what the two wrote; they stay in this table and the history of the finding.
+    """
+
+    __tablename__ = "team_decisions"
+
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    tenant_id: Mapped[str | None] = mapped_column(String(40), default=None, index=True)
+    # The finding it was proposed at, which may be gone, and the rule that reported that one.
+    finding_id: Mapped[str] = mapped_column(String(64))
+    finding_rule: Mapped[str] = mapped_column(String(256), default="")
+    kind: Mapped[str] = mapped_column(String(16))
+    reason: Mapped[str] = mapped_column(String(32))
+    note: Mapped[str] = mapped_column(Text, default="")
+    cwe: Mapped[int] = mapped_column(Integer)
+    fingerprint: Mapped[str | None] = mapped_column(String(128), default=None)
+    rule: Mapped[str | None] = mapped_column(String(256), default=None)
+    path: Mapped[str | None] = mapped_column(Text, default=None)
+    function: Mapped[str | None] = mapped_column(String(256), default=None)
+    function_file: Mapped[str | None] = mapped_column(Text, default=None)
+    state: Mapped[str] = mapped_column(String(16), default="proposed")
+    author_id: Mapped[str] = mapped_column(String(40))
+    author: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    decided_by: Mapped[str | None] = mapped_column(String(64), default=None)
+    decided_at: Mapped[datetime | None] = mapped_column(default=None)
+    answer: Mapped[str | None] = mapped_column(Text, default=None)
+    expires_on: Mapped[date]
+    # How many findings it made one step milder, over all scans, and when it last did.
+    hits: Mapped[int] = mapped_column(Integer, default=0)
+    last_hit_at: Mapped[datetime | None] = mapped_column(default=None)
+
+    __table_args__ = (Index("ix_team_decisions_project", "project_id", "state"),)
 
 
 class NoticeRow(ServerBase):

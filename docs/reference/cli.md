@@ -1688,6 +1688,8 @@ Usage: codekavach scan [OPTIONS] [target]
 | `--diff-since` | REF_OR_SCAN_ID |  | Report what changed since a git ref or an earlier scan: the whole tree is analysed, and only findings the change introduced or exposed count. |
 | `--diff-files-only` | flag | off | With --diff-since, read the changed files only. Faster, but blind to what the change does to the other files. |
 | `--gate` | new \| all |  | Findings that --fail-on counts: new (introduced or exposed by the change) or all. Default: new with --diff-since, otherwise all. |
+| `--gate-rule` | RULE (repeatable) |  | What findings do, as a mode (monitor, comment or block) and conditions: 'monitor rule=taint.*' or 'block cwe=89 path=src/**'. Repeatable; the strictest of all sources wins. |
+| `--decisions` | FILE |  | Approved decisions of the team, exported from the server. |
 | `--include-deleted / --no-include-deleted` | flag | off | Count files deleted since the --diff-since base in the coverage record. |
 | `--subproject` | PATH (repeatable) |  | Scan only this directory; repeatable. |
 | `--keep-state` | flag | off | Keep the working copy made for a git, archive or standard-input target. |

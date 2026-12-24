@@ -59,6 +59,29 @@ Defaults too long for the table:
 
 1. `scan.exclude`: `[".git/**", ".codekavach/**", "node_modules/**", ".venv/**", "venv/**", "__pycache__/**", "dist/**", "build/**", "target/**", "vendor/**"]`
 
+## `[gate]`
+
+Which findings are watched, commented on or fail the gate.
+
+| Key | Type | Default | Environment variable | Markers | Description |
+|-----|------|---------|----------------------|---------|-------------|
+| `gate.rules[].mode` | monitor \| comment \| block | required |  | union | monitor: list the finding in the reports only. comment: also show it at the pull request. block: also fail the gate. |
+| `gate.rules[].name` | str | `""` |  | union | A name for the rule, shown with the finding. |
+| `gate.rules[].rule` | list[str] | `[]` |  | union | Rule ids, with `*` for any text: `taint.*.sql`. |
+| `gate.rules[].cwe` | list[int] | `[]` |  | union | Numbers of the weakness, such as 89. |
+| `gate.rules[].engine` | list[str] | `[]` |  | union | Analyser names, such as `bandit`. |
+| `gate.rules[].path` | list[str] | `[]` |  | union | Globs relative to the project root. |
+| `gate.rules[].severity` | list[info \| low \| medium \| high \| critical] | `[]` |  | union | Severities. |
+| `gate.rules[].confidence` | list[low \| medium \| high] | `[]` |  | union | Confidences. |
+| `gate.rules[].change` | list[introduced \| exposed \| existing \| unknown] | `[]` |  | union | What the change did to the finding: introduced, exposed, existing or unknown. Such a rule matches nothing in a scan without a base. |
+| `gate.rules[].source` | policy \| cli \| env \| user \| project \| untrusted \| unset | unset |  | union | Whose rule it is; written when the configuration is loaded. |
+| `gate.rules[].owner` | str | `""` |  | union | The organisation whose policy holds the rule; written like source. |
+| `gate.decisions_file` | str \| unset | unset | `CODEKAVACH_GATE__DECISIONS_FILE` | restricted | File with the approved decisions of the team, exported from the server. Each lowers the mode of the findings it covers by one step. |
+| `gate.allow_decisions` | bool | `true` | `CODEKAVACH_GATE__ALLOW_DECISIONS` | tighten-only | Whether team decisions may lower the mode of a finding. |
+| `gate.fail_on_blocked_payloads` | bool | `false` | `CODEKAVACH_GATE__FAIL_ON_BLOCKED_PAYLOADS` | tighten-only | Exit with 3 when the egress guard blocked a payload of the scan. |
+| `gate.require_level` | L0..L4 \| unset | unset | `CODEKAVACH_GATE__REQUIRE_LEVEL` | tighten-only | Exit with 3 when a payload of the scan was sent at a lower privacy level than this. |
+| `gate.fail_on_ledger` | bool | `false` | `CODEKAVACH_GATE__FAIL_ON_LEDGER` | tighten-only | Exit with 3 when the egress ledger of the scan is missing or was altered. |
+
 ## `[aggregate]`
 
 Baseline and suppression files applied after analysis.
@@ -391,7 +414,7 @@ Which reports are written and how.
 
 Defaults too long for the table:
 
-1. `reporting.csv.columns`: `["report_id", "title", "severity", "confidence", "status", "cwe", "cwe_name", "owasp", "asvs", "cvss4_vector", "cvss4_score", "cvss4_nomenclature", "cvss31_vector", "epss", "kev", "ssvc_decision", "file", "start_line", "symbol", "component", "language", "detected_by", "first_seen_scan", "fingerprint", "compliance", "recommendation_short_term", "recommendation_long_term", "scan_id", "change", "decision", "decision_reason", "decision_approved_by", "decision_expires"]`
+1. `reporting.csv.columns`: `["report_id", "title", "severity", "confidence", "status", "cwe", "cwe_name", "owasp", "asvs", "cvss4_vector", "cvss4_score", "cvss4_nomenclature", "cvss31_vector", "epss", "kev", "ssvc_decision", "file", "start_line", "symbol", "component", "language", "detected_by", "first_seen_scan", "fingerprint", "compliance", "recommendation_short_term", "recommendation_long_term", "scan_id", "change", "decision", "decision_reason", "decision_approved_by", "decision_expires", "gate_mode", "gate_reason"]`
 
 ## `[engines]`
 
@@ -589,6 +612,8 @@ Other `CODEKAVACH_*` variables are errors (CK-CFG-060), so a misspelt setting is
 | `--offline` | `llm.allow_remote`, `integrations.github.enabled`, `integrations.mcp.enabled` | sets the keys to `false` when given; keys that are not part of this build are skipped |
 | `--no-llm` | `llm.enabled` | sets the keys to `false` when given |
 | `--fail-on` | `scan.fail_on` |  |
+| `--gate-rule` | `gate.rules` |  |
+| `--decisions` | `gate.decisions_file` |  |
 | `--include` | `scan.include` |  |
 | `--exclude` | `scan.exclude` |  |
 | `--engine` | `engines.enabled` |  |
@@ -636,6 +661,10 @@ A project file, and a profile it selects, may tighten these keys but not loosen 
 | `llm.budget.max_total_output_tokens` | a project file may not raise it |
 | `llm.budget.max_cost_usd` | a project file may not raise it |
 | `llm.budget.max_cost_usd_per_day` | a project file may not raise it |
+| `gate.allow_decisions` | a project file may not switch it on |
+| `gate.fail_on_blocked_payloads` | a project file may not switch it off |
+| `gate.fail_on_ledger` | a project file may not switch it off |
+| `gate.require_level` | a project file may not lower the level |
 | `scan.follow_symlinks` | a project file may not switch it on |
 | `scan.skip_stages` | a project file may not skip a protected stage |
 | `llm.require_zero_retention` | a project file may not switch it off |

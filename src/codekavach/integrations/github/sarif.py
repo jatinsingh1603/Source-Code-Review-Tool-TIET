@@ -26,10 +26,12 @@ def build_sarif(
 ) -> dict[str, Any]:
     """A SARIF 2.1.0 log with one run for ``findings`` (open ones only).
 
+    A monitored finding is left out: code scanning would show it at the pull request.
+
     Code scanning treats an upload as the whole result of its ``category`` and closes the alerts
     the upload does not repeat, so each scanned directory needs a category of its own.
     """
-    active = sorted((f for f in findings if f.is_open), key=lambda f: -f.rank)[:MAX_RESULTS]
+    active = sorted((f for f in findings if f.announced), key=lambda f: -f.rank)[:MAX_RESULTS]
     rules: dict[str, dict[str, Any]] = {}
     results: list[dict[str, Any]] = []
     for finding in active:

@@ -264,6 +264,18 @@ def keys_with_marker(model: type[BaseModel], marker: Marker) -> frozenset[str]:
     return frozenset(ref.key for ref in iter_fields(model) if marker in ref.markers)
 
 
+def union_keys(model: type[BaseModel]) -> frozenset[str]:
+    """Templated keys of the lists that layers join, a list of tables (``gate.rules``) included.
+
+    ``keys_with_marker`` names leaves only, and the list of tables itself is none.
+    """
+    return frozenset(
+        node.ref.key
+        for node in _nodes(model)
+        if "union" in markers_of(node.ref.field) and node.tokens[-1] not in {ANY_KEY, ANY_INDEX}
+    )
+
+
 def has_marker(model: type[BaseModel], key: str, marker: Marker) -> bool:
     """True when the field ``key`` names, or any ancestor of it, carries ``marker``."""
     ref = resolve_field(model, key)

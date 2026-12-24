@@ -437,6 +437,52 @@ def test_the_inputs_of_the_scan_reach_it(
     assert Path(done.outputs["report-path"]).resolve().is_relative_to(checkout / "out/ck")
 
 
+def test_a_gate_rule_decides_instead_of_fail_on(tmp_path: Path, action: Callable[..., Run]) -> None:
+    rules = tmp_path / "gate.toml"
+    rules.write_text('[[gate.rules]]\npath = ["**"]\nmode = "monitor"\n', encoding="utf-8")
+    watched = action(CK_CONFIG=str(rules), CK_FAIL_ON="info")
+    assert (watched.code, watched.outputs["outcome"]) == (0, "passed"), watched.log
+    assert "are monitored only" in watched.summary
+    # Nothing is lost on the way.
+    assert "services/pay/app.py:" in watched.summary
+
+    rules.write_text('[[gate.rules]]\ncwe = [78]\nmode = "block"\n', encoding="utf-8")
+    blocked = action(CK_CONFIG=str(rules), CK_FAIL_ON="none")
+    assert (blocked.code, blocked.outputs["outcome"]) == (0, "failed"), blocked.log
+    assert blocked.outputs["findings-count"] == watched.outputs["findings-count"]
+
+
+def test_a_pull_request_cannot_turn_its_own_gate_down(
+    checkout: Path, action: Callable[..., Run], pull_request: dict[str, str]
+) -> None:
+    git(checkout, "checkout", "-q", "feature")
+    (checkout / "codekavach.toml").write_text(
+        '[[gate.rules]]\npath = ["**"]\nmode = "monitor"\n', encoding="utf-8"
+    )
+    git(checkout, "add", "-A")
+    git(checkout, "commit", "-q", "-m", "quiet")
+    git(checkout, "checkout", "-q", "--detach", "main")
+    git(checkout, "merge", "-q", "--no-ff", "-m", "merge", "feature")
+    pull_request["GITHUB_SHA"] = git(checkout, "rev-parse", "HEAD")
+    result = action(CK_FAIL_ON="high", **pull_request)
+    assert result.outputs["outcome"] == "failed", result.log
+
+
+def test_a_payload_below_the_wanted_level_fails_the_gate(
+    tmp_path: Path, action: Callable[..., Run]
+) -> None:
+    rules = tmp_path / "gate.toml"
+    rules.write_text(
+        '[gate]\nrequire_level = "L4"\n'
+        '[llm.providers.mock]\nkind = "mock"\ntrust_tier = "public"\n',
+        encoding="utf-8",
+    )
+    result = action(CK_CONFIG=str(rules), CK_PROVIDER="mock", CK_LEVEL="L3", CK_FAIL_ON="none")
+    assert (result.code, result.outputs["outcome"]) == (0, "failed"), result.log
+    assert "**The gate is not met:**" in result.summary
+    assert "::error::The gate is not met" in result.log
+
+
 def test_every_input_reaches_the_script_and_the_readme_lists_all() -> None:
     data = yaml.safe_load((ACTION / "action.yml").read_text(encoding="utf-8"))
     readme = (ACTION / "README.md").read_text(encoding="utf-8")

@@ -25,6 +25,12 @@ from typing import Final, Literal
 from pydantic import JsonValue
 
 from codekavach import __version__
+from codekavach.analysis.aggregate.rule_files import scanned_directory
+from codekavach.analysis.decisions import (
+    by_candidate,
+    decisions_of,
+    rewritten_by_the_change,
+)
 from codekavach.analysis.iac.directives import RULE_DIRECTIVE, RULE_HIDDEN_TEXT
 from codekavach.analysis.secrets.mask import mask_secret_values
 from codekavach.analysis.taint.stage import LANGUAGES as TAINT_LANGUAGES
@@ -68,6 +74,8 @@ from codekavach.core.models.text import RawCode
 from codekavach.core.models.timeutil import utc_now
 from codekavach.core.notices import (
     CHANGED_NOT_READ,
+    DECISIONS_EXPIRED,
+    DECISIONS_NOT_USED,
     NOT_REVIEWED,
     NOT_SENT,
     SETTLED,
@@ -76,6 +84,8 @@ from codekavach.core.notices import (
     WITHHELD_BY_POLICY,
     changed_not_read_notice,
     code_findings_not_reviewed,
+    decisions_expired_notice,
+    decisions_not_used_notice,
     vault_remedy,
 )
 from codekavach.core.pipeline import keys
@@ -100,6 +110,7 @@ from codekavach.risk.exploit import (
     SnapshotError,
     dependency_signals,
 )
+from codekavach.risk.gate import with_gates
 from codekavach.risk.ranking import apply_verdict
 from codekavach.risk.rating import RatingEngine
 from codekavach.risk.severity import load_policy, policy_from_settings
@@ -808,6 +819,34 @@ def _tell_unreviewed(
     write_review(ctx.state_dir, str(ctx.scan_id), total, reasons, by_model=by_model)
 
 
+def _gated(
+    ctx: RunContext, findings: list[Finding], candidates: Sequence[Candidate]
+) -> list[Finding]:
+    """``findings`` with what each does by the gate rules and the decisions of the team."""
+    decisions = decisions_of(ctx)
+    result = with_gates(
+        findings,
+        ctx.config.gate,
+        ctx.config.scan.fail_on,
+        decisions.items,
+        today=utc_now().date(),
+        directory=scanned_directory(ctx),
+        declared=by_candidate(candidates),
+        changed=rewritten_by_the_change(ctx, decisions),
+    )
+    expired = sum(
+        1 for f in result if f.gate and f.gate.decision and f.gate.decision.effect == "expired"
+    )
+    if ctx.state_dir is not None:
+        problem, scan_id = decisions.problem, str(ctx.scan_id)
+        not_used = decisions_not_used_notice(problem) if problem else None
+        ended = decisions_expired_notice(expired) if expired else None
+        with guard_extra(lambda: _log.warning("team_decisions_notice_not_written")):
+            replace_notice(ctx.state_dir, scan_id, DECISIONS_NOT_USED, not_used)
+            replace_notice(ctx.state_dir, scan_id, DECISIONS_EXPIRED, ended)
+    return result
+
+
 class RateStage:
     """Turns candidates and their restored verdicts into rated findings and a scan summary."""
 
@@ -864,6 +903,7 @@ class RateStage:
                         decision=decisions.get(str(candidate.id)),
                     )
                 )
+        findings = _gated(ctx, findings, candidates)
         findings.sort(key=Finding.sort_key)
         rounds, expansions = _context_figures(ctx)
         taint = _taint_coverage(ctx)

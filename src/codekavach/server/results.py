@@ -101,6 +101,11 @@ class ScanPaths:
         return self.workspace / "protected.json"
 
     @property
+    def decisions_json(self) -> Path:
+        """The approved decisions of the team this scan used (``codekavach.server.decisions``)."""
+        return self.workspace / "decisions.json"
+
+    @property
     def provider_json(self) -> Path:
         """The provider the scan used, when only variables described it (``remember_provider``)."""
         return self.workspace / "provider.json"
@@ -532,6 +537,7 @@ def finding_summary(row: Any) -> dict[str, Any]:
         # Against the base of a diff scan, and what a suppression or the baseline says about it.
         "change": data.get("change"),
         "decision": (data.get("decision") or {}).get("state"),
+        "gate_mode": (data.get("gate") or {}).get("mode"),
         "fingerprint": row.fingerprint,
         "cvss4_score": _score(data, "cvss4_score"),
         "cvss31_score": _score(data, "cvss31_score"),
@@ -723,6 +729,29 @@ def _suppression(raw: dict[str, Any]) -> dict[str, Any] | None:
     return {**view.model_dump(mode="json"), **said}
 
 
+def _gate(raw: dict[str, Any]) -> dict[str, Any] | None:
+    """What a gate rule or a team decision makes of the finding, masked like the reports.
+
+    The copy in ``raw`` keeps no names of people: the words are in ``sentence``.
+    """
+    from codekavach.core.models.gate import FindingGate  # noqa: PLC0415
+    from codekavach.report.model.decisions import gate_label  # noqa: PLC0415
+
+    if not raw.get("gate"):
+        return None
+    gate = FindingGate.model_validate(raw["gate"])
+    decided = gate.decision
+    raw["gate"] = {**raw["gate"], "decision": decided.id if decided else None}
+    return {
+        "mode": gate.mode.value,
+        "source": gate.source,
+        "before": gate.before.value if gate.before else None,
+        "sentence": gate_label(gate),
+        "decision_id": decided.id if decided else None,
+        "decision_effect": decided.effect if decided else None,
+    }
+
+
 def settled_and_change(rows: Iterable[Any], state_dir: Path, core_scan_id: str) -> dict[str, Any]:
     """What a scan was compared with, and its suppressed and known findings, for the API."""
     from codekavach.core.models.finding import Finding  # noqa: PLC0415
@@ -789,6 +818,7 @@ def finding_detail(
     detail = finding_summary(row)
     detail["change_label"] = _change_label(raw.get("change"))
     detail["suppression"] = _suppression(raw)
+    detail["gate"] = _gate(raw)
     cwes = _cwe_numbers(raw)
     entry = _kb_entry(cwes)
     offline = _offline_review_only(raw)

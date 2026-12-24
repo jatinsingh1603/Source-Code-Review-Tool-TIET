@@ -38,7 +38,7 @@ from codekavach.analysis.taint.propagate import (
     analyse,
 )
 from codekavach.analysis.taint.state import Step, harmless_in_both
-from codekavach.analysis.taint.strings import callee_label
+from codekavach.analysis.taint.strings import MARK, callee_label
 from codekavach.config.models.taint import TaintSettings
 from codekavach.core.models import Location
 
@@ -68,6 +68,7 @@ class SinkReach:
     symbol: str | None = None
     attribute: str | None = None
     direct: bool = False  # the sink takes only text and gets the parameter as the caller gave it
+    marks: frozenset[str] = frozenset()  # team decisions about a function on the way to the sink
 
     @property
     def key(self) -> str:
@@ -125,12 +126,26 @@ class FunctionSummary:
     reason: str | None = None
     blocked_calls: int = 0  # calls whose result ``taint.unknown_callee = block`` made clean
 
+    def marked(self, decisions: Iterable[str]) -> "FunctionSummary":
+        """The summary of a function a team decision declared a sanitiser.
+
+        What it returns stays tainted, because a person said that it is harmless and no analysis
+        did. The mark travels with the value, so that the finding can say so.
+        """
+        marks = {(i, f"{MARK}{name}") for i in self.param_to_return for name in decisions}
+        return replace(self, sanitises=tuple(sorted({*self.sanitises, *marks})))
+
     def signature(self) -> tuple[object, ...]:
         """The parts a fixed-point iteration compares: relations, not the chains inside them."""
         return (
             self.param_to_return,
             self.unsure_returns,
-            tuple(sorted((r.param, r.attribute or "", r.key) for r in self.param_to_sink)),
+            tuple(
+                sorted(
+                    (r.param, r.attribute or "", r.key, *sorted(r.marks))
+                    for r in self.param_to_sink
+                )
+            ),
             self.sources,
             self.param_to_param,
             self.sanitises,
@@ -312,6 +327,7 @@ def _reach_of(flow: FlowWitness, function: IRFunction) -> SinkReach | None:
         depth=flow.depth,
         symbol=flow.sink_symbol or function.qualname,
         direct=flow.direct,
+        marks=flow.marks,
     )
 
 
@@ -386,8 +402,13 @@ def compute_summary(
         if reach is None:
             continue
         slot = (reach.param, reach.attribute or "", reach.key)
-        if slot not in best or len(reach.steps) < len(best[slot].steps):
+        known = best.get(slot)
+        if known is not None:  # another way to the sink may leave out the function decided on
+            reach = replace(reach, marks=reach.marks & known.marks)
+        if known is None or len(reach.steps) < len(known.steps):
             best[slot] = reach
+        else:
+            best[slot] = replace(known, marks=reach.marks)
     reaches = tuple(sorted(best.values(), key=lambda r: (r.param, r.attribute or "", r.key)))[
         :MAX_REACHES
     ]

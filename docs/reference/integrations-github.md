@@ -56,6 +56,11 @@ guard described below apply to both as they do to issues.
 
 The gate of the check run counts every open finding, also one whose text the guard held back.
 
+A [gate rule](../configuration/gate.md) decides for the findings it matches: `block` fails the check
+run, `comment` is annotated without failing it, and `monitor` is neither annotated nor uploaded nor
+written as an issue (reported as `monitored`). A condition of `[gate]` about the egress ledger that is
+not met fails the check run as well.
+
 ## Comments on a pull request
 
 `codekavach sync pull-request` reports the scan of a change on its pull request. It writes comments

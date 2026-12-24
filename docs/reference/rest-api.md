@@ -106,6 +106,8 @@ the server cannot honour the organisation's custody, or does not have the key at
 | privacy summary, ledger entries, ledger verification | yes | yes | yes | no |
 | original-versus-sent pair of a ledger entry (`/ledger/{seq}`) | yes | yes | no | no |
 | on-demand model review of one finding (`POST /findings/{id}/review`) | yes | yes | no | no |
+| propose a decision about findings (`POST /findings/{id}/decisions`), withdraw one's own | yes | yes | yes | no |
+| approve or reject the decision that somebody else proposed (`/decisions/{id}/approve`, `/reject`) | yes | yes | no | no |
 | register and remove protected content (`/projects/{id}/protected`) | yes | yes | no | no |
 | audit log | yes | yes | no | no |
 | accounts, tokens and vaults of the organisation | yes | no | no | no |
@@ -144,7 +146,7 @@ All paths are below `/api/v1`. Errors have the body
 | `GET /scans/{id}/events` | Server-sent events `stage`, `progress`, `log`, `finding`, `done`; resumes after `Last-Event-ID`. `GET /scans/{id}/log` returns the same events as JSON. |
 | `POST /scans/{id}/cancel` | Cancel a queued or running scan. |
 | `GET /scans/{id}/findings?severity=&status=&cwe=&q=&engine=&path=` | Findings, most severe first. |
-| `GET /findings/{id}`, `PATCH /findings/{id}`, `GET /findings/{id}/history` | Detail (code with line numbers, taint path, LLM verdict, CVSS, compliance), triage (`status`, `assignee`, `comment`), history. |
+| `GET /findings/{id}`, `PATCH /findings/{id}`, `GET /findings/{id}/history` | Detail (code with line numbers, taint path, LLM verdict, CVSS, compliance), triage (`status`, `reason`, `assignee`, `comment`), history. `gate` says which mode a gate rule or a team decision gave the finding. |
 | `POST /findings/{id}/review` | Ask the model about this one finding now; returns the updated finding (see below). |
 | `GET /scans/{id}/discoveries` | What the model suggested where no rule fired: unconfirmed, apart from the findings. |
 | `GET /scans/{id}/suppressions` | Suppressed and known findings: who, why and until when; and what a diff scan was compared with. |
@@ -278,6 +280,26 @@ Errors: `409 no_scan` (no completed scan is kept), `400 not_registered` (nothing
 recognised, or a value is too short; the message names lines, never values) and
 `409 protected_content_unreadable`: the entry was changed or belongs to another server key. Scans of
 the project send nothing until it is removed or the database is restored.
+
+## Team decisions
+
+What a decision is and does is in [Gate rules and team decisions](../configuration/gate.md). Proposing
+needs `finding:triage`, answering `finding:approve` (auditor and admin). Every step, and every refused
+answer, is in the audit log without the text people wrote.
+
+| Method and path | Purpose |
+|-----------------|---------|
+| `POST /findings/{id}/decisions` | Propose one: `{kind, reason, expires_on, note?, cwe?}` with `kind` `finding`, `rule` (and `path`, a pattern), `sanitiser` or `guard` (and `function`, `function_file`). `reason` is `test_code`, `framework_protects`, `trusted_input`, `accepted_risk` or `wrong_rule`. `cwe` is a flaw type of the finding, else its first. `201` with `state: "proposed"`; `400` `decision_invalid`, `flaw_type_unknown`, `file_unknown`, `reason_does_not_fit` or `expiry_in_the_past`. |
+| `GET /decisions?project_id=&finding_id=&state=` | The newest 500, with scope, people, `state` (`proposed`, `approved`, `rejected`, `withdrawn`, `expired`), `expires_on` and `hits`. |
+| `POST /decisions/{id}/approve` | `{comment?}`. `403 self_approval` for the author, `403 sign_in_required` with an API token, `409 already_decided`. |
+| `POST /decisions/{id}/reject` | `{comment}`; the comment is required. |
+| `POST /decisions/{id}/withdraw` | By the author or an approver; ends an approved decision too and opens the finding it closed. |
+| `GET /projects/{id}/decisions/export` | The approved decisions as the file `codekavach scan --decisions` reads. |
+| `GET /projects/{id}/rules` | Per rule the findings of the latest full scan by status, and the number of proposed, active and ended decisions. |
+
+`PATCH /findings/{id}` and `POST /findings/bulk` take the same `reason`; it or a `comment` is needed to
+dismiss a finding. `409 approval_required` says that the organisation policy wants a second person
+(`findings.approve_dismissals_from`), `409 policy_unusable` that the policy cannot be read.
 
 ### `POST /findings/{id}/review`
 

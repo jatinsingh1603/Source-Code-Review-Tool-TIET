@@ -49,6 +49,7 @@ from codekavach.server.db.models import (
     SavedView,
     ScanRow,
     SettingRow,
+    TeamDecisionRow,
     Tenant,
     User,
     utcnow,
@@ -168,7 +169,7 @@ def _seed(state: ServerState, session: Session, tenant: str, mark: str) -> dict[
     ids = {"mark": mark, "org": tenant, "user": admin.id, "member": member.id,
            "project": f"prj_{mark}", "scan": f"scn_{mark}", "finding": f"fnd_{mark}",
            "view": f"view_{mark}", "token": f"tok_{mark}", "provider": f"prov-{mark}",
-           "check": f"chk_{mark}"}  # fmt: skip
+           "check": f"chk_{mark}", "decision": f"dec_{mark}"}  # fmt: skip
     workspace = state.config.scans_dir / ids["scan"]
     paths = ScanPaths(workspace)
     paths.source.mkdir(parents=True)
@@ -197,6 +198,12 @@ def _seed(state: ServerState, session: Session, tenant: str, mark: str) -> dict[
                                  action="assign", assignee=assignee))  # fmt: skip
     session.add(FindingEvent(finding_id=ids["finding"], actor=admin.username, action="status",
                              from_status="open", to_status="fixed"))  # fmt: skip
+    session.add(TeamDecisionRow(
+        id=ids["decision"], project_id=ids["project"], tenant_id=column, finding_id=ids["finding"],
+        finding_rule=f"{mark}.rule", kind="finding", reason="wrong_rule", note=f"{mark} note",
+        cwe=89, fingerprint=f"ckfp1:{7:032x}", author_id=member.id, author=member.username,
+        expires_on=now.date() + timedelta(days=30),
+    ))  # fmt: skip
     session.add(SavedView(id=ids["view"], user_id=admin.id, name=mark, filters={}))
     org = ensure_default_tenant(session) if column is None else session.get_one(Tenant, tenant)
     org.name = mark
@@ -404,9 +411,9 @@ def test_public_routes_answer_without_a_token_and_name_nobody(server: Server, ru
 # --- organisations --------------------------------------------------------------------------
 
 TABLES: Final = ("tenants", "users", "memberships", "project_members", "api_tokens",
-                 "session_tokens", "projects",
-                 "scans", "findings", "finding_events", "saved_views", "report_artefacts",
-                 "provider_configs", "provider_checks", "settings", "jobs")  # fmt: skip
+                 "session_tokens", "projects", "scans", "findings", "finding_events",
+                 "team_decisions", "saved_views", "report_artefacts", "provider_configs",
+                 "provider_checks", "settings", "jobs")  # fmt: skip
 
 
 def _rows(server: Server) -> dict[str, list[str]]:
@@ -442,6 +449,7 @@ def _request(server: Server, caller: Caller, rule: Rule, probe: dict[str, Any],
             "user_id": "{user}", "token_id": "{token}", "view_id": "{view}",
             "tenant_id": "{org}", "provider_id": "{provider}", "seq": "1", "fmt": "html",
             "tool": "semgrep", "check_id": "{check}", "entry_id": "{protected}",
+            "decision_id": "{decision}",
             **(probe.get("path") or {})}  # fmt: skip
     url = _fill(re.sub(r"\{(\w+)\}", lambda m: str(path[m[1]]), rule.path), ids)
     options: dict[str, Any] = {"params": _fill(probe.get("query") or {}, ids)}

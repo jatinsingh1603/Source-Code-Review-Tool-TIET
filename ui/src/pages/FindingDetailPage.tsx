@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "@/i18n";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import {
+  qk,
   useFinding,
   useFindingHistory,
   useLedgerEntry,
@@ -21,6 +23,7 @@ import {
 } from "@/api/types";
 import { useCan, useRole, useSession } from "@/app/session";
 import { refusalText } from "@/lib/permissions";
+import { personName, type Person } from "@/lib/people";
 import { useShell } from "@/app/shell-context";
 import { ApiError } from "@/api/client";
 import { useFollowScanProject } from "@/app/useSelectedScan";
@@ -28,6 +31,7 @@ import { InjectionNote } from "@/components/InjectionNote";
 import { ModelOpinions } from "@/components/ModelOpinions";
 import { UndecidedNote } from "@/components/UndecidedNote";
 import { EvidenceNote } from "@/components/EvidenceNote";
+import { ProposeDecisionDialog, TeamDecisions } from "@/components/TeamDecisions";
 import { enginesOf, locationOf, verdictOf } from "@/lib/domain";
 import {
   capitalise,
@@ -179,7 +183,8 @@ export default function FindingDetailPage() {
   const users: Person[] | undefined = useUsers().data ?? assignable;
   const { can, user } = useSession();
   const toast = useToast();
-  const [dialog, setDialog] = useState<null | "assign" | "suppress" | "false_positive" | "sync">(null);
+  const qc = useQueryClient();
+  const [dialog, setDialog] = useState<null | "assign" | "suppress" | "false_positive" | "propose" | "sync">(null);
   // The draft survives a session that ends mid-sentence: signing in again brings it back, but not
   // to somebody else who signs in on the same tab.
   const draftKey = `ck-comment-draft:${user?.id ?? ""}:${id ?? ""}`;
@@ -254,7 +259,12 @@ export default function FindingDetailPage() {
       { id: id!, patch: p },
       {
         onSuccess: () => toast.success(ok),
-        onError: (e) => toast.error("Update failed", e instanceof Error ? e.message : undefined),
+        onError: (e) => {
+          if (e instanceof ApiError && e.code === "approval_required") {
+            toast.info(t("decisions.approval_needed"));
+            setDialog("propose");
+          } else toast.error("Update failed", e instanceof Error ? e.message : undefined);
+        },
       },
     );
 
@@ -678,9 +688,9 @@ export default function FindingDetailPage() {
                   ))}
                 </select>
               </dd>
-              {f.status === "accepted_risk" && f.risk_expires_on && (
+              {(f.status === "accepted_risk" || f.status === "false_positive") && f.risk_expires_on && (
                 <>
-                  <dt>{t("findingDetailPage.accepted_until")}</dt>
+                  <dt>{f.status === "accepted_risk" ? t("findingDetailPage.accepted_until") : t("decisions.dismissed_until")}</dt>
                   <dd>{f.risk_expires_on}</dd>
                 </>
               )}
@@ -819,6 +829,8 @@ export default function FindingDetailPage() {
             </div>
           )}
 
+          <TeamDecisions finding={f} people={users} onPropose={() => setDialog("propose")} />
+
           <div className="card">
             <h2 style={{ marginBottom: 14 }}>{t("findingDetailPage.activity")}</h2>
             <div className="timeline">
@@ -915,7 +927,7 @@ export default function FindingDetailPage() {
           onClose={() => setDialog(null)}
           busy={patch.isPending}
           onSuppress={(reason, until) => {
-            doPatch({ status: "accepted_risk", comment: reason, risk_expires_on: until }, "Risk accepted until " + until);
+            doPatch({ status: "accepted_risk", reason: "accepted_risk", comment: reason, risk_expires_on: until }, "Risk accepted until " + until);
             setDialog(null);
           }}
         />
@@ -925,9 +937,21 @@ export default function FindingDetailPage() {
           open
           onClose={() => setDialog(null)}
           busy={patch.isPending}
-          onConfirm={(reason) => {
-            doPatch({ status: "false_positive", comment: reason }, "Marked false positive");
+          onConfirm={(reason, comment) => {
+            doPatch({ status: "false_positive", reason, comment }, "Marked false positive");
             setDialog(null);
+          }}
+        />
+      )}
+      {dialog === "propose" && (
+        <ProposeDecisionDialog
+          finding={f}
+          onClose={() => setDialog(null)}
+          onDone={() => {
+            setDialog(null);
+            toast.success(t("decisions.proposed_done"));
+            void qc.invalidateQueries({ queryKey: ["decisions", f.id] });
+            void qc.invalidateQueries({ queryKey: qk.finding(f.id) });
           }}
         />
       )}
@@ -950,15 +974,6 @@ function Pair({ k, children }: { k: string; children: ReactNode }) {
       <dd>{children}</dd>
     </>
   );
-}
-
-type Person = { username: string; display_name?: string | null };
-
-/** A user's display name for a username or id in the history ("admin" → "Administrator"). */
-function personName(who: string | null | undefined, users?: Person[] | null): string {
-  if (!who) return "someone";
-  const u = users?.find((x) => x.username === who);
-  return u?.display_name || who;
 }
 
 function describe(
@@ -984,6 +999,10 @@ function describe(
     return h.assignee ? `assigned to ${personName(h.assignee, users)}` : "took the assignment away";
   }
   if (h.action === "llm_review") return "asked the model";
+  if (h.action === "proposed") return t("decisions.did_propose");
+  if (h.action === "approved") return t("decisions.did_approve");
+  if (h.action === "rejected") return t("decisions.did_reject");
+  if (h.action === "withdrawn") return t("decisions.did_withdraw");
   if (h.comment) return "commented";
   return h.action;
 }

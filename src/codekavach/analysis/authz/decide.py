@@ -20,7 +20,7 @@ compare anything with.
 """
 
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Final
 
@@ -33,8 +33,9 @@ from codekavach.analysis.authz.values import Values
 from codekavach.analysis.rules.pack import Catalogue
 from codekavach.analysis.rules.routes import for_administrators, listed, public_reason
 from codekavach.analysis.taint.frameworks import EntryPoints
+from codekavach.analysis.taint.ir import Call
 from codekavach.analysis.taint.load import LoadedProject
-from codekavach.analysis.taint.project import FunctionKey
+from codekavach.analysis.taint.project import FunctionKey, ProjectIndex, names_in
 from codekavach.core.absence import MAX_GUARDED
 from codekavach.core.models import Confidence, Location, Severity
 from codekavach.core.models.access import AccessMap, Endpoint, RouteGuard
@@ -65,6 +66,7 @@ class Issue:
     message: str
     handler: FunctionKey | None = None  # what answers the route
     guarded: tuple[Location, ...] = ()  # routes of the same kind that do have the check
+    declared: frozenset[str] = frozenset()  # team decisions about a guard every request passes
 
 
 def assess(
@@ -201,6 +203,71 @@ def _unguarded(found: Sequence[Assessed], *, knows_callers: bool) -> list[Issue]
     ]
 
 
+def with_declared(
+    issues: Sequence[Issue],
+    found: Sequence[Assessed],
+    index: ProjectIndex,
+    declared: Mapping[FunctionKey, frozenset[str]],
+) -> list[Issue]:
+    """``issues`` with the decisions about a function that stands before each of their routes.
+
+    The route stays reported: a person said that the function is a guard, and its code does not
+    show it. A handler that answers several routes carries a decision only when all of them do.
+    """
+    if not declared:
+        return list(issues)
+    before: dict[FunctionKey, frozenset[str]] = {}
+    for item in found:
+        handler = item.route.handler
+        if handler is not None:
+            ids = _declared_before(item, index, declared)
+            before[handler] = before.get(handler, ids) & ids
+    own = {
+        function.location: ids
+        for key, ids in declared.items()
+        if (function := index.functions.get(key)) is not None
+    }
+    return [
+        replace(
+            issue,
+            declared=own.get(issue.location, frozenset())
+            if issue.rule == UNVERIFIED
+            else before.get(issue.handler, frozenset())
+            if issue.handler is not None
+            else frozenset(),
+        )
+        for issue in issues
+    ]
+
+
+def _declared_before(
+    item: Assessed, index: ProjectIndex, declared: Mapping[FunctionKey, frozenset[str]]
+) -> frozenset[str]:
+    """The decisions about what is written before the handler or runs at its start."""
+    ids: frozenset[str] = frozenset()
+    waiting = [applied.written for applied in item.route.applied]
+    while waiting:
+        written = waiting.pop()
+        if written.optional:  # it is told to let a request without credentials pass
+            continue
+        waiting += written.inner
+        parts = names_in(written.name) if written.name else None
+        entity = index.resolve(parts, written.path, written.function) if parts else None
+        if entity is not None:
+            ids |= declared.get((entity.path, entity.name), frozenset())
+    handler = item.route.handler
+    function = index.functions.get(handler) if handler is not None else None
+    if handler is not None and function is not None and function.blocks:
+        # Only the first block runs for every request: a later call may be in one branch.
+        for call in (s for s in function.blocks[0].stmts if isinstance(s, Call)):
+            targets = index.targets(call, handler[0], function)
+            if targets.complete and targets.found:
+                ids |= frozenset.intersection(
+                    *(declared.get(target.key, frozenset()) for target in targets.found)
+                )
+    return ids
+
+
 def _examples(found: Sequence[Assessed], route: Route) -> tuple[Location, ...]:
     """The guarded routes nearest to ``route``: of its file, and before others of its group."""
     near = [
@@ -328,4 +395,5 @@ __all__ = [
     "assess",
     "issues_of",
     "map_of",
+    "with_declared",
 ]

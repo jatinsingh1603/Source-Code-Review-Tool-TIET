@@ -409,6 +409,28 @@ def test_checks_only_when_they_are_wanted(fake: FakeGitHub, file: Path) -> None:
     assert fake.check_runs[-1]["conclusion"] == "neutral"
 
 
+def test_a_gate_rule_decides_what_the_pull_request_shows(fake: FakeGitHub) -> None:
+    watched, shown = row(1, mode="monitor"), row(2, line=3, text="two = 2", mode="comment")
+    send(fake, report(watched, shown), checks=True)
+    assert fake.pull is not None
+    (thread,) = fake.pull.threads
+    assert "SQL injection 2" in thread["said"][0]["body"]
+    assert "1 open finding(s) are only monitored" in summary(fake)
+    assert fake.check_runs[-1]["conclusion"] == "success"  # both are high, and neither blocks
+    assert "1 of them are only monitored" in json.dumps(fake.check_runs[-1])
+    assert "SQL injection 1" not in json.dumps([fake.check_runs[-1], summary(fake)])
+
+    send(fake, report(row(1, severity="low", mode="block"), head_sha=NEXT), checks=True)
+    assert fake.check_runs[-1]["conclusion"] == "failure"
+    assert "blocked by a gate rule" in summary(fake)
+
+
+def test_a_ledger_condition_that_is_not_met_fails_the_check(fake: FakeGitHub) -> None:
+    send(fake, report(failed_checks=["the ledger is gone"], fail_on="none"), checks=True)
+    assert fake.check_runs[-1]["conclusion"] == "failure"
+    assert "the ledger is gone" in summary(fake)
+
+
 def test_a_switched_off_integration_writes_nothing(fake: FakeGitHub, file: Path) -> None:
     with pytest.raises(UsageError, match="switched off"):
         back_end(fake, file, settings(enabled=False))

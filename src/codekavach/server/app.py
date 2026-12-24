@@ -62,6 +62,7 @@ def _api_router() -> APIRouter:
     from codekavach.server.routers import (  # noqa: PLC0415
         admin,
         auth,
+        decisions,
         evaluation,
         finding_review,
         findings,
@@ -85,6 +86,7 @@ def _api_router() -> APIRouter:
         providers,  # first: /providers/definitions/{id} before /providers/{id}/key
         system, platform, privacy, evaluation, auth, google_auth, admin, me, projects, scans,
         findings, finding_review, oidc_auth, sarif, protected, project_access, webhooks_github,
+        decisions,
     )  # fmt: skip
     for module in modules:
         router.include_router(module.router)

@@ -142,6 +142,8 @@ CSV_COLUMN_NAMES: tuple[str, ...] = (
     "decision_reason",
     "decision_approved_by",
     "decision_expires",
+    "gate_mode",
+    "gate_reason",
 )
 """Every CSV column a client may name in ``reporting.csv.columns``, in the default order."""
 

@@ -15,9 +15,10 @@ from pydantic import Field, field_validator
 
 from codekavach.config.introspect import iter_fields, resolve_field
 from codekavach.config.models.base import PrivacyLevelField, SectionModel, StrList
+from codekavach.config.models.gate import GateRule
 from codekavach.config.models.llm import ProviderKind
 from codekavach.config.models.root import Settings
-from codekavach.core.models import TrustTier
+from codekavach.core.models import Severity, TrustTier
 
 POLICY_VERSION = 1
 BAD_POLICY = "[CK-CFG-050]"
@@ -92,6 +93,34 @@ class FindingRules(SectionModel):
         description="True refuses the baseline file of the project; the file an operator names "
         "with CODEKAVACH_BASELINE still counts.",
     )
+    approve_dismissals_from: Severity | None = Field(
+        default=None,
+        description="On the server, a finding of this severity or a higher one is closed as a "
+        "false positive or an accepted risk only when a second person approves it.",
+    )
+
+
+class GateRules(SectionModel):
+    """What a finding does in every run, and what else must fail the gate."""
+
+    rules: list[GateRule] | None = Field(
+        default=None,
+        description="Ordered rules as in gate.rules; of these and the rules of every other "
+        "source the strictest mode wins.",
+    )
+    allow_decisions: bool | None = Field(
+        default=None, description="False: no team decision lowers the mode of a finding."
+    )
+    fail_on_blocked_payloads: bool | None = Field(
+        default=None, description="True: a payload the egress guard blocked fails the gate."
+    )
+    require_level: PrivacyLevelField | None = Field(
+        default=None,
+        description="Lowest privacy level a payload may be sent at; else the gate fails.",
+    )
+    fail_on_ledger: bool | None = Field(
+        default=None, description="True: a missing or altered egress ledger fails the gate."
+    )
 
 
 class ProjectConfigRules(SectionModel):
@@ -126,6 +155,7 @@ class OrgPolicy(SectionModel):
     findings: FindingRules = Field(
         default_factory=FindingRules, description="Suppression and baseline rules."
     )
+    gate: GateRules = Field(default_factory=GateRules, description="Rules for what a finding does.")
     project_config: ProjectConfigRules = Field(
         default_factory=ProjectConfigRules, description="Project configuration trust rules."
     )

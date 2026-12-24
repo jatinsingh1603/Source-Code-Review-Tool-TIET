@@ -39,6 +39,30 @@ MATRIX: list[tuple[str, dict[str, Any], dict[str, Any], dict[str, Any]]] = [
         for name in DEFAULTS["llm"]["budget"]
     ),
     (
+        "gate.allow_decisions",
+        {"gate": {"allow_decisions": False}},
+        {"gate": {"allow_decisions": True}},
+        {"gate": {"allow_decisions": False}},
+    ),
+    (
+        "gate.fail_on_blocked_payloads",
+        {"gate": {"fail_on_blocked_payloads": True}},
+        {"gate": {"fail_on_blocked_payloads": False}},
+        {"gate": {"fail_on_blocked_payloads": True}},
+    ),
+    (
+        "gate.fail_on_ledger",
+        {"gate": {"fail_on_ledger": True}},
+        {"gate": {"fail_on_ledger": False}},
+        {"gate": {"fail_on_ledger": True}},
+    ),
+    (
+        "gate.require_level",
+        {"gate": {"require_level": "L3"}},
+        {"gate": {"require_level": "L2"}},
+        {"gate": {"require_level": "L4"}},
+    ),
+    (
         "llm.defence.canary",
         {},
         {"llm": {"defence": {"canary": False}}},
@@ -182,6 +206,10 @@ def test_table_covers_the_documented_keys() -> None:
         "llm.authz_groups",
         "scan.follow_symlinks",
         "scan.skip_stages",
+        "gate.allow_decisions",
+        "gate.fail_on_blocked_payloads",
+        "gate.fail_on_ledger",
+        "gate.require_level",
         "llm.defence.datamark",
         "llm.defence.canary",
         "llm.defence.canary_fail_closed",

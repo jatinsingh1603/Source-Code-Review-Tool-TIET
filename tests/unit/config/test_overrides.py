@@ -13,6 +13,7 @@ from codekavach.config.overrides import (
     cli_layer,
     combine,
     overrides_from_flags,
+    parse_gate_rules,
     parse_set_options,
 )
 from codekavach.core.models import PrivacyLevel
@@ -23,6 +24,12 @@ ROWS: list[tuple[str, Any, dict[str, Any]]] = [
     ("model", "m-1", {"llm": {"model": "m-1"}}),
     ("no_llm", True, {"llm": {"enabled": False}}),
     ("fail_on", "high", {"scan": {"fail_on": "high"}}),
+    (
+        "gate_rules",
+        [{"mode": "monitor", "cwe": ["89"]}],
+        {"gate": {"rules": [{"mode": "monitor", "cwe": ["89"]}]}},
+    ),
+    ("decisions", "/srv/d.json", {"gate": {"decisions_file": "/srv/d.json"}}),
     ("include", ("src/**", "lib/**"), {"scan": {"include": ["src/**", "lib/**"]}}),
     ("exclude", ("legacy/**",), {"scan": {"exclude": ["legacy/**"]}}),
     ("formats", ("sarif",), {"reporting": {"formats": ["sarif"]}}),
@@ -44,6 +51,22 @@ def test_flag_rows(name: str, value: Any, expected: dict[str, Any]) -> None:
     overrides = overrides_from_flags(**{name: value})
     assert overrides.data == expected
     assert set(overrides.key_sources.values()) == {FLAG_TO_KEY[name].flag}
+
+
+def test_a_gate_rule_is_a_mode_and_its_conditions() -> None:
+    assert parse_gate_rules(["Block cwe=89,78 path=src/**", "monitor rule=taint.* name=Trial"]) == [
+        {"mode": "block", "cwe": ["89", "78"], "path": ["src/**"]},
+        {"mode": "monitor", "rule": ["taint.*"], "name": "Trial"},
+    ]
+    assert parse_gate_rules([]) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["", "block", "block cwe", "block cwe=89 cwe=78", "block source=policy", "block owner=A"],
+)
+def test_a_gate_rule_without_a_clear_condition_is_an_error(text: str) -> None:
+    assert code(lambda: parse_gate_rules([text])) is ConfigErrorCode.CK_CFG_061
 
 
 def test_offline() -> None:

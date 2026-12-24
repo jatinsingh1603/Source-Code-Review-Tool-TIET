@@ -220,6 +220,42 @@
       "line": null,
       "source": null
     },
+    "gate.allow_decisions": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "gate.decisions_file": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "gate.fail_on_blocked_payloads": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "gate.fail_on_ledger": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "gate.require_level": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "gate.rules": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "ingest.excludes": {
       "contributors": [
         "default"
@@ -1931,6 +1967,14 @@
       "download_hosts": [],
       "offline_only": true
     },
+    "gate": {
+      "allow_decisions": true,
+      "decisions_file": null,
+      "fail_on_blocked_payloads": false,
+      "fail_on_ledger": false,
+      "require_level": null,
+      "rules": []
+    },
     "ingest": {
       "excludes": [
         "node_modules",
@@ -2257,7 +2301,9 @@
           "decision",
           "decision_reason",
           "decision_approved_by",
-          "decision_expires"
+          "decision_expires",
+          "gate_mode",
+          "gate_reason"
         ]
       },
       "delta": {

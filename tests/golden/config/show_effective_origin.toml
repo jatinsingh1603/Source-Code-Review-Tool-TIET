@@ -40,6 +40,12 @@ cache_keep_scans = 5      # default
 
 [scan.stage_timeouts]
 
+[gate]
+rules = []                # default
+allow_decisions = true    # default
+fail_on_blocked_payloads = false  # default
+fail_on_ledger = false    # default
+
 [aggregate]
 baseline_file = ".codekavach/baseline.json"  # default
 suppressions_file = ".codekavach/suppressions.yaml"  # default
@@ -356,6 +362,8 @@ columns = [
     "decision_reason",
     "decision_approved_by",
     "decision_expires",
+    "gate_mode",
+    "gate_reason",
 ]  # default
 
 [reporting.xlsx]

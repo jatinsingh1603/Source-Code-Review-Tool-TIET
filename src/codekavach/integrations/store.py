@@ -208,6 +208,8 @@ def stored_scan(
         ScanNotFoundError: the scan did not read ``directory``.
     """
     from codekavach.core.models.enums import ScanStatus  # noqa: PLC0415
+    from codekavach.core.models.gate import FindingGate  # noqa: PLC0415
+    from codekavach.report.model.decisions import gate_label  # noqa: PLC0415
     from codekavach.report.model.masking import mask_text  # noqa: PLC0415
 
     base, wanted = stored.subdirectory or ".", directory or "."
@@ -224,6 +226,11 @@ def stored_scan(
             # A person's free text: masked here as in every report.
             for name in ("justification", "approved_by"):
                 decision[name] = mask_text(decision[name]) if decision.get(name) else decision[name]
+        if gate := item.get("gate"):
+            gate["reason"] = gate_label(FindingGate.model_validate(gate))
+            if decided := gate.get("decision"):
+                # Who decided is said, masked, in the reason.
+                gate["decision"] = {name: decided[name] for name in ("id", "kind", "effect")}
     change, settled = _decided(state_dir, str(stored.id), kept)
     by_severity: dict[str, int] = {}
     for item in dumped:

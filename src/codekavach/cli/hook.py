@@ -87,13 +87,16 @@ def _project(ctx: typer.Context, project: Path) -> "tuple[LoadedConfig, Path]":
 
 
 def _exceeds(findings: tuple[Mapping[str, Any], ...], fail_on: str) -> int:
-    """How many findings are at or above ``fail_on``."""
+    """How many findings fail the check: by a gate rule, else at or above ``fail_on``."""
     from codekavach.cli.assistant import SEVERITIES  # noqa: PLC0415
 
-    if fail_on not in SEVERITIES:
-        return 0
-    floor = SEVERITIES.index(fail_on)
-    return sum(SEVERITIES.index(finding["severity"]) >= floor for finding in findings)
+    floor = SEVERITIES.index(fail_on) if fail_on in SEVERITIES else len(SEVERITIES)
+    return sum(
+        gate["mode"] == "block"
+        if (gate := finding.get("gate"))
+        else SEVERITIES.index(finding["severity"]) >= floor
+        for finding in findings
+    )
 
 
 def _outcome(check: "Check", fail_on: str) -> CliError | None:
@@ -106,6 +109,9 @@ def _outcome(check: "Check", fail_on: str) -> CliError | None:
             f"{INCOMPLETE}: {', '.join(check.scan.failed_stages)}", code="check_incomplete"
         )
     if counted := _exceeds(check.reported, fail_on):
+        if any(finding.get("gate") for finding in check.reported):
+            verb = "finding fails" if counted == 1 else "findings fail"
+            return ThresholdExceeded(f"{counted} new {verb} the gate")
         verb = "finding is" if counted == 1 else "findings are"
         return ThresholdExceeded(f"{counted} new {verb} at or above {fail_on}")
     return None

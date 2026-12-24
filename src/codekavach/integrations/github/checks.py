@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from typing import Any, Final
 
 from codekavach.core.coverage import without_rules_sentence
-from codekavach.integrations.github.findings import SEVERITIES, FindingView
+from codekavach.integrations.github.findings import FindingView
 from codekavach.integrations.github.transport import GitHubClient, GitHubError
 
 ANNOTATION_BATCH: Final = 50
@@ -35,22 +35,21 @@ def conclusion_for(
     fail_on: str = "high",
     failed_stages: Sequence[str] = (),
     unread: int = 0,
+    failed_checks: Sequence[str] = (),
 ) -> str:
-    """``failure`` when an open finding reaches ``fail_on``, else ``success``.
+    """``failure`` when an open finding reaches ``fail_on`` or blocks by a rule, else ``success``.
 
     A finding that the base of the change already had does not count, as in the gate of a scan.
 
-    ``none`` switches the gate off, as ``scan.fail_on`` does for a scan. A scan with a failed stage
-    is a failure whatever the gate says: its findings may be few because it looked for less. So is
+    ``none`` switches the threshold off, as ``scan.fail_on`` does for a scan, and no gate rule. A
+    scan with a failed stage is a failure whatever the gate says: its findings may be few because
+    it looked for less. So is one that does not meet what ``[gate]`` asks of the egress ledger, and
     one with ``unread`` source files of the change, which the caller leaves at 0 when the settings
     of the scan do not count them.
     """
-    if failed_stages or unread:
+    if failed_stages or failed_checks or unread:
         return "failure"
-    if fail_on == "none":
-        return "success"
-    floor = SEVERITIES.index(fail_on)
-    return "failure" if any(f.counts and f.rank >= floor for f in findings) else "success"
+    return "failure" if any(f.fails(fail_on) for f in findings) else "success"
 
 
 def create_failed_check(
@@ -74,6 +73,7 @@ def create_check_run(
     *,
     fail_on: str = "high",
     failed_stages: Sequence[str] = (),
+    failed_checks: Sequence[str] = (),
     annotate: Sequence[FindingView] | None = None,
     conclusion: str | None = None,
     unread: int = 0,
@@ -88,9 +88,11 @@ def create_check_run(
     of the gate. ``details_url`` is where the check's "Details" leads.
     """
     active = sorted((f for f in findings if f.counts), key=lambda f: -f.rank)
-    chosen = active if annotate is None else annotate
+    chosen = [f for f in (active if annotate is None else annotate) if f.mode != "monitor"]
     annotations = [_annotation(f) for f in chosen[:MAX_ANNOTATIONS]]
     summary = f"{len(active)} open finding(s)."
+    if watched := sum(f.mode == "monitor" for f in active):
+        summary += f" {watched} of them are only monitored and listed in the report."
     if existing := sum(f.is_open for f in findings) - len(active):
         summary += f" {existing} more existed before this change and do not count."
     if settled := sum(f.status == "suppressed" for f in findings):
@@ -104,12 +106,15 @@ def create_check_run(
         )
     if uncovered := without_rules_sentence(without_rules):
         summary += f" {uncovered}"
+    if failed_checks:
+        summary += f" The gate is not met: {'; '.join(failed_checks)}."
     output = {"title": "CodeKavach security review", "summary": summary}
     body: dict[str, Any] = {
         "name": CHECK_NAME,
         "head_sha": head_sha,
         "status": "completed",
-        "conclusion": conclusion or conclusion_for(findings, fail_on, failed_stages, unread),
+        "conclusion": conclusion
+        or conclusion_for(findings, fail_on, failed_stages, unread, failed_checks),
         "output": {**output, "annotations": annotations[:ANNOTATION_BATCH]},
         **({"details_url": details_url} if details_url else {}),
     }

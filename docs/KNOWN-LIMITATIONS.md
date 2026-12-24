@@ -219,3 +219,15 @@ Not fixed:
 - **Not every denied request has a row of its own (informational).** Within a minute the audit log
   lists each kind of refusal of a caller once, twenty kinds at most, and then says how many more
   there were. The count is lost if the process is killed before the minute is over.
+
+## Gate rules and team decisions, 2026-12-24
+
+- A decision that names a function as a sanitiser or a guard is taken at its word: nothing checks
+  that the function does what the approver believes. It lowers the finding by one step and stays
+  visible in every report, so a wrong one hides nothing.
+- Such a decision works on data flows and routes that the taint and access-control analyses follow.
+  A finding of another analyser about the same line keeps its mode.
+- A decision has no effect in the scan of a change that touches the file of the function, also when
+  the function itself did not change.
+- The command line reads exported decisions from a file. A decision that was withdrawn on the server
+  counts there until the file is exported again, at the latest until its last day.

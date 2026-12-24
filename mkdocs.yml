@@ -161,6 +161,7 @@ nav:
       - Dependency scanning: guide/sca.md
       - Levels, policy and score: privacy/policy-levels-score.md
       - Organisation policy: configuration/organisation-policy.md
+      - Gate rules and team decisions: configuration/gate.md
   - Reference:
       - reference/index.md
       - Command line:
@@ -315,4 +316,5 @@ nav:
           - "ADR-0044: a change is checked before the commit": adr/0044-a-change-is-checked-before-the-commit.md
           - "ADR-0045: a change of the vault key is journalled": adr/0045-a-change-of-the-vault-key-is-journalled.md
           - "ADR-0046: several models judge the same finding": adr/0046-several-models-judge-the-same-finding.md
+          - "ADR-0047: gate rules and team decisions": adr/0047-gate-rules-and-team-decisions.md
           - "ADR-0048: the optional report libraries and how a PDF is signed": adr/0048-optional-report-libraries-and-pdf-signatures.md

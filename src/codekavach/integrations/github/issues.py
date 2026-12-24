@@ -117,8 +117,8 @@ def build_items(
     """Render what should exist: the items, every key still reported, and the threshold skips.
 
     A finding below ``min_severity`` gets no issue but still counts as reported, so its old
-    issue is not closed. A finding at or above the floor and below ``group_below`` joins the one
-    grouped issue of its first CWE.
+    issue is not closed. Neither is that of a finding a gate rule only monitors. A finding at or
+    above the floor and below ``group_below`` joins the one grouped issue of its first CWE.
     """
     floor, group = _floor(min_severity), _floor(group_below)
     items: list[IssueContent] = []
@@ -129,7 +129,14 @@ def build_items(
         if not finding.is_open:
             continue
         reported.add(finding.fingerprint)
-        if finding.rank < floor:
+        if finding.mode == "monitor":
+            skipped.append(
+                IssueAction(
+                    "skip", finding.fingerprint, md_text(finding.title), finding.severity,
+                    reason="monitored",
+                )
+            )  # fmt: skip
+        elif finding.rank < floor:
             skipped.append(
                 IssueAction(
                     "skip", finding.fingerprint, md_text(finding.title), finding.severity,

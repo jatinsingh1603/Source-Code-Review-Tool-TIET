@@ -58,6 +58,7 @@ TENANT_TABLES: Final = (
     "report_artefacts",
     "jobs",
     "notices",
+    "team_decisions",
     "provider_configs",
     "provider_checks",
     "policies",

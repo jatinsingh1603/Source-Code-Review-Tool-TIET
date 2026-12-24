@@ -34,6 +34,7 @@ from codekavach.core.models.fingerprint import (
     CORRELATION_PATTERN,
     FINGERPRINT_PATTERN,
 )
+from codekavach.core.models.gate import FindingGate
 from codekavach.core.models.ids import CandidateIdField, FindingIdField, ScanIdField
 from codekavach.core.models.lifecycle import StatusChange, apply_transition
 from codekavach.core.models.location import Location
@@ -343,6 +344,13 @@ class Finding(VersionedModel):
         description=(
             "The suppression or baseline entry that names the finding, with who approved it, why "
             "and until when, whether or not it is in effect."
+        ),
+    )
+    gate: FindingGate | None = Field(
+        default=None,
+        description=(
+            "Whether the finding is monitored, commented on or blocks, and which gate rule or "
+            "team decision says so. Null when neither is about it, so its severity decides."
         ),
     )
 

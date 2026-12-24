@@ -33,7 +33,7 @@ from codekavach.integrations.github.checks import create_check_run, create_faile
 from codekavach.integrations.github.events import Commit, FullName, Task
 from codekavach.integrations.github.findings import normalize_all
 from codekavach.integrations.github.pull_request import publish
-from codekavach.integrations.github.sync import confidential_terms
+from codekavach.integrations.github.sync import confidential_terms, unmet
 from codekavach.integrations.github.transport import GitHubClient, GitHubError
 from codekavach.integrations.pull_report import build_report
 from codekavach.integrations.store import StoredScan, failing_unread, stored_scan
@@ -407,6 +407,7 @@ class _Review:
                     client, target.repo, target.commit, views, annotate=(),
                     fail_on=fail_on, failed_stages=stored.failed_stages,
                     unread=failing_unread(stored.unread_changed, stored.fail_on_unread, fail_on),
+                    failed_checks=unmet(settings, stored.state_dir, stored.scan_id),
                     without_rules=stored.without_rules, details_url=self._details(scan_id),
                 )  # fmt: skip
                 self._record(target, scan_id, {"check": written.get("id"),

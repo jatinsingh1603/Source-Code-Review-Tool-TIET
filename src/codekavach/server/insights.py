@@ -150,6 +150,7 @@ def baseline_states(
 CARRIED_STATUSES: Final = frozenset({"confirmed", "false_positive", "accepted_risk"})
 
 
+_MAY_END: Final = frozenset({"accepted_risk", "false_positive"})
 _REASON_MARK: Final = " Reason: "
 
 
@@ -203,8 +204,8 @@ def carry_triage(session: Session, scan: ScanRow) -> int:
     The diff scans since the previous scan count too: of the rows with one fingerprint, the one
     changed last holds the reviewer's latest word. A finding with the same fingerprint as one the
     reviewer already triaged keeps that decision,
-    with a history entry naming the scan it came from and the reviewer's reason. An accepted risk
-    keeps the day it ends, and one that has ended is not carried. Returns the number of findings
+    with a history entry naming the scan it came from and the reviewer's reason. A dismissal keeps
+    the day it ends, and one that has ended is not carried. Returns the number of findings
     carried.
     """
     base = previous_scan(session, scan)
@@ -238,7 +239,7 @@ def carry_triage(session: Session, scan: ScanRow) -> int:
         reason = _decision_reason(session, old) if status != row.status else None
         label = "SCN-" + old.scan_id.removeprefix("scn_")[:6].upper()
         row.status = status
-        row.risk_expires_on = old.risk_expires_on if status == "accepted_risk" else None
+        row.risk_expires_on = old.risk_expires_on if status in _MAY_END else None
         row.assignee = old.assignee
         session.add(
             FindingEvent(
@@ -611,28 +612,32 @@ def trends(session: Session, scans: Sequence[ScanRow], *, top: int = 10) -> dict
     }
 
 
-def expire_risk_acceptances(session: Session, today: date | None = None) -> int:
-    """Open again every accepted risk whose expiry day has passed; returns how many."""
+def expire_dismissals(session: Session, today: date | None = None) -> int:
+    """Open again every finding whose dismissal has ended; returns how many.
+
+    An accepted risk always has an end, a false positive has one when a second person approved it.
+    """
     day = today or utcnow().date()
     rows = session.scalars(
         select(FindingRow).where(
-            FindingRow.status == "accepted_risk",
+            FindingRow.status.in_(("accepted_risk", "false_positive")),
             FindingRow.risk_expires_on.is_not(None),
             FindingRow.risk_expires_on < day,
         )
     ).all()
     for row in rows:
-        until = row.risk_expires_on
+        until, before = row.risk_expires_on, row.status
+        what = "risk acceptance" if before == "accepted_risk" else "approved dismissal"
         row.status, row.risk_expires_on, row.updated_at = "open", None, utcnow()
         session.add(
             FindingEvent(
                 finding_id=row.id,
                 actor="CodeKavach",
                 action="status",
-                from_status="accepted_risk",
+                from_status=before,
                 to_status="open",
                 assignee=row.assignee,
-                comment=f"The risk acceptance ended on {until}; the finding is open again.",
+                comment=f"The {what} ended on {until}; the finding is open again.",
             )
         )
         scan = session.get(ScanRow, row.scan_id)

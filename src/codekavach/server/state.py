@@ -562,11 +562,11 @@ class ServerState:
 
     def sweep_retention(self) -> dict[str, int]:
         """Delete audit events and report records past retention; reopen expired accepted risks."""
-        from codekavach.server.insights import expire_risk_acceptances  # noqa: PLC0415
+        from codekavach.server.insights import expire_dismissals  # noqa: PLC0415
 
         with self.db.transaction() as session:
             removed = retention_sweep(session, days=self.config.audit_retention_days)
-            removed["risk_acceptances_expired"] = expire_risk_acceptances(session)
+            removed["risk_acceptances_expired"] = expire_dismissals(session)
             workspaces = [path for path in session.scalars(select(ScanRow.workspace)) if path]
         removed["cached_answers"] = self._expire_answers(workspaces)
         return removed

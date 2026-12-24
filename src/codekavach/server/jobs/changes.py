@@ -23,7 +23,7 @@ from pathlib import Path
 
 from codekavach.config.loader import LoadedConfig
 from codekavach.config.models.ingest import IngestSettings
-from codekavach.config.of_base import with_base_settings
+from codekavach.config.of_base import with_base_settings, without_base
 from codekavach.core.models import ChangeSet, FileChange
 from codekavach.core.models.paths import normalise_repo_path
 from codekavach.ingest.base_tree import BaseTreeError, export_base
@@ -118,8 +118,10 @@ def settings_of_change(
 ) -> LoadedConfig:
     """``loaded``, in a diff scan with what the base says of its scan and rating (ADR-0029)."""
     change = IngestOptions.from_mapping(ingest).diff_change
-    if change is None or change.tree is None:
+    if change is None:
         return loaded
+    if change.tree is None:
+        return without_base(loaded, target=source)
     tree, root = Path(change.tree), source.resolve()
 
     def read(path: Path) -> bytes | None:

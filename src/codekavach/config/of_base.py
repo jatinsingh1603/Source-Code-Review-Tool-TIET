@@ -16,7 +16,7 @@ with the scan after the one of the change that brings it, as a new suppression d
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
-from typing import Final
+from typing import Final, Literal
 
 from codekavach.config.constants import PROJECT_FILE_NAME
 from codekavach.config.errors import ConfigError
@@ -27,6 +27,7 @@ from codekavach.core.models.enums import Severity
 
 SECTIONS: Final = (
     "scan",
+    "gate",
     "aggregate",
     "secrets",
     "ingest",
@@ -63,25 +64,51 @@ def with_base_settings(
         return loaded  # a file of the operator, which no change can edit
     before = _in_base(now, target.resolve(), top, read)
     if now is not None and before.path == now and before.raw == now.read_bytes():
-        return loaded
+        return _with_gate_of(loaded, "project")
     base = _load(before, load)
     if base is None:
-        return replace(without_own_waiver(loaded, target=target), base_settings="unusable")
+        return replace(without_base(loaded, target=target), base_settings="unusable")
     altered = {
         name: getattr(base.settings, name)
         for name in SECTIONS
         if getattr(base.settings, name) != getattr(loaded.settings, name)
     }
     if not altered:
-        return loaded
+        return _with_gate_of(loaded, "project")
     origins = {key: at for key, at in loaded.origins.items() if key.split(".")[0] not in altered}
     origins |= {key: at for key, at in base.origins.items() if key.split(".")[0] in altered}
-    return replace(
-        loaded,
-        settings=loaded.settings.model_copy(update=altered),
-        origins=origins,
-        base_settings="used",
-    )
+    settings = loaded.settings.model_copy(update=altered)
+    used = replace(loaded, settings=settings, origins=origins, base_settings="used")
+    return _with_gate_of(used, "project")
+
+
+def without_base(loaded: LoadedConfig, *, target: Path, threshold: bool = True) -> LoadedConfig:
+    """``loaded`` for the scan of a change whose base says nothing about the project file.
+
+    The change may then have written the gate rules of the project, so they can only make a finding
+    stricter, also when the project is trusted, and its waiver for unread files does not count;
+    with ``threshold`` neither does a milder ``scan.fail_on``.
+    """
+    own = without_own_waiver(loaded, target=target, threshold=threshold)
+    return _with_gate_of(own, "untrusted")
+
+
+def _with_gate_of(loaded: LoadedConfig, source: Literal["project", "untrusted"]) -> LoadedConfig:
+    """``loaded`` with the gate rules of the project marked as accepted, or as not trusted.
+
+    What stands in the base was reviewed when it got there, so it counts as the project's own.
+    """
+    gate = loaded.settings.gate
+    rules = [
+        rule.model_copy(update={"source": source})
+        if rule.source in {"project", "untrusted"}
+        else rule
+        for rule in gate.rules
+    ]
+    if rules == gate.rules:
+        return loaded
+    marked = {"gate": gate.model_copy(update={"rules": rules})}
+    return replace(loaded, settings=loaded.settings.model_copy(update=marked))
 
 
 def without_own_waiver(
@@ -147,4 +174,4 @@ def _load(before: ProjectText, load: Callable[[ProjectText], LoadedConfig]) -> L
     return None
 
 
-__all__ = ["SECTIONS", "with_base_settings", "without_own_waiver"]
+__all__ = ["SECTIONS", "with_base_settings", "without_base"]

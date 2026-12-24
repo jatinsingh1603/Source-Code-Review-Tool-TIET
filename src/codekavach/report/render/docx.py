@@ -375,6 +375,7 @@ def _finding(b: _Builder, v: FindingView) -> None:
             *([("Exploitation", v.rating.exploitation)] if v.rating.exploitation else []),
             ("Location", ", ".join(v.locations) + (f" in {v.symbol}" if v.symbol else "")),
             ("Detected by", ", ".join(v.detected_by) or v.origin),
+            *([("Gate", v.gate_label)] if v.gate_label else []),
         ]
     )  # fmt: skip
     b.para("Description", bold=True, colour=b.theme.brand)

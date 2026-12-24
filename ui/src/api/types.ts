@@ -561,6 +561,9 @@ export interface Finding {
   /** What a suppression or the baseline says; "proposed" and "refused" have no effect. */
   decision?: "suppressed" | "known" | "proposed" | "refused" | null;
   suppression?: { label: string; in_effect: boolean; source_label: string; rule: string; why: string; who: string; until: string; place: string; reason: string | null } | null;
+  /** Set by a gate rule or a team decision: what the finding does to the gate. */
+  gate_mode?: GateMode | null;
+  gate?: { mode: GateMode; source: string; before: GateMode | null; sentence: string; decision_id: string | null; decision_effect: string | null } | null;
   engines?: { engine: string; rule_id?: string | null; merged?: boolean }[] | string[] | null;
   merged_from?: number | null;
   verdict?: "vulnerable" | "not_vulnerable" | "uncertain" | "unreviewed" | string | null;
@@ -573,7 +576,67 @@ export interface Finding {
   remediation_example?: { language?: string; code: string } | null;
 }
 
+export type DismissalReason = "test_code" | "framework_protects" | "trusted_input" | "accepted_risk" | "wrong_rule";
+export const DISMISSAL_REASONS: DismissalReason[] = ["test_code", "framework_protects", "trusted_input", "wrong_rule", "accepted_risk"];
+
+export type GateMode = "monitor" | "comment" | "block";
+export type DecisionKind = "finding" | "rule" | "sanitiser" | "guard";
+
+/** What a person proposed about findings, and what another one answered (`/decisions`). */
+export interface TeamDecision {
+  id: string;
+  project_id: string;
+  finding_id: string;
+  finding_rule: string;
+  kind: DecisionKind;
+  reason: DismissalReason;
+  reason_label: string;
+  note: string;
+  cwe: number;
+  /** What it covers, in the words of the reports. */
+  scope: string;
+  state: "proposed" | "approved" | "rejected" | "withdrawn" | "expired";
+  author: string;
+  created_at: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  answer: string | null;
+  expires_on: string;
+  /** Findings it made one step milder, over all scans. */
+  hits: number;
+  last_hit_at: string | null;
+}
+
+export interface DecisionProposal {
+  kind: DecisionKind;
+  reason: DismissalReason;
+  note: string;
+  expires_on: string;
+  cwe?: number;
+  path?: string;
+  function?: string;
+  function_file?: string;
+}
+
+/** One line of `GET /projects/{id}/rules`: findings of the latest full scan, and decisions. */
+export interface RuleRow {
+  rule_id: string;
+  findings: number;
+  open: number;
+  confirmed: number;
+  false_positive: number;
+  accepted_risk: number;
+  suppressed: number;
+  fixed: number;
+  proposed: number;
+  active: number;
+  expired: number;
+  made_milder: number;
+}
+
 export interface FindingPatch {
+  /** Why it is dismissed, from the closed list. */
+  reason?: DismissalReason;
   status?: FindingStatus;
   comment?: string;
   assignee?: string;
@@ -591,6 +654,7 @@ export interface AssignableUser {
 export interface BulkTriageBody {
   ids: string[];
   status?: FindingStatus;
+  reason?: DismissalReason;
   /** A user name; empty takes the assignment away. */
   assignee?: string;
   comment?: string;

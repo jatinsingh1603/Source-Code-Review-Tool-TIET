@@ -20,6 +20,7 @@ from codekavach.core.models.change import (
 )
 from codekavach.core.models.enums import ChangeState
 from codekavach.core.models.finding import Finding
+from codekavach.core.models.gate import FindingGate
 from codekavach.report.model.masking import mask_text
 
 SETTLED_TITLE: Final = "Suppressed and known findings"
@@ -47,6 +48,14 @@ _SOURCES: Final[Mapping[DecisionSource, str]] = {
     "baseline": "baseline",
     "operator_baseline": "baseline of the operator",
 }
+
+
+def gate_label(gate: FindingGate | None) -> str | None:
+    """What a gate rule or a team decision makes of a finding, in words; None without either.
+
+    The names of people, rules and functions in it are masked like any other free text.
+    """
+    return mask_text(gate.sentence) if gate else None
 
 
 class DecisionView(KavachModel):

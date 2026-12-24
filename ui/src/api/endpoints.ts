@@ -70,6 +70,9 @@ import type {
   SystemHealth,
   VaultInfo,
   Suppressions,
+  TeamDecision,
+  DecisionProposal,
+  RuleRow,
 } from "./types";
 
 /** Lists may come back bare or wrapped (`{items: [...]}`); accept both. */
@@ -139,6 +142,14 @@ export const endpoints = {
     api.post<ProtectedEntry>(`/projects/${enc(projectId)}/protected/values`, body),
   unprotect: (projectId: string, entryId: string) =>
     api.delete<unknown>(`/projects/${enc(projectId)}/protected/${enc(entryId)}`),
+  decisions: (filter: { finding_id?: string; project_id?: string }) => api.get<TeamDecision[]>("/decisions", filter),
+  proposeDecision: (findingId: string, body: DecisionProposal) =>
+    api.post<TeamDecision>(`/findings/${enc(findingId)}/decisions`, body),
+  answerDecision: (id: string, answer: "approve" | "reject" | "withdraw", comment: string) =>
+    api.post<TeamDecision>(`/decisions/${enc(id)}/${answer}`, { comment }),
+  exportDecisions: (projectId: string) => api.get<unknown>(`/projects/${enc(projectId)}/decisions/export`),
+  projectRules: (projectId: string) =>
+    api.get<{ scan_id: string | null; rules: RuleRow[] }>(`/projects/${enc(projectId)}/rules`),
   sarifImports: (projectId: string) => api.get<SarifImport[]>(`/projects/${enc(projectId)}/sarif`),
   removeSarif: (projectId: string, tool: string) => api.delete<unknown>(`/projects/${enc(projectId)}/sarif/${enc(tool)}`),
   removeMember: (id: string, user: string) => api.delete<unknown>(`/orgs/${enc(id)}/members/${enc(user)}`),

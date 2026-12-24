@@ -12,7 +12,8 @@ project, so it stays on this computer (``RAW_CODE_KEYS``) and no integration get
 from collections.abc import Sequence
 from typing import Final
 
-from codekavach.analysis.authz.decide import Issue, assess, issues_of, map_of
+from codekavach.analysis.authz.decide import Issue, assess, issues_of, map_of, with_declared
+from codekavach.analysis.decisions import declared_functions, declared_property
 from codekavach.analysis.rules.loader import load_packs
 from codekavach.analysis.rules.pack import RulePack
 from codekavach.analysis.taint.load import LoadedProject, load_project
@@ -60,7 +61,10 @@ def candidates_for(issues: Sequence[Issue], project: LoadedProject) -> list[Cand
             kind=issue.kind,
             language=by_path[issue.location.path].file.language,
             message=issue.message,
-            properties=places_of(_handler(issue, project), issue.guarded),
+            properties=(
+                *places_of(_handler(issue, project), issue.guarded),
+                *declared_property(issue.declared),
+            ),
         )
         for issue, identity in zip(issues, fingerprint_fields(parts), strict=True)
     ]
@@ -79,7 +83,7 @@ class AnalyseAuthzStage:
     """Access control of Python, JavaScript and TypeScript web applications."""
 
     name = "analyse-authz"
-    version = "3"  # 3: a finding names the handler and routes that have the check
+    version = "4"  # 4: a finding names the team decisions about a guard in front of its route
     requires = frozenset({keys.FILES, keys.SYMBOLS})
     # after the taint stage, which hands its project over
     optional_requires = frozenset({keys.AST, keys.TAINT_COVERAGE})
@@ -102,7 +106,10 @@ class AnalyseAuthzStage:
         ctx.check_cancelled()
         catalogues = tuple(catalogue for pack in packs for catalogue in pack.catalogues)
         found = assess(project, catalogues, ctx.config.analysis.authz.public_routes)
-        candidates = candidates_for(issues_of(found), project)
+        issues = with_declared(
+            issues_of(found), found, project.index, declared_functions(ctx, "guard")
+        )
+        candidates = candidates_for(issues, project)
         ctx.emit_progress(len(found), len(found), "routes")
         self._publish(ctx, map_of(found), candidates)
 

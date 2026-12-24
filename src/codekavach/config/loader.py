@@ -46,7 +46,7 @@ from codekavach.config.errors import (
     ProfileError,
     ProjectTrustError,
 )
-from codekavach.config.introspect import flatten_leaves, keys_with_marker, loc_to_key
+from codekavach.config.introspect import flatten_leaves, loc_to_key, union_keys
 from codekavach.config.merge import deep_merge
 from codekavach.config.models.base import split_csv
 from codekavach.config.models.root import Settings
@@ -153,7 +153,7 @@ class LoadedConfig:
 
 def union_keys_of(model: type[BaseModel]) -> frozenset[str]:
     """The templated keys whose lists merge by union."""
-    return keys_with_marker(model, "union")
+    return union_keys(model)
 
 
 def _clean_loc(loc: Sequence[str | int]) -> tuple[str | int, ...]:
@@ -328,6 +328,28 @@ def _confined(layer: Layer, project_source: str | None) -> bool:
     )
 
 
+def _gate_rules(layer: Layer) -> list[Any]:
+    """The rules of ``[gate]`` a layer sets; empty when they are not a list of tables."""
+    gate = layer.data.get("gate")
+    rules = gate.get("rules") if isinstance(gate, Mapping) else None
+    if not isinstance(rules, list) or not all(isinstance(rule, Mapping) for rule in rules):
+        return []
+    return rules
+
+
+def _name_gate_rules(layer: Layer, *, project_source: str | None, trusted: bool) -> Layer:
+    """``layer`` with the origin written into each of its gate rules, whatever the file says."""
+    rules = _gate_rules(layer)
+    if not rules:
+        return layer
+    if _confined(layer, project_source):
+        source = "project" if trusted else "untrusted"
+    else:
+        source = layer.name if layer.name in {"env", "cli"} else "user"
+    gate = {**layer.data["gate"], "rules": [{**r, "source": source, "owner": ""} for r in rules]}
+    return replace(layer, data={**layer.data, "gate": gate})
+
+
 def _terms_error(error: ConfigError, layer: Layer, path: Path) -> ConfigError:
     source = layer.key_sources.get(TERMS_FILE_KEY, layer.source)
     line = locate_key(layer.text, TERMS_FILE_KEY) if layer.text is not None else None
@@ -495,7 +517,10 @@ def _check_layers(
         profile_name=profile_name,
         profile_origin=profile_origin,
     )
-    if not issues:
+    asks_for_modes = any(
+        _confined(layer, raw_project.source) and _gate_rules(layer) for layer in layers
+    )
+    if not issues and not asks_for_modes:
         return (), project_trust
     forbidden = any(p.policy.project_config.allow_trust is False for p in org_policies)
     trusted, reason = is_project_trusted(
@@ -504,12 +529,12 @@ def _check_layers(
         loaded_external=project_trust == "external-config",
         policy_forbids=forbidden,
     )
-    if forbidden:
+    if forbidden and issues:
         raise ProjectTrustError(
             [replace(issue, hint=POLICY_FORBIDS_TRUST_HINT) for issue in issues]
         )
     warnings: list[ConfigIssue] = []
-    if not trusted:
+    if not trusted and not forbidden:
         store, warnings = _trust_store(env, project_root)
         trusted, reason = is_project_trusted(
             flag=False,
@@ -521,6 +546,8 @@ def _check_layers(
         )
     granted = _GRANTED.get(reason)
     if not trusted or granted is None:
+        if not issues:  # its gate rules may then only make a finding stricter
+            return tuple(warnings), "not-needed"
         raise ProjectTrustError([*issues, *warnings])
     return tuple(warnings), granted
 
@@ -789,6 +816,14 @@ def load_settings(
             layer,
             project_root=project_root,
             project_source=project.source if project is not None else None,
+        )
+        for layer in layers
+    ]
+    layers = [
+        _name_gate_rules(
+            layer,
+            project_source=project.source if project is not None else None,
+            trusted=project_trust != "not-needed",
         )
         for layer in layers
     ]

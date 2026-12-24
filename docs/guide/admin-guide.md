@@ -52,8 +52,8 @@ The first start creates `admin` with a temporary password: yours, or one the ser
 | Role | Can do |
 |------|--------|
 | **admin** | Everything: users, settings, policy, providers, plus all below. |
-| **auditor** | Projects, scans and triage; privacy summary, ledger and ledger verification; the original-versus-sent pair of a ledger entry; protected content; the audit log. |
-| **developer** | Projects, scans and triage; privacy summary and ledger metadata. Not the original-versus-sent pair. |
+| **auditor** | Projects, scans and triage; privacy summary, ledger and ledger verification; the original-versus-sent pair of a ledger entry; protected content; answers to proposed [decisions](../configuration/gate.md); the audit log. |
+| **developer** | Projects, scans and triage, also proposals of decisions; privacy summary and ledger metadata. Not the original-versus-sent pair. |
 | **viewer** | Read projects, scans, findings and statistics; download reports. |
 
 A server can hold more than one organisation. The table describes a role inside the organisation it is held in: only an admin of the `default` organisation changes settings, policy and providers, which every organisation shares, and creates organisations. An admin of another organisation manages that organisation's accounts and nothing else. See [Hosted mode](../deployment/hosted-mode.md).
@@ -83,6 +83,8 @@ Two layers decide what may leave.
 **Project privacy policy** (`codekavach.policy.toml`, edited under **Settings, Privacy policy**) sets levels per path, per language, per rule or CWE, and per classification tag such as `pci`; a file can only tighten what the organisation set, and `never_send = true` overrides every level. See [Privacy levels, policy and score](../privacy/policy-levels-score.md). `codekavach privacy explain <file>` shows which rule decided.
 
 **Protected content** (under **Settings, Privacy policy**, for the selected project) keeps code and values back wherever they turn up, also after a copy, a rename or a reformat. An auditor or administrator registers a file or folder of the newest scan, or pastes a list of values such as customer numbers. The server stores keyed hashes only, under the organisation's data key, and applies them to every scan and on-demand review of the project. What is recognised and what is not: [privacy policy guide](privacy-policy.md#code-and-values-that-are-kept-back-wherever-they-are).
+
+**Dismissals.** By default whoever may triage can close a finding as a false positive alone. `[findings] approve_dismissals_from = "high"` in the organisation policy asks for a second person, and `[gate]` sets which findings block whatever a project says. See [gate rules and team decisions](../configuration/gate.md).
 
 Recommended starting point for a regulated organisation: minimum level L3, public providers at L4, `never_send` for key material and anything under a hardware-security-module path, `llm.allow_remote = false` for the most sensitive repositories, and a local model for those.
 

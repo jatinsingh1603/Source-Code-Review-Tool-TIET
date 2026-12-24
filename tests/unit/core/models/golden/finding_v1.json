@@ -184,5 +184,6 @@
   "cvss31_score": null,
   "risk": null,
   "change": null,
-  "decision": null
+  "decision": null,
+  "gate": null
 }

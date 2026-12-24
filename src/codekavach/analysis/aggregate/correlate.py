@@ -12,6 +12,7 @@ Secret and misconfiguration candidates are never folded into code findings of an
 
 from typing import Final
 
+from codekavach.analysis.decisions import with_folded_declarations
 from codekavach.core.models import Candidate, Confidence
 from codekavach.core.models.change import strongest
 from codekavach.core.models.enums import CandidateKind
@@ -77,5 +78,6 @@ def correlate(candidates: list[Candidate]) -> list[Candidate]:
             candidate.engine_confidence is None or confidence > candidate.engine_confidence
         ):
             update["engine_confidence"] = confidence
-        result.append(candidate.model_copy(update=update))
+        merged = candidate.model_copy(update=update)
+        result.append(with_folded_declarations(merged, extra))
     return result

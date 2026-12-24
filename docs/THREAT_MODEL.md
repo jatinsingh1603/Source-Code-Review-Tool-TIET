@@ -208,8 +208,10 @@ is left with the control in place.
 | Element | Threat | Control | Owner | Residual risk |
 |---------|--------|---------|-------|---------------|
 | P1 CLI | E: repository configuration loosens privacy settings | A project file cannot set restricted keys; lower layers only tighten | ADR-0006, E03 | An operator who edits the user file can loosen anything |
+| P1 CLI | T: a change turns its own gate down with a rule | Rules of a change come from its base; those of an untrusted project only tighten; of all sources the strictest mode wins | E03, ADR-0047 | A mild rule that was merged after a careless review |
 | P2 Server and worker | S: unauthenticated API use | Sessions and tokens, roles per route | E32 | A stolen session is valid until it expires |
 | P2 Server and worker | E: one tenant reads another's scan | Workspace per job, role checks on every route | E32 | Shared host; operating-system isolation only |
+| P2 Server and worker | R, E: one person makes a finding stop blocking, or an assistant with a token does | A decision needs a second signed-in person with `finding:approve`, names one flaw type, ends after 180 days at most and is in the audit log and the report; the policy can require it for every dismissal | E32, ADR-0047 | Two people who agree; a decision about a function is as good as the approver's reading of it |
 | P3 Ingest | T, E: archive entry writes outside the root (CWE-22) | Entry names checked before extraction | E06 | None known for the formats accepted |
 | P3 Ingest | D: decompression bomb, many files, deep trees (CWE-409, CWE-400) | Size, count, ratio and depth limits | E06 | Limits are tuned, not proven tight |
 | P3 Ingest | T: symlink escape or loop (CWE-59) | Symlinks skipped by default, and untrusted project configuration cannot turn following on | E06, E03 | An operator who turns following on |

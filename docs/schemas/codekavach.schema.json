@@ -227,6 +227,17 @@
       "title": "BudgetSettings",
       "type": "object"
     },
+    "ChangeState": {
+      "description": "What a change has to do with a finding, decided by comparing with the base (ADR-0030).",
+      "enum": [
+        "introduced",
+        "exposed",
+        "existing",
+        "unknown"
+      ],
+      "title": "ChangeState",
+      "type": "string"
+    },
     "ChartStyle": {
       "description": "How report charts are coloured.",
       "enum": [
@@ -1001,6 +1012,184 @@
         }
       },
       "title": "EvalSettings",
+      "type": "object"
+    },
+    "FindingMode": {
+      "description": "What a finding does, from the mildest to the strictest.",
+      "enum": [
+        "monitor",
+        "comment",
+        "block"
+      ],
+      "title": "FindingMode",
+      "type": "string"
+    },
+    "GateRule": {
+      "additionalProperties": false,
+      "description": "What to do with the findings that every given condition matches.",
+      "properties": {
+        "change": {
+          "description": "What the change did to the finding: introduced, exposed, existing or unknown. Such a rule matches nothing in a scan without a base.",
+          "items": {
+            "$ref": "#/$defs/ChangeState"
+          },
+          "title": "Change",
+          "type": "array"
+        },
+        "confidence": {
+          "description": "Confidences.",
+          "items": {
+            "$ref": "#/$defs/Confidence"
+          },
+          "title": "Confidence",
+          "type": "array"
+        },
+        "cwe": {
+          "description": "Numbers of the weakness, such as 89.",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Cwe",
+          "type": "array"
+        },
+        "engine": {
+          "description": "Analyser names, such as `bandit`.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Engine",
+          "type": "array"
+        },
+        "mode": {
+          "$ref": "#/$defs/FindingMode",
+          "description": "monitor: list the finding in the reports only. comment: also show it at the pull request. block: also fail the gate."
+        },
+        "name": {
+          "default": "",
+          "description": "A name for the rule, shown with the finding.",
+          "maxLength": 200,
+          "title": "Name",
+          "type": "string"
+        },
+        "owner": {
+          "default": "",
+          "description": "The organisation whose policy holds the rule; written like source.",
+          "maxLength": 200,
+          "title": "Owner",
+          "type": "string"
+        },
+        "path": {
+          "description": "Globs relative to the project root.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Path",
+          "type": "array"
+        },
+        "rule": {
+          "description": "Rule ids, with `*` for any text: `taint.*.sql`.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Rule",
+          "type": "array"
+        },
+        "severity": {
+          "description": "Severities.",
+          "items": {
+            "$ref": "#/$defs/Severity"
+          },
+          "title": "Severity",
+          "type": "array"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "enum": [
+                "policy",
+                "cli",
+                "env",
+                "user",
+                "project",
+                "untrusted"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whose rule it is; written when the configuration is loaded.",
+          "title": "Source"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "title": "GateRule",
+      "type": "object"
+    },
+    "GateSettings": {
+      "additionalProperties": false,
+      "description": "What a finding does, and what else fails the gate.",
+      "properties": {
+        "allow_decisions": {
+          "default": true,
+          "description": "Whether team decisions may lower the mode of a finding.",
+          "title": "Allow Decisions",
+          "type": "boolean"
+        },
+        "decisions_file": {
+          "anyOf": [
+            {
+              "maxLength": 4096,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "File with the approved decisions of the team, exported from the server. Each lowers the mode of the findings it covers by one step.",
+          "title": "Decisions File",
+          "x-ck-restricted": true
+        },
+        "fail_on_blocked_payloads": {
+          "default": false,
+          "description": "Exit with 3 when the egress guard blocked a payload of the scan.",
+          "title": "Fail On Blocked Payloads",
+          "type": "boolean"
+        },
+        "fail_on_ledger": {
+          "default": false,
+          "description": "Exit with 3 when the egress ledger of the scan is missing or was altered.",
+          "title": "Fail On Ledger",
+          "type": "boolean"
+        },
+        "require_level": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PrivacyLevel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Exit with 3 when a payload of the scan was sent at a lower privacy level than this."
+        },
+        "rules": {
+          "description": "Ordered rules with a mode for the findings they match. scan.fail_on decides what no rule matches.",
+          "items": {
+            "$ref": "#/$defs/GateRule"
+          },
+          "title": "Rules",
+          "type": "array",
+          "x-ck-merge": "union"
+        }
+      },
+      "title": "GateSettings",
       "type": "object"
     },
     "GitHubSettings": {
@@ -2208,6 +2397,10 @@
         "extends": {
           "description": "Name of the profile this profile builds on.",
           "type": "string"
+        },
+        "gate": {
+          "$ref": "#/$defs/GateSettings",
+          "description": "Which findings are watched, commented on or fail the gate."
         },
         "ingest": {
           "$ref": "#/$defs/IngestSettings",
@@ -4249,6 +4442,10 @@
     "eval": {
       "$ref": "#/$defs/EvalSettings",
       "description": "Where evaluation corpora are cached and whether any may be fetched."
+    },
+    "gate": {
+      "$ref": "#/$defs/GateSettings",
+      "description": "Which findings are watched, commented on or fail the gate."
     },
     "ingest": {
       "$ref": "#/$defs/IngestSettings",

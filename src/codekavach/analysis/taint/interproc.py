@@ -175,8 +175,13 @@ def compute_summaries(
     *,
     block_unknown: bool = False,
     cache: SummaryCache | None = None,
+    declared: Mapping[FunctionKey, frozenset[str]] | None = None,
 ) -> dict[FunctionKey, FunctionSummary]:
-    """Summaries of every function of ``index``, bottom-up, with bounded recursion."""
+    """Summaries of every function of ``index``, bottom-up, with bounded recursion.
+
+    ``declared`` names the functions a team decision calls a sanitiser, with the ids of the
+    decisions (``FunctionSummary.marked``).
+    """
     graph = call_graph(index)
     summaries: dict[FunctionKey, FunctionSummary] = {}
     keys: dict[FunctionKey, str] = {}
@@ -214,8 +219,10 @@ def compute_summaries(
         except _UncacheableError as error:
             bundle = error.bundle
         for member, summary in zip(component, bundle.summaries, strict=True):
-            summaries[member] = summary
-            keys[member] = key
+            marks = (declared or {}).get(member, frozenset())
+            summaries[member] = summary.marked(marks) if marks else summary
+            # The key of a caller holds this one, so a caller is read again when a mark changes.
+            keys[member] = "|".join((key, *sorted(marks)))
     return summaries
 
 

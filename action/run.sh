@@ -91,13 +91,34 @@ KEYS
   fi
 fi
 
+# gate_not_met STATUS FILE: whether a scan that ended with STATUS finished and only its gate failed.
+gate_not_met() {
+  py - "$@" <<'GATE'
+import json, sys
+
+try:
+    data = json.load(open(sys.argv[2], encoding="utf-8")).get("data") or {}
+except ValueError:
+    data = {}
+status = sys.argv[1]
+threshold = data.get("threshold") or {}
+unread = (threshold.get("unread") or {}).get("exceeded") is True
+exceeded = status == "1" and (threshold.get("exceeded") is True or unread)
+unmet = status == "3" and bool(data.get("failed_checks"))
+sys.exit(0 if data.get("scan_id") and (exceeded or unmet) else 1)
+GATE
+}
+
 # run_codekavach NAME FILE ARGS...: runs codekavach with its output in FILE. On failure prints the
-# error of the JSON result, on one line, and ends the script. Exit code 1 of a scan is its gate.
+# error of the JSON result, on one line, and ends the script.
+# The scan itself also ends with 1 or 3 when its gate is not met; then the result is whole, and the
+# gate is applied below from it.
 run_codekavach() {
   local name="$1" into="$2" status=0
   shift 2
   codekavach "$@" > "$into" || status=$?
-  [ -s "$into" ] && { [ "$status" -eq 0 ] || [ "$name:$status" = "the scan:1" ]; } && return
+  [ "$status" -eq 0 ] && [ -s "$into" ] && return
+  [ "$name" = "the scan" ] && gate_not_met "$status" "$into" && return
   py - "$into" <<'ERRORS'
 import json, sys
 
@@ -257,9 +278,21 @@ counted = [f for f in live if f.get("change") != "existing"]
 sev = [f["severity"] for f in counted]
 top = max(sev, key=order.index) if sev else "none"
 gate = sys.argv[2]
-failed = bool(sev) and gate != "none" and order.index(top) >= order.index(gate)
+
+
+def fails(finding):
+    """Whether it fails the gate: by a gate rule or a team decision, else by its severity."""
+    ruled = finding.get("gate")
+    if ruled:
+        return ruled["mode"] == "block"
+    return gate != "none" and order.index(finding["severity"]) >= order.index(gate)
+
+
 envelope = json.load(open(sys.argv[3], encoding="utf-8"))
 scan = envelope["data"]
+# What [gate] asks of the egress ledger of this scan and what it does not meet.
+unmet = [" ".join(str(item["message"]).split()) for item in scan.get("failed_checks") or []]
+failed = bool(unmet) or any(fails(f) for f in counted)
 # A stage that failed looked for nothing: the scan may be green only because it saw less.
 degraded = [str(stage) for stage in scan["degraded_stages"]]
 # A change can hide a file from the scan: a NUL character, padding over the size limit. Unless the
@@ -324,6 +357,18 @@ def groups():
     return [*((titles[state], found) for state, found in by_state.items()), *closed]
 
 
+def ruled():
+    """How many findings a gate rule or a team decision is about, and what they do."""
+    modes = [f["gate"]["mode"] for f in counted if f.get("gate")]
+    if not modes:
+        return ""
+    lowered = sum(bool(f["gate"].get("before")) for f in counted if f.get("gate"))
+    said = f"{modes.count('block')} fail the gate, {modes.count('comment')} are commented on and "
+    said += f"{modes.count('monitor')} are monitored only"
+    more = f" {lowered} are one step milder because of a team decision." if lowered else ""
+    return f"By gate rules and team decisions: {said}.{more}\n\n"
+
+
 def decisions():
     """The suppressed and known findings: who, why and until when, and what has no effect."""
     rows, problems = settled.get("rows") or [], settled.get("problems") or []
@@ -365,9 +410,12 @@ if summary:
                 "review them and set `scan.fail_on_unread = false` in the `codekavach.toml` of "
                 "the base branch.\n\n"
             )
+        for line in unmet:
+            handle.write(f"**The gate is not met:** {cell(line)}.\n\n")
         if limits:
             handle.write("### Limits of this scan\n\n")
             handle.write("".join(f"- {cell(line)}\n" for line in limits) + "\n")
+        handle.write(ruled())
         for title, found in groups():
             if found or change:
                 handle.write(f"### {title}: {len(found)}\n\n" + (table(found) if found else ""))
@@ -376,6 +424,8 @@ print(
     f"{len(data['findings'])} findings, {len(counted)} count, highest of those {top}, "
     f"gate {gate}: {lines['outcome']}"
 )
+for line in unmet:
+    print(f"::error::The gate is not met: {line.replace('%', '%25')}.")
 for line in limits:
     print(f"codekavach: {line}")
 if hidden:

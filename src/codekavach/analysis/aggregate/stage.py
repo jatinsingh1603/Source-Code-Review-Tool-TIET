@@ -30,6 +30,7 @@ from codekavach.analysis.aggregate.change import (
 from codekavach.analysis.aggregate.correlate import correlate
 from codekavach.analysis.aggregate.delta import compute_delta
 from codekavach.analysis.aggregate.rule_files import UPDATE_ENV, RuleFiles, scanned_directory
+from codekavach.analysis.decisions import without_undeclared
 from codekavach.config.models.aggregate import AggregateSettings
 from codekavach.core.models import (
     AggregateDecisions,
@@ -51,9 +52,11 @@ def aggregate(candidates: Iterable[Candidate]) -> list[Candidate]:
     unique: dict[str, Candidate] = {}
     for candidate in candidates:
         first = unique.setdefault(candidate.fingerprint, candidate)
+        kept = first if first is candidate else without_undeclared(first, candidate)
         change = strongest((first.change, candidate.change))
         if change is not first.change:
-            unique[candidate.fingerprint] = first.model_copy(update={"change": change})
+            kept = kept.model_copy(update={"change": change})
+        unique[candidate.fingerprint] = kept
     return sorted(
         unique.values(),
         key=lambda c: (c.primary_location.path, c.primary_location.start_line, c.rule_id),

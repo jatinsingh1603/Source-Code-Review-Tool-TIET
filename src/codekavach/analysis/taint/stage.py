@@ -35,6 +35,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 from typing import Final
 
+from codekavach.analysis.decisions import declared_functions, declared_property
 from codekavach.analysis.rules.loader import load_packs
 from codekavach.analysis.rules.pack import Catalogue, RulePack
 from codekavach.analysis.taint.cache import catalogue_digest
@@ -172,7 +173,7 @@ def candidate_properties(flow: FlowWitness, result: PathResult) -> tuple[tuple[s
         properties.append(("taint.guards", ",".join(str(line) for line in flow.guards)[:400]))
     if result.path.is_sanitised:
         properties.append(("taint.sanitised", "inadequate"))
-    return tuple(properties)
+    return (*properties, *declared_property(flow.marks))
 
 
 def candidates_for(  # noqa: PLR0917 - the arguments are the facts of one file and function
@@ -231,11 +232,36 @@ def candidates_for(  # noqa: PLR0917 - the arguments are the facts of one file a
     return found
 
 
+def _marked_on_every_way(
+    found: list[tuple[LoadedFile, IRFunction, int, FlowWitness]],
+) -> list[tuple[LoadedFile, IRFunction, int, FlowWitness]]:
+    """``found`` with a decision only on sinks that no flow reaches around its function.
+
+    Reports show at most ``taint.max_paths_per_sink`` flows of one sink, so a flow that is left out
+    must still speak for the others.
+    """
+    common: dict[tuple[str, int, int, str], frozenset[str]] = {}
+    for *_, flow in found:
+        key = _sink_of(flow)
+        common[key] = common.get(key, flow.marks) & flow.marks
+    return [
+        (item, function, position, replace(flow, marks=common[_sink_of(flow)]))
+        if flow.marks
+        else (item, function, position, flow)
+        for item, function, position, flow in found
+    ]
+
+
+def _sink_of(flow: FlowWitness) -> tuple[str, int, int, str]:
+    place = flow.sink_location
+    return (place.path, place.start_line, place.start_col or 0, flow.sink.kind)
+
+
 class AnalyseTaintStage:
     """Taint analysis of Python, JavaScript and TypeScript projects (E17-02, E17-03)."""
 
     name = "analyse-taint"
-    version = "11"
+    version = "12"
     requires = frozenset({keys.FILES, keys.SYMBOLS})
     optional_requires = frozenset({keys.AST, keys.CALL_GRAPH})
     provides = frozenset(
@@ -300,6 +326,7 @@ class AnalyseTaintStage:
                 settings,
                 block_unknown=block,
                 cache=cache,
+                declared=declared_functions(ctx, "sanitiser"),
             )
         except Exception:  # noqa: BLE001 - fall back to intraprocedural analysis
             _log.warning("taint_summaries_failed")
@@ -331,7 +358,7 @@ class AnalyseTaintStage:
                     seen = 0 if summary is None else summary.blocked_calls
                     calls_blocked += max(len(dropped), seen)
                 found.extend((item, function, position, flow) for flow in flows)
-        kept = self._cap(found, settings.max_paths_per_sink)
+        kept = self._cap(_marked_on_every_way(found), settings.max_paths_per_sink)
         if ctx.config.engines.native.authz:  # the next stage reads the same project
             hand_over(ctx, project)
         candidates: list[Candidate] = []

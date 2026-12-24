@@ -280,6 +280,10 @@ def test_counted_number_in_json(cli: Cli, project: Path, monkeypatch: pytest.Mon
         "counted": 2,
         "gate": "all",
         "unread": {"files": 0, "fail": None, "exceeded": False},
+        "by_rule": 0,
+        "commented": 0,
+        "monitored": 0,
+        "lowered_by_decision": 0,
     }
 
 

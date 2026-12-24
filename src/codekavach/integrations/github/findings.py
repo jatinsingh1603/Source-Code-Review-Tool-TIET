@@ -60,6 +60,7 @@ class FindingView:
     cvss: str = ""
     earlier_fingerprints: tuple[str, ...] = ()
     change: str = ""
+    mode: str = ""  # what a gate rule or a team decision says it does; empty: its severity decides
 
     @property
     def is_open(self) -> bool:
@@ -70,6 +71,19 @@ class FindingView:
     def counts(self) -> bool:
         """Whether it can fail a check: open, and not in the base of the change before it."""
         return self.is_open and self.change != "existing"
+
+    @property
+    def announced(self) -> bool:
+        """Whether GitHub may be told of it: a monitored finding is in the reports only."""
+        return self.is_open and self.mode != "monitor"
+
+    def fails(self, fail_on: str) -> bool:
+        """Whether it fails the gate: by its mode, else by its severity."""
+        if not self.counts:
+            return False
+        if self.mode:
+            return self.mode == "block"
+        return fail_on != "none" and self.rank >= SEVERITIES.index(fail_on)
 
     @property
     def rank(self) -> int:
@@ -204,6 +218,7 @@ def normalize(item: Any) -> FindingView:
         cvss=_cvss(data),
         earlier_fingerprints=tuple(str(fp) for fp in data.get("earlier_fingerprints") or ()),
         change=str(data.get("change") or ""),
+        mode=str((data.get("gate") or {}).get("mode") or ""),
     )
 
 

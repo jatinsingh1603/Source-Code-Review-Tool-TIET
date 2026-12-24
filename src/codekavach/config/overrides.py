@@ -23,6 +23,7 @@ from typing import Any
 
 from codekavach.config.errors import ConfigError, ConfigErrorCode
 from codekavach.config.introspect import iter_fields, resolve_field
+from codekavach.config.models.gate import GateRule
 from codekavach.config.models.root import Settings
 from codekavach.config.provenance import Layer
 
@@ -55,6 +56,8 @@ FLAG_TO_KEY: Mapping[str, Flag] = MappingProxyType(
         ),
         "no_llm": Flag("--no-llm", ("llm.enabled",), fixed=False, boolean=True),
         "fail_on": Flag("--fail-on", ("scan.fail_on",)),
+        "gate_rules": Flag("--gate-rule", ("gate.rules",)),
+        "decisions": Flag("--decisions", ("gate.decisions_file",)),
         "include": Flag("--include", ("scan.include",)),
         "exclude": Flag("--exclude", ("scan.exclude",)),
         "engine": Flag("--engine", ("engines.enabled",)),
@@ -135,6 +138,34 @@ def overrides_from_flags(**flags: Any) -> CliOverrides:
             _set(data, key, row.fixed if row.boolean else value)
             sources[key] = row.flag
     return CliOverrides(data=data, key_sources=sources)
+
+
+def parse_gate_rules(items: Sequence[str]) -> list[dict[str, Any]]:
+    """The gate rules of ``--gate-rule "MODE KEY=VALUE[,VALUE] ..."``, still to be validated.
+
+    Raises:
+        ConfigError: CK-CFG-061 for a text without a condition or with an unknown or repeated key.
+    """
+    rules: list[dict[str, Any]] = []
+    known = set(GateRule.model_fields) - {"mode", "source", "owner"}
+    for item in items:
+        mode, *conditions = item.split() or [""]
+        rule: dict[str, Any] = {"mode": mode.lower()}
+        for condition in conditions:
+            key, separator, text = condition.partition("=")
+            if not separator or key not in known or key in rule:
+                raise _error(
+                    "--gate-rule expects a mode and conditions such as cwe=89 or path=src/**, each "
+                    "key once",
+                    key="gate.rules",
+                    hint=f"keys: {', '.join(sorted(known))}",
+                )
+            values = [value for value in text.split(",") if value]
+            rule[key] = text if key == "name" else values
+        if len(rule) == 1:
+            raise _error("--gate-rule needs a condition, such as cwe=89", key="gate.rules")
+        rules.append(rule)
+    return rules
 
 
 def _closest(key: str) -> str | None:

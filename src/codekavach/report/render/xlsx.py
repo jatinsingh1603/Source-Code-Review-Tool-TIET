@@ -233,6 +233,7 @@ class XlsxRenderer:
             "due_date": 12,
             "target_sprint": 14,
             "decision_reason": 48,
+            "gate_reason": 48,
             "notes": 30,
         }
         for col, name in enumerate(columns):

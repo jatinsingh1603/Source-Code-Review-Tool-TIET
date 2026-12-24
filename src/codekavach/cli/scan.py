@@ -163,6 +163,8 @@ class CliScanResult:
     perturbation_gaps: tuple[tuple[str, str], ...] = ()
     # What a change scan was compared with, as it was asked for; ``None`` for any other scan.
     change_base: str | None = None
+    # The conditions of [gate] about the egress ledger that the scan does not meet: (code, words).
+    failed_checks: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -176,6 +178,10 @@ class ThresholdResult:
     not_counted: int = 0  # by its status: suppressed, accepted, false positive or fixed
     gate: Literal["new", "all"] = "all"
     existing: int = 0  # not counted because the base has them too
+    by_rule: int = 0  # of those that fail the gate, the ones a gate rule decided on
+    commented: int = 0  # a gate rule or a team decision keeps them from failing the gate
+    monitored: int = 0  # listed in the reports only
+    lowered: int = 0  # one step milder because of a team decision
     unread: int = 0  # source files of the change that nothing was looked for in
     fail_on_unread: bool | None = None  # the setting; None when nobody set it
 
@@ -199,19 +205,32 @@ def evaluate_threshold(
 
     Counted findings have status ``open`` or ``confirmed``; ``false_positive``, ``accepted_risk``,
     ``suppressed`` and ``fixed`` never trigger the gate. ``worst`` is the highest severity among
-    the counted findings. ``none`` disables the gate. With the gate ``new`` a finding that the base
-    of the change has too is left out; one whose state is unknown counts.
+    the counted findings. With the gate ``new`` a finding that the base of the change has too is
+    left out; one whose state is unknown counts.
+
+    A finding that a gate rule or a team decision is about does what its ``gate`` says, whatever
+    its severity. ``none`` disables the threshold for the others and no rule.
     """
     items = list(findings)
     live = [f for f in items if str(f.status.value) in COUNTED_STATUSES]
-    counted = [f.severity for f in live if gate == "all" or f.change is None or f.change.counts]
-    not_counted, existing = len(items) - len(live), len(live) - len(counted)
-    worst = max(counted, default=None)
-    if fail_on == "none":
-        return ThresholdResult(False, "none", 0, worst, not_counted, gate, existing)
-    at_or_above = sum(1 for severity in counted if severity >= fail_on)
+    counted = [f for f in live if gate == "all" or f.change is None or f.change.counts]
+    modes = Counter(str(f.gate.mode.value) for f in counted if f.gate is not None)
+    by_severity = sum(
+        1 for f in counted if f.gate is None and fail_on != "none" and f.severity >= fail_on
+    )
+    blocking = by_severity + modes["block"]
     return ThresholdResult(
-        at_or_above > 0, fail_on, at_or_above, worst, not_counted, gate, existing
+        exceeded=blocking > 0,
+        threshold=fail_on,
+        counted_at_or_above=blocking,
+        worst=max((f.severity for f in counted), default=None),
+        not_counted=len(items) - len(live),
+        gate=gate,
+        existing=len(live) - len(counted),
+        by_rule=modes["block"],
+        commented=modes["comment"],
+        monitored=modes["monitor"],
+        lowered=sum(1 for f in counted if f.gate is not None and f.gate.before is not None),
     )
 
 
@@ -232,7 +251,7 @@ def final_exit_code(
     """The exit code of a rendered scan; the single decision point (4 over 3 over 1 over 0)."""
     if strict and (outcome.degraded_stages or review_failed(outcome.llm_usage)):
         return ExitCode.INTERNAL
-    if strict_privacy and outcome.egress_blocked > 0:
+    if (strict_privacy and outcome.egress_blocked > 0) or outcome.failed_checks:
         return ExitCode.PRIVACY_BLOCK
     if threshold.exceeded or threshold.unread_exceeded:
         return ExitCode.FINDINGS
@@ -539,6 +558,19 @@ def to_cli_result(outcome: Any) -> CliScanResult:
     )
 
 
+def with_failed_checks(result: CliScanResult, settings: "Settings") -> CliScanResult:
+    """``result`` with the conditions of ``[gate]`` about the ledger that it does not meet."""
+    from codekavach.risk.egress_gate import failed_checks  # noqa: PLC0415 - opens the ledger
+
+    usage = result.llm_usage or {}
+    own = usage.get("on_site")
+    asked = int(usage.get("requests") or 0)
+    if isinstance(own, dict) and own.get("provider") != usage.get("provider"):
+        asked += int(own.get("requests") or 0)
+    found = failed_checks(settings, result.state_dir, result.scan_id, asked=asked)
+    return replace(result, failed_checks=tuple((item.code, item.message) for item in found))
+
+
 def _not_prepared(failures: "Iterable[ItemFailure]") -> dict[str, int]:
     """Why candidates were left out before the review, without those that have no code to send."""
     codes = Counter(
@@ -766,12 +798,19 @@ def scan_data(
             "exceeded": threshold.exceeded,
             "counted": threshold.counted_at_or_above,
             "gate": threshold.gate,
+            "by_rule": threshold.by_rule,
+            "commented": threshold.commented,
+            "monitored": threshold.monitored,
+            "lowered_by_decision": threshold.lowered,
             "unread": {
                 "files": threshold.unread,
                 "fail": threshold.fail_on_unread,
                 "exceeded": threshold.unread_exceeded,
             },
         },
+        "failed_checks": [
+            {"code": code, "message": message} for code, message in result.failed_checks
+        ],
         "change": (
             None
             if result.change_base is None
@@ -807,14 +846,31 @@ def scan_data(
 
 def threshold_lines(threshold: ThresholdResult) -> list[str]:
     """The lines of the human summary that explain the gate."""
-    if threshold.threshold == "none":
+    if threshold.threshold == "none" and not threshold.by_rule:
         lines = ["threshold: none; the severity gate is disabled"]
+    elif threshold.by_rule:
+        rest = threshold.counted_at_or_above - threshold.by_rule
+        lines = [
+            f"gate: {threshold.by_rule} finding(s) blocked by a gate rule"
+            + (f" and {rest} at or above {threshold.fail_on}" if rest else "")
+            + ": failing (exit 1)"
+        ]
     else:
         verdict = "failing (exit 1)" if threshold.exceeded else "passing"
         lines = [
             f"threshold: {threshold.fail_on}; {threshold.counted_at_or_above} "
             f"finding{'' if threshold.counted_at_or_above == 1 else 's'} at or above it: {verdict}"
         ]
+    if threshold.commented or threshold.monitored:
+        lines.append(
+            f"gate rules and team decisions: {threshold.commented} finding(s) commented on and "
+            f"{threshold.monitored} monitored, none of which fail the gate"
+        )
+    if threshold.lowered:
+        lines.append(
+            f"{threshold.lowered} finding(s) one step milder because of a team decision; the "
+            "report names it"
+        )
     if threshold.not_counted:
         lines.append(
             f"{threshold.not_counted} finding(s) not counted (suppressed, accepted or false "
@@ -1113,6 +1169,26 @@ def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
             "all. Default: new with --diff-since, otherwise all.",
         ),
     ] = None,
+    gate_rule: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--gate-rule",
+            metavar="RULE",
+            help="What findings do, as a mode (monitor, comment or block) and conditions: "
+            "'monitor rule=taint.*' or 'block cwe=89 path=src/**'. Repeatable; the strictest of "
+            "all sources wins.",
+        ),
+    ] = None,
+    decisions: Annotated[
+        Path | None,
+        typer.Option(
+            "--decisions",
+            metavar="FILE",
+            exists=True,
+            dir_okay=False,
+            help="Approved decisions of the team, exported from the server.",
+        ),
+    ] = None,
     include_deleted: Annotated[
         bool,
         typer.Option(
@@ -1144,7 +1220,10 @@ def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     """Scan a code base and print a severity summary."""
     from codekavach.cli.consent import EgressConsent, ensure_egress_consent  # noqa: PLC0415
     from codekavach.cli.context import with_overrides, with_target  # noqa: PLC0415
-    from codekavach.config.overrides import overrides_from_flags  # noqa: PLC0415
+    from codekavach.config.overrides import (  # noqa: PLC0415
+        overrides_from_flags,
+        parse_gate_rules,
+    )
 
     if resume is not None and no_cache:
         raise UsageError(
@@ -1170,6 +1249,8 @@ def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         ctx,
         overrides_from_flags(
             fail_on=fail_on.value if fail_on else None,
+            gate_rules=parse_gate_rules(gate_rule or ()),
+            decisions=str(decisions.resolve()) if decisions else None,
             no_llm=no_llm,
             formats=split_formats(formats or []),
             output_dir=str(output_dir) if output_dir else None,
@@ -1228,6 +1309,7 @@ def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         ingest_options=ingest_options,
         keep_work=keep_state,
     )
+    result = with_failed_checks(result, cli_ctx.settings)
     level = str(cli_ctx.privacy_level.value)
     threshold = replace(
         evaluate_threshold(result.findings, cli_ctx.settings.scan.fail_on, counted),
@@ -1269,11 +1351,15 @@ def exit_error(
             f"stage(s) failed and --strict is set: {stages}", code="stage_degraded"
         )
     if code is ExitCode.PRIVACY_BLOCK:
-        return PrivacyBlockError(
+        reason = "egress_blocked"
+        why = (
             f"the egress guard blocked {result.egress_blocked} payload(s) and --strict-privacy "
-            "is set",
-            code="egress_blocked",
+            "is set"
         )
+        if result.failed_checks:
+            reason = result.failed_checks[0][0]
+            why = f"the gate is not met: {'; '.join(said for _, said in result.failed_checks)}"
+        return PrivacyBlockError(why, code=reason)
     if code is ExitCode.FINDINGS and not threshold.exceeded:
         files = "source file" if threshold.unread == 1 else "source files"
         return ThresholdExceeded(
@@ -1281,9 +1367,7 @@ def exit_error(
             "scan.fail_on_unread is set"
         )
     if code is ExitCode.FINDINGS:
-        return ThresholdExceeded(
-            f"{threshold.counted_at_or_above} "
-            f"finding{'' if threshold.counted_at_or_above == 1 else 's'} at or above "
-            f"{threshold.fail_on}"
-        )
+        findings = f"finding{'' if threshold.counted_at_or_above == 1 else 's'}"
+        why = "blocked by the gate" if threshold.by_rule else f"at or above {threshold.fail_on}"
+        return ThresholdExceeded(f"{threshold.counted_at_or_above} {findings} {why}")
     return None

@@ -13,7 +13,7 @@
 #             tenant    rows of the acting organisation only
 #             operator  acts on the whole server: administrators of the default organisation only
 # probes      calls an administrator of another organisation makes with the victim's identifiers.
-#             {project} {scan} {finding} {user} {member} {token} {view} {org} stand for the victim's
+#             {project} {scan} {finding} {user} {member} {token} {view} {decision} {org} stand for the victim's
 #             rows ({member} belongs to the caller's organisation too).
 #             expect: refused  403 or 404, and nothing changes (the default with a path parameter)
 #                     own      2xx without a trace of the victim (the default without one)
@@ -145,6 +145,8 @@ tenant:
   POST /api/v1/projects/{project_id}/sarif: {permission: "project:write", probes: [{upload: true}]}
   DELETE /api/v1/projects/{project_id}/sarif/{tool}: {permission: "project:write"}
   POST /api/v1/projects/{project_id}/scans: {permission: "scan:run"}
+  GET /api/v1/projects/{project_id}/rules: {permission: read}
+  GET /api/v1/projects/{project_id}/decisions/export: {permission: read}
   GET /api/v1/projects/{project_id}/protected: {permission: "privacy:read_ledger"}
   GET /api/v1/projects/{project_id}/protected/check: {permission: "privacy:read_ledger"}
   POST /api/v1/projects/{project_id}/protected/code:
@@ -196,6 +198,20 @@ tenant:
       - {body: {ids: ["{finding}"], status: false_positive, comment: "gone"}, expect: refused}
   GET /api/v1/findings/{finding_id}/history: {permission: read}
   POST /api/v1/findings/{finding_id}/review: {permission: "finding:review", probes: [{body: {}}]}
+  POST /api/v1/findings/{finding_id}/decisions:
+    permission: finding:triage
+    probes: [{body: {kind: finding, reason: wrong_rule, expires_on: "2099-01-01"}}]
+  GET /api/v1/decisions:
+    permission: read
+    probes:
+      - {}
+      - {query: {project_id: "{project}"}}
+      - {query: {finding_id: "{finding}"}}
+  POST /api/v1/decisions/{decision_id}/approve: {permission: "finding:approve", probes: [{body: {}}]}
+  POST /api/v1/decisions/{decision_id}/reject:
+    permission: finding:approve
+    probes: [{body: {comment: "no"}}]
+  POST /api/v1/decisions/{decision_id}/withdraw: {permission: "finding:triage", probes: [{body: {}}]}
 
   # --- privacy and policy previews over a scan's files ---
   GET /api/v1/privacy/invariants: {permission: read, probes: [{}]}

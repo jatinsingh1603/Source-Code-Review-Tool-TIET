@@ -81,6 +81,18 @@
 │                                                                         change) or all. Default: │
 │                                                                         new with --diff-since,   │
 │                                                                         otherwise all.           │
+│ --gate-rule                                    RULE                     What findings do, as a   │
+│                                                                         mode (monitor, comment   │
+│                                                                         or block) and            │
+│                                                                         conditions: 'monitor     │
+│                                                                         rule=taint.*' or 'block  │
+│                                                                         cwe=89 path=src/**'.     │
+│                                                                         Repeatable; the          │
+│                                                                         strictest of all sources │
+│                                                                         wins.                    │
+│ --decisions                                    FILE                     Approved decisions of    │
+│                                                                         the team, exported from  │
+│                                                                         the server.              │
 │ --include-deleted      --no-include-deleted                             Count files deleted      │
 │                                                                         since the --diff-since   │
 │                                                                         base in the coverage     │

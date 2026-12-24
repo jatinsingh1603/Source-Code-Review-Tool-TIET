@@ -13,7 +13,8 @@ What it can constrain:
 - the privacy level, per path rule and per provider trust tier, and the globs whose content is not prepared for egress;
 - which provider kinds, provider ids and hosts may be used, and whether remote providers are allowed at all;
 - whether the GitHub integration may be used and against which API hosts;
-- which suppressions and baselines may keep a finding out of the gate;
+- which suppressions and baselines may keep a finding out of the gate, and which findings need a second person to be dismissed;
+- which findings block, and what else fails the gate ([gate rules](gate.md));
 - whether a repository's own `codekavach.toml` may be trusted;
 - any other settings key, by pinning it to a value (`lock`).
 
@@ -44,6 +45,23 @@ The file is TOML 1.0 named `policy.toml`. Every rule is optional; a rule that is
 | `findings.forbid_inline_suppression` | boolean | True refuses `codekavach:ignore` markers inside the code. | `forbid_inline_suppression = true` |
 | `findings.max_suppression_days` | integer, 1 to 3650 | Refuses a suppression that has no end, or one later than this many days from today. | `max_suppression_days = 180` |
 | `findings.forbid_project_baseline` | boolean | True refuses the baseline file of the project. The file an operator names with `CODEKAVACH_BASELINE` still counts, and the report names it. | `forbid_project_baseline = true` |
+| `findings.approve_dismissals_from` | severity | On the server, a finding of this severity or a higher one is closed as a false positive or an accepted risk only when a second person approves it. | `approve_dismissals_from = "high"` |
+| `gate.rules` | list of rules | Rules as in [`[[gate.rules]]`](gate.md); of these and the rules of every other source the strictest mode wins. | `rules = [{ cwe = [89], mode = "block" }]` |
+| `gate.rules[].mode` | `monitor`, `comment` or `block` | What the matching findings do. Required. | `mode = "block"` |
+| `gate.rules[].name` | string | A name, shown with each finding the rule decides about. | `name = "SQL injection"` |
+| `gate.rules[].rule` | list of patterns | Rule ids; `*` stands for any text. | `rule = ["taint.*.sql"]` |
+| `gate.rules[].cwe` | list of integers | Flaw types. | `cwe = [89, 78]` |
+| `gate.rules[].engine` | list of names | Analysers. | `engine = ["bandit"]` |
+| `gate.rules[].path` | list of globs | Files, from the project root. | `path = ["src/payments/**"]` |
+| `gate.rules[].severity` | list of severities | Severities. | `severity = ["critical"]` |
+| `gate.rules[].confidence` | list of confidences | `high`, `medium` or `low`. | `confidence = ["high"]` |
+| `gate.rules[].change` | list of states | `introduced`, `exposed`, `existing` or `unknown`; matches nothing in a scan without a base. | `change = ["introduced"]` |
+| `gate.rules[].source` | written by CodeKavach | Whose rule it is. What a file says here is replaced. | `source = "policy"` |
+| `gate.rules[].owner` | written by CodeKavach | The organisation of the policy, shown with the finding. What a file says here is replaced. | `owner = "Example Bank Ltd"` |
+| `gate.allow_decisions` | boolean | False: no team decision lowers the mode of a finding. | `allow_decisions = false` |
+| `gate.fail_on_blocked_payloads` | boolean | True: a payload that the egress guard blocked fails the gate. | `fail_on_blocked_payloads = true` |
+| `gate.require_level` | `L0` to `L4` | A payload sent at a lower level fails the gate; of several policies the strictest counts. | `require_level = "L3"` |
+| `gate.fail_on_ledger` | boolean | True: a missing or altered egress ledger fails the gate. | `fail_on_ledger = true` |
 | `project_config.allow_trust` | boolean | False ignores every way of trusting a project file. | `allow_trust = false` |
 | `lock` | table of key to value | Settings keys pinned to a value in every run; each key must name a real setting. | `"privacy.vault.key_source" = "keyring"` |
 
@@ -110,7 +128,7 @@ When several policies apply, a configuration must satisfy all of them: floors co
 
 `enforcement = "clamp"` fixes the violations it can and reports each change as a warning with the same code. Use it for a gradual roll-out, where developers should keep working while their configuration is corrected. Clamping moves a value only in the stricter direction and does not enable anything; property-based tests in `tests/unit/config/orgpolicy/test_enforce_clamp.py` check that clamping is monotone (never looser than its input) and idempotent (applying it twice equals applying it once).
 
-Some rules are applied in both modes and are not checks: `privacy.min_level` raises the floor, `privacy.never_send` adds globs, and the rules of `findings` switch on the settings of the same name in `[aggregate]`; of several longest times the shortest counts. A suppression that breaks one of them does not stop the run: it has no effect, the finding counts, and the report says why ([ADR-0029](../adr/0029-a-change-cannot-silence-its-own-findings.md)). Every other rule is a check. In clamp mode a violation is handled like this:
+Some rules are applied in both modes and are not checks: `privacy.min_level` raises the floor, `privacy.never_send` adds globs, and the rules of `findings` switch on the settings of the same name in `[aggregate]`; of several longest times the shortest counts. The rules of `gate` are added to `gate.rules` as the policy's, and its switches are set to their strict side. A suppression that breaks one of them does not stop the run: it has no effect, the finding counts, and the report says why ([ADR-0029](../adr/0029-a-change-cannot-silence-its-own-findings.md)). Every other rule is a check. In clamp mode a violation is handled like this:
 
 | Rule | What clamp mode does |
 |------|----------------------|

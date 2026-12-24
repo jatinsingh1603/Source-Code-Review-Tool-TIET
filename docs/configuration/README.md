@@ -1,6 +1,6 @@
 # Configuration guide
 
-This guide shows how to get common configuration tasks done. For the meaning of every key see the [key reference](reference.md); for what an error code means see the [error codes](error-codes.md); administrators who roll out an organisation policy should read the [organisation policy guide](organisation-policy.md). The design decisions are in [ADR-0006](../adr/0006-configuration-layering-secrets-and-trust.md).
+This guide shows how to get common configuration tasks done. For the meaning of every key see the [key reference](reference.md); for what an error code means see the [error codes](error-codes.md); what a finding does to the gate is in [gate rules and team decisions](gate.md); administrators who roll out an organisation policy should read the [organisation policy guide](organisation-policy.md). The design decisions are in [ADR-0006](../adr/0006-configuration-layering-secrets-and-trust.md).
 
 Every `toml` block here is parsed by a test, every block marked as a project file or user file is loaded by the real loader, and every `codekavach` command in a `console` block is checked to exist (`tests/unit/config/test_docs_examples.py`). The worked precedence example is reproduced by `tests/integration/config/test_guide_precedence_example.py`.
 

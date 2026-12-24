@@ -41,6 +41,7 @@ from codekavach.server.db.models import (
     utcnow,
 )
 from codekavach.server.db.tenancy import may_see, visible
+from codekavach.server.decisions import approval_required, needs_approval, status_for
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.finding_query import FindingFilters, latest_scan_ids, list_findings
 from codekavach.server.insights import (
@@ -89,6 +90,7 @@ def event_json(event: FindingEvent) -> dict[str, Any]:
         "to_status": event.to_status,
         "assignee": event.assignee,
         "comment": event.comment,
+        "reason": event.reason,
     }
 
 
@@ -254,17 +256,29 @@ REASONED_STATUSES: Final = frozenset({"false_positive", "accepted_risk"})
 
 
 def check_decision(
-    status: str | None, expires: date | None, comment: str | None, *, current: str | None = None
+    status: str | None,
+    expires: date | None,
+    comment: str | None,
+    *,
+    reason: str | None = None,
+    current: str | None = None,
 ) -> None:
     """Refuse a false positive or accepted risk without its reason, or a risk without its end.
+
+    ``reason`` is one of the closed list, ``comment`` says it in words; either will do.
 
     ``current`` is the status the finding has now: sending it again decides nothing new, so it
     needs no reason (and leaves the end date of an accepted risk alone).
     """
+    said = bool(reason or (comment or "").strip())
+    if reason is not None and status != status_for(reason):
+        fits = status_for(reason)
+        raise ApiError(400, "reason_does_not_fit",
+                       f"the reason {reason} goes with the status {fits}")  # fmt: skip
     if status in REASONED_STATUSES and status != current:
-        if not (comment or "").strip():
+        if not said:
             raise ApiError(400, "reason_required", f"the status {status} needs a reason",
-                           hint="send it as comment")  # fmt: skip
+                           hint="send it as reason or comment")  # fmt: skip
         if status == "accepted_risk" and expires is None:
             raise ApiError(400, "expiry_required", "accepting a risk needs the day it ends",
                            hint="send it as risk_expires_on, a date after today")  # fmt: skip
@@ -275,8 +289,15 @@ def check_decision(
                        "an expiry date goes only with the status accepted_risk")  # fmt: skip
     if expires <= utcnow().date():
         raise ApiError(400, "expiry_in_the_past", "the expiry date must be in the future")
-    if not (comment or "").strip():
+    if not said:
         raise ApiError(400, "reason_required", "accepting a risk until a date needs a reason")
+
+
+def _decides(row: FindingRow, status: str | None, expires: date | None) -> bool:
+    """Whether giving ``row`` the status until that day changes what was decided about it."""
+    if status is None or (status == row.status == "false_positive" and expires is None):
+        return False  # a false positive keeps the end that a second person agreed to
+    return (row.status, row.risk_expires_on) != (status, expires)
 
 
 @router.get("/users/assignable")
@@ -323,10 +344,10 @@ def bulk_triage(
     """
     if body.status is None and body.assignee is None:
         raise ApiError(400, "empty_patch", "give a status or an assignee")
-    if body.status is not None and not body.comment.strip():
+    if body.status is not None and not (body.reason or body.comment.strip()):
         raise ApiError(400, "reason_required", "a bulk status change needs a reason",
-                       hint="send it as comment")  # fmt: skip
-    check_decision(body.status, body.risk_expires_on, body.comment)
+                       hint="send it as reason or comment")  # fmt: skip
+    check_decision(body.status, body.risk_expires_on, body.comment, reason=body.reason)
     ids = list(dict.fromkeys(body.ids))
     rows = {
         row.id: row for row in session.scalars(select(FindingRow).where(FindingRow.id.in_(ids)))
@@ -335,6 +356,10 @@ def bulk_triage(
     if missing:
         raise ApiError(404, "not_found", f"{len(missing)} of the findings were not found")
     _check_assignee(session, principal, body.assignee, rows.values())
+    if body.status in REASONED_STATUSES and needs_approval(
+        state, [row for row in rows.values() if _decides(row, body.status, body.risk_expires_on)]
+    ):
+        raise approval_required()
     changed = 0
     touched: set[str] = set()
     now = utcnow()
@@ -342,10 +367,7 @@ def bulk_triage(
         row = rows[fid]
         previous = row.status
         # A finding that is accepted already takes the new end date with the new reason.
-        decided = body.status is not None and (row.status, row.risk_expires_on) != (
-            body.status,
-            body.risk_expires_on,
-        )
+        decided = _decides(row, body.status, body.risk_expires_on)
         assigned = body.assignee is not None and body.assignee != (row.assignee or "")
         if not decided and not assigned:
             continue
@@ -358,7 +380,8 @@ def bulk_triage(
         session.add(FindingEvent(finding_id=fid, actor=principal.username,
                                  action="status" if decided else "assign",
                                  from_status=previous, to_status=row.status,
-                                 assignee=row.assignee, comment=body.comment or None),
+                                 assignee=row.assignee, comment=body.comment or None,
+                                 reason=body.reason if decided else None),
                     )  # fmt: skip
         if row.status != previous:
             # Reports show the status only, so only a status change makes them stale.
@@ -392,21 +415,26 @@ def patch_finding(
         raise not_found("finding")
     if body.status is None and body.comment is None and body.assignee is None:
         raise ApiError(400, "empty_patch", "give a status, an assignee or a comment")
-    check_decision(body.status, body.risk_expires_on, body.comment, current=row.status)
+    check_decision(body.status, body.risk_expires_on, body.comment, reason=body.reason,
+                   current=row.status)  # fmt: skip
     if body.assignee != row.assignee:
         _check_assignee(session, principal, body.assignee, [row])
+    expiry = body.risk_expires_on or (row.risk_expires_on if body.status == row.status else None)
+    if (
+        body.status in REASONED_STATUSES
+        and _decides(row, body.status, expiry)
+        and needs_approval(state, [row])
+    ):
+        raise approval_required()
     previous = row.status
     action = "comment"
     if body.status is not None and body.status != row.status:
         row.status = body.status
         action = "status"
-    if body.status is not None:
-        # Repeating accepted_risk without a date keeps the end that was agreed.
-        kept = row.risk_expires_on if previous == "accepted_risk" else None
-        expiry = (body.risk_expires_on or kept) if body.status == "accepted_risk" else None
-        if expiry != row.risk_expires_on:
-            row.risk_expires_on = expiry
-            action = "status"
+    # Repeating a status without a date keeps the end that was agreed.
+    if body.status is not None and expiry != row.risk_expires_on:
+        row.risk_expires_on = expiry
+        action = "status"
     if body.assignee is not None and body.assignee != (row.assignee or ""):
         row.assignee = body.assignee or None
         action = "status" if action == "status" else "assign"
@@ -423,6 +451,7 @@ def patch_finding(
             to_status=row.status,
             assignee=row.assignee,
             comment=body.comment,
+            reason=body.reason if action == "status" else None,
         )
     )
     scan = session.get(ScanRow, row.scan_id)

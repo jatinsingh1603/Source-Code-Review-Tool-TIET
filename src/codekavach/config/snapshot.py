@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from codekavach.config.introspect import has_marker, keys_with_marker
+from codekavach.config.introspect import has_marker, union_keys
 from codekavach.config.masking import mask_settings
 from codekavach.config.merge import is_union_key
 from codekavach.config.models.llm import ProviderSettings
@@ -129,13 +129,13 @@ def _get(data: Mapping[str, Any], key: str) -> Any:
 def settings_fingerprint(settings: Settings, *, sections: Sequence[str] = DEFAULT_SECTIONS) -> str:
     """A stable SHA-256 over the result-affecting settings of ``sections`` (hex)."""
     data = _plain(settings)
-    union_keys = keys_with_marker(Settings, "union")
+    joined = union_keys(Settings)
     selected: dict[str, Any] = {}
     for section in sections:
         value = _get(data, section)
         if value is _DROP:
             continue
-        prepared = _prepare(value, section, union_keys)
+        prepared = _prepare(value, section, joined)
         if prepared is not _DROP:
             selected[section] = prepared
     return _digest(selected)

@@ -277,6 +277,8 @@
   </div>
   {% if v.decision %}<div class="callout"><div class="head">{{ v.decision.label }}</div><p>{{ v.decision.sentence }}</p></div>
   {% endif %}
+  {% if v.gate_label %}<div class="callout"><div class="head">Gate</div><p>{{ v.gate_label }}</p></div>
+  {% endif %}
   <h3 class="sub">Description</h3>
   <p>{{ v.description }}</p>
   {% for e in v.evidence %}

@@ -35,6 +35,8 @@ L1_SENDS_TERMS: Final = (
     "provider."
 )
 """What a person must read before code leaves at L1; the dashboard and the action say the same."""
+DECISIONS_NOT_USED: Final = "team_decisions_not_used"
+DECISIONS_EXPIRED: Final = "team_decisions_expired"
 SETTINGS_CHANGED: Final = "project_settings_changed"
 BASE_UNKNOWN: Final = "base_unknown"
 BASE_INCOMPLETE: Final = "base_incomplete"
@@ -120,6 +122,25 @@ def settings_notice(*, base_used: bool) -> Notice:
     return Notice(SETTINGS_CHANGED, f"This change alters the project configuration. {did}")
 
 
+def decisions_not_used_notice(reason: str) -> Notice:
+    """The file with the decisions of the team gave none; ``reason`` completes "because"."""
+    return Notice(
+        DECISIONS_NOT_USED,
+        f"The team decisions in gate.decisions_file were not used, because {reason}. Every finding "
+        "counts as if there were none.",
+    )
+
+
+def decisions_expired_notice(count: int) -> Notice:
+    """Findings are covered by a team decision whose last day has passed."""
+    text = "One finding is" if count == 1 else f"{count} findings are"
+    return Notice(
+        DECISIONS_EXPIRED,
+        f"{text} covered only by a team decision that has ended, so the decision has no effect. "
+        "Fix the finding, or propose the decision again.",
+    )
+
+
 def base_unknown_notice(reason: str) -> Notice:
     """The change was not compared with its base; ``reason`` is the code of the analysis."""
     why = _BASE_REASONS.get(reason, "it could not be read")
@@ -147,6 +168,8 @@ _ABOUT_COVERAGE: Final = frozenset(
         SETTINGS_CHANGED,
         BASE_UNKNOWN,
         BASE_INCOMPLETE,
+        DECISIONS_NOT_USED,
+        DECISIONS_EXPIRED,
     }
 )
 

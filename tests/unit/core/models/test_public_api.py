@@ -20,14 +20,18 @@ REFERENCE = Path(__file__).resolve().parents[4] / "docs" / "reference" / "domain
 # KavachModel subclasses defined in the package that are deliberately not re-exported.
 PRIVATE: frozenset[str] = frozenset(
     {
+        "AppliedDecision",
         "BaseCandidate",
         "CandidateDecision",
+        "DecisionFile",
         "DisclosureRows",
         "FileCalls",
+        "FindingGate",
         "FunctionEffects",
         "PayloadStub",
         "TaintCoverage",
         "TaintEffects",
+        "TeamDecision",
     }
 )
 BASES = frozenset({KavachModel, VersionedModel})

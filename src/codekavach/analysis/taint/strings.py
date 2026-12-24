@@ -24,6 +24,11 @@ from codekavach.analysis.taint.ir import Op
 ANY_CONTEXT: Final = "*"
 """Stands for every sink context in what a conversion or a check clears."""
 
+MARK: Final = "decision:"
+"""Starts the note that a value went through a function a team decision is about, before the id of
+the decision. It is kept among the cleared contexts because it is lost in the same way, when a value
+can also come by another way. It clears no context."""
+
 STRING_STYLES: Final[dict[str, str]] = {
     "concat": "concat",
     "fstring": "fstring",

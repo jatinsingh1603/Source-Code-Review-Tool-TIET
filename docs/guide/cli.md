@@ -343,6 +343,8 @@ The `ci` profile is meant for a pipeline run. It fails the scan on findings of h
 
 | Option | Effect |
 |--------|--------|
+| `--gate-rule RULE` | Watch (`monitor`), show (`comment`) or `block` the findings that match: `"monitor rule=taint.*"`. Repeatable; see [gate rules](../configuration/gate.md) |
+| `--decisions FILE` | Apply the approved decisions of the team, exported from the server |
 | `--fail-on LEVEL` | Exit 1 when a finding at or above `critical`, `high`, `medium`, `low` or `info` exists; `none` switches the gate off |
 | `--strict-privacy` | Exit 3 when the egress guard blocked a payload (without it the guard still refuses the payload and the exit code follows the findings) |
 | `--strict` | Exit 4 when a stage failed and the scan went on, or when the model review did not work and no code finding got one |

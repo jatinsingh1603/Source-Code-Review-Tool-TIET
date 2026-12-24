@@ -74,6 +74,7 @@ src/codekavach/
     sca/               manifests, advisories, SBOM
     iac/               IaC, container, pipeline configuration
     aggregate/         fingerprints, dedup, correlation, comparison with the base of a change (ADR-0030), baselines, suppressions (ADR-0029)
+    decisions.py       the team's approved decisions: which functions they declare (ADR-0047)
     verify/            what a model's answer rests on, and its corrected code, tested on this machine (ADR-0024)
   privacy/
     sanitise.py        one slice through detection, redaction, pseudonymisation and validation
@@ -275,6 +276,8 @@ The result is the artefact `verdicts.checks` and, on the finding, `provenance.ll
 ## 8. Risk rating and reporting
 
 Every finding carries: CWE id, OWASP Top 10 category, ASVS requirement, CAPEC pattern where known, CVSS v4.0 vector and score, likelihood and impact on a five-by-five matrix, and compliance clauses (PCI DSS, ISO 27001, NIST SSDF, RBI and SEBI guidance). Mapping tables live in `data/` with their sources recorded.
+
+A finding also has a mode: `monitor` (reports only), `comment` (also at the pull request) or `block` (also fails the gate). It comes from ordered `[gate]` rules of the organisation policy, the operator and the project, of which the strictest counts, else from `scan.fail_on`. A decision that two people of the team made, about one flaw type and until a set day, lowers it by one step. Neither changes severity or status, and no finding leaves the reports ([ADR-0047](adr/0047-gate-rules-and-team-decisions.md)).
 
 The report model follows the structure used by professional audit firms: cover and document control, executive summary, scope and approach, methodology, risk rating method, summary of findings, detailed findings, remediation roadmap, privacy attestation (what left the environment, proven by the ledger), appendices (tools and versions, files reviewed, coverage, limitations). Renderers consume one `ReportDocument`, so every format stays consistent.
 
