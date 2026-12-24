@@ -120,7 +120,8 @@ All paths are below `/api/v1`. Errors have the body
 | `GET /health`, `GET /version` | Liveness and version (no token). |
 | `POST /auth/login`, `GET /auth/me`, `POST /auth/logout` | Session. |
 | `GET /stats` | Projects, scans, findings by severity of each project's latest scan, open findings, last scan, trend. |
-| `GET /projects`, `POST /projects` | List and create. Source `{type: sample\|path\|git\|upload, path?, url?, ref?}`. |
+| `GET /projects`, `POST /projects` | List and create. Source `{type: sample\|path\|git\|github\|upload, path?, url?, ref?}`. `github` names a repository as `owner/name` in `url`; it is read with the server's GitHub token, by server operators only. |
+| `GET /intake` | The sources the caller's projects may have (`{available, reason}` each), the git hosts, and the upload limit (`upload.max_bytes`) the server applies. |
 | `GET/PATCH/DELETE /projects/{id}` | Read, rename or re-point, delete with its scans. |
 | `POST /projects/{id}/upload` | Multipart `file`: a zip or tar archive, checked before it is kept. |
 | `POST /projects/{id}/scans` | `{privacy_level, provider, model?, send, rules?, review_limit?, discovery_limit?}`; returns the queued scan. `review_limit` reviews only the N most severe candidates with the model (0 = all; unset = the provider's default, 8 for `agentrouter`). `discovery_limit` lets the model also look at up to N functions where no rule fired (0 = off; unset = as configured). |

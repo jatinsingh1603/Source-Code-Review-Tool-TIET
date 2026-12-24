@@ -11,8 +11,10 @@ dry-run plan. When the back end is not installed the
 route answers 501 ``backend_unavailable`` instead of an empty success.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Any, Final
+
+from pydantic import SecretStr
 
 from codekavach.core.log import get_logger
 from codekavach.server.errors import ApiError
@@ -100,10 +102,19 @@ def sync_scan(
 
 def _reference_resolves(reference: str) -> bool:
     """Whether a secret reference has a value here; the value itself is not kept."""
+    return resolved_reference((reference,)) is not None
+
+
+def resolved_reference(references: Iterable[str]) -> SecretStr | None:
+    """The secret of the first of ``references`` that has a value on this server."""
     from codekavach.config.errors import SecretResolutionError  # noqa: PLC0415
     from codekavach.config.keys import resolve_secret  # noqa: PLC0415
 
-    try:
-        return bool(resolve_secret(reference).get_secret_value())
-    except SecretResolutionError:
-        return False
+    for reference in references:
+        try:
+            secret = resolve_secret(reference)
+        except SecretResolutionError:
+            continue
+        if secret.get_secret_value():
+            return secret
+    return None

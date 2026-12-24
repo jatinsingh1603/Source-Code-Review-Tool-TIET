@@ -123,7 +123,20 @@ export interface Stats {
   scope?: { scan_ids?: string[] };
 }
 
-export type SourceType = "path" | "git" | "upload" | "sample";
+export type SourceType = "path" | "git" | "github" | "upload" | "sample";
+
+/** `GET /intake`: the sources this user's projects may have, and the server's limits. */
+export interface IntakeSource {
+  available: boolean;
+  reason: "disabled" | "operator_only" | "not_configured" | null;
+}
+export interface Intake {
+  path: IntakeSource;
+  git: IntakeSource & { hosts: string[] };
+  github: IntakeSource;
+  upload: IntakeSource & { max_bytes: number; suffixes: string[] };
+  sample: IntakeSource;
+}
 
 export interface ProjectSource {
   type: SourceType;

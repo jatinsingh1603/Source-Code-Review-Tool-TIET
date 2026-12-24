@@ -11,6 +11,7 @@ import type {
   GithubSyncRequest,
   GithubSyncResult,
   Health,
+  Intake,
   LedgerDetail,
   LedgerEntry,
   LedgerVerifyResult,
@@ -151,6 +152,7 @@ export const endpoints = {
   stats: (projectId?: string) => api.get<Stats>("/stats", projectId ? { project_id: projectId } : undefined),
 
   // projects
+  intake: () => api.get<Intake>("/intake"),
   projects: async () => unwrapList<Project>(await api.get("/projects"), "projects"),
   project: (id: string) => api.get<Project>(`/projects/${enc(id)}`),
   createProject: (body: ProjectCreate) => api.post<Project>("/projects", body),
@@ -364,8 +366,7 @@ export function uploadArchive(
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", api.url(`/projects/${enc(projectId)}/upload`));
-    const token = api.getToken();
-    if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    for (const [name, value] of Object.entries(api.changeHeaders())) xhr.setRequestHeader(name, value);
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress(e.loaded / e.total);
     };

@@ -12,6 +12,7 @@ allow-list and hosts that resolve to loopback, private, link-local or reserved a
 git without submodules, hooks, symlinks or interactive prompts.
 """
 
+import base64
 import ipaddress
 import os
 import re
@@ -25,6 +26,8 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Final
 from urllib.parse import urlsplit
+
+from pydantic import SecretStr
 
 from codekavach.ingest.gitmeta import GitMetadata, read_git_metadata
 
@@ -290,11 +293,13 @@ def assert_safe_clone_url(
 _QUOTED: Final = re.compile(r"(?<!\s)\s*'[^']*'")
 
 
-def _git_reason(stderr: bytes | str | None) -> str:
+def _git_reason(stderr: bytes | str | None, *, token: bool = False) -> str:
     """Git's own ``fatal:`` line, without a URL (which could carry a token), cut to 160 chars."""
     text = stderr.decode("utf-8", "replace") if isinstance(stderr, bytes) else stderr or ""
     for line in text.splitlines():
         if line.startswith("fatal:") and "could not read Username" in line:
+            if token:
+                return "GitHub refused the server's token for this repository"
             return "the repository is private or does not exist (no credentials are sent)"
         if line.startswith("fatal:"):
             unquoted = _QUOTED.sub("", line[6:].strip())
@@ -333,8 +338,27 @@ def mark_revision(root: Path, revision: GitMetadata) -> None:
     (marker / "packed-refs").write_text(f"{revision.commit} {ref}\n", encoding="utf-8")
 
 
-def clone_git(url: str, destination: Path, *, ref: str | None = None) -> GitMetadata:
-    """Shallow-clone ``url`` (already checked) into ``destination``; returns what was cloned."""
+def _token_header(token: SecretStr) -> dict[str, str]:
+    """Git settings that send ``token`` to github.com only.
+
+    They travel in the environment: an argument is visible to every user of the host, and git
+    writes neither of the two into the clone.
+    """
+    basic = base64.b64encode(f"x-access-token:{token.get_secret_value()}".encode()).decode()
+    return {
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": "http.https://github.com/.extraHeader",
+        "GIT_CONFIG_VALUE_0": f"Authorization: Basic {basic}",
+    }
+
+
+def clone_git(
+    url: str, destination: Path, *, ref: str | None = None, token: SecretStr | None = None
+) -> GitMetadata:
+    """Shallow-clone ``url`` (already checked) into ``destination``; returns what was cloned.
+
+    ``token`` opens a private repository on github.com and is sent to no other host.
+    """
     git = shutil.which("git")
     if git is None:
         raise IntakeError("git_unavailable", "git is not installed on the server")
@@ -357,6 +381,7 @@ def clone_git(url: str, destination: Path, *, ref: str | None = None) -> GitMeta
         "GIT_TERMINAL_PROMPT": "0",
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_ASKPASS": "/bin/false",
+        **(_token_header(token) if token is not None else {}),
     }
     try:
         subprocess.run(
@@ -367,7 +392,7 @@ def clone_git(url: str, destination: Path, *, ref: str | None = None) -> GitMeta
         raise IntakeError("git_timeout", "the git clone took too long") from None
     except subprocess.CalledProcessError as error:
         shutil.rmtree(destination, ignore_errors=True)
-        reason = _git_reason(error.stderr)
+        reason = _git_reason(error.stderr, token=token is not None)
         message = f"the git clone failed: {reason}" if reason else "the git clone failed"
         raise IntakeError("git_clone_failed", message) from None
     revision = read_git_metadata(destination)

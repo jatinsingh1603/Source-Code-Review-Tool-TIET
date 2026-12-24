@@ -62,6 +62,7 @@ export const useVersion = () =>
 /** Dashboard figures; with a project, scoped to it (the invalidations on `qk.stats` match both). */
 export const useStats = (projectId?: string) =>
   useQuery({ queryKey: projectId ? [...qk.stats, projectId] : qk.stats, queryFn: () => endpoints.stats(projectId) });
+export const useIntake = () => useQuery({ queryKey: ["intake"], queryFn: endpoints.intake, retry: false });
 export const useProjects = () => useQuery({ queryKey: qk.projects, queryFn: endpoints.projects });
 export const useProject = (id: string | undefined) =>
   useQuery({ queryKey: qk.project(id ?? ""), queryFn: () => endpoints.project(id!), enabled: !!id });

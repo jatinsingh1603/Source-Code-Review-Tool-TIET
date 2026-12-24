@@ -275,6 +275,12 @@ export class ApiClient {
     return this.token ? { Authorization: `Bearer ${this.token}` } : {};
   }
 
+  /** Headers of a request that changes something and is not sent through `request` (uploads). */
+  changeHeaders(): Record<string, string> {
+    const csrf = csrfToken();
+    return { ...this.authHeaders(), ...(csrf ? { "X-CSRF-Token": csrf } : {}) };
+  }
+
   async request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
     for (;;) {
       const used = this.vaultPassphrase;

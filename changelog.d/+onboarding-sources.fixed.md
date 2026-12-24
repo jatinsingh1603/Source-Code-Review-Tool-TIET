@@ -1,0 +1,1 @@
+Setting up a project offers only the sources the server has, starts on the archive upload for people who may not use a folder of the server and says why, and applies the server's own upload limit instead of a fixed 200 MB. An upload can be cancelled.

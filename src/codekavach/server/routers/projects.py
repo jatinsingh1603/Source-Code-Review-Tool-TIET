@@ -3,18 +3,20 @@
 Owning epic: E32.
 
 A project names a source: the bundled ``sample``, a local ``path`` on the server, an allow-listed
-https ``git`` URL, or an ``upload``ed zip or tar archive. A git URL is checked when the project is
+https ``git`` URL, a ``github`` repository read with the server's own GitHub token, or an
+``upload``ed zip or tar archive. A git URL is checked when the project is
 saved and again when it is cloned; an upload is checked as an archive (size, entry count,
 compression ratio, traversal, links) before it is accepted, by a trial extraction into a scratch
 directory that is removed afterwards.
 """
 
 import base64
+import re
 import shutil
 import tempfile
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from fastapi import APIRouter, Depends, Request, Response, UploadFile
 from sqlalchemy import and_, func, or_, select
@@ -26,6 +28,7 @@ from codekavach.server.db.engine import as_utc
 from codekavach.server.db.models import Project, ScanRow, utcnow
 from codekavach.server.db.tenancy import visible, where_visible
 from codekavach.server.errors import ApiError, not_found
+from codekavach.server.github import resolved_reference
 from codekavach.server.jobs.workspace import (
     ARCHIVE_SUFFIXES,
     ArchiveLimits,
@@ -43,6 +46,10 @@ router = APIRouter(tags=["projects"])
 ReadDep = Depends(require(Permission.read))
 WriteDep = Depends(require(Permission.project_write))
 RunDep = Depends(require(Permission.scan_run))
+GITHUB_REPOSITORY: Final = re.compile(
+    r"^(?:https://github\.com/)?(?P<name>[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}?)"
+    r"(?:\.git)?/?$"
+)
 
 
 def project_json(session: Session, project: Project) -> dict[str, Any]:
@@ -106,8 +113,33 @@ def _check_source(state: ServerState, source: SourceBody, principal: Any) -> Non
             assert_safe_clone_url(source.url or "", state.config.git_allowed_hosts)
         except IntakeError as error:
             raise ApiError(400, error.code, error.message) from None
+    elif source.type == "github":
+        _check_github(state, principal, source)
     elif source.type == "sample" and state.config.sample_dir is None:
         raise ApiError(400, "sample_missing", "the KavachBank sample is not installed")
+
+
+def _check_github(state: ServerState, principal: Any, source: SourceBody) -> None:
+    """A GitHub repository is read with the operator's token, so only an operator may name one."""
+    if not principal.operator:
+        raise ApiError(
+            403,
+            "forbidden",
+            "only an admin of the default organisation may read a repository with the server's "
+            "GitHub token",
+        )
+    if resolved_reference(state.config.github_token_refs) is None:
+        raise ApiError(400, "github_token_missing", "the server has no GitHub token",
+                       hint=f"set one of {', '.join(state.config.github_token_refs)}")  # fmt: skip
+    found = GITHUB_REPOSITORY.match(source.url or "")
+    if found is None or found["name"].endswith(("/.", "/..")):
+        raise ApiError(400, "github_repository_invalid", "name the repository as owner/name")
+    source.url = f"https://github.com/{found['name']}"
+    try:
+        if source.ref:
+            assert_safe_git_ref(source.ref)
+    except IntakeError as error:
+        raise ApiError(400, error.code, error.message) from None
 
 
 def _apply_source(project: Project, source: SourceBody) -> None:
@@ -116,8 +148,32 @@ def _apply_source(project: Project, source: SourceBody) -> None:
         str(Path(source.path).expanduser().resolve()) if source.type == "path" and source.path
         else None
     )  # fmt: skip
-    project.source_url = source.url if source.type == "git" else None
-    project.source_ref = source.ref if source.type == "git" else None
+    project.source_url = source.url if source.type in {"git", "github"} else None
+    project.source_ref = source.ref if source.type in {"git", "github"} else None
+
+
+@router.get("/intake")
+def intake(state: StateDep, principal: Any = ReadDep) -> dict[str, Any]:
+    """The sources a project of this caller may have, and the limits the server applies to them.
+
+    ``reason`` says why a source is not available: ``disabled`` by the operator, ``operator_only``
+    (it reads what belongs to the server), or ``not_configured``.
+    """
+
+    def source(reason: str | None, **more: Any) -> dict[str, Any]:
+        return {"available": reason is None, "reason": reason, **more}
+
+    config = state.config
+    operator_only = None if principal.operator else "operator_only"
+    has_git = shutil.which("git") is not None
+    has_token = has_git and resolved_reference(config.github_token_refs) is not None
+    return {
+        "path": source(operator_only if config.allow_local_paths else "disabled"),
+        "git": source(None if has_git else "not_configured", hosts=list(config.git_allowed_hosts)),
+        "github": source(operator_only if has_token else "not_configured"),
+        "upload": source(None, max_bytes=config.max_upload_bytes, suffixes=list(ARCHIVE_SUFFIXES)),
+        "sample": source(None if config.sample_dir is not None else "not_configured"),
+    }
 
 
 @router.get("/projects", dependencies=[ReadDep])
@@ -268,7 +324,8 @@ def upload_archive(
             if size > state.config.max_upload_bytes:
                 out.close()
                 staging.unlink(missing_ok=True)
-                raise ApiError(413, "upload_too_large", "the archive exceeds the upload limit")
+                raise ApiError(413, "upload_too_large", "the archive exceeds the upload limit of "
+                               f"{state.config.max_upload_bytes} bytes")  # fmt: skip
             out.write(chunk)
     limits = ArchiveLimits(
         max_entries=state.config.max_archive_entries,

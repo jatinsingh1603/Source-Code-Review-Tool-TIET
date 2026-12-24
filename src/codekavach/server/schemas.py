@@ -30,7 +30,7 @@ class LoginBody(_Body):
 class SourceBody(_Body):
     """Where a project's code comes from."""
 
-    type: Literal["path", "git", "upload", "sample"]
+    type: Literal["path", "git", "github", "upload", "sample"]
     path: str | None = Field(default=None, max_length=4096)
     url: str | None = Field(default=None, max_length=2048)
     ref: str | None = Field(default=None, max_length=256)

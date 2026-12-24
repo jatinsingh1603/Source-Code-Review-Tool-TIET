@@ -4,18 +4,17 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCurrentProject } from "@/app/project-context";
 import { useShell } from "@/app/shell-context";
-import { qk, useCreateProject, useOptional, usePolicy, useProject, useProviders, useSettings, useStartScan } from "@/api/queries";
+import { qk, useCreateProject, useIntake, useOptional, usePolicy, useProject, useProviders, useSettings, useStartScan } from "@/api/queries";
 import { endpoints, uploadArchive } from "@/api/endpoints";
 import type { PrivacyLevel, Project, ProviderInfo, SourceType } from "@/api/types";
 import { atLeastAsStrict } from "@/lib/format";
 import { fmtInt, languageLabel, LEVEL_BARS, LEVEL_NAME } from "@/lib/display";
 import { ENGINE_GROUPS } from "@/lib/pipeline";
 import { policyDoc } from "@/lib/policy";
-import { suggestName, validateGitUrl } from "@/lib/validate";
-import { Button, Content, ErrorBanner, Icon, useToast } from "@/components/ui";
+import { megabytes, suggestName, validateGithubRepository, validateGitUrl } from "@/lib/validate";
+import { Bar, Button, Content, ErrorBanner, Icon, Skeleton, useToast } from "@/components/ui";
 
 const STEPS = ["Connect repository", "Detect inventory", "Privacy level", "Provider", "Consent and launch"];
-const MAX_UPLOAD_MB = 200;
 
 const LEVEL_CARDS: { l: PrivacyLevel; title: string; sub: string }[] = [
   { l: "L0", title: "Local only", sub: "Nothing leaves. Local model or deterministic engines." },
@@ -75,13 +74,18 @@ export default function OnboardingPage() {
   const create = useCreateProject();
   const start = useStartScan();
 
-  const [type, setType] = useState<SourceType>("path");
+  const intakeQ = useIntake();
+  const intake = intakeQ.data;
+  // Until a source is chosen: a folder for those who may read one, an upload for everyone else.
+  const [chosenType, setType] = useState<SourceType | null>(null);
+  const type: SourceType = chosenType ?? (intake?.path.available ? "path" : "upload");
   const [name, setName] = useState("");
   const [path, setPath] = useState("");
   const [url, setUrl] = useState("");
   const [ref, setRef] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
+  const uploadAbort = useRef<AbortController | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [projectId, setProjectId] = useState<string | null>(params.get("project"));
   const project = useProject(projectId ?? undefined).data;
@@ -115,14 +119,21 @@ export default function OnboardingPage() {
     setErr(null);
     // Check the source first: it is what a newcomer fills in, and the name can be derived from it.
     if (type === "git") {
-      const g = validateGitUrl(url);
+      const g = validateGitUrl(url, intake?.git.hosts);
+      if (g) return setErr(g);
+    }
+    if (type === "github") {
+      const g = validateGithubRepository(url);
       if (g) return setErr(g);
     }
     if (type === "path" && !path.trim()) return setErr("Enter the folder's absolute path on the server.");
     if (type === "upload") {
       if (!file) return setErr("Choose an archive to upload.");
-      if (file.size > MAX_UPLOAD_MB * 1024 * 1024) return setErr(`The limit is ${MAX_UPLOAD_MB} MB.`);
-      if (!/\.(zip|tar|tar\.gz|tgz)$/i.test(file.name)) return setErr("Use a .zip, .tar or .tar.gz archive.");
+      if (!intake) return;
+      if (file.size > intake.upload.max_bytes)
+        return setErr(t("onboardingPage.archive_over_limit", { limit: megabytes(intake.upload.max_bytes), size: megabytes(file.size) }));
+      if (!intake.upload.suffixes.some((s) => file.name.toLowerCase().endsWith(s)))
+        return setErr(t("onboardingPage.archive_kinds", { kinds: intake.upload.suffixes.join(", ") }));
     }
     const finalName = name.trim() || suggestedName;
     if (!finalName) return setErr("Give the project a name.");
@@ -130,12 +141,13 @@ export default function OnboardingPage() {
       const p: Project = await create.mutateAsync({
         name: finalName,
         source:
-          type === "git" ? { type, url: url.trim(), ref: ref.trim() || undefined } : type === "path" ? { type, path: path.trim() } : { type },
+          type === "git" || type === "github" ? { type, url: url.trim(), ref: ref.trim() || undefined } : type === "path" ? { type, path: path.trim() } : { type },
       });
       if (type === "upload" && file) {
         setProgress(0);
         try {
-          await uploadArchive(p.id, file, setProgress);
+          uploadAbort.current = new AbortController();
+          await uploadArchive(p.id, file, setProgress, uploadAbort.current.signal);
         } catch (uploadError) {
           // A refused archive must not leave an empty project behind: the next try would
           // create a second one with the same name.
@@ -154,6 +166,7 @@ export default function OnboardingPage() {
       setParams(n, { replace: true });
     } catch (e) {
       setProgress(null);
+      if (e instanceof DOMException && e.name === "AbortError") return void toast.success(t("onboardingPage.upload_cancelled"));
       setErr(e instanceof Error ? e.message : "The project could not be created.");
     }
   };
@@ -234,37 +247,45 @@ export default function OnboardingPage() {
             <div className="banner sm">
               Project <b>{project.name}</b> is connected. Continue to the inventory.
             </div>
+          ) : intakeQ.isError ? (
+            <ErrorBanner what={t("onboardingPage.sources_not_loaded")} error={intakeQ.error} onRetry={() => void intakeQ.refetch()} />
+          ) : !intake ? (
+            <Skeleton />
           ) : (
             <>
               <div className="g g-4" role="radiogroup" aria-label={t("onboardingPage.source")}>
                 {(
                   [
-                    ["path", "Local path", "A folder on this machine"],
-                    ["git", "Git URL", "SSH or HTTPS, cloned locally"],
-                    ["upload", "Archive upload", ".zip or .tar.gz"],
-                    ["github", "GitHub", "Via the GitHub App · not configured"],
+                    ["path", "Local path", "A folder on the server"],
+                    ["git", "Git URL", `HTTPS, from ${intake.git.hosts.join(", ")}`],
+                    ["github", "GitHub", "A repository the server's token may read"],
+                    ["upload", "Archive upload", `.zip or .tar.gz, up to ${megabytes(intake.upload.max_bytes)}`],
                   ] as const
-                ).map(([t, title, sub]) => (
-                  <button
-                    key={t}
-                    type="button"
-                    role="radio"
-                    aria-checked={type === t}
-                    disabled={t === "github"}
-                    className={`lvlcard${type === t ? " on" : ""}`}
-                    style={t === "github" ? { opacity: 0.55, cursor: "not-allowed" } : undefined}
-                    onClick={() => t !== "github" && setType(t as SourceType)}
-                  >
-                    <b>{title}</b>
-                    <span className="sub">{sub}</span>
-                  </button>
-                ))}
+                )
+                  // A folder of the server stays in sight, with the reason, for those who may not use one.
+                  .filter(([source]) => intake[source].available || (source === "path" && intake.path.reason === "operator_only"))
+                  .map(([source, title, sub]) => (
+                    <button
+                      key={source}
+                      type="button"
+                      role="radio"
+                      aria-checked={type === source}
+                      disabled={!intake[source].available || progress !== null}
+                      className={`lvlcard${type === source ? " on" : ""}`}
+                      style={intake[source].available ? undefined : { opacity: 0.55, cursor: "not-allowed" }}
+                      onClick={() => setType(source)}
+                    >
+                      <b>{title}</b>
+                      <span className="sub">{intake[source].available ? sub : t("onboardingPage.path_operator_only")}</span>
+                    </button>
+                  ))}
               </div>
+              {(intake.sample.available || type === "sample") && (
               <p className="sm muted">
                 {type === "sample" ? (
                   <>
                     Using the bundled KavachBank sample.{" "}
-                    <button type="button" className="linkbtn" onClick={() => setType("path")}>
+                    <button type="button" className="linkbtn" onClick={() => setType(null)}>
                       Choose another source
                     </button>
                   </>
@@ -277,6 +298,7 @@ export default function OnboardingPage() {
                   </>
                 )}
               </p>
+              )}
               <div className="g g-2">
                 {type === "path" && (
                   <div className="fld">
@@ -288,6 +310,12 @@ export default function OnboardingPage() {
                   <div className="fld">
                     <label htmlFor="ob-url">{t("onboardingPage.repository_url")}</label>
                     <input id="ob-url" className="inp mono" maxLength={2048} value={url} placeholder={t("onboardingPage.https_github_com_org_repo")} onChange={(e) => setUrl(e.target.value)} />
+                  </div>
+                )}
+                {type === "github" && (
+                  <div className="fld">
+                    <label htmlFor="ob-gh">{t("onboardingPage.github_repository")}</label>
+                    <input id="ob-gh" className="inp mono" maxLength={256} value={url} placeholder={t("onboardingPage.owner_name")} onChange={(e) => setUrl(e.target.value)} />
                   </div>
                 )}
                 {type === "sample" && (
@@ -310,10 +338,10 @@ export default function OnboardingPage() {
                     <span className="lbl">{t("onboardingPage.archive")}</span>
                     <div className="dropzone">
                       <span className="sm muted">{file ? file.name : "No file chosen"}</span>
-                      <button className="btn sm" type="button" onClick={() => fileRef.current?.click()}>
+                      <button className="btn sm" type="button" disabled={progress !== null} onClick={() => fileRef.current?.click()}>
                         {file ? "Replace" : "Choose file"}
                       </button>
-                      <input ref={fileRef} type="file" accept=".zip,.tar,.tgz,.gz" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                      <input ref={fileRef} type="file" accept={[...intake.upload.suffixes, ".gz"].join(",")} aria-label={t("onboardingPage.archive")} hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
                     </div>
                   </div>
                 )}
@@ -329,15 +357,23 @@ export default function OnboardingPage() {
                   />
                 </div>
               </div>
-              {type === "git" && (
+              {(type === "git" || type === "github") && (
                 <div className="fld">
                   <label htmlFor="ob-br">{t("onboardingPage.branch")}</label>
                   <input id="ob-br" className="inp mono" maxLength={256} value={ref} placeholder={t("onboardingPage.default_branch")} onChange={(e) => setRef(e.target.value)} />
                 </div>
               )}
               {progress !== null && (
-                <div className="bar" aria-label={t("onboardingPage.upload_progress")}>
-                  <i style={{ width: `${Math.round(progress * 100)}%` }} />
+                <div className="row">
+                  <div style={{ flex: 1 }}>
+                    <Bar pct={progress * 100} label={t("onboardingPage.upload_progress")} />
+                  </div>
+                  <span className="sub mono" role="status">
+                    {progress < 1 ? `${Math.floor(progress * 100)}%` : t("onboardingPage.checking_the_archive")}
+                  </span>
+                  <Button size="sm" onClick={() => uploadAbort.current?.abort()}>
+                    {t("onboardingPage.cancel_upload")}
+                  </Button>
                 </div>
               )}
               {err && <ErrorBanner what={err} />}
@@ -393,7 +429,7 @@ export default function OnboardingPage() {
                 <div className="empty">
                   <b style={{ color: "var(--text)" }}>{t("onboardingPage.inventory_appears_after_the_first")}</b>
                   <span className="sm">
-                    {project?.source.type === "git" || project?.source.type === "upload"
+                    {["git", "github"].includes(project?.source.type ?? "") || project?.source.type === "upload"
                       ? "Archives and git repositories are unpacked and counted when the first scan ingests them."
                       : "Languages, files and lines are counted when the code is ingested."}
                   </span>

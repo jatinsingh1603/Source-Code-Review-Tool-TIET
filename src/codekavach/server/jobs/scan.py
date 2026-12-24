@@ -32,6 +32,7 @@ from codekavach.server import vault_access
 from codekavach.server.db.models import FindingRow, Project, ScanRow, Tenant, utcnow
 from codekavach.server.db.tenancy import DEFAULT_TENANT, tenant_of
 from codekavach.server.events import EventLog
+from codekavach.server.github import resolved_reference
 from codekavach.server.insights import carry_triage
 from codekavach.server.jobs.workspace import (
     SAMPLE_IGNORE,
@@ -60,6 +61,7 @@ from codekavach.server.results import (
 if TYPE_CHECKING:
     from codekavach.core.pipeline.cancel import CancellationToken
     from codekavach.core.pipeline.events import Event
+    from codekavach.server.config import ServerConfig
     from codekavach.server.state import ServerState
 
 _log = get_logger("codekavach.server.jobs.scan")
@@ -352,6 +354,24 @@ class _Progress:
         )
 
 
+def _clone(project: Project, into: Path, config: "ServerConfig") -> GitMetadata:
+    """Clone the project's repository; a ``github`` one with the server's own token."""
+    if project.source_type == "git":
+        url = assert_safe_clone_url(project.source_url or "", config.git_allowed_hosts)
+        return clone_git(url, into, ref=project.source_ref)
+    if tenant_of(project) != DEFAULT_TENANT:  # the token belongs to the operator (ADR-0014)
+        raise IntakeError(
+            "github_source_forbidden",
+            "only a project of the default organisation may read a repository with the server's "
+            "GitHub token",
+        )
+    token = resolved_reference(config.github_token_refs)
+    if token is None:
+        raise IntakeError("github_token_missing", "the server has no GitHub token")
+    url = assert_safe_clone_url(project.source_url or "", ("github.com",))
+    return clone_git(url, into, ref=project.source_ref, token=token)
+
+
 def _materialise(project: Project, paths: ScanPaths, job: ScanJob) -> GitMetadata:
     """Bring the project's source into the scan workspace; returns the revision it is of."""
     revision = GitMetadata()
@@ -385,9 +405,8 @@ def _materialise(project: Project, paths: ScanPaths, job: ScanJob) -> GitMetadat
             max_ratio=config.max_compression_ratio,
         )
         extract_archive(archive, source, limits)
-    elif project.source_type == "git":
-        url = assert_safe_clone_url(project.source_url or "", config.git_allowed_hosts)
-        revision = clone_git(url, source, ref=project.source_ref)
+    elif project.source_type in {"git", "github"}:
+        revision = _clone(project, source, config)
     else:
         raise IntakeError("source_type_unknown", f"unknown source type {project.source_type}")
     mark_revision(source, revision)

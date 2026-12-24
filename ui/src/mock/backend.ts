@@ -511,6 +511,16 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
   if (user.must_change_password && !(a === "me" && (!b || b === "preferences") && method === "GET"))
     err(403, "password_change_required", "Choose a new password before using the server.");
   if (a === "stats") return delay(stats());
+  if (a === "intake") {
+    const own = role === "admin" ? { available: true, reason: null } : { available: false, reason: "operator_only" };
+    return delay({
+      path: own,
+      git: { available: true, reason: null, hosts: ["github.com", "gitlab.com", "bitbucket.org"] },
+      github: { available: false, reason: "not_configured" },
+      upload: { available: true, reason: null, max_bytes: 200 * 1024 * 1024, suffixes: [".zip", ".tar", ".tar.gz", ".tgz"] },
+      sample: { available: true, reason: null },
+    });
+  }
 
   if (a === "projects") {
     if (!b && method === "GET") return delay(state.projects.map(enrichProject));

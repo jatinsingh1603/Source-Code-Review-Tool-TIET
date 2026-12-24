@@ -30,7 +30,7 @@ A role is held in one tenant ([ADR-0014](../adr/0014-server-roles-are-held-per-o
 | Sealed provider keys | their tenant's | the `default` tenant's |
 | Settings, privacy policy | read | change; they apply to every tenant's scans |
 | Create tenants, retention sweep, evaluation run, server health | no (`403 operator_required`) | yes |
-| Projects that read a directory of the server, issue sync with the server's GitHub token | no | yes |
+| Projects that read a directory of the server or a repository with its GitHub token, issue sync with the server's GitHub token | no | yes |
 | Audit log | their tenant's events, and whether the chain is intact | the `default` tenant's events, and how many the chain holds |
 
 Give the `default` tenant's administrator role only to people who run the server. Create the first

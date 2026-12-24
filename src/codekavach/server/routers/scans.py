@@ -150,6 +150,7 @@ def scan_json(row: ScanRow, project: Project | None = None) -> dict[str, Any]:
     record = _scan_record(row)
     # What was scanned, before what the project is set to now; a tag has no branch.
     ref = record.get("git_branch") or (project.source_ref if project is not None else None)
+    from_git = project is not None and project.source_type in {"git", "github"}
     return {
         "id": row.id,
         "project_id": row.project_id,
@@ -171,7 +172,7 @@ def scan_json(row: ScanRow, project: Project | None = None) -> dict[str, Any]:
         "languages": row.languages or [],
         "error": row.error,
         "core_scan_id": row.core_scan_id,
-        "mode": "branch" if project is not None and project.source_type == "git" else "full",
+        "mode": "branch" if from_git else "full",
         "ref": ref,
         "commit": record.get("git_commit"),
         "payloads": privacy.get("payloads") if privacy else None,

@@ -106,7 +106,7 @@ export function scanTarget(s: Scan, project?: Project | null): string {
   if (s.ref) return `${s.mode ?? "branch"} · ${s.ref}`;
   const src = project?.source;
   if (!src) return s.project_name ?? "—";
-  if (src.ref) return `${src.type === "git" ? "branch" : src.type} · ${src.ref}`;
+  if (src.ref) return `${src.type === "git" || src.type === "github" ? "branch" : src.type} · ${src.ref}`;
   const up = (src as { upload_name?: string }).upload_name;
   if (up) return `upload · ${up}`;
   if (src.type === "sample") return "sample · built in";

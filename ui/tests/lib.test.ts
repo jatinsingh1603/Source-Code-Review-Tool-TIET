@@ -109,7 +109,10 @@ describe("privacy levels", () => {
 describe("misc helpers", () => {
   it("validates git URLs", () => {
     expect(validateGitUrl("https://github.com/o/r.git")).toBeNull();
-    expect(validateGitUrl("git@github.com:o/r.git")).toBeNull();
+    // The server clones over https from its allow-listed hosts and refuses everything else.
+    expect(validateGitUrl("git@github.com:o/r.git")).toMatch(/https/);
+    expect(validateGitUrl("http://github.com/o/r.git")).toMatch(/https/);
+    expect(validateGitUrl("https://git.example.com/o/r", ["github.com"])).toMatch(/github\.com only/);
     expect(validateGitUrl("https://user:pw@host/r.git")).toMatch(/credentials/);
     expect(validateGitUrl("ftp://x")).toMatch(/https/);
   });
