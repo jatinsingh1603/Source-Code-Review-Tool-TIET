@@ -58,9 +58,9 @@ DEFAULT_NEVER_SEND = [
 ]
 _IDENTIFIER = re.compile(r"^[A-Za-z_$][A-Za-z0-9_$]{1,63}$")
 _LOCALE = re.compile(r"^[a-z][a-z0-9_]{0,15}$")
-# The personal-data locales (E08-03): ``intl`` and ``in`` enable a format set, ``passport`` opts in
-# to the conservative passport-number detector. An entry outside this list is a load-time error.
-PII_LOCALES: Final = ("intl", "in", "passport")
+# The personal-data locales (E08-03): each enables a format set; ``passport`` is the passport number
+# alone, which ``in`` includes. An entry outside this list is a load-time error.
+PII_LOCALES: Final = ("intl", "in", "passport", "us", "uk", "sg", "au", "ca", "br")
 _DRIVE = re.compile(r"^[A-Za-z]:")
 # A host name or address, or ``*.`` and a domain of at least two labels: ``*`` and ``*.com`` would
 # turn the allow-list into a formality.
@@ -202,6 +202,31 @@ class DetectSettings(SectionModel):
         description=(
             "Lowest detector confidence that is redacted. Low by default: a false positive "
             "costs a placeholder, a false negative leaks a credential."
+        ),
+        json_schema_extra=restricted(),
+    )
+    ner: Literal["off", "on", "required"] = Field(
+        default="off",
+        description=(
+            "Find names of people, organisations and places with a locally installed model "
+            "(codekavach[pii]). 'on' warns and goes on when the model is missing; 'required' "
+            "then sends nothing."
+        ),
+        json_schema_extra=restricted(),
+    )
+    external: tuple[Literal["gitleaks", "detect-secrets"], ...] = Field(
+        default=(),
+        description=(
+            "Secret scanners installed on this host to run once per scan, locally and without "
+            "live validation; what they find is redacted as well."
+        ),
+        json_schema_extra=restricted(),
+    )
+    external_required: bool = Field(
+        default=False,
+        description=(
+            "Send nothing when an engine of privacy.detect.external is missing or fails, "
+            "instead of warning and going on without it."
         ),
         json_schema_extra=restricted(),
     )
@@ -611,7 +636,11 @@ class PrivacySettings(SectionModel):
     )
     pii_locales: StrList = Field(
         default_factory=lambda: ["intl", "in"],
-        description="Personal-data locales to detect: intl, in, passport (E08-03).",
+        description=(
+            "Personal-data formats to detect: intl (cards, addresses, IBAN, dates of birth), in "
+            "(India, with passport numbers), us, uk, sg, au, ca and br (their national "
+            "identifiers), and passport on its own."
+        ),
         json_schema_extra=restricted(),
     )
     detect: DetectSettings = Field(

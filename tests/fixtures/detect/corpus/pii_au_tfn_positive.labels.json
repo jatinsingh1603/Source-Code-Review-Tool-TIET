@@ -1,0 +1,20 @@
+{
+  "detected": [
+    {
+      "kind": "PII",
+      "subtype": "au_tfn",
+      "start_byte": 17,
+      "end_byte": 26,
+      "confidence": "high"
+    }
+  ],
+  "expected": [
+    {
+      "kind": "PII",
+      "subtype": "au_tfn",
+      "start_byte": 17,
+      "end_byte": 26,
+      "confidence": "high"
+    }
+  ]
+}

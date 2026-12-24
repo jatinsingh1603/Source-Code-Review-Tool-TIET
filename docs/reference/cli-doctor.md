@@ -40,7 +40,9 @@ The first twelve checks do not depend on the settings. The rest are built from t
 | `parsing:grammar:ruby` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version (epic E07). |
 | `parsing:grammar:c` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version (epic E07). |
 | `parsing:grammar:cpp` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version (epic E07). |
-| `privacy:ner-model` | privacy | no | no | The optional name recogniser (spaCy and an English model) is installed locally; a warning when it is not, because nothing is downloaded at scan time (epic E08). |
+| `privacy:ner-model` | privacy | no | no | The optional name recogniser (spaCy and an English model) against `privacy.detect.ner`: a warning when it is installed and not enabled, or enabled and not installed, and a failure when it is `required` and not installed (nothing would be sent). Nothing is downloaded at scan time (epic E08). |
+| `privacy:secret-engines` | privacy | no | no | Every engine of `privacy.detect.external` is installed: a warning when one is not, and a failure when `privacy.detect.external_required` is set (epic E08). |
+| `privacy:domain-terms` | privacy | no | no | How many entries of `privacy.domain_terms` are also public names, whose code cannot be sent; `codekavach privacy terms check` names them (epic E08). |
 | `secrets:keyring` | secrets | no | no | A usable OS keyring backend exists; no entry is read. |
 | `plugins:load` | plugins | no | no | Every allowed plugin loads. |
 | `plugins:pipeline` | plugins | no | no | The installed stages resolve into a valid order. |

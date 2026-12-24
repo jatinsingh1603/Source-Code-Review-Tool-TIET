@@ -129,7 +129,10 @@
         "in"
       ],
       "detect": {
-        "min_confidence": "low"
+        "min_confidence": "low",
+        "ner": "off",
+        "external": [],
+        "external_required": false
       },
       "vault": {
         "key_source": "keyring",
@@ -216,6 +219,8 @@
         "discover": 0.25,
         "authz": 0.25
       },
+      "discovery_limit": 20,
+      "discovery_verify": true,
       "temperature": null,
       "max_output_tokens": 8192,
       "reasoning_effort": null,
@@ -285,16 +290,12 @@
     },
     "risk": {
       "cvss": {
-        "emit_v31": true,
-        "allow_llm_vector": false
+        "emit_v31": true
       },
       "severity": {
         "source": "cvss4",
         "bands": [],
         "downgrade_test_code": true
-      },
-      "owasp": {
-        "enabled": true
       },
       "exploit": {
         "snapshot_dir": null,
@@ -447,7 +448,10 @@
       "cache_dir": null,
       "allow_download": false,
       "download_hosts": [],
-      "offline_only": true
+      "offline_only": true,
+      "allow_remote_attacker": false,
+      "attacker_max_calls": 200,
+      "attacker_max_tokens": 2000000
     },
     "integrations": {
       "github": {
@@ -631,6 +635,24 @@
       "contributors": []
     },
     "eval.allow_download": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "eval.allow_remote_attacker": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "eval.attacker_max_calls": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "eval.attacker_max_tokens": {
       "layer": "default",
       "source": null,
       "line": null,
@@ -944,6 +966,18 @@
       "line": null,
       "contributors": []
     },
+    "llm.discovery_limit": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.discovery_verify": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "llm.enabled": {
       "layer": "default",
       "source": null,
@@ -1226,7 +1260,25 @@
       "line": null,
       "contributors": []
     },
+    "privacy.detect.external": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.detect.external_required": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "privacy.detect.min_confidence": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.detect.ner": {
       "layer": "default",
       "source": null,
       "line": null,
@@ -1866,12 +1918,6 @@
       "line": null,
       "contributors": []
     },
-    "risk.cvss.allow_llm_vector": {
-      "layer": "default",
-      "source": null,
-      "line": null,
-      "contributors": []
-    },
     "risk.cvss.emit_v31": {
       "layer": "default",
       "source": null,
@@ -1885,12 +1931,6 @@
       "contributors": []
     },
     "risk.exploit.snapshot_dir": {
-      "layer": "default",
-      "source": null,
-      "line": null,
-      "contributors": []
-    },
-    "risk.owasp.enabled": {
       "layer": "default",
       "source": null,
       "line": null,

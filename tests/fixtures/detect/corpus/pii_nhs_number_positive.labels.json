@@ -1,0 +1,20 @@
+{
+  "detected": [
+    {
+      "kind": "PII",
+      "subtype": "nhs_number",
+      "start_byte": 12,
+      "end_byte": 22,
+      "confidence": "high"
+    }
+  ],
+  "expected": [
+    {
+      "kind": "PII",
+      "subtype": "nhs_number",
+      "start_byte": 12,
+      "end_byte": 22,
+      "confidence": "high"
+    }
+  ]
+}

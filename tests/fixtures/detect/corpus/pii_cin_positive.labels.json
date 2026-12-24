@@ -1,0 +1,20 @@
+{
+  "detected": [
+    {
+      "kind": "PII",
+      "subtype": "cin",
+      "start_byte": 9,
+      "end_byte": 30,
+      "confidence": "high"
+    }
+  ],
+  "expected": [
+    {
+      "kind": "PII",
+      "subtype": "cin",
+      "start_byte": 9,
+      "end_byte": 30,
+      "confidence": "high"
+    }
+  ]
+}

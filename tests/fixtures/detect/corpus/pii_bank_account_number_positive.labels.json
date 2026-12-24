@@ -1,0 +1,20 @@
+{
+  "detected": [
+    {
+      "kind": "PII",
+      "subtype": "bank_account_number",
+      "start_byte": 21,
+      "end_byte": 35,
+      "confidence": "medium"
+    }
+  ],
+  "expected": [
+    {
+      "kind": "PII",
+      "subtype": "bank_account_number",
+      "start_byte": 21,
+      "end_byte": 35,
+      "confidence": "medium"
+    }
+  ]
+}

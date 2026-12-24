@@ -52,15 +52,16 @@ PASS  parsing:grammar:csharp      grammar loads, version 0.9.0
 PASS  parsing:grammar:ruby        grammar loads, version 0.9.0
 PASS  parsing:grammar:c           grammar loads, version 0.9.0
 PASS  parsing:grammar:cpp         grammar loads, version 0.9.0
-WARN  privacy:ner-model           name recognition is off: library missing
+PASS  privacy:ner-model           name recognition is off (privacy.detect.ner)
+PASS  privacy:secret-engines      none configured (privacy.detect.external)
+PASS  privacy:domain-terms        no domain terms are listed
 WARN  secrets:keyring             the keyring backend is insecure and is refused
 PASS  plugins:load                every allowed plugin loads
 PASS  plugins:pipeline            0 stages resolve into a valid order
 PASS  provider:mock:configured    kind mock
 SKIP  provider:mock:reachable     use --probe-providers
-hint  privacy:ner-model           optional: install spaCy and a model such as en_core_web_sm offline
 hint  secrets:keyring             install a keyring backend or use passphrase mode
-18 passed, 2 warnings, 0 failed, 2 skipped
+21 passed, 1 warning, 0 failed, 2 skipped
 ```
 
 Versions, platform and the keyring line differ between machines. `doctor` diagnoses and changes nothing. It exits with 1 when a required check failed (with `--strict`, also on a warning) and with 0 otherwise. A `WARN` is an optional tool that is missing, such as a keyring or an analysis engine, and the checks are listed in [cli-doctor.md](../reference/cli-doctor.md). `doctor` sends nothing over the network unless you pass `--probe-providers`.

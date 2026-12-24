@@ -550,5 +550,48 @@ def terms_suggest_command(
     get_output(ctx).result(data, human=render)
 
 
+@terms_app.command("check")
+def terms_check_command(
+    ctx: typer.Context,
+    target: Annotated[str, typer.Argument(help="Project directory.")] = ".",
+) -> None:
+    """Name the listed domain terms that are also public names.
+
+    A term such as "request" is also the name of a library object that stays in clear, so code
+    that uses it cannot be made safe to send and is not reviewed by the model. The terminal names
+    such terms; the JSON output carries their positions in the effective list, never a word.
+    """
+    path = Path(target)
+    if not path.is_dir():
+        raise UsageError(f"project directory does not exist: {target}", code="target_not_found")
+    with_target(ctx, path)
+    settings = get_context(ctx).loaded.settings
+    found = load_backend(
+        "codekavach.privacy.term_check",
+        "public_terms",
+        feature="the domain-term check",
+        epic="E08",
+    )(settings)
+    listed = list(settings.privacy.domain_terms)
+    data = {
+        "listed": len(listed),
+        "public": len(found),
+        "positions": [listed.index(term) + 1 for term in found],
+    }
+
+    def render(console: Console) -> None:
+        console.print(f"{len(listed)} domain term(s) listed, {len(found)} public.", markup=False)
+        for term in found:
+            console.print(f"  {term}", markup=False)
+        if found:
+            console.print(
+                "Code that uses these names is not sent, so the model does not review it. Remove "
+                "each one from privacy.domain_terms, or list the longer name that is yours.",
+                markup=False,
+            )
+
+    get_output(ctx).result(data, human=render)
+
+
 privacy_app.command("explain")(explain_command)
 privacy_app.command("score")(score_command)

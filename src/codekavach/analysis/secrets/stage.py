@@ -28,9 +28,9 @@ from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.ingest.models import SourceFile
+from codekavach.privacy.detect.build import reporting_registry
 from codekavach.privacy.detect.registry import DetectorRegistry
 from codekavach.privacy.detect.runner import detect_all
-from codekavach.privacy.detect.secrets.builtin import register_secret_detectors
 from codekavach.privacy.detect.secrets.entropy import shannon_entropy
 
 SECRETS_ENGINE: Final = "codekavach-secrets"
@@ -70,6 +70,11 @@ _HIGH_SUBTYPES: Final = frozenset(
         "docker_registry_auth",
         "twilio_api_key",
         "sendgrid_api_key",
+        "anthropic_api_key",
+        "gitlab_token",
+        "huggingface_token",
+        "openai_api_key",
+        "vault_token",
     }
 )
 _PUBLIC_SUBTYPES: Final = frozenset({"razorpay_key_id"})
@@ -103,7 +108,8 @@ _WORDS: Final = {
     "aws": "AWS", "gcp": "GCP", "api": "API", "id": "ID", "jwt": "JWT", "npm": "npm",
     "pypi": "PyPI", "ssh": "SSH", "github": "GitHub", "slack": "Slack", "stripe": "Stripe",
     "google": "Google", "azure": "Azure", "razorpay": "Razorpay", "paytm": "Paytm",
-    "sendgrid": "SendGrid", "twilio": "Twilio",
+    "sendgrid": "SendGrid", "twilio": "Twilio", "openai": "OpenAI", "anthropic": "Anthropic",
+    "gitlab": "GitLab", "huggingface": "Hugging Face", "vault": "Vault",
 }  # fmt: skip
 
 
@@ -246,11 +252,8 @@ def candidates_for(
 
 
 def secret_registry() -> DetectorRegistry:
-    """The built-in secret detectors that find a credential (no PII, no domain terms).
-
-    Base64 lines of unknown content (``secret.fragment``) are redacted, not reported.
-    """
-    return register_secret_detectors(DetectorRegistry(), fragments=False)
+    """The built-in secret detectors that find a credential (no PII, no domain terms)."""
+    return reporting_registry()
 
 
 class AnalyseSecretsStage:

@@ -129,6 +129,9 @@ public = "L3"             # default
 
 [privacy.detect]
 min_confidence = "low"    # default
+ner = "off"               # default
+external = []             # default
+external_required = false  # default
 
 [privacy.vault]
 key_source = "keyring"    # default
@@ -201,6 +204,8 @@ tasks = [
     "remediate",
     "summarise",
 ]  # default
+discovery_limit = 20      # default
+discovery_verify = true   # default
 max_output_tokens = 8192  # default
 timeout_seconds = 120     # default
 max_retries = 2           # default
@@ -254,15 +259,11 @@ assets = []               # default
 
 [risk.cvss]
 emit_v31 = true           # default
-allow_llm_vector = false  # default
 
 [risk.severity]
 source = "cvss4"          # default
 bands = []                # default
 downgrade_test_code = true  # default
-
-[risk.owasp]
-enabled = true            # default
 
 [risk.exploit]
 max_snapshot_age_days = 30  # default
@@ -406,6 +407,9 @@ kill_grace_seconds = 2.0  # default
 allow_download = false    # default
 download_hosts = []       # default
 offline_only = true       # default
+allow_remote_attacker = false  # default
+attacker_max_calls = 200  # default
+attacker_max_tokens = 2000000  # default
 
 [integrations.github]
 enabled = false           # default

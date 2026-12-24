@@ -1,0 +1,20 @@
+{
+  "detected": [
+    {
+      "kind": "PII",
+      "subtype": "driving_licence",
+      "start_byte": 17,
+      "end_byte": 33,
+      "confidence": "medium"
+    }
+  ],
+  "expected": [
+    {
+      "kind": "PII",
+      "subtype": "driving_licence",
+      "start_byte": 17,
+      "end_byte": 33,
+      "confidence": "medium"
+    }
+  ]
+}

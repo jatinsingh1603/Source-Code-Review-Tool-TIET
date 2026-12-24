@@ -1,0 +1,1 @@
+Privacy: detector plugins now run in every scan, and `privacy.detect.ner` and `privacy.detect.external` turn on a local name recogniser and the Gitleaks and detect-secrets scanners. A layer that is `required` and missing stops anything from being sent.

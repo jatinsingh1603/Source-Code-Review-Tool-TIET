@@ -18,8 +18,8 @@ import pytest
 from codekavach.config import Settings
 from codekavach.core.models import RawCode
 from codekavach.ingest.langdetect import detect_language
+from codekavach.privacy.detect.build import build_detectors
 from codekavach.privacy.detect.runner import detect_all
-from codekavach.privacy.stages import detector_registry
 from tests.support.canary import (
     Canary,
     load_canaries,
@@ -49,7 +49,7 @@ def _lines_of(start: int, end: int, starts: list[int]) -> range:
 def detected(corpus: Path, canaries: tuple[Canary, ...]) -> dict[str, bool]:
     """Canary id to whether a span of the default detectors overlaps its line."""
     settings = Settings()
-    registry = detector_registry(settings)
+    registry = build_detectors(settings).registry
     covered: dict[str, set[int]] = {}
     for name in sorted({c.file for c in canaries}):
         path = corpus / materialised_path(name)

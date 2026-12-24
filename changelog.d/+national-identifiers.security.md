@@ -1,0 +1,1 @@
+Privacy: more personal identifiers are redacted. India gains voter ID, driving licence, vehicle, ABHA, Aadhaar virtual ID, UAN, TAN, CIN, bank account and passport numbers, and `privacy.pii_locales` accepts `us`, `uk`, `sg`, `au`, `ca` and `br`.

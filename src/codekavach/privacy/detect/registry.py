@@ -4,14 +4,14 @@ Owning epic: E08.
 
 Built-in detectors are registered by the epic's own modules (E08-02 to E08-04); a third party
 adds one through the ``codekavach.detectors`` entry-point group, which
-:meth:`DetectorRegistry.from_plugins` reads through the plugin registry (E04-04). A plugin that
+:meth:`DetectorRegistry.add_plugins` reads through the plugin registry (E04-04). A plugin that
 does not satisfy the :class:`~codekavach.privacy.detect.base.Detector` protocol is skipped with a
 warning, never half-registered. There is no setting that turns a detector off (ADR decision D8:
 no off switches for redaction); the confidence floor is the one knob.
 """
 
 from collections.abc import Iterable
-from typing import Any, Self, cast
+from typing import Any, cast
 
 from codekavach.core.log import get_logger
 from codekavach.core.models import PlaceholderKind
@@ -65,15 +65,28 @@ class DetectorRegistry:
         """Every detector that may emit ``kind``, sorted by id."""
         return tuple(d for d in self.all() if kind in d.kinds)
 
-    @classmethod
-    def from_plugins(cls, plugins: PluginRegistry, builtins: Iterable[Detector] = ()) -> Self:
-        """The ``builtins`` plus every valid plugin of the ``codekavach.detectors`` group."""
-        registry = cls(builtins)
-        for name, instance in sorted(plugins.detectors().items()):
+    def add_plugins(self, plugins: PluginRegistry) -> tuple[int, int]:
+        """Register every valid plugin of the ``codekavach.detectors`` group.
+
+        Returns:
+            How many were added, and how many were left out because they could not be loaded or do
+            not satisfy the protocol. Each one left out is logged by name.
+        """
+        added = skipped = 0
+        found = plugins.detectors()
+        for name, instance in sorted(found.items()):
             try:
-                registry.register(cast("Detector", instance))  # validated inside
+                self.register(cast("Detector", instance))  # validated inside
             except (TypeError, ValueError) as error:
+                skipped += 1
                 _log.warning(
                     "detector_plugin_skipped", plugin=name, error_type=type(error).__name__
                 )
-        return registry
+            else:
+                added += 1
+        for failure in plugins.failures_of("codekavach.detectors"):
+            skipped += 1
+            _log.warning(
+                "detector_plugin_skipped", plugin=failure.spec.name, error_type=failure.error_type
+            )
+        return added, skipped

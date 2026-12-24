@@ -1,0 +1,20 @@
+{
+  "detected": [
+    {
+      "kind": "PII",
+      "subtype": "ca_sin",
+      "start_byte": 18,
+      "end_byte": 27,
+      "confidence": "high"
+    }
+  ],
+  "expected": [
+    {
+      "kind": "PII",
+      "subtype": "ca_sin",
+      "start_byte": 18,
+      "end_byte": 27,
+      "confidence": "high"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "detected": [
+    {
+      "kind": "PII",
+      "subtype": "abha_number",
+      "start_byte": 6,
+      "end_byte": 23,
+      "confidence": "medium"
+    }
+  ],
+  "expected": [
+    {
+      "kind": "PII",
+      "subtype": "abha_number",
+      "start_byte": 6,
+      "end_byte": 23,
+      "confidence": "medium"
+    }
+  ]
+}

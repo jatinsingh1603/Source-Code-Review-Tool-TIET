@@ -310,10 +310,43 @@
       "additionalProperties": false,
       "description": "How the secret, PII and domain-term detectors run (E08).",
       "properties": {
+        "external": {
+          "default": [],
+          "description": "Secret scanners installed on this host to run once per scan, locally and without live validation; what they find is redacted as well.",
+          "items": {
+            "enum": [
+              "gitleaks",
+              "detect-secrets"
+            ],
+            "type": "string"
+          },
+          "title": "External",
+          "type": "array",
+          "x-ck-restricted": true
+        },
+        "external_required": {
+          "default": false,
+          "description": "Send nothing when an engine of privacy.detect.external is missing or fails, instead of warning and going on without it.",
+          "title": "External Required",
+          "type": "boolean",
+          "x-ck-restricted": true
+        },
         "min_confidence": {
           "$ref": "#/$defs/Confidence",
           "default": "low",
           "description": "Lowest detector confidence that is redacted. Low by default: a false positive costs a placeholder, a false negative leaks a credential.",
+          "x-ck-restricted": true
+        },
+        "ner": {
+          "default": "off",
+          "description": "Find names of people, organisations and places with a locally installed model (codekavach[pii]). 'on' warns and goes on when the model is missing; 'required' then sends nothing.",
+          "enum": [
+            "off",
+            "on",
+            "required"
+          ],
+          "title": "Ner",
+          "type": "string",
           "x-ck-restricted": true
         }
       },
@@ -2105,7 +2138,7 @@
           "description": "Structure perturbations, all off."
         },
         "pii_locales": {
-          "description": "Personal-data locales to detect: intl, in, passport (E08-03).",
+          "description": "Personal-data formats to detect: intl (cards, addresses, IBAN, dates of birth), in (India, with passport numbers), us, uk, sg, au, ca and br (their national identifiers), and passport on its own.",
           "items": {
             "type": "string"
           },

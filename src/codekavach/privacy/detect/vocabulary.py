@@ -21,6 +21,7 @@ from codekavach.core.models import PlaceholderKind
 
 SECRET_SUBTYPES: Final = frozenset(
     {
+        "anthropic_api_key",
         "aws_access_key",
         "aws_secret_key",
         "azure_client_secret",
@@ -32,9 +33,12 @@ SECRET_SUBTYPES: Final = frozenset(
         "gcp_service_account_key",
         "generic_credential",
         "github_token",
+        "gitlab_token",
         "high_entropy_string",
+        "huggingface_token",
         "jwt",
         "npm_token",
+        "openai_api_key",
         "paytm_merchant_key",
         "private_key_block",
         "pypi_token",
@@ -47,13 +51,22 @@ SECRET_SUBTYPES: Final = frozenset(
         "stripe_restricted_key",
         "stripe_secret_key",
         "twilio_api_key",
+        "vault_token",
     }
 )
 PII_SUBTYPES: Final = frozenset(
     {
         "aadhaar_number",
+        "aadhaar_vid",
+        "abha_number",
+        "au_tfn",
+        "bank_account_number",
+        "br_cpf",
+        "ca_sin",
+        "cin",
         "credit_card",
         "date_of_birth",
+        "driving_licence",
         "email",
         "gstin",
         "ifsc_code",
@@ -62,10 +75,18 @@ PII_SUBTYPES: Final = frozenset(
         "ipv4",
         "ipv6",
         "mac_address",
+        "nhs_number",
         "pan_number",
         "passport_number",
         "phone_intl",
+        "sg_nric",
+        "tan_number",
+        "uan",
+        "uk_nino",
         "upi_id",
+        "us_ssn",
+        "vehicle_registration",
+        "voter_id",
     }
 )
 # Subtypes only the optional named-entity detector emits (E08-04). They are in the vocabulary so

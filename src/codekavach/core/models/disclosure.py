@@ -29,6 +29,23 @@ class DisclosureRows(KavachModel):
         """The value of figure ``name``, or ``default`` when it was not recorded."""
         return dict(self.rows).get(name, default)
 
+    def detector_gaps(self) -> tuple[tuple[str, str], ...]:
+        """The optional detectors the scan asked for and did without, each with the reason.
+
+        A ``detector_<name>`` row holds a count, ``off``, ``ready`` or why it was not usable.
+        """
+        gaps: list[tuple[str, str]] = []
+        for name, value in self.rows:
+            if name == "detector_plugins_failed" and value != "0":
+                gaps.append(("plugins", f"{value} could not be loaded"))
+            elif (
+                name.startswith("detector_")
+                and not value.isdigit()
+                and value not in {"off", "ready"}
+            ):
+                gaps.append((name.removeprefix("detector_"), value))
+        return tuple(gaps)
+
 
 class PayloadStub(KavachModel):
     """A sanitised payload without its text; ``payload_hash`` names the ledger entry holding it."""

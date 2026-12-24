@@ -1,0 +1,20 @@
+{
+  "detected": [
+    {
+      "kind": "PII",
+      "subtype": "sg_nric",
+      "start_byte": 8,
+      "end_byte": 17,
+      "confidence": "high"
+    }
+  ],
+  "expected": [
+    {
+      "kind": "PII",
+      "subtype": "sg_nric",
+      "start_byte": 8,
+      "end_byte": 17,
+      "confidence": "high"
+    }
+  ]
+}

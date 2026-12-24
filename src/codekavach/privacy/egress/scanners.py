@@ -62,10 +62,9 @@ from typing import Final
 from codekavach.config import Settings
 from codekavach.core.log import get_logger
 from codekavach.core.models import Language, PlaceholderKind, PrivacyLevel, RawCode
-from codekavach.privacy.detect.pii.builtin import pii_detectors
-from codekavach.privacy.detect.registry import DetectorRegistry
+from codekavach.privacy.detect.base import TypedSpan
+from codekavach.privacy.detect.build import DetectorSet, build_detectors
 from codekavach.privacy.detect.runner import detect_with_report
-from codekavach.privacy.detect.secrets.builtin import register_secret_detectors
 from codekavach.privacy.detect.terms import MIN_TERM_LENGTH, AhoCorasick, DomainTermDetector, fold
 from codekavach.privacy.detect.vocabulary import VOCABULARY
 from codekavach.privacy.egress.guard import (
@@ -132,30 +131,37 @@ def _hit(scanner_id: str, code: str, count: int, first: int) -> tuple[LeakHit, .
 
 
 class _DetectorScanner:
-    """Runs a detector registry again over the body and reports spans of one kind."""
+    """Runs the scan's detectors again over the body and reports spans of one kind.
+
+    ``detectors`` is the set the prepare stage redacted with, so a layer that depends on the scan
+    (what an external engine found) is checked here too. Without it the set is built from the
+    settings.
+    """
 
     id: str
     __ck_never_persist__ = True
 
-    def __init__(self, scanner_id: str, block_code: str, kind: PlaceholderKind) -> None:
+    def __init__(
+        self,
+        scanner_id: str,
+        block_code: str,
+        kind: PlaceholderKind,
+        detectors: DetectorSet | None = None,
+    ) -> None:
         self.id = scanner_id
         self._code = block_code
         self._kind = kind
         self._settings: Settings | None = None
-        self._registry: DetectorRegistry | None = None
-        self._registry_key: object = None
+        self._registry = detectors.residual(kind) if detectors is not None else None
+        self._fixed = detectors is not None
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}()"
 
-    def _registry_for(self, settings: Settings) -> tuple[DetectorRegistry, object]:
-        raise NotImplementedError
-
     def bind(self, vault: VaultOriginals | None, settings: Settings) -> None:
         """Receive the settings; the registry is rebuilt only when they change what it holds."""
-        registry, key = self._registry_for(settings)
-        if self._registry is None or key != self._registry_key:
-            self._registry, self._registry_key = registry, key
+        if self._registry is None or (not self._fixed and _key(self._settings) != _key(settings)):
+            self._registry = build_detectors(settings).residual(self._kind)
         self._settings = settings
 
     def scan(self, body: bytes, meta: EgressMeta) -> Sequence[LeakHit]:
@@ -175,36 +181,31 @@ class _DetectorScanner:
         return _hit(self.id, self._code, len(found), min(span.start_byte for span in found))
 
 
+def _key(settings: Settings | None) -> object:
+    """What decides which detectors a set holds."""
+    if settings is None:
+        return None
+    privacy = settings.privacy
+    return (tuple(sorted(privacy.pii_locales)), privacy.detect.ner, settings.plugins)
+
+
 class ResidualSecretScanner(_DetectorScanner):
-    """The E08-02 pattern, assignment and entropy detectors, run again on the body."""
+    """The secret detectors, external engines' findings and plugins, run again on the body."""
 
-    def __init__(self) -> None:
-        super().__init__("residual_secret", "residual_secret", PlaceholderKind.SECRET)
-        self._built: DetectorRegistry | None = None
-
-    def _registry_for(self, settings: Settings) -> tuple[DetectorRegistry, object]:
-        if self._built is None:
-            self._built = register_secret_detectors(DetectorRegistry())
-        return self._built, "secrets"
+    def __init__(self, detectors: DetectorSet | None = None) -> None:
+        super().__init__("residual_secret", "residual_secret", PlaceholderKind.SECRET, detectors)
 
 
 class ResidualPiiScanner(_DetectorScanner):
-    """The E08-03 personal-data detectors for ``privacy.pii_locales``, run again on the body.
+    """The personal-data detectors of ``privacy.pii_locales`` and plugins, run again on the body.
 
     The checksum-validated formats (card numbers, Aadhaar, PAN, IBAN) are exact; the others
     (phone numbers, dates of birth) can match innocent text. The confidence floor
     ``privacy.detect.min_confidence`` decides which are reported, the same floor redaction uses.
     """
 
-    def __init__(self) -> None:
-        super().__init__("residual_pii", "residual_pii", PlaceholderKind.PII)
-
-    def _registry_for(self, settings: Settings) -> tuple[DetectorRegistry, object]:
-        locales = tuple(sorted(settings.privacy.pii_locales))
-        registry = DetectorRegistry()
-        for detector in pii_detectors(locales):
-            registry.register(detector)
-        return registry, locales
+    def __init__(self, detectors: DetectorSet | None = None) -> None:
+        super().__init__("residual_pii", "residual_pii", PlaceholderKind.PII, detectors)
 
 
 # --- the vault automaton ----------------------------------------------------------------------
@@ -407,13 +408,25 @@ def _best(results: Iterable[tuple[int, int]]) -> tuple[int, int]:
 
 
 class DomainTermScanner:
-    """Blocks a body that contains a configured domain term, matched as E08-03 matches it."""
+    """Blocks a body that contains a domain term, matched as E08-03 matches it.
+
+    The terms are ``privacy.domain_terms`` and the ones this scan mined (``detectors``). A term
+    detector that a plugin adds runs as well.
+    """
 
     id = "domain_term"
     __ck_never_persist__ = True
     _PREFILTER_LIMIT = 128
 
-    def __init__(self) -> None:
+    def __init__(self, detectors: DetectorSet | None = None) -> None:
+        self._mined = detectors.guard_terms if detectors is not None else ()
+        self._others = [
+            detector
+            for detector in (
+                detectors.residual(PlaceholderKind.TERM).all() if detectors is not None else ()
+            )
+            if not isinstance(detector, DomainTermDetector)
+        ]
         self._detector: DomainTermDetector | None = None
         self._terms: tuple[str, ...] = ()
         self._folded: tuple[str, ...] = ()
@@ -423,7 +436,7 @@ class DomainTermScanner:
 
     def bind(self, vault: VaultOriginals | None, settings: Settings) -> None:
         """Receive the settings; the detector is rebuilt only when the term list changed."""
-        terms = tuple(settings.privacy.domain_terms)
+        terms = (*settings.privacy.domain_terms, *self._mined)
         if self._detector is None or terms != self._terms:
             self._detector = DomainTermDetector(terms)
             self._terms = terms
@@ -445,14 +458,14 @@ class DomainTermScanner:
         detector = self._detector
         if detector is None:
             raise RuntimeError("scanner used before it was bound")
-        if not self._folded:
+        if not self._folded and not self._others:
             return ()
         results: list[tuple[int, int]] = []
         for text in view_of(body).matching_texts():
-            if not self._present(text):
-                results.append((0, -1))
-                continue
-            spans = detector.detect(RawCode(text), path=_PATH, language=Language.UNKNOWN)
+            spans: list[TypedSpan] = []
+            for each in (*((detector,) if self._present(text) else ()), *self._others):
+                spans.extend(each.detect(RawCode(text), path=_PATH, language=Language.UNKNOWN))
+            spans = [span for span in spans if span.kind is PlaceholderKind.TERM]
             results.append((len(spans), min((s.start_byte for s in spans), default=-1)))
         count, first = _best(results)
         return _hit(self.id, "domain_term", count, first) if count else ()
@@ -585,13 +598,14 @@ def default_scanners(
     disclosure_for: Callable[[str], ScanDisclosure] | None = None,
     clock: Callable[[], float] = time.monotonic,
     refused: Collection[str] = (),
+    detectors: DetectorSet | None = None,
 ) -> tuple[LeakScanner, ...]:
-    """A fresh set of the six scanners, for one scan."""
+    """A fresh set of the six scanners, for one scan; ``detectors`` is what it redacted with."""
     return (
-        ResidualSecretScanner(),
+        ResidualSecretScanner(detectors),
         VaultOriginalScanner(),
-        DomainTermScanner(),
-        ResidualPiiScanner(),
+        DomainTermScanner(detectors),
+        ResidualPiiScanner(detectors),
         BudgetScanner(clock),
         AggregationScanner(disclosure, disclosure_for=disclosure_for, refused=refused),
     )
@@ -604,10 +618,15 @@ def register_default_scanners(
     disclosure_for: Callable[[str], ScanDisclosure] | None = None,
     clock: Callable[[], float] = time.monotonic,
     refused: Collection[str] = (),
+    detectors: DetectorSet | None = None,
 ) -> ScannerRegistry:
     """Add the six scanners to ``registry`` and return it."""
     for scanner in default_scanners(
-        disclosure, disclosure_for=disclosure_for, clock=clock, refused=refused
+        disclosure,
+        disclosure_for=disclosure_for,
+        clock=clock,
+        refused=refused,
+        detectors=detectors,
     ):
         registry.register(scanner)
     return registry

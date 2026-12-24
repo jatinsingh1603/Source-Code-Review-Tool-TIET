@@ -166,7 +166,7 @@ level = "L3"
 #? domain_terms_file = ""
 #~ Extra identifiers kept un-pseudonymised; every entry weakens privacy.
 # public_allowlist_extra = []
-#~ Personal-data locales to detect: intl, in, passport (E08-03).
+#~ Personal-data formats to detect: intl (cards, addresses, IBAN, dates of birth), in (India, with passport numbers), us, uk, sg, au, ca and br (their national identifiers), and passport on its own.
 # pii_locales = ["intl", "in"]
 
 #~ example: privacy.paths
@@ -187,6 +187,12 @@ level = "L3"
 [privacy.detect]
 #~ Lowest detector confidence that is redacted. Low by default: a false positive costs a placeholder, a false negative leaks a credential.
 # min_confidence = "low"
+#~ Find names of people, organisations and places with a locally installed model (codekavach[pii]). 'on' warns and goes on when the model is missing; 'required' then sends nothing.
+# ner = "off"
+#~ Secret scanners installed on this host to run once per scan, locally and without live validation; what they find is redacted as well.
+# external = []
+#~ Send nothing when an engine of privacy.detect.external is missing or fails, instead of warning and going on without it.
+# external_required = false
 
 #~ Where the vault key comes from.
 [privacy.vault]

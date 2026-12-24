@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "94d61f6c8c4cb143e233023dfc89b12e2355daec3621752be3f374a0cf5f6dd3",
+  "fingerprint": "32eca1e90c68eca41aed073feab382da86f7c00100c0db847ba2fb7d655cb1fe",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -756,7 +756,25 @@
       "line": null,
       "source": null
     },
+    "privacy.detect.external": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "privacy.detect.external_required": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "privacy.detect.min_confidence": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "privacy.detect.ner": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1851,7 +1869,10 @@
     },
     "privacy": {
       "detect": {
-        "min_confidence": "low"
+        "external": [],
+        "external_required": false,
+        "min_confidence": "low",
+        "ner": "off"
       },
       "domain_miner": {
         "enabled": true,

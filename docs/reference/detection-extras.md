@@ -1,23 +1,56 @@
 # Optional detection layers
 
 The native detectors (`secret.pattern`, `secret.assignment`, `secret.entropy`, `secret.composed`,
-`secret.fragment`, the PII formats and `term.domain`) run offline with no extra dependency and are all Demo 1 uses. This page describes
-the layers that sit on top of them. Each is optional, each reports as absent when it is not
-installed, and none is called by the native detectors.
+`secret.fragment`, the personal-data formats and `term.domain`) run offline in every scan with no
+extra dependency, and no setting turns one off. This page describes the layers on top of them:
+detector plugins, a name recogniser and external secret scanners. Each only adds to what the
+native detectors find.
 
-## Absent extras
+| layer | turned on by | when it is missing |
+|---|---|---|
+| plugins of the `codekavach.detectors` entry-point group | installing one that `[plugins]` allows | a plugin that does not load is left out, logged and counted |
+| name recogniser | `privacy.detect.ner = "on"` or `"required"` | see below |
+| Gitleaks, detect-secrets | `privacy.detect.external = ["gitleaks", "detect-secrets"]` | see below |
 
-A missing extra is not an error. The capability is not available, the process logs one warning
-per feature (`optional_extra_unavailable`, naming the extra to install), and detection continues
-with the native detectors. The optional modules are not imported when
-`codekavach.privacy.detect` is imported. A test imports the package in a clean interpreter and
-checks this.
+`privacy/detect/build.py` builds the set of detectors, and nothing else in the product does. The
+prepare stage redacts with it and hands the same objects to the egress guard, which searches every
+finished request with them. The keys are restricted: a file inside a scanned repository cannot
+change them unless you trust it.
+
+## When a layer is missing
+
+- **Asked for** (`ner = "on"`, or an engine named in `external`): the scan goes on without it, prints
+  `warning[detector_unavailable]`, and the attestation records why (`detector_ner`,
+  `detector_gitleaks`).
+- **Required** (`ner = "required"`, or `external_required = true`): nothing is sent. Every candidate
+  that would have been sent ends with `privacy_detector_unavailable`, and the report keeps the
+  findings of the deterministic engines.
+
+`codekavach doctor --category privacy` compares the settings with what is installed before a scan.
+Nothing is downloaded, in either case.
+
+## Plugins
+
+A plugin is any object with an `id`, a set of `kinds` and a `detect` method that returns
+`TypedSpan`s (`privacy/detect/base.py`). It can add spans and cannot remove any. If `detect` raises,
+the candidate is not sent. The guard runs a plugin over the whole request, the instructions of the
+tool included; a plugin that reads prose statistically should declare `slice_only = True`, which
+keeps it to the client's code.
 
 ## External secret engines
 
 `codekavach.privacy.detect.secrets.adapters` runs two scanners as subprocesses and reads their
 JSON: a Go regex-and-entropy scanner (Gitleaks) and a Python baseline scanner (detect-secrets).
 They are installed by the client and are not imported or shipped (see the licence manifest below).
+
+Each engine runs once per scan, before anything is prepared, over the files code may be sent from:
+not over a file that `never_send` covers, nor over vendored, generated or minified ones. What it
+found is kept in memory as text and searched for in every slice and in every finished request, so
+it does not matter which lines a slice holds. A value of twelve characters or more is found
+anywhere. A shorter one counts as a whole word, and a short word of letters only as the whole of a
+string literal. When an engine names a line and not the value, what is quoted on that line is
+taken, or the whole line. The attestation records how many values each engine added and how many of
+its rules had no mapping, never a value.
 
 An engine is third-party code running on a host that holds client source, so the invocation is
 constrained, and a test asserts each point through a fake runner that captures the argument vector
@@ -49,12 +82,35 @@ an engine are `MEDIUM`, so on a conflict the native `HIGH` detectors win, and th
 ## Name recogniser
 
 `codekavach.privacy.detect.pii.ner.NerDetector` reports `person_name`, `organisation`, `location`
-and `nric_or_national_id` spans from a locally installed spaCy pipeline (`en_core_web_sm` by
-default). It is registered only when `privacy.pii_locales` enables a locale, and it reports
-`MEDIUM` confidence. It does not download a model: with the library or the model absent it returns
-no spans and logs one warning. `codekavach doctor` reports the model as `privacy:ner-model`, so an
-air-gapped installation can find the gap at set-up and not at scan time. The extra is `pii`
-(`codekavach[pii]`).
+and `nric_or_national_id` spans from a locally installed spaCy pipeline (`en_core_web_sm`), at
+`MEDIUM` confidence. The extra is `pii` (`codekavach[pii]`); the model is installed separately and
+must be on disk.
+
+In source code the model reads string literals and comments only. A statistical model of English
+calls many identifiers a person or an organisation, and a placeholder in the middle of a name is no
+longer code. The recogniser does not take part in the guard's search, because the guard also reads
+the instructions around the code. It matters most at L1, where comments and strings are sent as they
+are written; at L2 and L3 they are blanked or replaced.
+
+## Personal-data formats
+
+`privacy.pii_locales` chooses the format sets. `intl` and `in` are on by default.
+
+| locale | formats |
+|---|---|
+| `intl` | email, international phone, payment card (Luhn), IBAN (mod 97), IPv4, IPv6, MAC address, date of birth |
+| `in` | Aadhaar number and virtual ID (Verhoeff), PAN, GSTIN (check character), IFSC, UPI ID, mobile number, voter ID, driving licence, vehicle registration (BH series included), ABHA number, UAN, TAN, CIN, bank account number, passport number |
+| `us` | Social Security number |
+| `uk` | National Insurance number, NHS number (mod 11) |
+| `sg` | NRIC and FIN (check letter) |
+| `au` | tax file number (mod 11) |
+| `ca` | Social Insurance Number (Luhn) |
+| `br` | CPF (two check digits) |
+| `passport` | passport number alone |
+
+A check digit that the issuer defines is always verified. A number with no check digit and no
+distinct shape is taken only when a word on the same line names it (`accountNumber`, `UAN`,
+`nhs no.`). The published source of each national format is in `privacy/detect/pii/national.py`.
 
 ## Mining domain terms
 

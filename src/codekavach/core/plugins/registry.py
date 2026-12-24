@@ -212,6 +212,12 @@ class PluginRegistry:
         with self._lock:
             return tuple(self._failures[key] for key in sorted(self._failures))
 
+    def failures_of(self, group: str) -> tuple[PluginFailure, ...]:
+        """Plugins of ``group`` that failed; no plugin of another group is loaded."""
+        self._ensure_all(group)
+        with self._lock:
+            return tuple(self._failures[key] for key in sorted(self._failures) if key[0] == group)
+
     def shadowed(self) -> tuple[PluginSpec, ...]:
         """Entry points that lost a name collision."""
         return self._shadowed

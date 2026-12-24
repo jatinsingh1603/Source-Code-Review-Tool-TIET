@@ -63,18 +63,25 @@ def test_an_object_that_is_not_a_detector_is_refused() -> None:
 
 
 def test_a_valid_plugin_detector_is_added_next_to_the_builtins() -> None:
-    builtin = ValueDetector("secret.builtin", SECRET, "jwt", ["x"])
-    registry = DetectorRegistry.from_plugins(plugin_registry("valid"), [builtin])
+    registry = DetectorRegistry([ValueDetector("secret.builtin", SECRET, "jwt", ["x"])])
+    assert registry.add_plugins(plugin_registry("valid")) == (1, 0)
     assert [d.id for d in registry.all()] == ["plugin.valid", "secret.builtin"]
 
 
 @pytest.mark.parametrize("name", ["without_detect", "bad_id", "empty_kinds"])
-def test_a_plugin_that_is_not_a_proper_detector_is_skipped_not_registered(name: str) -> None:
-    registry = DetectorRegistry.from_plugins(plugin_registry(name, "valid"))
+def test_a_plugin_that_is_not_a_proper_detector_is_skipped_and_counted(name: str) -> None:
+    registry = DetectorRegistry()
+    assert registry.add_plugins(plugin_registry(name, "valid")) == (1, 1)
     assert [d.id for d in registry.all()] == ["plugin.valid"]
 
 
 def test_a_plugin_that_collides_with_a_builtin_id_is_skipped() -> None:
     builtin = ValueDetector("plugin.valid", SECRET, "jwt", ["x"])
-    registry = DetectorRegistry.from_plugins(plugin_registry("valid"), [builtin])
+    registry = DetectorRegistry([builtin])
+    assert registry.add_plugins(plugin_registry("valid")) == (0, 1)
     assert registry.all() == (builtin,)
+
+
+def test_a_plugin_that_cannot_be_imported_is_counted_as_left_out() -> None:
+    spec = PluginSpec("codekavach.detectors", "gone", "no.such.module:X", "third-party", "1.0")
+    assert DetectorRegistry().add_plugins(PluginRegistry([spec])) == (0, 1)

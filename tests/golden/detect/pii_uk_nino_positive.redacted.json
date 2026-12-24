@@ -1,0 +1,13 @@
+{
+  "text": "insured: <PII:uk_nino:1>\n",
+  "placeholders": [
+    {
+      "token": "<PII:uk_nino:1>",
+      "kind": "PII",
+      "subtype": "uk_nino",
+      "index": 1,
+      "occurrences": 1
+    }
+  ],
+  "spans_applied": 1
+}

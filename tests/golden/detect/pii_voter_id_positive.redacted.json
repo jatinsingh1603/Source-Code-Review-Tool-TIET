@@ -1,0 +1,13 @@
+{
+  "text": "epic no: <PII:voter_id:1>\n",
+  "placeholders": [
+    {
+      "token": "<PII:voter_id:1>",
+      "kind": "PII",
+      "subtype": "voter_id",
+      "index": 1,
+      "occurrences": 1
+    }
+  ],
+  "spans_applied": 1
+}

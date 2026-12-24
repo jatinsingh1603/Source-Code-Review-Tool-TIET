@@ -1,0 +1,13 @@
+{
+  "text": "social insurance: <PII:ca_sin:1>\n",
+  "placeholders": [
+    {
+      "token": "<PII:ca_sin:1>",
+      "kind": "PII",
+      "subtype": "ca_sin",
+      "index": 1,
+      "occurrences": 1
+    }
+  ],
+  "spans_applied": 1
+}

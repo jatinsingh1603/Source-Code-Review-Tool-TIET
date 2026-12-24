@@ -189,7 +189,10 @@
   },
   "privacy": {
     "detect": {
-      "min_confidence": "low"
+      "external": [],
+      "external_required": false,
+      "min_confidence": "low",
+      "ner": "off"
     },
     "domain_miner": {
       "enabled": true,

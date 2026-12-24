@@ -8,6 +8,7 @@ from codekavach.config.models.root import Settings
 from codekavach.core.models import Language, RawCode
 from codekavach.privacy.detect.registry import DetectorRegistry
 from codekavach.privacy.detect.runner import detect_all
+from codekavach.privacy.detect.secrets import composed
 from codekavach.privacy.detect.secrets.builtin import register_secret_detectors
 from codekavach.privacy.detect.secrets.composed import ComposedSecretDetector
 from tests.support.perf import assert_within_budget, measure
@@ -148,3 +149,36 @@ def test_a_crafted_text_takes_linear_time(text: str) -> None:
         detector.detect(RawCode(text), path="src/app.py", language=Language.PYTHON)
 
     assert_within_budget(measure(run, repeat=1), 2.0, label="secret.composed")
+
+
+def _wrapped(value: str, levels: int) -> str:
+    for _ in range(levels):
+        value = base64.b64encode(value.encode()).decode()
+    return value
+
+
+@pytest.mark.parametrize("levels", [1, 2, 3])
+def test_an_encoding_inside_an_encoding_is_decoded(levels: int) -> None:
+    text = f'data: "{_wrapped(GITHUB, levels)}"\n'
+    assert found(text) == [("github_token", _wrapped(GITHUB, levels))]
+
+
+def test_decoding_stops_at_the_depth_limit_and_at_the_size_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[int] = []
+    real = composed._decoded
+
+    def counted(value: str) -> str | None:
+        calls.append(len(value))
+        return real(value)
+
+    monkeypatch.setattr(composed, "_decoded", counted)
+    detector = ComposedSecretDetector()
+    detector.detect(
+        RawCode(f'x = "{_wrapped("plain words only", 6)}"'), path="a", language=Language.PYTHON
+    )
+    assert len(calls) == composed.MAX_DECODE_DEPTH
+    calls.clear()
+    detector.detect(RawCode('x = "' + "QUJD" * 5000 + '"'), path="a", language=Language.PYTHON)
+    assert calls == []

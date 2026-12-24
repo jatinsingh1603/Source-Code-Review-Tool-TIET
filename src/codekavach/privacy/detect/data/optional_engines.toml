@@ -63,3 +63,11 @@ spdx = "NOASSERTION"
 distribution = "evaluation-only"
 hosted = false
 note = "Public secret-detection dataset. Licence of the samples not asserted; fetched for measurement only."
+
+[[entry]]
+id = "presidio-tests"
+kind = "dataset"
+spdx = "MIT"
+distribution = "evaluation-only"
+hosted = false
+note = "The tables of texts in the recogniser tests of Presidio, fetched at a pinned commit for measurement; never vendored or shipped."

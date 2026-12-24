@@ -108,6 +108,11 @@ ITEM_FAILURE_WORDS: Final = {
         "or vendored file, or over the size budget), so nothing was sent",
         "warning",
     ),
+    "privacy_detector_unavailable": (
+        "a detector that privacy.detect requires is not available on this server, so nothing was "
+        "sent; run codekavach doctor there",
+        "warning",
+    ),
     "privacy_pseudonymise_failed": (
         "pseudonymisation did not succeed, so the request was aborted (fail closed, I4)",
         "info",
@@ -124,6 +129,10 @@ WARNING_WORDS: Final = {
     "engine_network_not_isolated": (
         "External engines ran without network isolation (this host cannot create a network "
         "namespace); they read a read-only copy of the code and nothing is sent to a model"
+    ),
+    "detector_unavailable": (
+        "An optional detector the settings ask for (privacy.detect) could not be used; detection "
+        "continued without it"
     ),
     "engine_unknown_id": "The settings name an engine this version does not know; it was ignored",
     "files_skipped": "Some files could not be parsed and were left out of code analysis",

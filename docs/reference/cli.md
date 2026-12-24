@@ -59,6 +59,7 @@ Every command accepts `--help` / `-h`. The global options below are accepted bef
 - [codekavach privacy notice](#codekavach-privacy-notice)
 - [codekavach privacy score](#codekavach-privacy-score)
 - [codekavach privacy terms](#codekavach-privacy-terms)
+- [codekavach privacy terms check](#codekavach-privacy-terms-check)
 - [codekavach privacy terms suggest](#codekavach-privacy-terms-suggest)
 - [codekavach providers](#codekavach-providers)
 - [codekavach providers list](#codekavach-providers-list)
@@ -1112,6 +1113,24 @@ Usage: codekavach privacy terms [OPTIONS] COMMAND [ARGS]...
 ```
 
 Run a sub-command with `--help` for its options.
+
+Global options apply.
+
+## codekavach privacy terms check
+
+Name the listed domain terms that are also public names.
+
+A term such as "request" is also the name of a library object that stays in clear, so code that uses it cannot be made safe to send and is not reviewed by the model. The terminal names such terms; the JSON output carries their positions in the effective list, never a word.
+
+```text
+Usage: codekavach privacy terms check [OPTIONS] [target]
+```
+
+**Arguments**
+
+| Argument | Type | Default | Description |
+|---|---|---|---|
+| `TARGET` | TEXT | . | Project directory. |
 
 Global options apply.
 

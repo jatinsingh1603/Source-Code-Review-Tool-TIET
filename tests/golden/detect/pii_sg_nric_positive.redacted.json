@@ -1,0 +1,13 @@
+{
+  "text": "holder: <PII:sg_nric:1>\n",
+  "placeholders": [
+    {
+      "token": "<PII:sg_nric:1>",
+      "kind": "PII",
+      "subtype": "sg_nric",
+      "index": 1,
+      "occurrences": 1
+    }
+  ],
+  "spans_applied": 1
+}

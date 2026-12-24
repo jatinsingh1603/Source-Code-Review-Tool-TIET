@@ -1,5 +1,6 @@
 """The optional name recogniser and the rule that absent extras change nothing (E08-04)."""
 
+import re
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -14,12 +15,7 @@ from codekavach.core.models import Confidence, Language, PlaceholderKind, RawCod
 from codekavach.privacy.detect import optional
 from codekavach.privacy.detect.pii import ner
 from codekavach.privacy.detect.pii.builtin import register_pii_detectors
-from codekavach.privacy.detect.pii.ner import (
-    NerDetector,
-    ner_detectors,
-    ner_status,
-    register_ner_detector,
-)
+from codekavach.privacy.detect.pii.ner import NerDetector, ner_status, prose_ranges
 from codekavach.privacy.detect.registry import DetectorRegistry
 from codekavach.privacy.detect.runner import detect_all
 from codekavach.privacy.detect.secrets.builtin import register_secret_detectors
@@ -68,8 +64,10 @@ def installed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ner, "ner_status", lambda model=ner.DEFAULT_MODEL: "ready")
 
 
-def detect(detector: NerDetector, text: str) -> tuple[Any, ...]:
-    return tuple(detector.detect(RawCode(text), path="a.py", language=Language.PYTHON))
+def detect(
+    detector: NerDetector, text: str, language: Language = Language.UNKNOWN
+) -> tuple[Any, ...]:
+    return tuple(detector.detect(RawCode(text), path="a.py", language=language))
 
 
 def test_the_vocabulary_has_the_name_subtypes_without_touching_the_format_set() -> None:
@@ -133,7 +131,7 @@ def test_without_the_library_or_model_nothing_is_found_and_one_warning_is_logged
     warnings = [e for e in events if e["event"] == "optional_extra_unavailable"]
     assert len(warnings) == 1
     assert warnings[0]["extra"] == "codekavach[pii]"
-    assert detector.available() is False
+    assert detector.load() == "library missing"
 
 
 @pytest.mark.parametrize(
@@ -157,12 +155,57 @@ def test_a_model_that_fails_to_load_is_treated_as_absent(installed: None) -> Non
     assert [e["reason"] for e in events] == ["model could not be loaded"]
 
 
-def test_the_detector_is_only_registered_when_locales_are_enabled() -> None:
-    assert ner_detectors([]) == ()
-    assert len(ner_detectors(["intl"])) == 1
-    registry = DetectorRegistry()
-    assert register_ner_detector(registry, []).all() == ()
-    assert [d.id for d in register_ner_detector(registry, ["in"]).all()] == ["pii.ner"]
+def test_load_reports_ready_once_the_model_is_there(installed: None) -> None:
+    loads: list[str] = []
+
+    def loader(model: str) -> Any:
+        loads.append(model)
+        return FakePipeline({})
+
+    detector = NerDetector(loader=loader)
+    assert (detector.load(), detector.load()) == ("ready", "ready")
+    assert loads == [ner.DEFAULT_MODEL]
+
+
+SOURCE_WITH_NAMES = (
+    "def Ramesh(Invoice):  # signed off by Asha Verma\n"
+    '    """Written for Acme Payments."""\n'
+    "    label = 'Pune'\n"
+    "    return Acme.Pune(Invoice)\n"
+)
+
+
+def test_in_code_only_strings_and_comments_are_read(installed: None) -> None:
+    class Everything:
+        """A model that calls every capitalised word an organisation, as a poor one would."""
+
+        def __call__(self, text: str) -> Doc:
+            return Doc([Ent("ORG", *m.span()) for m in re.finditer(r"[A-Z][a-z]+", text)])
+
+    data = SOURCE_WITH_NAMES.encode()
+    found = detect(
+        NerDetector(loader=lambda model: Everything()), SOURCE_WITH_NAMES, Language.PYTHON
+    )
+    words = [data[s.start_byte : s.end_byte].decode() for s in found]
+    assert words == ["Asha", "Verma", "Written", "Acme", "Payments", "Pune"]
+    assert {data[s.start_byte - 1 : s.start_byte] for s in found} <= {b" ", b'"', b"'"}
+
+
+def test_an_entity_that_runs_out_of_its_string_is_left_out(installed: None) -> None:
+    text = "pay('Acme', 'Pune')\n"
+
+    class Wide:
+        def __call__(self, piece: str) -> Doc:
+            return Doc([Ent("ORG", piece.index("Acme"), piece.index("Pune") + 4)])
+
+    assert detect(NerDetector(loader=lambda model: Wide()), text, Language.PYTHON) == ()
+
+
+def test_the_prose_of_each_comment_and_string_form_is_found() -> None:
+    text = "a /* one */ b // two\nc = `three` + \"four\\\" x\" # five\n'''six\nseven'''\n"
+    assert [text[a:b].strip() for a, b in prose_ranges(text)] == [
+        "one", "two", "three", 'four\\" x', "five", "six\nseven",
+    ]  # fmt: skip
 
 
 # --- detection is unchanged when the extras are absent -------------------------------------
@@ -199,7 +242,8 @@ def test_detect_all_is_unchanged_with_the_extras_absent_and_warns_once_per_extra
     text = f'key = "{key}"\nmail = "{mail}"\n'
     baseline = run(native_registry(), text)
     assert len(baseline) >= 2
-    with_ner = register_ner_detector(native_registry(), ["intl"])
+    with_ner = native_registry()
+    with_ner.register(NerDetector())
     with capture_logs() as events:
         for _ in range(3):
             assert run(with_ner, text) == baseline

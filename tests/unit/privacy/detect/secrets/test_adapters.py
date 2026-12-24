@@ -29,7 +29,8 @@ from codekavach.privacy.detect.secrets.adapters import (
     AdapterError,
     DetectSecretsEngine,
     EngineScan,
-    ExternalFindingsDetector,
+    ExternalValue,
+    ExternalValueDetector,
     GitleaksEngine,
     RunResult,
     RunSpec,
@@ -444,7 +445,7 @@ def settings() -> Settings:
 
 def registry_with(scan: EngineScan) -> DetectorRegistry:
     registry = register_secret_detectors(DetectorRegistry())
-    registry.register(ExternalFindingsDetector(scan))
+    registry.register(ExternalValueDetector(scan))
     return registry
 
 
@@ -472,13 +473,64 @@ def test_an_external_span_is_unioned_by_resolve_overlaps(tmp_path: Path) -> None
     assert {b for s in native for b in range(s.start_byte, s.end_byte)} <= covered
 
 
-def test_the_detector_gives_no_spans_for_a_text_of_another_length(tmp_path: Path) -> None:
-    result = scan_gitleaks(tmp_path, gitleaks("aws-access-token", AWS))
-    detector = ExternalFindingsDetector(result)
-    full = detector.detect(RawCode(SOURCE), path="src/app.py", language=Language.PYTHON)
-    sliced = detector.detect(RawCode(SOURCE[:20]), path="src/app.py", language=Language.PYTHON)
-    other = detector.detect(RawCode(SOURCE), path="src/other.py", language=Language.PYTHON)
-    assert len(full) == 1 and sliced == () and other == ()
+def values_scan(*found: tuple[str, Confidence]) -> EngineScan:
+    return EngineScan(
+        "gitleaks", values=tuple(ExternalValue(t, "generic_credential", c) for t, c in found)
+    )
+
+
+def matched(scan: EngineScan, text: str) -> list[str]:
+    detector = ExternalValueDetector(scan)
+    data = text.encode()
+    spans = detector.detect(RawCode(text), path="request-body", language=Language.UNKNOWN)
+    return [data[s.start_byte : s.end_byte].decode() for s in spans]
+
+
+def test_a_value_found_in_a_file_is_found_in_any_slice_of_it(tmp_path: Path) -> None:
+    scan = scan_gitleaks(tmp_path, gitleaks("some-new-vendor-token", "Zq9-client-9qZ"), "\n" * 9)
+    assert scan.values == ()  # the engine named a line that does not hold it, and it is empty
+    text = 'x = 1\nvendor("Zq9-client-9qZ")\n'
+    scan = scan_gitleaks(tmp_path, gitleaks("some-new-vendor-token", "Zq9-client-9qZ", 2), text)
+    assert matched(scan, 'é = vendor("Zq9-client-9qZ") + "Zq9-client-9qZ"') == [
+        "Zq9-client-9qZ",
+        "Zq9-client-9qZ",
+    ]
+    assert matched(scan, "vendor()") == []
+
+
+def test_when_only_the_line_is_known_what_is_quoted_on_it_is_taken(tmp_path: Path) -> None:
+    text = "login('svc-user', \"tr0ub4dor\")\nPASS=tr0ub4dor-x\n"
+    quoted = scan_gitleaks(tmp_path, gitleaks("vendor-x", "elsewhere", 1), text)
+    assert {value.text for value in quoted.values} == {"svc-user", "tr0ub4dor"}
+    whole = scan_gitleaks(tmp_path, gitleaks("vendor-x", "elsewhere", 2), text)
+    assert [value.text for value in whole.values] == ["PASS=tr0ub4dor-x"]
+
+
+def test_a_multi_line_value_is_found_line_by_line(tmp_path: Path) -> None:
+    body = "FIRST-LINE-OF-KEY\nSECOND-LINE-OF-KEY"
+    scan = scan_gitleaks(tmp_path, gitleaks("private-key", body, 1, 2), body + "\n")
+    assert matched(scan, "a\nSECOND-LINE-OF-KEY\nb") == ["SECOND-LINE-OF-KEY"]
+
+
+@pytest.mark.parametrize(
+    ("value", "text", "count"),
+    [
+        ("password", "password = 'password'", 1),  # an ordinary word: only the quoted one
+        ("s3cr", "s3cret = 's3cr'", 1),  # short: a whole word, not a part of one
+        ("s3cr", "s3cret = x_s3cr", 0),
+        ("0123456789abc", "x0123456789abcx", 1),  # twelve or more: anywhere
+        ("correcthorsebattery", "PASS=correcthorsebattery", 1),
+        ("correcthorsebattery", "correcthorsebatterystaple = 1", 0),
+    ],
+)
+def test_how_much_of_the_text_a_value_must_fill(value: str, text: str, count: int) -> None:
+    assert len(matched(values_scan((value, Confidence.LOW)), text)) == count
+
+
+def test_no_representation_shows_a_value() -> None:
+    scan = values_scan(("Zq9-client-9qZ", Confidence.LOW))
+    shown = repr(scan) + repr(scan.values) + repr(ExternalValueDetector(scan))
+    assert "Zq9" not in shown
 
 
 SPAN_STARTS = st.integers(min_value=0, max_value=60)

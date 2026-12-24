@@ -1,0 +1,20 @@
+{
+  "detected": [
+    {
+      "kind": "PII",
+      "subtype": "vehicle_registration",
+      "start_byte": 9,
+      "end_byte": 22,
+      "confidence": "medium"
+    }
+  ],
+  "expected": [
+    {
+      "kind": "PII",
+      "subtype": "vehicle_registration",
+      "start_byte": 9,
+      "end_byte": 22,
+      "confidence": "medium"
+    }
+  ]
+}

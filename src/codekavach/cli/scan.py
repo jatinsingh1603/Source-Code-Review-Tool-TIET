@@ -129,6 +129,8 @@ class CliScanResult:
     llm_usage: "dict[str, Any] | None" = None
     # Code -> how many candidates have code to review and could not be made safe to send.
     not_prepared: "dict[str, int]" = field(default_factory=dict)
+    # Optional detectors that were asked for and not used: (name, why), from the disclosure record.
+    detector_gaps: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -380,6 +382,7 @@ def to_cli_result(outcome: Any) -> CliScanResult:
         findings=_findings(outcome),
         llm_usage=_llm_usage(Path(outcome.state_dir), str(scan.id)),
         not_prepared=_not_prepared(getattr(result, "item_failures", ())),
+        detector_gaps=_detector_gaps(outcome),
     )
 
 
@@ -393,6 +396,22 @@ def _not_prepared(failures: "Iterable[ItemFailure]") -> dict[str, int]:
         and failure.error_code != "privacy_slice_failed"
     )
     return dict(sorted(codes.items()))
+
+
+def _detector_gaps(outcome: Any) -> tuple[tuple[str, str], ...]:
+    """The optional detectors this scan asked for and did without, from its disclosure record."""
+    try:
+        from codekavach.core.models.disclosure import DisclosureRows  # noqa: PLC0415
+        from codekavach.core.pipeline.keys import DISCLOSURE  # noqa: PLC0415
+        from codekavach.core.store.artefacts import OnDiskArtefactStore  # noqa: PLC0415
+        from codekavach.core.store.layout import StateLayout  # noqa: PLC0415
+
+        store = OnDiskArtefactStore.open_existing(StateLayout(outcome.state_dir), outcome.scan.id)
+        if not store.has(DISCLOSURE):
+            return ()
+        return store.get(DISCLOSURE, DisclosureRows).detector_gaps()
+    except Exception:  # noqa: BLE001 - the attestation states the same rows
+        return ()
 
 
 def _llm_usage(state_dir: Path, scan_id: str) -> "dict[str, Any] | None":
@@ -633,6 +652,12 @@ def _warnings(out: Output, result: CliScanResult, settings: "Settings") -> None:
             "egress_blocked",
             f"the egress guard blocked {result.egress_blocked} payload(s); "
             "those candidates are reported from deterministic evidence",
+        )
+    for name, state in result.detector_gaps:
+        out.warn(
+            "detector_unavailable",
+            f"the optional detector {name} was asked for (privacy.detect) and not used: {state}",
+            hint="codekavach doctor --category privacy",
         )
     if result.not_prepared:
         reasons = ", ".join(f"{code}: {count}" for code, count in result.not_prepared.items())

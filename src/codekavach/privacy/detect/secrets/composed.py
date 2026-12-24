@@ -19,7 +19,10 @@ run, joiners included: the expression becomes one placeholder (``"<SECRET:...>"`
 **Encoded literals.** A literal whose contents are strict base64 (16 characters or more) or hex
 (32 or more, even) is decoded; when the decoded text is printable and the pattern or assignment
 detector finds a credential in it (``LOW`` hits aside), or it has the shape of a JSON Web Token,
-the whole encoded literal is redacted with that subtype. Only one level is decoded.
+the whole encoded literal is redacted with that subtype. An encoding inside an encoding (the
+base64 of a base64 token, as Kubernetes manifests in a Helm secret hold it) is decoded as well,
+:data:`MAX_DECODE_DEPTH` levels in all. Decoding only shrinks a text and a literal over 8192
+characters is not decoded, so the cost is bounded.
 
 Fail closed: a span is mapped to the outermost bytes it could cover, never to fewer. Literals
 are found by a linear scan that does not cross a line inside ``'`` or ``"`` quotes; a
@@ -44,6 +47,7 @@ from codekavach.privacy.detect.secrets.patterns import PatternDetector
 
 DETECTOR_ID: Final = "secret.composed"
 _MAX_ENCODED: Final = 8192
+MAX_DECODE_DEPTH: Final = 3
 _MIN_BASE64: Final = 16
 _MIN_HEX: Final = 32
 
@@ -261,12 +265,19 @@ class ComposedSecretDetector:
         ]
 
     def _encoded(self, value: str, *, path: RepoPath, language: Language) -> TypedSpan | None:
-        """The strongest credential inside the decoding of ``value``, unless it is ``LOW``."""
-        if len(value) > _MAX_ENCODED:
-            return None
-        decoded = _decoded(value)
-        if decoded is None:
-            return None
+        """The strongest credential inside the decodings of ``value``, unless it is ``LOW``."""
+        for _ in range(MAX_DECODE_DEPTH):
+            decoded = _decoded(value) if len(value) <= _MAX_ENCODED else None
+            if decoded is None:
+                return None
+            hit = self._credential(decoded, path=path, language=language)
+            if hit is not None:
+                return hit
+            value = decoded.strip()
+        return None
+
+    def _credential(self, decoded: str, *, path: RepoPath, language: Language) -> TypedSpan | None:
+        """The strongest credential in ``decoded``, unless it is ``LOW``."""
         hits = [
             span
             for detector in (self._pattern, self._assignment)

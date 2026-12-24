@@ -1,0 +1,20 @@
+{
+  "detected": [
+    {
+      "kind": "PII",
+      "subtype": "uk_nino",
+      "start_byte": 9,
+      "end_byte": 22,
+      "confidence": "high"
+    }
+  ],
+  "expected": [
+    {
+      "kind": "PII",
+      "subtype": "uk_nino",
+      "start_byte": 9,
+      "end_byte": 22,
+      "confidence": "high"
+    }
+  ]
+}

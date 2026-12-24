@@ -144,6 +144,12 @@ _NOT_WORD = r"(?<![A-Za-z0-9])"
 _NOT_WORD_AFTER = r"(?![A-Za-z0-9])"
 _VALUE_QUOTE = r"""[\s"'=:]{1,6}"""
 
+# The token types of https://docs.gitlab.com/security/tokens/, section Token prefixes.
+GITLAB_TOKEN_KINDS: Final = (
+    "pat", "oas", "dt", "rt", "rtr", "cbt", "jsrt", "ptt", "ft", "imt", "agent", "wt", "soat",
+    "ffct", "hcat",
+)  # fmt: skip
+
 SECRET_PATTERNS: Final[tuple[SecretPattern, ...]] = (
     # --- AWS ------------------------------------------------------------------------------
     SecretPattern(
@@ -280,6 +286,58 @@ SECRET_PATTERNS: Final[tuple[SecretPattern, ...]] = (
         hints=("paytm",),
         value_group=1,
         flags=re.IGNORECASE,
+    ),
+    # --- Model providers, code forges and secret stores ----------------------------------------
+    SecretPattern(
+        "anthropic_api_key",
+        # https://platform.claude.com/docs/en/api/overview (keys are sent as x-api-key); the
+        # prefix, the type and its number (``api03``, ``admin01``) are those the Console issues.
+        _NOT_WORD + r"sk-ant-[a-z]{2,10}[0-9]{2}-[A-Za-z0-9_\-]{40,200}" + _NOT_WORD_AFTER,
+        Confidence.HIGH,
+        "Anthropic API key: sk-ant-, a key type and number, then a long url-safe tail.",
+        hints=("sk-ant-",),
+    ),
+    SecretPattern(
+        "openai_api_key",
+        # https://developers.openai.com/api/reference/overview (keys are bearer credentials).
+        # Project, service-account and admin keys name their type; a legacy key has the marker
+        # in the middle.
+        _NOT_WORD
+        + r"(?:sk-(?:proj|svcacct|admin)-[A-Za-z0-9_\-]{40,200}"
+        + r"|sk-[A-Za-z0-9]{20}T3BlbkFJ[A-Za-z0-9]{20})"
+        + _NOT_WORD_AFTER,
+        Confidence.HIGH,
+        "OpenAI API key: sk-proj-, sk-svcacct- or sk-admin- and a long tail, or a legacy sk- key.",
+        hints=("sk-",),
+    ),
+    SecretPattern(
+        "gitlab_token",
+        # https://docs.gitlab.com/security/tokens/ lists the prefix of every token type. A routable
+        # token ends in a dot-separated length and checksum.
+        _NOT_WORD
+        + rf"gl(?:{'|'.join(GITLAB_TOKEN_KINDS)})-"
+        + r"[A-Za-z0-9_\-]{20,300}(?:\.[0-9a-z]{2,9}){0,2}"
+        + r"(?![A-Za-z0-9_\-])",
+        Confidence.HIGH,
+        "GitLab token: the documented prefix of its type plus 20 or more characters.",
+        hints=tuple(f"gl{kind}-" for kind in GITLAB_TOKEN_KINDS),
+    ),
+    SecretPattern(
+        "huggingface_token",
+        # https://huggingface.co/docs/hub/security-tokens shows user tokens as hf_ and a tail.
+        _NOT_WORD + r"(?:hf_|api_org_)[A-Za-z0-9]{30,40}" + _NOT_WORD_AFTER,
+        Confidence.HIGH,
+        "Hugging Face access token: hf_ (or api_org_) plus 34 characters.",
+        hints=("hf_", "api_org_"),
+    ),
+    SecretPattern(
+        "vault_token",
+        # https://developer.hashicorp.com/vault/docs/concepts/tokens (section Token prefixes):
+        # hvs. service, hvb. batch and hvr. recovery tokens.
+        _NOT_WORD + r"hv[sbr]\.[A-Za-z0-9_\-]{24,300}(?![A-Za-z0-9_\-])",
+        Confidence.HIGH,
+        "HashiCorp Vault token: hvs., hvb. or hvr. and a long url-safe tail.",
+        hints=("hvs.", "hvb.", "hvr."),
     ),
     # --- Tokens and keys ------------------------------------------------------------------
     SecretPattern(

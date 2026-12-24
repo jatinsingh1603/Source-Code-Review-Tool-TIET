@@ -16,7 +16,7 @@ from codekavach.privacy.detect.terms import DomainTermDetector
 from tests.support.synthetic import SYNTHETIC_TERMS
 
 CORPUS_PATH: Final = "data/records.txt"
-CORPUS_LOCALES: Final = ("intl", "in", "passport")
+CORPUS_LOCALES: Final = ("intl", "in", "passport", "us", "uk", "sg", "au", "ca", "br")
 CORPUS_PREFIXES: Final = ("pii_", "terms_")
 
 

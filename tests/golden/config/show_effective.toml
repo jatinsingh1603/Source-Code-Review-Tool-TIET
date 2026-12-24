@@ -126,6 +126,9 @@ public = "L3"
 
 [privacy.detect]
 min_confidence = "low"
+ner = "off"
+external = []
+external_required = false
 
 [privacy.vault]
 key_source = "keyring"
@@ -198,6 +201,8 @@ tasks = [
     "remediate",
     "summarise",
 ]
+discovery_limit = 20
+discovery_verify = true
 max_output_tokens = 8192
 timeout_seconds = 120
 max_retries = 2
@@ -251,15 +256,11 @@ assets = []
 
 [risk.cvss]
 emit_v31 = true
-allow_llm_vector = false
 
 [risk.severity]
 source = "cvss4"
 bands = []
 downgrade_test_code = true
-
-[risk.owasp]
-enabled = true
 
 [risk.exploit]
 max_snapshot_age_days = 30
@@ -403,6 +404,9 @@ kill_grace_seconds = 2.0
 allow_download = false
 download_hosts = []
 offline_only = true
+allow_remote_attacker = false
+attacker_max_calls = 200
+attacker_max_tokens = 2000000
 
 [integrations.github]
 enabled = false

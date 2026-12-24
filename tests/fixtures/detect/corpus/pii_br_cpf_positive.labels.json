@@ -1,0 +1,20 @@
+{
+  "detected": [
+    {
+      "kind": "PII",
+      "subtype": "br_cpf",
+      "start_byte": 5,
+      "end_byte": 19,
+      "confidence": "high"
+    }
+  ],
+  "expected": [
+    {
+      "kind": "PII",
+      "subtype": "br_cpf",
+      "start_byte": 5,
+      "end_byte": 19,
+      "confidence": "high"
+    }
+  ]
+}

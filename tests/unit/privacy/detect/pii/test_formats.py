@@ -25,12 +25,13 @@ from codekavach.privacy.detect.pii.formats import (
     valid_date_of_birth,
     valid_indian_mobile,
 )
+from codekavach.privacy.detect.pii.national import SOURCES
 from codekavach.privacy.detect.registry import DetectorRegistry
 from codekavach.privacy.detect.runner import detect_all
 from codekavach.privacy.detect.vocabulary import PII_SUBTYPES
 from tests.support.synthetic import synthetic_value
 
-ALL_LOCALES = ("intl", "in", "passport")
+ALL_LOCALES = ("intl", "in", "passport", "us", "uk", "sg", "au", "ca", "br")
 
 
 def sv(subtype: str, index: int = 0) -> str:
@@ -53,6 +54,13 @@ def found(
     ]
 
 
+# The formats of E08-03; the others are national identifiers with a published source each.
+ORIGINAL_SUBTYPES = (
+    "aadhaar_number", "pan_number", "ifsc_code", "upi_id", "indian_mobile", "gstin", "email",
+    "phone_intl", "credit_card", "iban", "ipv4", "ipv6", "mac_address", "date_of_birth",
+    "passport_number",
+)  # fmt: skip
+
 # subtype -> (text around the value, index of the synthetic value, expected confidence)
 POSITIVES = {
     "aadhaar_number": ('"aadhaar": "{}"', 0, "high"),
@@ -70,6 +78,22 @@ POSITIVES = {
     "mac_address": ("mac = '{}'", 0, "medium"),
     "date_of_birth": ("dob = '{}'", 0, "medium"),
     "passport_number": ("passport_no = '{}'", 0, "low"),
+    "voter_id": ("epicNo = '{}'", 0, "medium"),
+    "driving_licence": ("drivingLicence = '{}'", 0, "medium"),
+    "vehicle_registration": ("vehicle_no = '{}'", 0, "medium"),
+    "abha_number": ('"abha": "{}"', 0, "medium"),
+    "aadhaar_vid": ("vid = '{}'", 0, "high"),
+    "uan": ("UAN = '{}'", 0, "medium"),
+    "tan_number": ("deductor = '{}'", 0, "medium"),
+    "cin": ("company = '{}'", 0, "high"),
+    "bank_account_number": ("accountNumber = '{}'", 0, "medium"),
+    "us_ssn": ("x = '{}'", 0, "medium"),
+    "uk_nino": ("x = '{}'", 0, "high"),
+    "nhs_number": ("nhsNumber = '{}'", 0, "high"),
+    "sg_nric": ("x = '{}'", 0, "high"),
+    "au_tfn": ("tfn = '{}'", 0, "high"),
+    "ca_sin": ("sin = '{}'", 0, "high"),
+    "br_cpf": ("x = '{}'", 0, "high"),
 }
 
 
@@ -113,7 +137,120 @@ NEAR_MISSES = {
     "mac_address": 'm = "00:00:5e:00:53"',  # five groups
     "date_of_birth": 'created_at = "1990-05-14"',  # a date, but not near a birth identifier
     "passport_number": 'ticket = "K1234567"',  # no passport identifier
+    "voter_id": 'epic = "ZZ12341234"',  # two letters
+    "driving_licence": 'dl = "QQ99 20101234123"',  # QQ is not a state
+    "vehicle_registration": 'vehicle = "QQ 99 ZZ 1234"',  # QQ is not a state
+    "abha_number": 'abha = "11111111111111"',  # one digit repeated
+    "aadhaar_vid": 'vid = "2341 2341 2341 2342"',  # fails Verhoeff
+    "uan": 'uan = "1012341234"',  # ten digits
+    "tan_number": 'tan = "ZZZ123412Z"',  # three letters, six digits
+    "cin": 'cin = "U12341QQ2010PTC123412"',  # QQ is not a state
+    "bank_account_number": 'account_no = "12341234"',  # eight digits
+    "us_ssn": 'ssn = "666-12-3412"',  # area 666 is never assigned
+    "uk_nino": 'nino = "BG 12 34 12 C"',  # BG is not a prefix in use
+    "nhs_number": 'nhs = "1234123412"',  # fails modulus 11
+    "sg_nric": 'nric = "S1234123Z"',  # wrong check letter
+    "au_tfn": 'tfn = "123412341"',  # fails the weighted check
+    "ca_sin": 'sin = "123412341"',  # fails Luhn
+    "br_cpf": 'cpf = "123.412.341-99"',  # wrong check digits
 }
+
+# subtype -> the synthetic value where nothing on the line says what it is
+WITHOUT_CONTEXT = {
+    "voter_id": "ticket = '{}'",
+    "driving_licence": "batch = '{}'",
+    "vehicle_registration": "sku = '{}'",
+    "abha_number": "order_ref = '{}'",
+    "aadhaar_vid": "order_ref = '{}'",
+    "uan": "timestamp = '{}'",
+    "bank_account_number": "amount = '{}'",
+    "nhs_number": "order_ref = '{}'",
+    "au_tfn": "order_ref = '{}'",
+    "ca_sin": "order_ref = '{}'",
+}
+
+
+@pytest.mark.parametrize("subtype", sorted(WITHOUT_CONTEXT))
+def test_a_number_without_a_distinct_shape_needs_a_word_that_names_it(subtype: str) -> None:
+    assert found(WITHOUT_CONTEXT[subtype].format(sv(subtype)), subtype) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "subtype"),
+    [
+        ('ssn = "{}"', "us_ssn"),
+        ("SOCIAL_SECURITY_NO={}", "us_ssn"),
+        ('"cpf": "{}"', "br_cpf"),
+    ],
+)
+def test_the_undelimited_form_of_a_distinctive_number_needs_the_word_too(
+    text: str, subtype: str
+) -> None:
+    bare = "".join(char for char in sv(subtype) if char.isdigit())
+    assert [value for _, _, value in found(text.format(bare), subtype)] == [bare]
+    assert found(f'order_ref = "{bare}"', subtype) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["accountNumber = '{}'", "ACCOUNT_NO={}", "A/C No. {}", "bank account: {}", "acct_id: '{}'"],
+)
+def test_one_context_word_matches_every_way_of_writing_it(text: str) -> None:
+    value = sv("bank_account_number")
+    assert [v for _, _, v in found(text.format(value), "bank_account_number")] == [value]
+
+
+@pytest.mark.parametrize("digits", ["1111111111", "1234567890", "9876543210"])
+def test_a_run_of_digits_is_a_placeholder_and_not_an_account(digits: str) -> None:
+    assert found(f"account_no = '{digits}'", "bank_account_number") == []
+
+
+@pytest.mark.parametrize(
+    ("text", "subtype", "value"),
+    [
+        ("my passport number is {}", "passport_number", "K1234567"),
+        ("passport no. {}", "passport_number", "K1234567"),
+        ("passport number: {}", "passport_number", "K1234567"),
+        ("You can vote with your {} card", "voter_id", "ZZZ1234123"),
+        ("nino: {}", "uk_nino", "ab 12 34 12 c"),
+        ("ssn {}", "us_ssn", "219.09.9999"),
+        ("itin: {}", "us_ssn", "912-70-1234"),
+        ("to: {}", "email", "a@xn--d1acufc.xn--p1ai"),
+        ("iban: {}", "iban", "GB82-WEST-1234-5698-7654-32"),
+        ("iban: {} IN CAPITALS", "iban", "GB82WEST12345698765432"),
+        ("iban: {} IN CAPITALS", "iban", "GB82 WEST 1234 5698 7654 32"),
+    ],
+)
+def test_a_value_written_as_people_write_it_is_found(text: str, subtype: str, value: str) -> None:
+    assert [v for _, _, v in found(text.format(value), subtype)] == [value]
+
+
+def test_a_column_of_solid_numbers_separated_by_a_space_is_found_whole() -> None:
+    cards = ["4111111111111111", "5555555555554444"]
+    assert [v for _, _, v in found(" ".join(cards), "credit_card")] == cards
+    number = sv("aadhaar_number").replace(" ", "").replace("-", "")
+    assert [v for _, _, v in found(f"{number} {number}", "aadhaar_number")] == [number] * 2
+
+
+def test_a_taxpayer_number_needs_its_word_and_a_group_in_use() -> None:
+    assert found("x = '912-70-1234'", "us_ssn") == []
+    assert found("itin = '912-10-1234'", "us_ssn") == []
+
+
+def test_lower_case_letters_and_digits_are_no_insurance_number_without_the_word() -> None:
+    assert found("commit ab123412c", "uk_nino") == []
+
+
+def test_every_national_format_names_its_source() -> None:
+    national = PII_SUBTYPES - set(ORIGINAL_SUBTYPES)
+    assert set(SOURCES) == national
+    assert all(len(text) > 20 for text in SOURCES.values())
+
+
+def test_india_includes_the_passport_number_and_no_other_country() -> None:
+    subtypes = {item.subtype for item in formats_for(["in"])}
+    assert {"passport_number", "cin", "voter_id"} <= subtypes
+    assert not subtypes & {"us_ssn", "uk_nino", "nhs_number", "sg_nric", "au_tfn", "br_cpf"}
 
 
 @pytest.mark.parametrize("subtype", sorted(NEAR_MISSES))
@@ -237,7 +374,11 @@ def test_a_kotlin_labelled_jump_is_not_a_payment_address(jump: str) -> None:
     assert found(f"            if (done) {jump}", "upi_id") == []
 
 
-INDIAN = {"aadhaar_number", "pan_number", "ifsc_code", "upi_id", "indian_mobile", "gstin"}
+INDIAN = {
+    "aadhaar_number", "aadhaar_vid", "abha_number", "bank_account_number", "cin",
+    "driving_licence", "gstin", "ifsc_code", "indian_mobile", "pan_number", "passport_number",
+    "tan_number", "uan", "upi_id", "vehicle_registration", "voter_id",
+}  # fmt: skip
 INTERNATIONAL = {
     "email", "phone_intl", "credit_card", "iban", "ipv4", "ipv6", "mac_address", "date_of_birth",
 }  # fmt: skip
@@ -254,16 +395,29 @@ def test_intl_enables_the_international_set_and_in_the_indian_set() -> None:
     assert subtypes([]) == set()
 
 
-def test_the_passport_detector_is_off_unless_the_locale_list_asks_for_it() -> None:
-    assert "passport_number" not in subtypes(["intl", "in"])
+def test_the_passport_locale_is_the_passport_number_alone() -> None:
     assert subtypes(["passport"]) == {"passport_number"}
-    assert "passport_number" in subtypes(list(ALL_LOCALES))
 
 
-def test_the_default_locales_leave_passport_off() -> None:
+def test_the_default_locales_are_the_international_and_the_indian_formats() -> None:
     default = Settings().privacy.pii_locales
     assert default == ["intl", "in"]
     assert {d.format.subtype for d in pii_detectors(default)} == INDIAN | INTERNATIONAL
+
+
+@pytest.mark.parametrize(
+    ("locale", "expected"),
+    [
+        ("us", {"us_ssn"}),
+        ("uk", {"uk_nino", "nhs_number"}),
+        ("sg", {"sg_nric"}),
+        ("au", {"au_tfn"}),
+        ("ca", {"ca_sin"}),
+        ("br", {"br_cpf"}),
+    ],
+)
+def test_each_other_country_enables_its_own_identifiers(locale: str, expected: set[str]) -> None:
+    assert subtypes([locale]) == expected
 
 
 def test_an_unknown_locale_is_an_error_not_a_silent_no_op() -> None:
@@ -272,7 +426,7 @@ def test_an_unknown_locale_is_an_error_not_a_silent_no_op() -> None:
     with pytest.raises(UnknownLocale):
         formats_for(["IN"])
     with pytest.raises(UnknownLocale):
-        pii_detectors(["us"])
+        pii_detectors(["zz"])
 
 
 def test_a_disabled_locale_finds_nothing() -> None:

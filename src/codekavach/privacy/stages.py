@@ -26,6 +26,11 @@ output only after every step succeeded, so a fault can never leave a half-redact
 ``payloads.sanitised``. Error codes name the step and nothing else: exception text is dropped
 because it may quote the code that is being protected.
 
+**A detector the settings require** (``privacy.detect.ner = "required"``,
+``privacy.detect.external_required``) and that cannot be used fails every candidate with
+``privacy_detector_unavailable``: nothing is sent, and the deterministic findings are kept. One that
+is only asked for is named in the disclosure record, and the scan goes on.
+
 **Review order and quick review.** The payloads are published most severe first (engine severity,
 then the CWE family, then engine confidence, then the fingerprint), so the model's verdicts on
 critical and high findings arrive first, and each queued candidate is announced with an
@@ -47,7 +52,7 @@ that the restore stage and ``privacy inspect`` can show them beside the payloads
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -85,10 +90,7 @@ from codekavach.ingest.models import SourceFile
 from codekavach.parsing.callgraph import CallGraph
 from codekavach.parsing.symbols import SymbolsArtefact
 from codekavach.privacy.context import ContextService, Publish, policy_view
-from codekavach.privacy.detect.pii.builtin import pii_detectors
-from codekavach.privacy.detect.registry import DetectorRegistry
-from codekavach.privacy.detect.secrets.builtin import register_secret_detectors
-from codekavach.privacy.detect.terms import register_term_detector
+from codekavach.privacy.detect.build import DetectorSet, build_detectors, run_external
 from codekavach.privacy.egress.aggregation import (
     ACCOUNT_FILE,
     AggregationBudget,
@@ -141,6 +143,7 @@ SLICE_UNAVAILABLE: Final = "privacy_slice_unavailable"
 _NO_CODE: Final = frozenset(
     {CandidateKind.SECRET, CandidateKind.DEPENDENCY, CandidateKind.MISCONFIGURATION}
 )
+DETECTOR_UNAVAILABLE: Final = "privacy_detector_unavailable"
 BUDGET_EXCEEDED: Final = "privacy_aggregation_budget"
 VAULT_FAILED: Final = "privacy_vault_failed"
 REVIEW_LIMIT: Final = "llm_review_limit"
@@ -235,18 +238,43 @@ def review_rank(candidate: Candidate) -> tuple[int, int, int, str]:
     )
 
 
-def detector_registry(settings: Settings) -> DetectorRegistry:
-    """The secret, personal-data and domain-term detectors that ``settings`` enable."""
-    registry = register_secret_detectors(DetectorRegistry())
-    for detector in pii_detectors(tuple(sorted(settings.privacy.pii_locales))):
-        registry.register(detector)
-    return register_term_detector(registry, settings)
+def scan_detectors(ctx: RunContext, index: ParseIndex, paths: Iterable[str]) -> DetectorSet:
+    """The detectors of one scan: what the settings enable and what the external engines found.
+
+    An external engine reads a private copy of the files that code may be sent from; a file that
+    policy, ingestion or its size keeps out of every payload is not copied for it.
+    """
+    external = None
+    if ctx.config.privacy.detect.external:
+        readable = [path for path in paths if not index.is_excluded(path)[0]]
+        external = run_external(ctx.config, readable, ctx.source_root)
+    detectors = build_detectors(ctx.config, external=external)
+    if detectors.missing:
+        _log.warning("required_detector_missing", detectors=list(detectors.missing))
+    if detectors.degraded:
+        ctx.warn("detector_unavailable")
+    return detectors
+
+
+def _refusal(candidate: Candidate, *, unavailable: bool) -> str | None:
+    """Why ``candidate`` is not prepared whatever its slice looks like, or ``None``.
+
+    For a secret the model would only see the placeholder that replaced it: nothing to review, and
+    the slice of a file full of secrets would repeat once per secret. It is decided before the
+    review limit, so the reason does not depend on the limit.
+    """
+    if candidate.kind is CandidateKind.SECRET:
+        return SLICE_FAILED
+    return DETECTOR_UNAVAILABLE if unavailable else None
 
 
 # What each scan's prepare stage has disclosed, handed to the egress session of the same scan. Both
 # stages run in one process; a review that finds no entry (a resumed scan) starts from an empty
 # record, which the aggregation budget treats as no disclosure.
 _DISCLOSURES: dict[str, ScanDisclosure] = {}
+# The detectors each scan redacted with, handed the same way, so that the guard searches every
+# request with the same objects. They hold what an external engine found: never persisted.
+_DETECTORS: dict[str, DetectorSet] = {}
 # The path-free policy record of each prepared candidate, handed the same way: candidate id ->
 # (policy hash, winning rule key). Every ledger entry of the scan carries both (E25-03).
 _POLICIES: dict[str, dict[str, tuple[str, str]]] = {}
@@ -297,6 +325,7 @@ def _open(
             policy=_POLICIES.pop(scan_id, None),
             over_budget=_OVER_BUDGET.pop(scan_id, frozenset()),
             project_root=project_root,
+            detectors=_DETECTORS.pop(scan_id, None),
         ) as session,
     ):
         yield session, vault
@@ -469,7 +498,8 @@ class PrivacyPrepareStage:
         denominators = Denominators(
             files=counted_files, symbols=counted_symbols, lines=counted_lines
         )
-        registry = detector_registry(ctx.config)
+        detectors = scan_detectors(ctx, index, files)
+        unavailable = bool(detectors.missing)
         numbering = PlaceholderNumbering(ctx.scan_salt)
         generator = PseudonymGenerator(ctx.scan_salt)
         scanned_names = frozenset(index.names())
@@ -518,7 +548,7 @@ class PrivacyPrepareStage:
                 generator.reserve(scanned_names)
             sanitiser = Sanitiser(
                 settings=ctx.config,
-                registry=registry,
+                registry=detectors.registry,
                 numbering=numbering,
                 engine=engine,
                 salt=ctx.scan_salt,
@@ -580,11 +610,8 @@ class PrivacyPrepareStage:
                 if skip:
                     withheld += 1
                     continue
-                if candidate.kind is CandidateKind.SECRET:
-                    # The model would only see the placeholder that replaced the secret: nothing
-                    # to review, and the slice of a file full of secrets would repeat once per
-                    # secret. Decided before the review limit, so the reason does not depend on it.
-                    ctx.fail_item(str(candidate.id), SLICE_FAILED)
+                if (refusal := _refusal(candidate, unavailable=unavailable)) is not None:
+                    ctx.fail_item(str(candidate.id), refusal)
                     continue
                 if limit is not None and len(payloads) >= limit:
                     # A dependency or configuration finding has no code slice either: it would
@@ -624,7 +651,15 @@ class PrivacyPrepareStage:
             # Discovery (issue 247) comes last: findings are prepared first, and what they would
             # have sent is the same with and without it.
             extra = _Discovery(
-                self._plan(ctx, candidates, index, policy, tier, reviewed=len(payloads))
+                self._plan(
+                    ctx,
+                    candidates,
+                    index,
+                    policy,
+                    tier,
+                    reviewed=len(payloads),
+                    blocked=unavailable,
+                )
             )
             before = disclosure.union_lines
 
@@ -687,6 +722,7 @@ class PrivacyPrepareStage:
             not_reviewed=limited,
         )
         _DISCLOSURES[ctx.scan_id] = disclosure
+        _DETECTORS[ctx.scan_id] = detectors
         _OVER_BUDGET[ctx.scan_id] = frozenset(over_budget)
         _POLICIES[ctx.scan_id] = {
             str(row.candidate_id): (row.policy_hash, row.rule_key) for row in decisions
@@ -704,6 +740,7 @@ class PrivacyPrepareStage:
             *disclosure.as_attestation_rows(),
             *exposure,
             ("budget_blocked", str(len(over_budget))),
+            *detectors.rows(),
         )
         rows = (*rows, *(extra.rows() if ctx.config.llm.discovers else ()))
         # A context round may meet names and secrets no payload has yet, in an order that depends on
@@ -753,13 +790,15 @@ class PrivacyPrepareStage:
         tier: TrustTier,
         *,
         reviewed: int,
+        blocked: bool = False,
     ) -> list[tuple[Candidate, PolicyDecision]]:
         """The functions discovery shows the model, each with its policy decision (issue 247).
 
-        Empty unless the discover task is on. A file at L0 or L4 is left out: no code of it may be
+        Empty unless the discover task is on, and when ``blocked`` (a required detector is
+        missing). A file at L0 or L4 is left out: no code of it may be
         sent, and there is no fact to state about a weakness nobody has suggested yet.
         """
-        if not ctx.config.llm.discovers:
+        if not ctx.config.llm.discovers or blocked:
             return []
         if not ctx.artefacts.has(keys.REACHABLE):
             _log.warning("discovery_not_planned", reason="no_reachability")

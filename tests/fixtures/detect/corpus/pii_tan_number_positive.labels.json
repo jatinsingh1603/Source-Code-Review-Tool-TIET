@@ -1,0 +1,20 @@
+{
+  "detected": [
+    {
+      "kind": "PII",
+      "subtype": "tan_number",
+      "start_byte": 10,
+      "end_byte": 20,
+      "confidence": "medium"
+    }
+  ],
+  "expected": [
+    {
+      "kind": "PII",
+      "subtype": "tan_number",
+      "start_byte": 10,
+      "end_byte": 20,
+      "confidence": "medium"
+    }
+  ]
+}

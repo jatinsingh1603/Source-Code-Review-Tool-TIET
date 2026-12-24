@@ -52,7 +52,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 from types import MappingProxyType
-from typing import Annotated, Any, Final, Protocol
+from typing import TYPE_CHECKING, Annotated, Any, Final, Protocol
 
 import typer
 from pydantic import JsonValue
@@ -62,6 +62,9 @@ from codekavach.cli.backends import load_backend
 from codekavach.cli.context import CliContext, get_context
 from codekavach.cli.errors import BackendUnavailableError, ThresholdExceeded, UsageError
 from codekavach.cli.output import get_output
+
+if TYPE_CHECKING:
+    from codekavach.config import Settings
 
 DEFAULT_TIMEOUT_SECONDS: Final = 10.0
 NOT_IN_BUILD: Final = "not available in this build"
@@ -482,19 +485,96 @@ def _grammar(language: str) -> Callable[[CliContext], Outcome]:
     return probe
 
 
-def _ner_model(_ctx: CliContext) -> Outcome:
-    status = load_backend(
-        "codekavach.privacy.detect.pii.ner",
-        "ner_status",
-        feature="the optional name recogniser",
-        epic="E08",
-    )()
+def _settings_or_none(ctx: CliContext) -> "Settings | None":
+    """The settings, or ``None`` when they do not load (``config:valid`` says why)."""
+    from codekavach.config.errors import ConfigError  # noqa: PLC0415
+
+    try:
+        return ctx.loaded.settings
+    except ConfigError:
+        return None
+
+
+def _ner_model(ctx: CliContext) -> Outcome:
+    status = str(
+        load_backend(
+            "codekavach.privacy.detect.pii.ner",
+            "ner_status",
+            feature="the optional name recogniser",
+            epic="E08",
+        )()
+    )
+    settings = _settings_or_none(ctx)
+    mode = settings.privacy.detect.ner if settings is not None else "off"
+    details: dict[str, JsonValue] = {"state": status, "mode": mode}
+    if mode == "off":
+        if status == "ready":
+            return Outcome(
+                CheckStatus.WARN,
+                "installed, but not enabled: names of people and places are not looked for "
+                "(privacy.detect.ner)",
+                details,
+            )
+        return Outcome(CheckStatus.PASS, "name recognition is off (privacy.detect.ner)", details)
     if status == "ready":
-        return Outcome(CheckStatus.PASS, "the library and the model are installed")
+        return Outcome(CheckStatus.PASS, "the library and the model are installed", details)
+    if mode == "required":
+        return Outcome(
+            CheckStatus.FAIL,
+            f"privacy.detect.ner is required and cannot be used ({status}): nothing will be sent",
+            details,
+        )
+    return Outcome(CheckStatus.WARN, f"name recognition is enabled, but off: {status}", details)
+
+
+def _secret_engines(ctx: CliContext) -> Outcome:
+    settings = _settings_or_none(ctx)
+    if settings is None:
+        return Outcome(CheckStatus.WARN, "not checked: the configuration is invalid")
+    detect = settings.privacy.detect
+    if not detect.external:
+        return Outcome(CheckStatus.PASS, "none configured (privacy.detect.external)")
+    engine_of = load_backend(
+        "codekavach.privacy.detect.build",
+        "external_engine",
+        feature="the external secret engines",
+        epic="E08",
+    )
+    absent = [name for name in detect.external if not engine_of(name).available()]
+    details: dict[str, JsonValue] = {
+        "configured": list(detect.external),
+        "absent": list(absent),
+    }
+    if not absent:
+        return Outcome(CheckStatus.PASS, f"installed: {', '.join(detect.external)}", details)
+    names = ", ".join(absent)
+    if detect.external_required:
+        summary = f"required and not installed: {names}; nothing will be sent"
+        return Outcome(CheckStatus.FAIL, summary, details)
+    return Outcome(CheckStatus.WARN, f"configured, but not installed: {names}", details)
+
+
+def _public_domain_terms(ctx: CliContext) -> Outcome:
+    settings = _settings_or_none(ctx)
+    if settings is None:
+        return Outcome(CheckStatus.WARN, "not checked: the configuration is invalid")
+    listed = len(settings.privacy.domain_terms)
+    if not listed:
+        return Outcome(CheckStatus.PASS, "no domain terms are listed", {"listed": 0, "public": 0})
+    found = load_backend(
+        "codekavach.privacy.term_check",
+        "public_terms",
+        feature="the domain-term check",
+        epic="E08",
+    )(settings)
+    details: dict[str, JsonValue] = {"listed": listed, "public": len(found)}
+    if not found:
+        return Outcome(CheckStatus.PASS, f"{listed} listed, none of them public", details)
     return Outcome(
         CheckStatus.WARN,
-        f"name recognition is off: {status}",
-        {"state": str(status)},
+        f"{len(found)} of {listed} listed also name a public library or language feature: code "
+        "that uses them is not reviewed by the model",
+        details,
     )
 
 
@@ -616,7 +696,22 @@ def _register_local_checks() -> None:
     register_check(
         LocalCheck(
             "privacy:ner-model", "privacy", _ner_model,
-            remediation="optional: install spaCy and a model such as en_core_web_sm offline",
+            remediation=(
+                "install spaCy and a model such as en_core_web_sm offline, "
+                "and set privacy.detect.ner"
+            ),
+        )
+    )  # fmt: skip
+    register_check(
+        LocalCheck(
+            "privacy:secret-engines", "privacy", _secret_engines,
+            remediation="install the engine here, or remove it from privacy.detect.external",
+        )
+    )  # fmt: skip
+    register_check(
+        LocalCheck(
+            "privacy:domain-terms", "privacy", _public_domain_terms,
+            remediation="codekavach privacy terms check names them; remove or narrow each one",
         )
     )  # fmt: skip
     register_check(

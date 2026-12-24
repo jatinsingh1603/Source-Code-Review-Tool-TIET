@@ -61,6 +61,8 @@ LOCAL_NAMES = [
     "parsing:grammar:c",
     "parsing:grammar:cpp",
     "privacy:ner-model",
+    "privacy:secret-engines",
+    "privacy:domain-terms",
     "secrets:keyring",
     "plugins:load",
     "plugins:pipeline",
@@ -460,18 +462,68 @@ def test_grammar_checks(cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch
     ]  # fmt: skip
 
 
-def test_the_ner_model_check_warns_when_absent_and_passes_when_installed(
-    cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch
+DETECT = "CODEKAVACH_PRIVACY__DETECT__"
+
+
+@pytest.mark.parametrize(
+    ("mode", "state", "status", "said"),
+    [
+        ("off", "model missing", "pass", "is off"),
+        ("off", "ready", "warn", "not enabled"),
+        ("on", "ready", "pass", "installed"),
+        ("on", "model missing", "warn", "model missing"),
+        ("required", "ready", "pass", "installed"),
+        ("required", "library missing", "fail", "nothing will be sent"),
+    ],
+)
+def test_the_name_recogniser_check_compares_the_setting_with_the_host(
+    cli: Cli,
+    project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    mode: str,
+    state: str,
+    status: str,
+    said: str,
 ) -> None:
-    target = "codekavach.privacy.detect.pii.ner.ner_status"
-    fake_backend(monkeypatch, target, lambda: "model missing")
-    absent = one(cli, project, "privacy:ner-model")
-    assert (absent["status"], absent["required"]) == ("warn", False)
-    assert "model missing" in absent["summary"]
-    strict = cli(["doctor", "--category", "privacy", "--strict"], cwd=project)
-    assert strict.exit_code == 1
-    fake_backend(monkeypatch, target, lambda: "ready")
-    assert one(cli, project, "privacy:ner-model")["status"] == "pass"
+    fake_backend(monkeypatch, "codekavach.privacy.detect.pii.ner.ner_status", lambda: state)
+    entry = one(cli, project, "privacy:ner-model", env={f"{DETECT}NER": mode})
+    assert (entry["status"], entry["required"]) == (status, False)
+    assert said in entry["summary"]
+
+
+@pytest.mark.parametrize(
+    ("installed", "required", "status"),
+    [(True, "true", "pass"), (False, "false", "warn"), (False, "true", "fail")],
+)
+def test_the_secret_engine_check_names_what_is_not_installed(
+    cli: Cli,
+    project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    installed: bool,
+    required: str,
+    status: str,
+) -> None:
+    fake_backend(
+        monkeypatch,
+        "codekavach.privacy.detect.build.external_engine",
+        lambda name: SimpleNamespace(available=lambda: installed),
+    )
+    env = {f"{DETECT}EXTERNAL": '["gitleaks"]', f"{DETECT}EXTERNAL_REQUIRED": required}
+    entry = one(cli, project, "privacy:secret-engines", env=env)
+    assert entry["status"] == status and "gitleaks" in entry["summary"]
+    assert one(cli, project, "privacy:secret-engines")["status"] == "pass"
+
+
+def test_the_domain_term_check_counts_public_names_and_names_none(cli: Cli, project: Path) -> None:
+    terms = "CODEKAVACH_PRIVACY__DOMAIN_TERMS"
+    clean = one(cli, project, "privacy:domain-terms", env={terms: '["overdraft ladder"]'})
+    assert clean["status"] == "pass"
+    both = one(cli, project, "privacy:domain-terms", env={terms: '["overdraft", "request"]'})
+    assert both["status"] == "warn"
+    assert both["details"] == {"listed": 2, "public": 1}
+    assert "request" not in both["summary"] and "overdraft" not in both["summary"]
 
 
 @dataclass

@@ -49,6 +49,7 @@ from codekavach.core.models.enums import EgressOutcome
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.timeutil import utc_now
 from codekavach.core.pipeline.context import ConsentDecision
+from codekavach.privacy.detect.build import DetectorSet
 from codekavach.privacy.egress.command import CommandRunner
 from codekavach.privacy.egress.guard import EgressGuard, ScannerRegistry, VaultOriginals
 from codekavach.privacy.egress.ledger import EgressDraft, LedgerWriter, open_writer
@@ -126,7 +127,10 @@ class EgressSession:
         policy: Mapping[str, tuple[str, str]] | None = None,
         over_budget: Collection[str] = (),
         project_root: Path | None = None,
+        detectors: DetectorSet | None = None,
     ) -> None:
+        # what the prepare stage redacted with; the guard checks every request with the same set
+        self._detectors = detectors
         # the code under review: a command provider runs outside it and is not looked up in it
         self._project_root = project_root
         # candidates the prepare stage found over an exposure budget: blocked and ledgered here
@@ -162,7 +166,11 @@ class EgressSession:
                 settings=self._settings,
             )
             registry = register_default_scanners(
-                ScannerRegistry(), self._disclosure, clock=self._clock, refused=self._over_budget
+                ScannerRegistry(),
+                self._disclosure,
+                clock=self._clock,
+                refused=self._over_budget,
+                detectors=self._detectors,
             )
             self._registry = registry
             self._guard = EgressGuard(registry)

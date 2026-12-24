@@ -1,0 +1,13 @@
+{
+  "text": "driving licence: <PII:driving_licence:1>\n",
+  "placeholders": [
+    {
+      "token": "<PII:driving_licence:1>",
+      "kind": "PII",
+      "subtype": "driving_licence",
+      "index": 1,
+      "occurrences": 1
+    }
+  ],
+  "spans_applied": 1
+}

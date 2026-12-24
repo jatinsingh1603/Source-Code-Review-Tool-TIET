@@ -151,6 +151,15 @@ DISCLOSURE_LABELS: Final = {
     "discovery_tokens": "Of the tokens, for discovery (estimated)",
     "strategy_enclosing_function": "Slices by enclosing function",
     "strategy_hotspot": "Slices by hotspot window",
+    "detector_plugins": "Detector plugins used",
+    "detector_plugins_failed": "Detector plugins that did not load",
+    "detector_ner": "Name recogniser",
+    "detector_gitleaks": "Gitleaks",
+    "detector_gitleaks_values": "Values found by Gitleaks",
+    "detector_gitleaks_unmapped": "Gitleaks findings of an unknown rule",
+    "detector_detect_secrets": "detect-secrets",
+    "detector_detect_secrets_values": "Values found by detect-secrets",
+    "detector_detect_secrets_unmapped": "detect-secrets findings of an unknown rule",
 }
 
 

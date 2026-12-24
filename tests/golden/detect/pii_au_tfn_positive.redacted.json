@@ -1,0 +1,13 @@
+{
+  "text": "tax file number: <PII:au_tfn:1>\n",
+  "placeholders": [
+    {
+      "token": "<PII:au_tfn:1>",
+      "kind": "PII",
+      "subtype": "au_tfn",
+      "index": 1,
+      "occurrences": 1
+    }
+  ],
+  "spans_applied": 1
+}

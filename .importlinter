@@ -328,6 +328,7 @@ source_modules =
     codekavach.privacy.errors
     codekavach.privacy.inspect_source
     codekavach.privacy.suggest
+    codekavach.privacy.term_check
     codekavach.privacy.ir
     codekavach.privacy.levels
     codekavach.privacy.payload_facts

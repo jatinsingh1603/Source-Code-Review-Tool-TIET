@@ -1,0 +1,20 @@
+{
+  "detected": [
+    {
+      "kind": "PII",
+      "subtype": "voter_id",
+      "start_byte": 9,
+      "end_byte": 19,
+      "confidence": "medium"
+    }
+  ],
+  "expected": [
+    {
+      "kind": "PII",
+      "subtype": "voter_id",
+      "start_byte": 9,
+      "end_byte": 19,
+      "confidence": "medium"
+    }
+  ]
+}

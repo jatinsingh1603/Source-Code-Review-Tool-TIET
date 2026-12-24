@@ -48,11 +48,13 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import Any, Final, Protocol, runtime_checkable
+from typing import Any, ClassVar, Final, Protocol, runtime_checkable
 
 from codekavach.core.log import get_logger
 from codekavach.core.models import Confidence, Language, PlaceholderKind, RawCode, RepoPath
 from codekavach.privacy.detect.base import TypedSpan
+from codekavach.privacy.detect.offsets import ByteOffsets
+from codekavach.privacy.detect.terms import AhoCorasick
 
 _log = get_logger("codekavach.privacy.detect")
 
@@ -99,6 +101,26 @@ GITLEAKS_RULES: Final[Mapping[str, str]] = {
     "slack-webhook-url": "slack_webhook",
     "stripe-access-token": "stripe_secret_key",
     "twilio-api-key": "twilio_api_key",
+    "anthropic-admin-api-key": "anthropic_api_key",
+    "anthropic-api-key": "anthropic_api_key",
+    "gitlab-cicd-job-token": "gitlab_token",
+    "gitlab-deploy-token": "gitlab_token",
+    "gitlab-feature-flag-client-token": "gitlab_token",
+    "gitlab-feed-token": "gitlab_token",
+    "gitlab-incoming-mail-token": "gitlab_token",
+    "gitlab-kubernetes-agent-token": "gitlab_token",
+    "gitlab-oauth-app-secret": "gitlab_token",
+    "gitlab-pat": "gitlab_token",
+    "gitlab-pat-routable": "gitlab_token",
+    "gitlab-ptt": "gitlab_token",
+    "gitlab-runner-authentication-token": "gitlab_token",
+    "gitlab-runner-authentication-token-routable": "gitlab_token",
+    "gitlab-scim-token": "gitlab_token",
+    "huggingface-access-token": "huggingface_token",
+    "huggingface-organization-api-token": "huggingface_token",
+    "openai-api-key": "openai_api_key",
+    "vault-batch-token": "vault_token",
+    "vault-service-token": "vault_token",
 }
 
 DETECT_SECRETS_TYPES: Final[Mapping[str, str]] = {
@@ -107,9 +129,11 @@ DETECT_SECRETS_TYPES: Final[Mapping[str, str]] = {
     "Basic Auth Credentials": "basic_auth_url",
     "Base64 High Entropy String": "high_entropy_string",
     "GitHub Token": "github_token",
+    "GitLab Token": "gitlab_token",
     "Hex High Entropy String": "high_entropy_string",
     "JSON Web Token": "jwt",
     "NPM tokens": "npm_token",
+    "OpenAI Token": "openai_api_key",
     "Private Key": "private_key_block",
     "PyPI Token": "pypi_token",
     "Secret Keyword": "generic_credential",
@@ -182,13 +206,28 @@ def subprocess_runner(spec: RunSpec) -> RunResult:
     return RunResult(returncode=completed.returncode, stdout=completed.stdout)
 
 
+@dataclass(frozen=True, slots=True)
+class ExternalValue:
+    """One value an engine found, for this process only: never written, logged or shown."""
+
+    __ck_never_persist__: ClassVar[bool] = True
+
+    text: str = field(repr=False)
+    subtype: str
+    confidence: Confidence
+
+
 @dataclass(frozen=True)
 class EngineScan:
-    """What one engine found: spans by repository path, and counts that show what was lost."""
+    """What one engine found: spans by repository path, and counts that show what was lost.
+
+    ``values`` holds the text at those spans, one entry per line, for
+    :class:`ExternalValueDetector`.
+    """
 
     engine: str
     spans: Mapping[str, tuple[TypedSpan, ...]] = field(default_factory=dict)
-    lengths: Mapping[str, int] = field(default_factory=dict)
+    values: tuple[ExternalValue, ...] = field(default=(), repr=False)
     unmapped: int = 0
     located_by_line: int = 0
     skipped_files: int = 0
@@ -466,6 +505,41 @@ class DetectSecretsEngine(_BaseEngine):
             return parse_detect_secrets(raw, staged, detector=f"secret.{self.id}")
 
 
+_QUOTED: Final = re.compile(r"""(["'`])((?:(?!\1)[^\\\n]|\\.){4,})\1""")
+MIN_VALUE_CHARS: Final = 4
+
+
+def _values(
+    found: Mapping[str, Sequence[TypedSpan]], staged: StagedTree
+) -> tuple[ExternalValue, ...]:
+    """The text at each span, split into lines, strongest reading of a value first.
+
+    An engine that names only a line has not said which part of it is the secret: what is quoted on
+    the line is taken, or the whole line when nothing is.
+    """
+    best: dict[str, ExternalValue] = {}
+    for name, spans in found.items():
+        data = staged.contents[name]
+        for span in spans:
+            text = data[span.start_byte : span.end_byte].decode("utf-8", errors="surrogateescape")
+            pieces = [line.strip() for line in text.splitlines()]
+            if span.confidence is Confidence.LOW and _whole_line(data, span):
+                pieces = [match[2] for match in _QUOTED.finditer(text)] or pieces
+            for piece in pieces:
+                known = best.get(piece)
+                if len(piece) < MIN_VALUE_CHARS or (
+                    known is not None and known.confidence >= span.confidence
+                ):
+                    continue
+                best[piece] = ExternalValue(piece, span.subtype, span.confidence)
+    return tuple(best[text] for text in sorted(best))
+
+
+def _whole_line(data: bytes, span: TypedSpan) -> bool:
+    before, after = data[: span.start_byte][-1:], data[span.end_byte :][:1]
+    return before in {b"", b"\n"} and after in {b"", b"\n", b"\r"}
+
+
 def _finish(
     engine: str,
     found: dict[str, list[TypedSpan]],
@@ -479,7 +553,7 @@ def _finish(
     return EngineScan(
         engine=engine,
         spans={name: tuple(spans) for name, spans in found.items()},
-        lengths={name: len(staged.contents[name]) for name in staged.files},
+        values=_values(found, staged),
         unmapped=unmapped,
         located_by_line=by_line,
         skipped_files=staged.skipped,
@@ -605,30 +679,62 @@ def parse_detect_secrets(raw: bytes, staged: StagedTree, *, detector: str) -> En
     return _finish("detect_secrets", found, staged, unmapped=unmapped, by_line=by_line)
 
 
-class ExternalFindingsDetector:
-    """A :class:`~codekavach.privacy.detect.base.Detector` that replays an engine's findings.
+class ExternalValueDetector:
+    """A :class:`~codekavach.privacy.detect.base.Detector` that finds an engine's values again.
 
-    The engine ran once over the tree; this object hands the spans of one file to the registry
-    when that file's text is detected, so the union with the native detectors is made by
-    ``resolve_overlaps`` like any other overlap. A span is byte offsets into the scanned file, so
-    a text of a different length (a slice, an edited file) gets no spans.
+    The engine ran once over the files; a slice is a selection of their lines, and a request holds
+    several slices, so a position in a file says nothing there. The value does: wherever it stands
+    in a text, it is reported with the engine's subtype and confidence, and ``resolve_overlaps``
+    makes the union with the native detectors.
+
+    A value of twelve characters or more is searched anywhere. A shorter one, or one made of
+    letters and underscores, counts only as a whole word, and a short one of letters
+    (``password``) only as the whole content of a string literal: the same word is a name
+    elsewhere.
     """
 
     kinds = frozenset({PlaceholderKind.SECRET})
+    __ck_never_persist__ = True
 
     def __init__(self, scan: EngineScan) -> None:
-        self._scan = scan
         self.id = f"secret.{scan.engine.replace('-', '_')}"
+        self._values = {value.text: value for value in scan.values}
+        self._order = tuple(self._values)
+        self._automaton = AhoCorasick(self._order) if self._order else None
+
+    def __repr__(self) -> str:
+        return f"ExternalValueDetector({len(self._order)} values)"
 
     def detect(self, text: RawCode, *, path: RepoPath, language: Language) -> Sequence[TypedSpan]:
-        """The engine's spans for ``path`` when ``text`` is the file it scanned."""
-        del language
-        key = str(path)
-        spans = self._scan.spans.get(key, ())
-        if not spans:
+        """A span for every occurrence of a value the engine found."""
+        del path, language
+        if self._automaton is None:
             return ()
-        if len(text.expose().encode("utf-8", errors="surrogatepass")) != self._scan.lengths.get(
-            key
-        ):
-            return ()
-        return spans
+        raw = text.expose()
+        offsets = ByteOffsets(raw)
+        return [
+            TypedSpan(
+                kind=PlaceholderKind.SECRET,
+                subtype=self._values[self._order[index]].subtype,
+                start_byte=offsets.at(start),
+                end_byte=offsets.at(end),
+                confidence=self._values[self._order[index]].confidence,
+                detector=self.id,
+            )
+            for start, end, index in self._automaton.finditer(raw)
+            if _stands_alone(raw, start, end)
+        ]
+
+
+_ANYWHERE_CHARS: Final = 12
+_ORDINARY: Final = re.compile(r"[A-Za-z_]+")
+_WORD_CHAR: Final = re.compile(r"\w")
+
+
+def _stands_alone(raw: str, start: int, end: int) -> bool:
+    before, after = raw[start - 1 : start] if start else "", raw[end : end + 1]
+    whole = not (_WORD_CHAR.match(before) or _WORD_CHAR.match(after))
+    long = end - start >= _ANYWHERE_CHARS
+    if _ORDINARY.fullmatch(raw, start, end):
+        return whole and (long or (before in {'"', "'", "`"} and after == before))
+    return whole or long

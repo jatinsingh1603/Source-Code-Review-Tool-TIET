@@ -95,13 +95,10 @@ def _detectors() -> tuple[Any, Any, Any] | None:
     """The product's secret detectors, the settings and the runner, or None when unavailable."""
     try:
         from codekavach.config import Settings  # noqa: PLC0415 - optional at import time
-        from codekavach.privacy.detect.registry import DetectorRegistry  # noqa: PLC0415
+        from codekavach.privacy.detect.build import masking_registry  # noqa: PLC0415
         from codekavach.privacy.detect.runner import detect_all  # noqa: PLC0415
-        from codekavach.privacy.detect.secrets.builtin import (  # noqa: PLC0415
-            register_secret_detectors,
-        )
 
-        return register_secret_detectors(DetectorRegistry()), Settings(), detect_all
+        return masking_registry(), Settings(), detect_all
     except Exception:  # noqa: BLE001 - the local patterns still run
         _log.info("report_masking_detectors_unavailable")
         return None

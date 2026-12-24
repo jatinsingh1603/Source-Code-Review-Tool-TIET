@@ -13,16 +13,25 @@ Nothing under src/ may import this module.
 
 import base64
 import contextlib
+import itertools
 import json
 import random
 import re
 import string
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from codekavach.privacy.detect.pii.checksums import gstin_check_character, luhn, verhoeff
+from codekavach.privacy.detect.pii.national import (
+    valid_cpf,
+    valid_nhs_number,
+    valid_nric,
+    valid_sin,
+    valid_tfn,
+    valid_vid,
+)
 
 # Source: AWS documentation, "Managing access keys for IAM users" (example key pair).
 AWS_EXAMPLE_ACCESS_KEY_ID = "AKIAIOSFODNN7EXAMPLE"
@@ -626,3 +635,94 @@ PROVIDER_SECRETS: tuple[SyntheticValue, ...] = (
     ),
 )
 SYNTHETIC_SECRETS = (*SYNTHETIC_SECRETS, *PROVIDER_SECRETS)
+
+
+# --- live-detectors: values for the national identifiers and the newer provider keys -----------
+#
+# Each number is a visible digit pattern with a computed check digit where the format has one, or
+# the example its issuer publishes. None was issued to a person, a vehicle or a company.
+
+
+def _check(valid: Callable[[str], bool], body: str, alphabet: str = string.digits) -> str:
+    """``body`` with the check characters that make ``valid`` true, found by trying all."""
+    width = 2 if valid is valid_cpf else 1
+    tails = ("".join(tail) for tail in itertools.product(alphabet, repeat=width))
+    return next(body + tail for tail in tails if valid(body + tail))
+
+
+_CPF = _check(valid_cpf, "123412341")
+
+NATIONAL_IDS: tuple[SyntheticValue, ...] = (
+    SyntheticValue("voter_id", "ZZZ1234123", "ZZZ is not a constituency prefix we know of."),
+    SyntheticValue("driving_licence", "MH99 20101234123", "RTO 99 with a patterned serial."),
+    SyntheticValue("vehicle_registration", "MH 99 ZZ 1234", "RTO 99 with a patterned number."),
+    SyntheticValue("vehicle_registration", "22 BH 1234 ZZ", "A patterned BH-series mark."),
+    SyntheticValue("abha_number", "12-3412-3412-3412", "A repeating 1234 block."),
+    SyntheticValue(
+        "aadhaar_vid",
+        "2341 2341 2341 234" + _check(valid_vid, "234123412341234")[-1],
+        "A repeating 2341 block with a computed Verhoeff digit; not issued by UIDAI.",
+    ),
+    SyntheticValue("uan", "101234123412", "A repeating 1234 block."),
+    SyntheticValue("tan_number", "ZZZZ12341Z", "ZZZ is not an area code."),
+    SyntheticValue("cin", "U12341MH2010PTC123412", "Patterned digits; not a registered company."),
+    SyntheticValue("bank_account_number", "12341234123412", "A repeating 1234 block."),
+    SyntheticValue("us_ssn", "219-09-9999", "A number the SSA voided after it was advertised."),
+    SyntheticValue("uk_nino", "AB 12 34 12 C", "A patterned number in the published format."),
+    SyntheticValue(
+        "nhs_number",
+        _check(valid_nhs_number, "123412343"),
+        "A patterned number with a computed check digit.",
+    ),
+    SyntheticValue(
+        "sg_nric",
+        _check(valid_nric, "S1234123", string.ascii_uppercase),
+        "A repeating 1234 block with a computed check letter.",
+    ),
+    SyntheticValue(
+        "au_tfn", _check(valid_tfn, "12341234"), "A repeating 1234 block, computed check digit."
+    ),
+    SyntheticValue(
+        "ca_sin", _check(valid_sin, "12341234"), "A repeating 1234 block, computed check digit."
+    ),
+    SyntheticValue(
+        "br_cpf",
+        f"{_CPF[:3]}.{_CPF[3:6]}.{_CPF[6:9]}-{_CPF[9:]}",
+        "A repeating 1234 block with computed check digits.",
+    ),
+)
+SYNTHETIC_PII = (*SYNTHETIC_PII, *NATIONAL_IDS)
+
+NEWER_PROVIDER_SECRETS: tuple[SyntheticValue, ...] = (
+    SyntheticValue(
+        "openai_api_key",
+        "s" + "k-pr" + "oj-" + _ALPHA + _ALPHA[:40],
+        "The documented prefix and the alphabet in order; never issued by OpenAI.",
+    ),
+    SyntheticValue(
+        "openai_api_key",
+        "s" + "k-" + _ALPHA[:20] + "T3Blbk" + "FJ" + _ALPHA[20:40],
+        "The legacy shape around the alphabet in order; never issued by OpenAI.",
+    ),
+    SyntheticValue(
+        "anthropic_api_key",
+        "s" + "k-an" + "t-api03-" + _ALPHA + _ALPHA[:33],
+        "The documented prefix and the alphabet in order; never issued by Anthropic.",
+    ),
+    SyntheticValue(
+        "gitlab_token",
+        "gl" + "pat-" + _ALPHA[:20],
+        "The documented prefix and the alphabet in order; never issued by GitLab.",
+    ),
+    SyntheticValue(
+        "huggingface_token",
+        "h" + "f_" + _ALPHA[:34],
+        "The documented prefix and the alphabet in order; never issued by Hugging Face.",
+    ),
+    SyntheticValue(
+        "vault_token",
+        "hv" + "s." + _ALPHA + _ALPHA[:33],
+        "The documented prefix and the alphabet in order; no Vault server issued it.",
+    ),
+)
+SYNTHETIC_SECRETS = (*SYNTHETIC_SECRETS, *NEWER_PROVIDER_SECRETS)
