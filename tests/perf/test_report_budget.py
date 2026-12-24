@@ -72,6 +72,7 @@ def test_five_hundred_findings_stay_within_the_html_time_and_size_budget(tmp_pat
     assert out.stat().st_size < LARGE_HTML_BYTES
 
 
+@pytest.mark.timeout(900)  # past the budget x factor, so that a slow run reports its figure
 def test_five_hundred_findings_render_as_pdf_within_budget(tmp_path: Path) -> None:
     document = _document(LARGE)
     started = processor_seconds()
@@ -82,6 +83,7 @@ def test_five_hundred_findings_render_as_pdf_within_budget(tmp_path: Path) -> No
     assert_within_budget(processor_seconds() - started, LARGE_PDF_SECONDS, label="500-finding PDF")
 
 
+@pytest.mark.timeout(900)  # past the budget x factor, so that a slow run reports its figure
 def test_the_demo_runs_within_budget(tmp_path: Path) -> None:
     started = processor_seconds()
     run_demo(str(FIXTURE_ROOT), tmp_path / "out")
