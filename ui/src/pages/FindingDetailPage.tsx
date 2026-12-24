@@ -663,6 +663,11 @@ export default function FindingDetailPage() {
                     else doPatch({ status: next }, "Status updated");
                   }}
                 >
+                  {f.status === "suppressed" && (
+                    <option value="suppressed" disabled>
+                      {STATUS_LABEL.suppressed}
+                    </option>
+                  )}
                   {FINDING_STATUSES.map((s) => (
                     <option key={s} value={s}>
                       {STATUS_LABEL[s]}
@@ -674,6 +679,26 @@ export default function FindingDetailPage() {
                 <>
                   <dt>{t("findingDetailPage.accepted_until")}</dt>
                   <dd>{f.risk_expires_on}</dd>
+                </>
+              )}
+              {f.change_label && (
+                <>
+                  <dt>{t("findingDetailPage.change")}</dt>
+                  <dd>{f.change_label}</dd>
+                </>
+              )}
+              {f.suppression && (
+                <>
+                  <dt>{t("findingDetailPage.suppression")}</dt>
+                  <dd>
+                    {f.suppression.in_effect ? f.suppression.label : <b>{f.suppression.label}</b>}
+                    <div className="sm">{f.suppression.why}</div>
+                    <div className="xs faint">
+                      {t("findingDetailPage.suppression_who", { who: f.suppression.who, until: f.suppression.until })}
+                    </div>
+                    {f.suppression.reason && <div className="xs faint">{t("scanSuppressions.no_effect", { reason: f.suppression.reason })}</div>}
+                    <div className="xs faint mono">{f.suppression.place}</div>
+                  </dd>
                 </>
               )}
               <dt>{t("findingDetailPage.assignee")}</dt>

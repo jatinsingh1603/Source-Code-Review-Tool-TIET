@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { qk, useAssignableUsers, useFindings } from "@/api/queries";
 import { endpoints, fetchReport, saveBlob } from "@/api/endpoints";
-import type { BulkTriageBody, Finding, SavedView, Severity } from "@/api/types";
+import type { BulkTriageBody, ChangeState, Finding, SavedView, Severity } from "@/api/types";
 import { useSelectedScan } from "@/app/useSelectedScan";
 import { useSession } from "@/app/session";
 import { useCurrentProject } from "@/app/project-context";
@@ -54,7 +54,7 @@ const BASE_FILTERS: Partial<Record<View, Record<string, string>>> = {
   crit: { severity: "critical,high", status: "open,confirmed" },
   new: { baseline_state: "new" },
   mine: { assignee: "me" },
-  suppressed: { status: "accepted_risk,false_positive" },
+  suppressed: { status: "suppressed,accepted_risk,false_positive" },
   expiring: { status: "accepted_risk" },
 };
 
@@ -121,6 +121,14 @@ const VERDICT_NAMES: Record<string, string> = {
   fp: "False positive",
   reviewed: "Reviewed by LLM",
   none: "Not sent to a model",
+};
+
+/** What the change of a diff scan did, in one word under the title. */
+const CHANGE_WORDS: Record<ChangeState, string> = {
+  introduced: t("findingsPage.introduced"),
+  exposed: t("findingsPage.exposed"),
+  existing: t("findingsPage.existing"),
+  unknown: t("findingsPage.not_compared"),
 };
 
 type SortKey = "severity" | "cvss" | "location" | "confidence";
@@ -230,7 +238,7 @@ export default function FindingsPage() {
       case "mine":
         return !!me && (f.assignee === me || f.assignee === user?.id);
       case "suppressed":
-        return f.status === "accepted_risk" || f.status === "false_positive";
+        return f.status === "suppressed" || f.status === "accepted_risk" || f.status === "false_positive";
       case "expiring": {
         const left = daysLeft(f);
         return left !== null && left <= EXPIRING_DAYS;
@@ -367,10 +375,12 @@ export default function FindingsPage() {
   const tabs: { id: View; label: string; title: string }[] = [
     { id: "open", label: "All open", title: "Findings not yet fixed, accepted as a risk or marked a false positive" },
     { id: "crit", label: "Critical and high", title: "Open findings rated critical or high" },
-    { id: "new", label: "New since baseline", title: "Findings this scan reports that the previous scan of the project did not" },
+    scan?.mode === "diff"
+      ? { id: "new", label: t("findingsPage.part_of_change"), title: t("findingsPage.part_of_change_means") }
+      : { id: "new", label: "New since baseline", title: "Findings this scan reports that the previous scan of the project did not" },
     { id: "review", label: "Needs review", title: "Open findings the model left undecided, or with a confidence below 0.65" },
     { id: "mine", label: "Assigned to me", title: "Findings assigned to you" },
-    { id: "suppressed", label: "Suppressed", title: "Findings marked accepted risk or false positive; they stay in the record" },
+    { id: "suppressed", label: "Suppressed", title: "Findings suppressed in the code, accepted as a risk or marked a false positive; they stay in the record" },
     { id: "expiring", label: "Risk ending soon", title: "Accepted risks whose acceptance ends within 30 days" },
     { id: "all", label: "All", title: "Every finding of this scan, whatever its status" },
   ];
@@ -672,9 +682,15 @@ export default function FindingsPage() {
                         </Link>
                         <div className="xs faint mono">
                           <span title={f.id}>{findingLabel(f.id)}</span>
-                          {st && " · "}
-                          {st === "new" && <span style={{ color: "var(--accent)" }}>{t("findingsPage.new")}</span>}
-                          {st === "unchanged" && "Unchanged"}
+                          {(f.change || st) && " · "}
+                          {f.change ? (
+                            <span style={f.change === "existing" ? undefined : { color: "var(--accent)" }}>{CHANGE_WORDS[f.change]}</span>
+                          ) : (
+                            <>
+                              {st === "new" && <span style={{ color: "var(--accent)" }}>{t("findingsPage.new")}</span>}
+                              {st === "unchanged" && "Unchanged"}
+                            </>
+                          )}
                           {st === "fixed" && <span className="okc">{t("findingsPage.fixed_in_branch")}</span>}
                         </div>
                       </td>

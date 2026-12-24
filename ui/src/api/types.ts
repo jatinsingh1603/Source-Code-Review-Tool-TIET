@@ -9,7 +9,8 @@
 export type Severity = "critical" | "high" | "medium" | "low" | "info";
 export const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
 
-export type FindingStatus = "open" | "confirmed" | "false_positive" | "accepted_risk" | "fixed";
+export type FindingStatus = "open" | "confirmed" | "false_positive" | "accepted_risk" | "fixed" | "suppressed";
+/** Those a reviewer can give; "suppressed" comes from the suppressions file, a marker or the baseline. */
 export const FINDING_STATUSES: FindingStatus[] = [
   "open",
   "confirmed",
@@ -189,6 +190,31 @@ export interface ScanCreate {
   diff_ref?: string;
 }
 
+export type ChangeState = "introduced" | "exposed" | "existing" | "unknown";
+
+/** `GET /scans/{id}/suppressions`: who suppressed what, why and until when, and what a change did. */
+export interface Suppressions {
+  change: { base: string; summary: string } | null;
+  note: string;
+  summary: string[];
+  problems: string[];
+  items: {
+    finding_id: string;
+    severity: Severity;
+    title: string;
+    location: string;
+    label: string;
+    in_effect: boolean;
+    source: string;
+    rule: string;
+    why: string;
+    who: string;
+    until: string;
+    place: string;
+    reason: string | null;
+  }[];
+}
+
 /** `GET /scans/{id}/access-map`: every web route, what guards it and whether its record is checked. */
 export interface AccessMap {
   /** False when the analysis was off for the scan, or the scan is older than the analysis. */
@@ -260,6 +286,8 @@ export interface Scan {
   mode?: "full" | "branch" | "diff" | string | null;
   /** The base of a diff scan: an earlier scan, or a branch, tag or commit. */
   diff?: { scan_id: string | null; ref: string | null } | null;
+  /** How many findings a diff scan found by what the change did. */
+  change?: Partial<Record<ChangeState, number>> | null;
   ref?: string | null;
   payloads?: number | null;
   engines?: { id: string; status: string }[] | string[] | null;
@@ -470,6 +498,12 @@ export interface Finding {
   /** API gaps (optional). */
   baseline_state?: "new" | "unchanged" | "fixed" | string | null;
   baseline_scan_id?: string | null;
+  /** Against the base of a diff scan, and in the server's words. */
+  change?: ChangeState | null;
+  change_label?: string | null;
+  /** What a suppression or the baseline says; "proposed" and "refused" have no effect. */
+  decision?: "suppressed" | "known" | "proposed" | "refused" | null;
+  suppression?: { label: string; in_effect: boolean; source_label: string; rule: string; why: string; who: string; until: string; place: string; reason: string | null } | null;
   engines?: { engine: string; rule_id?: string | null; merged?: boolean }[] | string[] | null;
   merged_from?: number | null;
   verdict?: "vulnerable" | "not_vulnerable" | "uncertain" | "unreviewed" | string | null;

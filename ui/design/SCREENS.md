@@ -373,7 +373,7 @@ Data:
 | Location | `locations[0].path`, `start_line` |
 | Engines, "merged from n" | `engine`; merged engine list and count **NEW** (`engines[]`) |
 | LLM verdict, Conf. | `llm.is_vulnerable`, `llm.confidence` (see verdict mapping in COMPONENTS.md §6) |
-| Status | `status` (map `open` "Open", `confirmed` "Confirmed", `false_positive` "False positive", `accepted_risk` "Suppressed" (faint), `fixed` "Fixed"); the design's "In progress" and "Triage" are **NEW** statuses |
+| Status | `status` (map `open` "Open", `confirmed` "Confirmed", `false_positive` "False positive", `accepted_risk` "Risk accepted" (faint), `suppressed` "Suppressed" (faint; set by the suppressions file, a marker or the baseline, never by a reviewer), `fixed` "Fixed"); the design's "In progress" and "Triage" are **NEW** statuses |
 | Assignee | `assignee` (user id/name → initials via `GET /users`) |
 | Tab counts | **NEW** counts per saved view (or compute from an unpaged list) |
 | Saved views | **NEW** (`/views` per user); "Assigned to me" = `assignee = me` |

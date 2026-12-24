@@ -3,7 +3,7 @@ import { confidenceFraction, SEVERITY_RANK } from "./format";
 import { engineLabel, scanLabel } from "./display";
 import type { VerdictKind } from "@/components/ui/Badge";
 
-export const CLOSED: FindingStatus[] = ["fixed", "false_positive", "accepted_risk"];
+export const CLOSED: FindingStatus[] = ["fixed", "false_positive", "accepted_risk", "suppressed"];
 export const isOpen = (f: Pick<Finding, "status">) => !CLOSED.includes(f.status);
 
 export function sevCounts(fs: Pick<Finding, "severity">[]): Record<Severity, number> {
@@ -122,7 +122,7 @@ export function scanPayloads(s: Scan): number | null {
 }
 
 /**
- * A completed scan of the whole project. A diff scan looked at some of the files only, so it is
+ * A completed scan of the whole project. A diff scan is about a change that may never be merged, so it is
  * never what the project looks like now, nor what another scan is compared with.
  */
 export const isFullScan = (s: Scan): boolean => s.status === "completed" && s.mode !== "diff";

@@ -34,6 +34,7 @@ export const qk = {
   scansAll: ["scans"] as const,
   scan: (id: string) => ["scan", id] as const,
   accessMap: (scanId: string) => ["access-map", scanId] as const,
+  suppressions: (scanId: string) => ["suppressions", scanId] as const,
   discoveries: (scanId: string) => ["discoveries", scanId] as const,
   findings: (scanId: string, f: FindingFilters = {}) => ["findings", scanId, f] as const,
   findingsAll: ["findings"] as const,
@@ -103,6 +104,9 @@ export const useFindingHistory = (id: string | undefined) =>
 
 export const useAccessMap = (scanId: string) =>
   useQuery({ queryKey: qk.accessMap(scanId), queryFn: () => endpoints.accessMap(scanId), retry: false });
+
+export const useSuppressions = (scanId: string) =>
+  useQuery({ queryKey: qk.suppressions(scanId), queryFn: () => endpoints.suppressions(scanId), retry: false });
 
 export const useDiscoveries = (scanId: string) =>
   useQuery({ queryKey: qk.discoveries(scanId), queryFn: () => endpoints.discoveries(scanId), retry: false });

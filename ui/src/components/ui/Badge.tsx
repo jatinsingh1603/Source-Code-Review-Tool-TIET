@@ -113,10 +113,10 @@ export function ScanStatusBadge({ status, error }: { status: ScanStatus; error?:
   );
 }
 
-/** Finding status as a word ("Suppressed" is faint, as in the design). */
+/** Finding status as a word (what needs no action is faint, as in the design). */
 export function StatusBadge({ status }: { status: FindingStatus }) {
   const label = STATUS_LABEL[status] ?? status;
-  return <span className={status === "accepted_risk" || status === "false_positive" ? "faint" : undefined}>{label}</span>;
+  return <span className={status === "accepted_risk" || status === "false_positive" || status === "suppressed" ? "faint" : undefined}>{label}</span>;
 }
 
 export function Chip({ children, tone, className, title }: { children: ReactNode; tone?: "on" | "new" | "fixed"; className?: string; title?: string }) {

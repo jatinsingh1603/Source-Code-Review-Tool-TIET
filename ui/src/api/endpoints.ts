@@ -63,6 +63,7 @@ import type {
   SavedView,
   SystemHealth,
   VaultInfo,
+  Suppressions,
 } from "./types";
 
 /** Lists may come back bare or wrapped (`{items: [...]}`); accept both. */
@@ -202,6 +203,7 @@ export const endpoints = {
   findingHistory: async (id: string) =>
     unwrapList<FindingHistoryEntry>(await api.get(`/findings/${enc(id)}/history`), "history"),
 
+  suppressions: (scanId: string) => api.get<Suppressions>(`/scans/${enc(scanId)}/suppressions`),
   accessMap: (scanId: string) => api.get<AccessMap>(`/scans/${enc(scanId)}/access-map`),
   discoveries: (scanId: string) => api.get<Discoveries>(`/scans/${enc(scanId)}/discoveries`),
 

@@ -124,7 +124,8 @@ export const STATUS_LABEL: Record<FindingStatus, string> = {
   open: "Open",
   confirmed: "Confirmed",
   false_positive: "False positive",
-  accepted_risk: "Suppressed",
+  accepted_risk: "Risk accepted",
+  suppressed: "Suppressed",
   fixed: "Fixed",
 };
 

@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { qk, useCancelScan, usePrivacy, useProject, useProviders, useScan } from "@/api/queries";
 import type { PrivacySummary, Scan, ScanEvent } from "@/api/types";
 import { ScanAccessMap } from "@/components/ScanAccessMap";
+import { ScanSuppressions } from "@/components/ScanSuppressions";
 import { ScanDiscoveries } from "@/components/ScanDiscoveries";
 import { useSession } from "@/app/session";
 import { useShell } from "@/app/shell-context";
@@ -428,6 +429,8 @@ export default function ScanPage() {
               </div>
             )}
           </div>
+
+          {finished && <ScanSuppressions scanId={scan.id} />}
 
           {finished && <ScanAccessMap scanId={scan.id} />}
 
