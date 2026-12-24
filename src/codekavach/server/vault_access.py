@@ -22,7 +22,8 @@ later (a key-management service that refuses) prepares and sends nothing.
 The passphrase travels in the ``X-CodeKavach-Vault-Passphrase`` header, as base64 of its UTF-8
 bytes, so any character may be used and it is in no URL, body, database row or log line.
 ``PassphraseHeader`` holds it for the length of the request under a ``memory:`` reference
-(``config.keys.held_secret``).
+(``config.keys.held_secret``). A rotation takes the passphrase to change to in a second header,
+``X-CodeKavach-New-Vault-Passphrase``, handled the same way.
 """
 
 import base64
@@ -48,6 +49,7 @@ if TYPE_CHECKING:
     from codekavach.server.config import ServerConfig
 
 HEADER: Final = "X-CodeKavach-Vault-Passphrase"
+NEW_HEADER: Final = "X-CodeKavach-New-Vault-Passphrase"
 MIN_PASSPHRASE: Final = 12
 MAX_PASSPHRASE: Final = 1024
 OPERATOR: Final = "operator"
@@ -55,6 +57,7 @@ TENANT_PASSPHRASE: Final = "tenant_passphrase"  # noqa: S105 - a custody name
 EXTERNAL_KMS: Final = "external_kms"
 
 _given: ContextVar[str | None] = ContextVar("codekavach_vault_passphrase", default=None)
+_new: ContextVar[str | None] = ContextVar("codekavach_new_vault_passphrase", default=None)
 
 
 class CustodyError(ValueError):
@@ -74,20 +77,21 @@ def _decode(raw: str) -> str | None:
 
 
 class PassphraseHeader:
-    """Holds the passphrase of one request in memory until the response is sent."""
+    """Holds the passphrase in one header of a request in memory until the response is sent."""
 
-    def __init__(self, app: ASGIApp) -> None:
+    def __init__(self, app: ASGIApp, *, new: bool = False) -> None:
         self.app = app
+        self._header, self._held = (NEW_HEADER, _new) if new else (HEADER, _given)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Hand the request on with the passphrase at hand, or refuse a malformed header."""
-        raw = Headers(scope=scope).get(HEADER) if scope["type"] == "http" else None
+        raw = Headers(scope=scope).get(self._header) if scope["type"] == "http" else None
         if raw is None:
             await self.app(scope, receive, send)
             return
         passphrase = _decode(raw)
         if passphrase is None:
-            message = f"{HEADER} must be the base64 form of the passphrase"
+            message = f"{self._header} must be the base64 form of the passphrase"
             code = "vault_passphrase_invalid"
             refusal = JSONResponse(
                 {"ok": False, "error": {"code": code, "message": message}, "detail": message,
@@ -97,11 +101,11 @@ class PassphraseHeader:
             await refusal(scope, receive, send)
             return
         with held_secret(passphrase) as reference:
-            token = _given.set(reference)
+            token = self._held.set(reference)
             try:
                 await self.app(scope, receive, send)
             finally:
-                _given.reset(token)
+                self._held.reset(token)
 
 
 # --- choosing a custody ----------------------------------------------------------------------
@@ -229,11 +233,25 @@ def passphrase_to_start(tenant: Tenant | None, config: "ServerConfig") -> str | 
     reference = _given.get()
     if reference is None:
         raise passphrase_required("start a scan")
+    return _strong(reference)
+
+
+def _strong(reference: str) -> str:
     passphrase = resolve_secret(reference).get_secret_value()
     if len(passphrase) < MIN_PASSPHRASE:
         message = f"the vault passphrase needs at least {MIN_PASSPHRASE} characters"
         raise ApiError(400, "vault_passphrase_weak", message)
     return passphrase
+
+
+def new_passphrase() -> str | None:
+    """The passphrase this request asks to change to, or ``None``.
+
+    Raises:
+        ApiError: it is too short.
+    """
+    reference = _new.get()
+    return None if reference is None else _strong(reference)
 
 
 def key_origin(tenant: Tenant | None, server: str) -> str:

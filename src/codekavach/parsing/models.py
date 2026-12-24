@@ -45,7 +45,7 @@ class LiteralSpan:
 
     ``kind`` defaults to ``"natural"`` here: classifying a literal's content as SQL, a URL, a
     path, a format string or a regular expression is a content heuristic, not a parsing concern,
-    and is a later epic's job (the rule engine, E16, or the secret/PII detectors, E08).
+    and is the job of the rule engine (E16) and of the secret and PII detectors (E08).
 
     ``escaped`` says that ``raw_text`` holds escape sequences as written (Python, Kotlin). In the
     other languages a span ends at an escape sequence, and a backslash in it is a character.

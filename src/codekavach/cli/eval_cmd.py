@@ -192,7 +192,6 @@ def detection_command(  # noqa: PLR0917 - Typer maps each parameter to one optio
         ctx,
         attribute="run_detection_eval",
         feature="the detection evaluation",
-        epic="E36",
         arguments={
             "dataset": dataset,
             "levels": levels,
@@ -432,7 +431,6 @@ def leakage_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         ctx,
         attribute="run_leakage_eval",
         feature="the leakage evaluation",
-        epic="E37",
         arguments={
             "scan": scan,
             "dataset": dataset,
@@ -511,7 +509,6 @@ def redaction_command(
         ctx,
         attribute="run_redaction",
         feature="the redaction evaluation",
-        epic="E37",
         arguments={
             "levels": check_levels(level or []),
             "out": out,
@@ -584,7 +581,6 @@ def techniques_command(  # noqa: PLR0917 - Typer maps each parameter to one opti
         ctx,
         attribute="run_technique_report",
         feature="the technique report",
-        epic="E26",
         arguments={
             "dataset": dataset,
             "provider": provider,

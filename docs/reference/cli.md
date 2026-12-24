@@ -1391,7 +1391,7 @@ Usage: codekavach providers list [OPTIONS]
 
 | Option | Type or choices | Default | Description |
 |---|---|---|---|
-| `--kinds` | flag | off | List the adapter kinds of this build instead. |
+| `--kinds` | flag | off | List the installed adapter kinds instead. |
 | `--check-secrets` | flag | off | Report whether each credential reference resolves. |
 | `--all` | flag | off | Include disabled providers. |
 
@@ -1675,9 +1675,9 @@ Usage: codekavach scan [OPTIONS] [target]
 | `--rules` | PATH (repeatable) |  | Extra rule path; repeatable. |
 | `--engine` | TEXT (repeatable) |  | Engine to enable; repeatable. |
 | `--skip-engine` | TEXT (repeatable) |  | Engine to disable; repeatable. |
-| `--strict` | flag | off | Exit 4 when a stage failed and the scan continued. |
+| `--strict` | flag | off | Exit 4 when a stage failed and the scan continued, or when the model review did not work and no code finding got one. |
 | `--strict-privacy` | flag | off | Exit 3 when the egress guard blocked a payload. |
-| `--resume` | [SCAN_ID\|latest] |  | Continue an interrupted scan (latest when no id is given). Needs the stored scan salt of the vault (E10); until then it is refused with resume_salt_changed. |
+| `--resume` | [SCAN_ID\|latest] |  | Continue an interrupted scan (latest when no id is given). A scan with a model needs the vault it started with: its key gives the same pseudonyms again. |
 | `--no-cache` | flag | off | Run every stage again; use no cached result. |
 | `--refresh-stage` | TEXT (repeatable) |  | Stage or group to run again; repeatable. |
 | `--accept-egress` | flag | off | Approve sending sanitised payloads to the remote provider for this run. |
@@ -1956,6 +1956,7 @@ Usage: codekavach vault rotate [OPTIONS] [target]
 | Option | Type or choices | Default | Description |
 |---|---|---|---|
 | `--key-backend` | keyring \| passphrase \| kms |  | Move the key to another backend. |
+| `--new-passphrase` | REFERENCE |  | Where the new passphrase is: env:NAME, file:PATH or keyring:NAME. Without it the passphrase is typed on the terminal. |
 
 Global options apply.
 

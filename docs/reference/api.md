@@ -8,8 +8,8 @@ signed-in callers at `/api/openapi.json` and printed by `codekavach serve --prin
 
 Every figure comes from data the server holds: the pipeline's artefacts and egress ledger, the
 triage history, the configuration and the doctor checks. A field whose source is absent is `null`;
-nothing is estimated unless the field says so. Features with no real backing answer
-`501 not_implemented` (see [Not implemented](#not-implemented)).
+nothing is estimated unless the field says so. What the
+server does not offer has no route (see [Not provided](#not-provided)).
 
 Roles below: **R** any signed-in role (`read`), **L** admin, auditor, developer
 (`privacy:read_ledger`), **O** admin, auditor (`privacy:read_original`), **A** admin
@@ -365,7 +365,16 @@ table holding the same numbers as the chart.
 | `POST /findings/bulk {ids, status?, comment?, risk_expires_on?, assignee?}` | triage | One status for up to 200 findings, always with a reason, or one assignee (empty: nobody); the rules of `PATCH` apply. All or nothing (an unknown or other-tenant id fails the whole request with 404). |
 | `GET /users/assignable` | triage | `[{username, display_name}]`: the active members of the organisation whose role may triage. An `assignee` that is not among them is refused (`400 unknown_assignee`). |
 | `GET /vault/{scan_id}/confirmation` | A | The token that destroying this scan's vault needs. |
+| `POST /vault/{scan_id}/rotate` | A | Encrypt the scan's mapping vault under new keys, and its egress ledger with it: `{records, key_source, ledger_key_moved, passphrase_changed, rotated_at, previous_rotated_at}`. The key source stays the one the scan was sealed with. An organisation that holds the passphrase sends it in `X-CodeKavach-Vault-Passphrase` and may send another one to change to in `X-CodeKavach-New-Vault-Passphrase`. |
 | `POST /vault/{scan_id}/destroy {confirm}` | A | Crypto-shred and delete the scan's mapping vault (`409 vault_destroy_refused` for a wrong token). |
+
+`rotate` and `destroy` are audited and answer `409` with `scan_running` while the scan runs,
+`vault_in_use` while something has the vault open, `vault_change_pending` when an interrupted change
+could not be finished, and `vault_key_mismatch` or `vault_key_unavailable` when the key does not open
+the vault. Further refusals of `rotate`: `409 vault_passphrase_required`, `409
+vault_passphrase_wrong`, `409 vault_passphrase_unchanged`, `400 vault_passphrase_weak`, `400
+new_passphrase_unused` (the organisation does not hold this vault's passphrase) and `409
+ledger_locked`. Nothing is changed by a refused request.
 
 `GET /projects/{id}/members` (R): `{restricted, members: [{id, username, display_name, active, role}]}`.
 A restricted project is shown to its members and to the administrators and auditors of its tenant;
@@ -375,7 +384,7 @@ and return the same body. `POST /projects` takes `restricted: true` and makes th
 
 `GET /projects?limit=&cursor=` returns one page, newest first, with the next page's cursor in the
 `X-Next-Cursor` header (absent on the last page); without `limit` it returns every project. A
-feature whose back end is not part of the build answers `501 backend_unavailable`.
+server whose installation lacks the code of a feature answers `501 backend_unavailable`.
 
 API requests are limited per caller (token) and per client address
 (`ServerConfig.api_requests_per_minute`, default 1200; 0 turns it off). Over the limit the answer
@@ -450,13 +459,8 @@ issuer vouches for. Optional: `CODEKAVACH_OIDC_DEFAULT_ROLE` (default
 | `GET /auth/oidc/login` | public | Redirect to the issuer: authorisation code with PKCE (S256), `state` and `nonce`. |
 | `GET /auth/oidc/callback` | public | Checks the state, exchanges the code, verifies the ID token's signature against the issuer's keys (RS256, RS384, RS512, ES256) and its issuer, audience, expiry (60 s skew) and nonce, links the issuer and subject to an account, sets the session cookies and returns to `/`. A failure returns to `/login?sso_error=<reason>&sso=oidc` with one of `state`, `denied`, `discovery`, `exchange`, `signature`, `issuer`, `audience`, `expired`, `nonce_missing`, `nonce_mismatch`, `token`, `unverified`, `not_allowed`, `rate_limited`, `disabled`, and is audited. |
 
-## Not implemented
+## Not provided
 
-These answer `501` with `{"error": {"code": "not_implemented"}}`:
-
-- `GET /auth/sso`: SAML sign-in. OpenID Connect sign-in is at `/auth/oidc/login` (see below).
-
-Not provided at all (no route): finding statuses beyond the five triage statuses ("In progress",
+These have no route: SAML sign-in (OpenID Connect sign-in is above), finding statuses beyond the five triage statuses ("In progress",
 "Triage"), a payload preview at a level at which no scan of the project covered the finding,
-switches for the GitHub integration, the status of VS Code and MCP clients, and rotation of a
-vault key.
+switches for the GitHub integration, and the status of VS Code and MCP clients.

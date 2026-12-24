@@ -621,9 +621,9 @@ level = "L3"
 
 #~ The Word document.
 [reporting.docx]
-#~ Client Word template (.docx) filled through the optional report-docx-template extra; unset builds the document programmatically.
+#~ Client Word template (.docx) filled through the package docxtpl, which you install yourself (pip install docxtpl); unset builds the document programmatically.
 #? template = ""
-#~ Build the document programmatically when the template extra is not installed, instead of failing the docx format.
+#~ Build the document programmatically when docxtpl is not installed, instead of failing the docx format.
 # template_fallback = false
 #~ Insert a table-of-contents field that Word fills when the document opens.
 # include_toc_field = true

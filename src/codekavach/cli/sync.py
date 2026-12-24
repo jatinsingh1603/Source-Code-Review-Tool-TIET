@@ -141,7 +141,7 @@ def github_command(  # noqa: PLR0917 - Typer maps each parameter to one option
             hint="drop --offline, or use --dry-run, which then reads nothing from GitHub",
         )
     backend = load_backend(
-        "codekavach.integrations.github", "run_github_sync", feature="GitHub sync", epic="E34"
+        "codekavach.integrations.github", "run_github_sync", feature="GitHub sync"
     )
     result = backend(
         target=path,
@@ -300,7 +300,7 @@ def pull_request_command(  # noqa: PLR0917 - Typer maps each parameter to one op
             hint="drop --offline, or use --dry-run, which then reads nothing from GitHub",
         )
     backend = load_backend(
-        "codekavach.integrations.github", "run_pull_request", feature="GitHub sync", epic="E34"
+        "codekavach.integrations.github", "run_pull_request", feature="GitHub sync"
     )
     result = backend(
         settings=settings,

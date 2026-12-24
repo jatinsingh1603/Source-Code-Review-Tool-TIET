@@ -102,10 +102,7 @@ class Entry:
 
 def _source(layout: "StateLayout", scan_id: str, settings: "Settings") -> PayloadSource:
     opener = load_backend(
-        "codekavach.privacy.inspect_source",
-        "open_payload_source",
-        feature="payload inspection",
-        epic="E13",
+        "codekavach.privacy.inspect_source", "open_payload_source", feature="payload inspection"
     )
     source: PayloadSource = opener(layout, scan_id, settings=settings)
     return source
@@ -495,10 +492,7 @@ def _terms_file(loaded: "LoadedConfig") -> Path:
 
 def _accept_terms(ctx: typer.Context, words: Sequence[str]) -> None:
     accept = load_backend(
-        "codekavach.privacy.suggest",
-        "accept_terms",
-        feature="domain-term suggestions",
-        epic="E08",
+        "codekavach.privacy.suggest", "accept_terms", feature="domain-term suggestions"
     )
     done = accept(_terms_file(get_context(ctx).loaded), words)
     data = {"file": str(done.path), "added": done.added, "listed": done.listed, "applied": True}
@@ -567,10 +561,7 @@ def terms_suggest_command(  # noqa: PLR0917 - Typer options
     state = StateLayout(resolve_state_dir(loaded.project_root, loaded.settings.project.state_dir))
     scan_id = resolve_scan(state, scan)
     suggest = load_backend(
-        "codekavach.privacy.suggest",
-        "suggest_terms",
-        feature="domain-term suggestions",
-        epic="E08",
+        "codekavach.privacy.suggest", "suggest_terms", feature="domain-term suggestions"
     )
     result = suggest(
         state, scan_id, settings=loaded.settings, project_root=loaded.project_root, limit=limit
@@ -627,10 +618,7 @@ def terms_check_command(
     with_target(ctx, path)
     settings = get_context(ctx).loaded.settings
     found = load_backend(
-        "codekavach.privacy.term_check",
-        "public_terms",
-        feature="the domain-term check",
-        epic="E08",
+        "codekavach.privacy.term_check", "public_terms", feature="the domain-term check"
     )(settings)
     listed = list(settings.privacy.domain_terms)
     data = {

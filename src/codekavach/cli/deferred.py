@@ -1,14 +1,11 @@
-"""Shared pieces of the commands whose back ends later epics deliver (E05-27).
+"""Shared pieces of the commands that hand their arguments to one function (E05-27).
 
 Owning epic: E05.
 
-``sync github``, ``eval detection``, ``eval leakage`` and ``selftest`` fix their grammar now, so the
-GitHub Action, the evaluation scripts and the set-up scripts can be written against it. Each command
-validates its arguments without a back end and then asks ``load_backend`` for the function of the
-owning epic. While that epic has not landed the command ends with ``backend_unavailable`` (exit 2)
-and names the epic in its hint; nothing is simulated, no file is written and no connection is
-opened. When the back end is present it is called once with the parsed arguments and its report is
-rendered through ``Output.result``.
+``sync github``, ``eval detection``, ``eval leakage`` and ``selftest`` validate their arguments
+before anything is loaded, then ask ``load_backend`` for the function, call it once with the parsed
+arguments and render its report through ``Output.result``. Nothing is written and no connection is
+opened for arguments that are refused.
 """
 
 import functools
@@ -123,18 +120,17 @@ def run_backend(
     module: str,
     attribute: str,
     feature: str,
-    epic: str,
     arguments: Mapping[str, Any],
     human: Callable[[Console, Any], None] | None = None,
 ) -> Any:
-    """Call the back end of the owning epic once, or end with ``backend_unavailable``.
+    """Call the function once, or end with ``backend_unavailable`` when its code is missing.
 
     Returns its report after rendering it: with ``human`` on a terminal, else as a table.
 
     Raises:
-        BackendUnavailableError: the module or the function is not part of this build.
+        BackendUnavailableError: the module or the function is missing.
     """
-    backend = load_backend(module, attribute, feature=feature, epic=epic)
+    backend = load_backend(module, attribute, feature=feature)
     report = backend(**arguments)
     render = None if human is None else functools.partial(_render, human, report)
     get_output(ctx).result(report, human=render)

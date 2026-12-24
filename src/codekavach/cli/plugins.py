@@ -44,13 +44,12 @@ def build_registry(cli_ctx: CliContext) -> Any:
     """The plugin registry for the effective settings (so the allow-list applies).
 
     Raises:
-        BackendUnavailableError: this build has no plugin registry (exit 2).
+        BackendUnavailableError: the code of the registry is missing (exit 2).
     """
     factory = load_backend(
         "codekavach.core.plugins.registry",
         "registry_from_environment",
         feature="the plugin registry",
-        epic="E04",
     )
     return factory(cli_ctx.settings)
 

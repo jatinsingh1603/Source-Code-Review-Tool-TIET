@@ -203,9 +203,7 @@ def test_empty_ledger(cli: Cli, project: Path, reader: FakeReader) -> None:
 
 def test_no_backend(cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def unavailable(*args: object, **kwargs: object) -> object:
-        raise BackendUnavailableError(
-            "egress ledger is not available in this build", hint="delivered by epic E12"
-        )
+        raise BackendUnavailableError("the code of egress ledger is missing")
 
     monkeypatch.setattr("codekavach.cli.ledger.load_backend", unavailable)
     result = ledger(cli, project, "verify")

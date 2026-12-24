@@ -111,7 +111,7 @@ def overrides_from_flags(**flags: Any) -> CliOverrides:
 
     Raises:
         TypeError: an unknown keyword (a programming error in the CLI).
-        ConfigError: CK-CFG-061 when a flag's key is not part of this build.
+        ConfigError: CK-CFG-061 when a flag's key does not exist.
     """
     unknown = sorted(set(flags) - FLAG_TO_KEY.keys())
     if unknown:
@@ -131,7 +131,7 @@ def overrides_from_flags(**flags: Any) -> CliOverrides:
             if not _known(key):
                 if key in row.optional_keys:
                     continue
-                raise _error(f"{row.flag} is not available in this build", key=key)
+                raise _error(f"{row.flag} sets a key that does not exist", key=key)
             _set(data, key, row.fixed if row.boolean else value)
             sources[key] = row.flag
     return CliOverrides(data=data, key_sources=sources)

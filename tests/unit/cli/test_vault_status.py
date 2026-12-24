@@ -16,7 +16,7 @@ from tests.support.golden import assert_matches_golden
 
 Cli = Callable[..., CliResult]
 GOLDEN = Path(__file__).parent / "golden"
-ADMIN = "codekavach.privacy.vault.admin"
+ADMIN = "codekavach.privacy.vault_admin.VaultAdmin"
 IDENTIFIER_MARKER = "accrue_premium_interest"
 SECRET_MARKER = "AKIAIOSFODNN7EXAMPLE"  # pragma: allowlist secret
 KEY_ARN = "arn:aws:kms:eu-west-1:111122223333:key/planted-key-id"
@@ -36,6 +36,7 @@ class FakeInfo:
     created_at: datetime | None = datetime(2026, 10, 1, 9, 14, 3, tzinfo=UTC)
     rotated_at: datetime | None = None
     size_bytes: int | None = 48211
+    entries: int | None = 17
     key_service: str = "codekavach"
     keyring_account: str = f"vault:{IDENTIFIER_MARKER}"
     kms_provider: str = "aws"
@@ -54,14 +55,16 @@ class FakeAdmin:
     def info(self, state_dir: Path) -> FakeInfo:
         return self.vault
 
+    def needs_passphrase(self, state_dir: Path) -> bool:
+        return self.vault.key_backend == "passphrase"
+
     def counts(self, state_dir: Path) -> Mapping[str, int]:
         self.count_calls += 1
         if self.locked:
             raise PermissionError(f"wrong passphrase for {IDENTIFIER_MARKER} / {SECRET_MARKER}")
         return {
             "identifiers": 12,
-            "literals": 5,
-            "secrets": 2,
+            "terms": 5,
             IDENTIFIER_MARKER: 1,
             SECRET_MARKER: 1,
         }
@@ -76,7 +79,7 @@ def project(project_dir: Path) -> Path:
 @pytest.fixture
 def admin(monkeypatch: pytest.MonkeyPatch) -> FakeAdmin:
     fake = FakeAdmin()
-    fake_backend(monkeypatch, ADMIN, fake)
+    fake_backend(monkeypatch, ADMIN, lambda _settings, **_prompts: fake)
     return fake
 
 
@@ -105,13 +108,13 @@ def test_metadata_panel_and_json_keys(cli: Cli, project: Path, admin: FakeAdmin)
     assert admin.count_calls == 0
 
 
-def test_unlock_shows_three_counts(cli: Cli, project: Path, admin: FakeAdmin) -> None:
+def test_unlock_shows_two_counts(cli: Cli, project: Path, admin: FakeAdmin) -> None:
     human = status(cli, project, "--unlock")
     assert human.exit_code == 0, human.stderr
     assert_matches_golden(human.stdout.replace("\\", "/"), GOLDEN / "vault_status_unlocked.txt")
-    assert "identifiers 12, literals 5, secrets 2" in " ".join(human.stdout.split())
+    assert "identifiers 12, terms 5" in " ".join(human.stdout.split())
     machine = status(cli, project, "--unlock", "--json")
-    assert machine.json["data"]["entries"] == {"identifiers": 12, "literals": 5, "secrets": 2}
+    assert machine.json["data"]["entries"] == {"identifiers": 12, "terms": 5}
     assert set(machine.json["data"]) == KEYS
     assert admin.count_calls == 2
 
@@ -178,8 +181,7 @@ def test_key_backend_text_is_an_allow_list() -> None:
     assert key_backend_text(FakeInfo(key_backend="hsm")) == "hsm"
     assert entry_counts({"identifiers": 3, IDENTIFIER_MARKER: 9}) == {
         "identifiers": 3,
-        "literals": 0,
-        "secrets": 0,
+        "terms": 0,
     }
     assert tuple(entry_counts({})) == ENTRY_KINDS
 
@@ -214,11 +216,9 @@ def test_permissions_warning(cli: Cli, project: Path, admin: FakeAdmin) -> None:
     assert [warning["code"] for warning in machine.json["warnings"]] == ["vault_permissions"]
 
 
-def test_build_without_the_vault_epic(cli: Cli, project: Path) -> None:
-    result = status(cli, project)
-    assert result.exit_code == 2
-    assert "error[backend_unavailable]" in result.stderr
-    assert cli(["vault", "status", str(project / "missing")]).exit_code == 2
+def test_a_missing_project_directory_is_a_usage_error(cli: Cli, project: Path) -> None:
+    result = cli(["vault", "status", str(project / "missing")])
+    assert (result.exit_code, "error[target_not_found]" in result.stderr) == (2, True)
 
 
 def test_status_does_not_import_keyring(project: Path, isolated_home: Path) -> None:
@@ -226,7 +226,7 @@ def test_status_does_not_import_keyring(project: Path, isolated_home: Path) -> N
         "import sys\n"
         "from codekavach.cli.app import build_cli, run\n"
         "code = run(build_cli(), ['vault', 'status'])\n"
-        "assert code == 2, code\n"
+        "assert code == 0, code\n"
         "assert 'keyring' not in sys.modules, 'keyring imported'\n"
     )
     env = {**os.environ, "CODEKAVACH_HOME": str(isolated_home)}

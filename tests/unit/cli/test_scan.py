@@ -114,7 +114,7 @@ def test_everything_goes_through_run_scan(
         "handle_sigint", "resume", "use_cache", "refresh",
     }  # fmt: skip
     assert call["consent"] is None  # the mock provider needs no consent
-    assert type(call["salt"]).__name__ == "ScanSalt"
+    assert type(call["salt"]).__name__ == "SaltOfScan"
 
 
 def test_remote_provider_is_refused(
@@ -200,7 +200,9 @@ def test_warnings_in_both_modes(cli: Cli, project: Path, monkeypatch: pytest.Mon
     assert "warning[egress_blocked]" in human.stderr
     machine = cli(["scan", str(project), "--json"])
     codes = [warning["code"] for warning in machine.json["warnings"]]
-    assert codes == ["provider_fallback_mock", "stage_degraded", "egress_blocked"]
+    assert codes == [
+        "provider_fallback_mock", "vault_key_unavailable", "stage_degraded", "egress_blocked",
+    ]  # fmt: skip
     assert machine.json["data"]["degraded_stages"] == ["analyse-taint"]
     assert machine.json["data"]["egress"]["blocked"] == 2
 

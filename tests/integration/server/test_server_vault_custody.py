@@ -222,6 +222,35 @@ def test_a_payload_opens_from_the_scan_its_passphrase_fits(client: TestClient) -
     assert _code(gone) == "no_scan_at_level" and "another passphrase" in gone.text
 
 
+def test_the_organisation_changes_the_passphrase_of_a_scan(client: TestClient) -> None:
+    admin = _admin(client)
+    acme = _in(admin, _org(client, admin, "acme", vault_key_custody="tenant_passphrase"))
+    scan_id = _finished(client, acme, _start(client, _with(acme, SECRET), _project(client, acme)))
+    payload = f"{API}/scans/{scan_id}/ledger/{_payload_seq(client, acme, scan_id)}"
+    url = f"{API}/vault/{scan_id}/rotate"
+
+    def renew(headers: Headers, passphrase: str) -> Any:
+        encoded = base64.b64encode(passphrase.encode()).decode()
+        return client.post(url, headers={**headers, "X-CodeKavach-New-Vault-Passphrase": encoded})
+
+    assert _code(client.post(url, headers=acme)) == "vault_passphrase_required"
+    assert _code(client.post(url, headers=_with(acme, OTHER))) == "vault_passphrase_wrong"
+    assert _code(renew(_with(acme, SECRET), "short")) == "vault_passphrase_weak"
+    assert _code(renew(_with(acme, SECRET), SECRET)) == "vault_passphrase_unchanged"
+    malformed = {**_with(acme, SECRET), "X-CodeKavach-New-Vault-Passphrase": "not base64!"}
+    assert _code(client.post(url, headers=malformed)) == "vault_passphrase_invalid"
+
+    # New keys under the same passphrase, then under another one.
+    assert client.post(url, headers=_with(acme, SECRET)).status_code == 200
+    assert client.get(payload, headers=_with(acme, SECRET)).json()["payload_text"]
+    changed = renew(_with(acme, SECRET), OTHER)
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["passphrase_changed"] is True
+    assert SECRET not in changed.text and OTHER not in changed.text
+    assert client.get(payload, headers=_with(acme, OTHER)).json()["payload_text"]
+    assert _code(client.get(payload, headers=_with(acme, SECRET))) == "vault_passphrase_wrong"
+
+
 def _vault_info(paths: ScanPaths, settings: Settings) -> Any:
     from codekavach.privacy.vault.info import vault_info  # noqa: PLC0415
 

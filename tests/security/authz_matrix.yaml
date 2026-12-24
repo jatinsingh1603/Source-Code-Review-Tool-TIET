@@ -30,7 +30,6 @@ public:
   - GET /api/v1/health
   - GET /api/v1/version
   - POST /api/v1/auth/login
-  - GET /api/v1/auth/sso
   - GET /api/v1/auth/providers
   - GET /api/v1/auth/google/login
   - GET /api/v1/auth/google/callback
@@ -262,6 +261,7 @@ tenant:
   # --- storage ---
   GET /api/v1/vault: {permission: "users:admin", probes: [{}]}
   GET /api/v1/vault/{scan_id}/confirmation: {permission: "users:admin"}
+  POST /api/v1/vault/{scan_id}/rotate: {permission: "users:admin"}
   POST /api/v1/vault/{scan_id}/destroy:
     permission: users:admin
     probes: [{body: {confirm: "{vault_token}"}}]

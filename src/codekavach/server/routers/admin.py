@@ -11,7 +11,7 @@ file times, never a mapping (I3). ``/retention`` reports what the server stores 
 vault retention; ``/retention/sweep`` deletes audit events and report records older than it.
 ``/orgs`` manages tenants and their members, and
 ``/providers/{id}/key`` stores a provider key sealed with the tenant's data key (never
-returned). SAML is not part of this server: its route answers 501 saying so.
+returned).
 """
 
 import importlib
@@ -67,7 +67,7 @@ from codekavach.server.key_refs import OPERATOR_REF, KeyRefNotAllowedError
 from codekavach.server.provider_keys import key_targets, load_server_settings
 from codekavach.server.providers import NAMES as PROVIDER_NAMES
 from codekavach.server.rbac import Permission
-from codekavach.server.results import ScanPaths
+from codekavach.server.results import ScanPaths, load_scan_settings
 from codekavach.server.routers.platform import server_settings
 from codekavach.server.schemas import (
     MemberBody,
@@ -77,7 +77,16 @@ from codekavach.server.schemas import (
     VaultDestroyBody,
     VaultKeyBody,
 )
-from codekavach.server.vault_access import CustodyError, check_custody, key_origin
+from codekavach.server.vault_access import (
+    CustodyError,
+    check_custody,
+    key_origin,
+    locked,
+    new_passphrase,
+    passphrase_required,
+    passphrase_wrong,
+    unlocked,
+)
 
 _log = get_logger("codekavach.server.admin")
 
@@ -276,20 +285,67 @@ def retention(
     }
 
 
-def _not_implemented(feature: str) -> ApiError:
-    return ApiError(
-        501,
-        "not_implemented",
-        f"{feature} is not available in this server: it has one organisation and local accounts",
-        hint="see docs/reference/api.md, section 'Not implemented'",
-    )
-
-
-def _vault_state_dir(session: Session, scan_id: str) -> Path:
+def _vault_scan(session: Session, scan_id: str) -> tuple[ScanRow, ScanPaths]:
     scan = session.get(ScanRow, scan_id)
     if scan is None or not visible(session, scan) or not scan.workspace:
         raise not_found("scan")
-    return ScanPaths(Path(scan.workspace)).state_dir
+    return scan, ScanPaths(Path(scan.workspace))
+
+
+def _vault_admin(settings: Any = None) -> Any:
+    """The vault's administrative interface, by name: it may not be imported here (I3)."""
+    return importlib.import_module("codekavach.privacy.vault_admin").VaultAdmin(settings)
+
+
+# What a vault that could not be changed answers, by the name of the error; the text of an error
+# is not repeated.
+_VAULT_REFUSALS: dict[str, tuple[str, str, str | None]] = {
+    "DestroyRefusedError": (
+        "vault_destroy_refused",
+        "the confirmation token does not match",
+        "GET /vault/{scan_id}/confirmation",
+    ),
+    "VaultBusyError": ("vault_in_use", "the vault is in use; try again when that is done", None),
+    "ChangePendingError": (
+        "vault_change_pending",
+        "a change of the vault was started and is not finished; the next request that opens the "
+        "vault finishes it",
+        None,
+    ),
+    "SamePassphraseError": (
+        "vault_passphrase_unchanged",
+        "the new passphrase is the one in use; nothing was changed",
+        None,
+    ),
+    "LedgerLockedError": (
+        "ledger_locked",
+        "the scan's egress ledger does not open with the key of its vault, so its key cannot be "
+        "changed with it; nothing was changed",
+        None,
+    ),
+    "VaultKeyError": (
+        "vault_key_mismatch",
+        "the vault does not open with the key the scan names; nothing was changed",
+        None,
+    ),
+    "KeySourceUnavailable": (
+        "vault_key_unavailable",
+        "the key of this vault is not at hand; nothing was changed",
+        None,
+    ),
+}
+
+
+def _vault_refusal(error: Exception) -> ApiError:
+    names = (cls.__name__ for cls in type(error).__mro__)
+    known = next((_VAULT_REFUSALS[name] for name in names if name in _VAULT_REFUSALS), None)
+    code, message, hint = known or ("vault_unreadable", "the vault cannot be read", None)
+    return ApiError(409, code, message, hint=hint)
+
+
+def _refuse_while_scanning(scan: ScanRow) -> None:
+    if scan.status in {"queued", "running"}:
+        raise ApiError(409, "scan_running", "the scan is still running; cancel it or wait")
 
 
 @router.get("/vault/{scan_id}/confirmation", dependencies=[AdminDep])
@@ -297,11 +353,65 @@ def vault_confirmation(scan_id: str, session: SessionDep) -> dict[str, Any]:
     """The token that destroying this scan's vault needs (it names the vault, never a mapping)."""
     lifecycle = importlib.import_module("codekavach.privacy.vault.lifecycle")
     vault_error = importlib.import_module("codekavach.privacy.vault.errors").VaultError
+    state_dir = _vault_scan(session, scan_id)[1].state_dir
     try:
-        token = lifecycle.confirmation_token(_vault_state_dir(session, scan_id))
+        token = lifecycle.confirmation_token(state_dir)
     except vault_error as error:
-        raise not_found("vault") from error
+        refusal = _vault_refusal(error)
+        raise (not_found("vault") if refusal.code == "vault_unreadable" else refusal) from None
     return {"scan_id": scan_id, "confirm": token}
+
+
+@router.post("/vault/{scan_id}/rotate")
+def vault_rotate(
+    scan_id: str,
+    request: Request,
+    state: StateDep,
+    session: SessionDep,
+    principal: Principal = AdminDep,
+) -> dict[str, Any]:
+    """Encrypt a scan's mapping vault under new keys, and its egress ledger with it.
+
+    The key source stays the one the scan was sealed with. Where the organisation holds the
+    passphrase, the request brings it, and may bring another one to change to.
+    """
+    vault_error = importlib.import_module("codekavach.privacy.vault.errors").VaultError
+    scan, paths = _vault_scan(session, scan_id)
+    _refuse_while_scanning(scan)
+    stored = load_scan_settings(paths, state.config.home_dir, state.passphrase_env)
+    changed = new_passphrase()
+    if changed is not None and not locked(stored):
+        raise ApiError(400, "new_passphrase_unused", "the passphrase of this vault is not held by "
+                       "the organisation, so a request cannot change it")  # fmt: skip
+    try:
+        if not _vault_admin(stored).info(paths.state_dir).exists:
+            raise not_found("vault")
+        settings = unlocked(stored, paths.state_dir)
+        if settings is None:
+            raise passphrase_wrong()
+        if locked(settings):
+            raise passphrase_required("change the keys of its vault")
+        result = _vault_admin(settings).rotate(
+            paths.state_dir, new_passphrase=None if changed is None else lambda: changed
+        )
+    except vault_error as error:
+        audit.record(state.db, actor=principal.username, action="vault.rotate",
+                     resource=scan_id, outcome="denied", client=client_of(request),
+                     detail={"reason": type(error).__name__})  # fmt: skip
+        raise _vault_refusal(error) from None
+    audit.record(state.db, actor=principal.username, action="vault.rotate", resource=scan_id,
+                 client=client_of(request),
+                 detail={"records": result.entries, "key_source": result.key_backend,
+                         "passphrase_changed": changed is not None})  # fmt: skip
+    return {
+        "scan_id": scan_id,
+        "records": result.entries,
+        "key_source": result.key_backend,
+        "ledger_key_moved": result.ledger_moved,
+        "passphrase_changed": changed is not None,
+        "rotated_at": result.rotated_at,
+        "previous_rotated_at": result.previous_rotated_at,
+    }
 
 
 @router.post("/vault/{scan_id}/destroy")
@@ -315,16 +425,16 @@ def vault_destroy(
 ) -> dict[str, Any]:
     """Crypto-shred and delete a scan's mapping vault; the pseudonyms can no longer be restored."""
     lifecycle = importlib.import_module("codekavach.privacy.vault.lifecycle")
-    errors = importlib.import_module("codekavach.privacy.vault.errors")
-    state_dir = _vault_state_dir(session, scan_id)
+    vault_error = importlib.import_module("codekavach.privacy.vault.errors").VaultError
+    scan, paths = _vault_scan(session, scan_id)
+    _refuse_while_scanning(scan)
     try:
-        result = lifecycle.destroy(state_dir, confirm=body.confirm)
-    except errors.VaultError as error:
+        result = lifecycle.destroy(paths.state_dir, confirm=body.confirm)
+    except vault_error as error:
         audit.record(state.db, actor=principal.username, action="vault.destroy",
                      resource=scan_id, outcome="denied", client=client_of(request),
                      detail={"reason": type(error).__name__})  # fmt: skip
-        raise ApiError(409, "vault_destroy_refused", "the confirmation token does not match",
-                       hint="GET /vault/{scan_id}/confirmation") from None  # fmt: skip
+        raise _vault_refusal(error) from None
     audit.record(state.db, actor=principal.username, action="vault.destroy", resource=scan_id,
                  client=client_of(request),
                  detail={"records": result.records_removed,
@@ -630,9 +740,3 @@ def sweep_retention(
     audit.record(state.db, actor=principal.username, action="retention.sweep",
                  client=client_of(request), detail=removed)  # fmt: skip
     return {"retention_days": state.config.audit_retention_days, "removed": removed}
-
-
-@router.get("/auth/sso")
-def sso() -> dict[str, Any]:
-    """SAML sign-in is not implemented (OpenID Connect is, at ``/auth/oidc/login``)."""
-    raise _not_implemented("SAML sign-in (OpenID Connect is at /api/v1/auth/oidc/login)")

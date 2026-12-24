@@ -148,7 +148,6 @@ def adapters(settings: "Settings | None") -> Mapping[str, object]:
             "codekavach.core.plugins.registry",
             "registry_from_environment",
             feature="the plugin registry",
-            epic="E04",
         )(settings)
     except BackendUnavailableError:
         return {}
@@ -199,12 +198,11 @@ def default_provider(cli_ctx: CliContext, out: Output) -> str | None:
             "codekavach.llm.selection",
             "resolve_default_provider",
             feature="automatic provider selection",
-            epic="E22",
         )
     except BackendUnavailableError:
         out.warn(
             "auto_resolution_unavailable",
-            "llm.default_provider is auto and provider selection is not in this build; "
+            "llm.default_provider is auto and the code that chooses a provider is missing; "
             f"{FALLBACK_PROVIDER} is used",
         )
         return FALLBACK_PROVIDER
@@ -340,7 +338,7 @@ def _render_list(
 def _render_kinds(kinds: list[dict[str, Any]]) -> Any:
     def render(console: Console) -> None:
         if not kinds:
-            console.print("no provider adapter is installed in this build", markup=False)
+            console.print("no provider adapter is installed", markup=False)
             return
         table = [
             (
@@ -361,7 +359,7 @@ def _render_kinds(kinds: list[dict[str, Any]]) -> Any:
 def list_command(
     ctx: typer.Context,
     kinds: Annotated[
-        bool, typer.Option("--kinds", help="List the adapter kinds of this build instead.")
+        bool, typer.Option("--kinds", help="List the installed adapter kinds instead.")
     ] = False,
     check_secrets: Annotated[
         bool,
@@ -491,7 +489,7 @@ def preflight(
 
     Raises:
         UsageError: ``unknown_provider`` or ``provider_disabled`` (exit 2).
-        BackendUnavailableError: no adapter for the provider's kind in this build (exit 2).
+        BackendUnavailableError: no adapter for the provider's kind is installed (exit 2).
         PrivacyBlockError: ``command_providers_not_allowed``, ``remote_not_allowed`` or
             ``consent_required`` (exit 3).
     """
@@ -645,9 +643,7 @@ def test_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     maybe_show_first_run_notice(ctx)
     # Every refusal happens before the first probe: nothing is sent for a run that is not allowed.
     consents = {name: preflight(ctx, cli_ctx, name, accept=accept_egress) for name in targets}
-    probe = load_backend(
-        "codekavach.llm.providers", "probe_provider", feature="provider probe", epic="E22"
-    )
+    probe = load_backend("codekavach.llm.providers", "probe_provider", feature="provider probe")
     results: list[dict[str, Any]] = []
     for name in targets:
         kind = str(cli_ctx.settings.llm.providers[name].kind)

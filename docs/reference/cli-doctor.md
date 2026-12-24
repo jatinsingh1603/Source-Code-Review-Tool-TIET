@@ -26,24 +26,25 @@ The first twelve checks do not depend on the settings. The rest are built from t
 | `runtime:package` | runtime | yes | no | The `codekavach` distribution is installed; reports its version and location. |
 | `runtime:platform` | runtime | no | no | Operating system, architecture, locale and stdout encoding (UTF-8 expected); the names, not the values, of `CODEKAVACH_*` variables. |
 | `config:valid` | config | yes | no | The configuration loads; lists the codes of problems, not their text. |
+| `config:data-files` | config | yes | no | The data files of the release (weaknesses, OWASP, compliance clauses, provider terms) are there; names each one that `CODEKAVACH_DATA_DIR` lacks. |
 | `storage:state-dir` | storage | yes | no | The state directory exists and is writable and private, or can be created. |
 | `storage:access` | storage | no | no | On Windows, nobody but you and the administrators may open the state directory; skipped elsewhere, where the mode above says it. |
-| `storage:artefacts` | storage | no | no | The artefact store can be read (epic E04). |
-| `storage:database` | storage | no | no | The local database is at the newest schema revision (epic E04). |
-| `parsing:grammar:python` | parsing | yes | no | The tree-sitter grammar loads (epic E07). |
-| `parsing:grammar:javascript` | parsing | yes | no | The tree-sitter grammar loads (epic E07). |
-| `parsing:grammar:typescript` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version (epic E07). |
-| `parsing:grammar:java` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version (epic E07). |
-| `parsing:grammar:go` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version (epic E07). |
-| `parsing:grammar:kotlin` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version (epic E07). |
-| `parsing:grammar:php` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version (epic E07). |
-| `parsing:grammar:csharp` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version (epic E07). |
-| `parsing:grammar:ruby` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version (epic E07). |
-| `parsing:grammar:c` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version (epic E07). |
-| `parsing:grammar:cpp` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version (epic E07). |
-| `privacy:ner-model` | privacy | no | no | The optional name recogniser (spaCy and an English model) against `privacy.detect.ner`: a warning when it is installed and not enabled, or enabled and not installed, and a failure when it is `required` and not installed (nothing would be sent). Nothing is downloaded at scan time (epic E08). |
-| `privacy:secret-engines` | privacy | no | no | Every engine of `privacy.detect.external` is installed: a warning when one is not, and a failure when `privacy.detect.external_required` is set (epic E08). |
-| `privacy:domain-terms` | privacy | no | no | How many entries of `privacy.domain_terms` are also public names, whose code cannot be sent; `codekavach privacy terms check` names them (epic E08). |
+| `storage:artefacts` | storage | no | no | The stored scans and results can be read; `details` count them and give the free disk space. |
+| `storage:database` | storage | no | no | The local database is at the newest schema revision. |
+| `parsing:grammar:python` | parsing | yes | no | The tree-sitter grammar loads. |
+| `parsing:grammar:javascript` | parsing | yes | no | The tree-sitter grammar loads. |
+| `parsing:grammar:typescript` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version. |
+| `parsing:grammar:java` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version. |
+| `parsing:grammar:go` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version. |
+| `parsing:grammar:kotlin` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version. |
+| `parsing:grammar:php` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version. |
+| `parsing:grammar:csharp` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version. |
+| `parsing:grammar:ruby` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version. |
+| `parsing:grammar:c` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version. |
+| `parsing:grammar:cpp` | parsing | no | no | The tree-sitter grammar loads and reports its pinned version. |
+| `privacy:ner-model` | privacy | no | no | The optional name recogniser (spaCy and an English model) against `privacy.detect.ner`: a warning when it is installed and not enabled, or enabled and not installed, and a failure when it is `required` and not installed (nothing would be sent). Nothing is downloaded at scan time. |
+| `privacy:secret-engines` | privacy | no | no | Every engine of `privacy.detect.external` is installed: a warning when one is not, and a failure when `privacy.detect.external_required` is set. |
+| `privacy:domain-terms` | privacy | no | no | How many entries of `privacy.domain_terms` are also public names, whose code cannot be sent; `codekavach privacy terms check` names them. |
 | `secrets:keyring` | secrets | no | no | A usable OS keyring backend exists; no entry is read. |
 | `plugins:load` | plugins | no | no | Every allowed plugin loads. |
 | `plugins:pipeline` | plugins | no | no | The installed stages resolve into a valid order. |
@@ -66,7 +67,7 @@ The first twelve checks do not depend on the settings. The rest are built from t
 | `airgapped:local-only` | airgapped | yes | no | The effective configuration needs no remote service: the selected provider is local, `llm.allow_remote` and `sca.online_lookup` are off, `sca.offline` is on and the GitHub integration is disabled. |
 | `<category>:settings` | rules, risk, engines, providers, report, airgapped | no | no | A skipped placeholder that replaces the settings-driven checks when the configuration cannot be loaded; `config:valid` says why. |
 
-A check whose back end belongs to an epic that has not landed is `SKIP not available in this build`.
+A check whose code is missing is `FAIL its code is missing`: the installation is incomplete and has to be made again.
 
 ## Engines
 
@@ -108,7 +109,7 @@ A probe to a paid API costs a few tokens. A failed optional check is reported, a
 
 `report:highlighting`, `report:templates` and `report:theme` always exist. `report:highlighting` is `WARN` when Pygments is missing, because snippets then print without colour. `report:templates` is `WARN` when a template does not parse or `reporting.template_dir` is not a directory; its `details` name each template. `report:theme` is `WARN` when the theme's text is below 4.5:1 contrast, a severity colour is below 3:1 against the page or two severity colours look alike under a simulated colour-vision deficiency, or the logo fails its checks; its `details` list each warning, and reports use the default value for each colour that failed.
 
-`report:pdf` and `report:fonts` exist when `reporting.formats` includes `pdf`. `report:pdf` is `WARN` with a hint for the platform when the libraries are missing (`apt install libpango-1.0-0 libpangoft2-1.0-0` on Linux, `brew install pango` on macOS). `report:fonts` is `WARN` when no font that covers Devanagari is found, because reports for Indian clients can contain such names; its `details` list the fonts that were found.
+`report:pdf` and `report:fonts` exist when `reporting.formats` includes `pdf`. `report:pdf` is `WARN` with a hint for the platform when the libraries are missing (`apt install libpango-1.0-0 libpangoft2-1.0-0` on Linux, `brew install pango` on macOS). `report:fonts` asks fontconfig, which the PDF engine chooses fonts with, and is `WARN` when no font that covers Devanagari is found, because reports for Indian clients can contain such names; its `details` list the fonts that were found.
 
 ## Air-gapped readiness
 
@@ -116,4 +117,4 @@ The `airgapped` checks are built only when they are asked for, with `--category 
 
 ## For another epic
 
-Epic E14 supplies `adapter.probe(settings)` on the engine adapters, epic E22 supplies `codekavach.llm.providers.probe_provider`, and epic E31 supplies `codekavach.report.render.pdf.probe_pdf_prerequisites()` and `codekavach.report.render.fonts.find_fonts(script)`. The shapes that `doctor` reads are described in the module docstring of `src/codekavach/cli/doctor_checks.py`. A check that is not about settings is registered with `register_check`, as described in the module docstring of `src/codekavach/cli/doctor.py`.
+Epic E14 supplies `adapter.probe(settings)` on the engine adapters, epic E22 supplies `codekavach.llm.providers.probe_provider`, and epic E31 supplies `codekavach.report.render.pdf.check_prerequisites()` and `codekavach.report.render.fonts.find_fonts(script)`. The shapes that `doctor` reads are described in the module docstring of `src/codekavach/cli/doctor_checks.py`. A check that is not about settings is registered with `register_check`, as described in the module docstring of `src/codekavach/cli/doctor.py`.

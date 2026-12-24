@@ -318,10 +318,10 @@ def test_the_report_back_ends_are_delivered_by_the_build() -> None:
     """E13 supplies the document builder and the renderer registry the command loads."""
     assert ("codekavach.report.model", "build_report_document") not in backends._OVERRIDES
     build = backends.load_backend(
-        "codekavach.report.model", "build_report_document", feature="report content", epic="E30"
+        "codekavach.report.model", "build_report_document", feature="report content"
     )
     registry = backends.load_backend(
-        "codekavach.report.render", "renderer_registry", feature="report renderers", epic="E31"
+        "codekavach.report.render", "renderer_registry", feature="report renderers"
     )()
     assert callable(build) and {"html", "pdf"} <= set(registry.names())
 

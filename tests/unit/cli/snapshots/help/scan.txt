@@ -30,16 +30,19 @@
 │                                                                         repeatable.              │
 │ --strict                                                                Exit 4 when a stage      │
 │                                                                         failed and the scan      │
-│                                                                         continued.               │
+│                                                                         continued, or when the   │
+│                                                                         model review did not     │
+│                                                                         work and no code finding │
+│                                                                         got one.                 │
 │ --strict-privacy                                                        Exit 3 when the egress   │
 │                                                                         guard blocked a payload. │
 │ --resume                                       [SCAN_ID|latest]         Continue an interrupted  │
 │                                                                         scan (latest when no id  │
-│                                                                         is given). Needs the     │
-│                                                                         stored scan salt of the  │
-│                                                                         vault (E10); until then  │
-│                                                                         it is refused with       │
-│                                                                         resume_salt_changed.     │
+│                                                                         is given). A scan with a │
+│                                                                         model needs the vault it │
+│                                                                         started with: its key    │
+│                                                                         gives the same           │
+│                                                                         pseudonyms again.        │
 │ --no-cache                                                              Run every stage again;   │
 │                                                                         use no cached result.    │
 │ --refresh-stage                                <str>                    Stage or group to run    │

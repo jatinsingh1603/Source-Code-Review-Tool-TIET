@@ -114,7 +114,7 @@ VerifyStep = Callable[[VerifyContext], StepResult]
 def _open_reader(ctx: typer.Context, layout: "StateLayout") -> LedgerReader:
     """The ledger reader, with the run's settings so an encrypted payload store can be opened."""
     opener = load_backend(
-        "codekavach.privacy.egress.ledger", "open_reader", feature="egress ledger", epic="E12"
+        "codekavach.privacy.egress.ledger", "open_reader", feature="egress ledger"
     )
     reader: LedgerReader = opener(layout, settings=get_context(ctx).loaded.settings)
     return reader

@@ -22,7 +22,7 @@ Precedence at the end of a command: 4 over 3 over 1 over 0; 2 only before work s
 |---|---|---|
 | 0 | `OK` | The command completed and found nothing at or above its threshold. |
 | 1 | `FINDINGS` | `scan` found a finding at or above `--fail-on`; `doctor` has a failed required check (or a warning under `--strict`; the checks are listed in [cli-doctor.md](cli-doctor.md)); `providers test` found an unreachable provider or rejected credentials; `config validate --strict` has warnings. |
-| 2 | `USAGE` | Unknown option or bad value, invalid or untrusted configuration, missing input, contradictory flags, or a back end that this build does not contain (`backend_unavailable`). |
+| 2 | `USAGE` | Unknown option or bad value, invalid or untrusted configuration, missing input, contradictory flags, or an installation without the code of the command (`backend_unavailable`). |
 | 3 | `PRIVACY_BLOCK` | A privacy control refused the operation: no consent for remote egress, an egress guard refusal, a broken ledger chain or payload mismatch, a listed term found in a ledger payload, or a vault that cannot be unlocked. |
 | 4 | `INTERNAL` | A defect or an unexpected environment failure inside CodeKavach. The message names the exception type only; run again with `--debug` for a traceback on stderr. |
 | 130 | `CANCELLED` | Interrupted by the user (128 + SIGINT). Outside the 0 to 4 outcome contract so that CI can tell an interrupted run from a completed one. |
@@ -45,6 +45,7 @@ The scan renders its result first and decides the exit code afterwards, in one p
 | yes | yes | yes | `--strict --strict-privacy` | 4 |
 | any | any | any | `--fail-on none` | not 1, unless `scan.fail_on_unread` fails |
 
+- `--strict` also gives 4 when the model review was asked for, did not work and so left out every code finding: the vault did not open, the provider could not be reached, a detector that `privacy.detect` requires is missing, or requests stopped after a canary leaked. Without `--strict` such a scan keeps the exit code of its findings, which the analysis found without a model, and says in the terminal, in `data.review` and in the report that nothing was reviewed. A limit that leaves findings out is a setting and never changes the exit code.
 - An external engine that did not finish, or that `engines.enabled` names and this installation does not have, counts as a failed stage.
 - The threshold is `--fail-on`, else `scan.fail_on` (`high` by default; the `offline` profile sets `none`). Accepted values are `critical`, `high`, `medium`, `low`, `info` and `none`.
 - Only findings with status `open` or `confirmed` count. Findings that are `suppressed`, `accepted_risk`, `false_positive` or `fixed` do not fail the scan; the summary prints how many were not counted.

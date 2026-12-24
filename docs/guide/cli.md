@@ -11,19 +11,11 @@ In the examples the program is called `codekavach`. From a checkout without an a
 - It reviews source code and reports findings. It does not fix code and does not open pull requests.
 - The evidence in a report is text snippets from the code, so a report holds client code. Treat it with the classification of the code.
 - With the `mock` or `replay` provider, the ledger shows what would have been sent. Nothing was transmitted.
-- A check that a listed term does not occur verbatim in the stored payloads does not measure structural leakage, which is what the shape of the code can reveal. The leakage evaluation measures that (epic E37).
+- A check that a listed term does not occur verbatim in the stored payloads does not measure structural leakage, which is what the shape of the code can reveal. The leakage evaluation measures that.
 
-## What this build can do
+## What needs an extra
 
-This is version 0.1.0.dev0. Some back ends belong to later epics. A command whose back end is missing exits with code 2 and prints `error[backend_unavailable]` with a hint that names the epic. The table is checked against the live command tree by `tests/docs/test_cli_guide_commands.py`, so it changes when a back end lands.
-
-| Command | In this build | Epic |
-|---------|---------------|------|
-| `doctor`, `init`, `scan`, `providers list`, `privacy notice`, `privacy consent`, `privacy inspect`, `completion`, `config`, `report`, `selftest` | yes | |
-| `privacy ledger show`, `privacy ledger verify`, `providers test` | yes | |
-| `vault status`, `vault rotate`, `vault destroy` | not in this build | E10 |
-
-`scan` runs the pipeline with the stages that are installed. With none installed it finishes with zero findings and the warning `no_stages`, so a clean result in this build says that nothing was analysed. Read the warning before you trust a result.
+Every command on this page is part of the program. Two need packages that are installed on request: `codekavach serve` the extra `server`, and PDF, Word and Excel reports the extra `reports`. Without them the message names the extra. The guide is checked against the command tree by `tests/docs/test_cli_guide_commands.py`, and `tests/unit/cli/test_backends_resolve.py` checks that each command finds the code behind it.
 
 ## 1 Install and check your setup
 
@@ -38,8 +30,9 @@ PASS  runtime:python              3.12.3
 PASS  runtime:package             0.1.0.dev0
 PASS  runtime:platform            Linux x86_64, stdout utf-8
 PASS  config:valid                profile none, 0 warnings
+PASS  config:data-files           the 8 data files are there
 PASS  storage:state-dir           does not exist yet and can be created
-SKIP  storage:artefacts           not available in this build
+PASS  storage:artefacts           0 scan(s), 0 stored result(s)
 PASS  storage:database            no database yet; the first scan creates it
 PASS  parsing:grammar:python      grammar loads, version 0.9.0
 PASS  parsing:grammar:javascript  grammar loads, version 0.9.0
@@ -61,7 +54,7 @@ PASS  plugins:pipeline            0 stages resolve into a valid order
 PASS  provider:mock:configured    kind mock
 SKIP  provider:mock:reachable     use --probe-providers
 hint  secrets:keyring             install a keyring backend or use passphrase mode
-21 passed, 1 warning, 0 failed, 2 skipped
+22 passed, 1 warning, 0 failed, 1 skipped
 ```
 
 Versions, platform and the keyring line differ between machines. `doctor` diagnoses and changes nothing. It exits with 1 when a required check failed (with `--strict`, also on a warning) and with 0 otherwise. A `WARN` is an optional tool that is missing, such as a keyring or an analysis engine, and the checks are listed in [cli-doctor.md](../reference/cli-doctor.md). `doctor` sends nothing over the network unless you pass `--probe-providers`.
@@ -195,7 +188,7 @@ $ codekavach providers list --check-secrets
 default: mock (llm.default_provider = "auto")
 ```
 
-The `adapter` column says whether this build has the adapter for the kind (epic E22). `codekavach providers test` sends a constant probe and reports whether the provider answers; the probe is recorded in the egress ledger.
+The `adapter` column says whether this build has the adapter for the kind. `codekavach providers test` sends a constant probe and reports whether the provider answers; the probe is recorded in the egress ledger.
 
 A provider and its key belong in your user configuration file, not in the project file. A project file is written by whoever controls the repository, so an untrusted one may not set providers, endpoints or secret references (see "Project trust" in the [configuration guide](../configuration/README.md)). The key is a reference, not a value (the loader refuses a plaintext key, E03-19):
 
@@ -250,7 +243,7 @@ $ codekavach scan . --profile airgapped
 $ codekavach report --scan latest --format html --format sarif --output-dir codekavach-report
 ```
 
-`--format` can be repeated or given as a comma-separated list, `--name` sets the file name without the extension, and `--no-overwrite` keeps existing files. Without `--format` it writes the configured formats that have a renderer in this build (HTML, and PDF with the `reports` extra) and warns about the others. PDF output needs system libraries and a font that covers Devanagari; `codekavach doctor --category report` checks both. The paths of the written files are in the `report_files` list of the JSON result (section 8).
+`--format` can be repeated or given as a comma-separated list, `--name` sets the file name without the extension, and `--no-overwrite` keeps existing files. Without `--format` it writes the configured formats that have a renderer (HTML, and PDF with the `reports` extra) and warns about the others. PDF output needs system libraries and a font that covers Devanagari; `codekavach doctor --category report` checks both. The paths of the written files are in the `report_files` list of the JSON result (section 8).
 
 A report holds code snippets as evidence. Keep the report directory out of version control and give it the access of the code itself; `codekavach init --update-gitignore` adds it to `.gitignore`.
 
@@ -352,7 +345,7 @@ The `ci` profile is meant for a pipeline run. It fails the scan on findings of h
 |--------|--------|
 | `--fail-on LEVEL` | Exit 1 when a finding at or above `critical`, `high`, `medium`, `low` or `info` exists; `none` switches the gate off |
 | `--strict-privacy` | Exit 3 when the egress guard blocked a payload (without it the guard still refuses the payload and the exit code follows the findings) |
-| `--strict` | Exit 4 when a stage failed and the scan went on |
+| `--strict` | Exit 4 when a stage failed and the scan went on, or when the model review did not work and no code finding got one |
 | `--accept-egress` or `CODEKAVACH_ACCEPT_EGRESS=1` | Approve sending to the remote provider for this run |
 
 **Exit codes.** `0` is clean. `1` is findings at or above the threshold. `2` is a usage, configuration or missing back end problem. `3` is a privacy control that refused the run. `4` is an internal failure, and `130` is a cancelled run. When several apply, the most severe wins: 4, then 3, then 1, then 0 ([exit codes](../reference/exit-codes.md)). A shell step that tells them apart:
@@ -444,6 +437,9 @@ codekavach:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CODEKAVACH_ACCEPT_EGRESS: "1"
+          CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE: passphrase
+          CODEKAVACH_PRIVACY__VAULT__PASSPHRASE: env:CK_VAULT_PASSPHRASE
+          CK_VAULT_PASSPHRASE: ${{ secrets.CK_VAULT_PASSPHRASE }}
         run: |
           cat > "$RUNNER_TEMP/codekavach.toml" <<'EOF'
           [llm.providers.primary]
@@ -453,8 +449,10 @@ codekavach:
           [privacy.egress]
           provider_host_allowlist = ["api.anthropic.com"]
           EOF
-          codekavach scan . --profile ci --provider primary --config "$RUNNER_TEMP/codekavach.toml" --json > result.json
+          codekavach scan . --profile ci --provider primary --config "$RUNNER_TEMP/codekavach.toml" --strict --json > result.json
 ```
+
+**When the model reviewed nothing.** The names in the code are replaced before anything is sent, and the vault that keeps the pairs needs a key. A CI runner has no keyring, so the example gives it a passphrase. Without a usable key nothing is sent: the scan reports what the analysis found, and says on stderr, in `data.notices`, in `data.review` and in the report that no code finding was reviewed, why, and the command that fixes it. The exit code then still follows the findings, because they are complete without a model and a pipeline should not stop on an outage of a provider. Pass `--strict` where a scan without its model review must not pass; it ends with 4.
 
 A workflow that runs for a pull request from a fork does not receive the secret, so use the `mock` job there. Do not trust the project file of such a pull request (`--trust-project-config`), because its author controls it.
 
@@ -469,17 +467,20 @@ $ codekavach scan . --profile ci --json
 
 `ok` is true exactly when `exit_code` is 0, and the process exit code stays the authority. A scan with findings has `ok: false`, `exit_code: 1` and an empty `errors` list, so a consumer tells "completed with findings" from "failed" by `exit_code`. Keys that a consumer does not know are ignored; the envelope grows by adding keys ([JSON output](../reference/cli-json-output.md)).
 
-Five recipes for `result.json`:
+`data.review` says what the model review came to: `status` (`complete`, `partial`, `none` or `nothing_to_review`), `code_findings`, `not_reviewed`, `reasons` (a count per reason code) and `by_model`, which is false when the `mock` or `replay` provider answered. It is `null` for a scan without a review.
+
+Six recipes for `result.json`:
 
 ```console
 $ jq '{ok, exit_code}' result.json
 $ jq '.data.summary.by_severity' result.json
 $ jq -r '.data.report_files[]' result.json
 $ jq '.data.egress' result.json
+$ jq -r '.data.review.status // "no review"' result.json
 $ jq -r '.errors[0].code // "none"' result.json
 ```
 
-They give, in this order: whether the run passed and with which code; the number of findings per severity; the paths of the report files; the totals of payloads recorded and blocked by the egress guard; and the code of the first error, or `none`.
+They give, in this order: whether the run passed and with which code; the number of findings per severity; the paths of the report files; the totals of payloads recorded and blocked by the egress guard; whether the model reviewed the code findings; and the code of the first error, or `none`.
 
 `--progress json` writes one JSON object per line to stderr while the scan runs, for a dashboard or a log collector:
 
@@ -507,11 +508,33 @@ $ codekavach vault rotate
 $ codekavach vault destroy
 ```
 
-- `vault status` shows metadata of the vault. `--unlock` unlocks it to count the entries.
-- `vault rotate` re-encrypts the vault under a new key and is refused while a scan is running. `--key-backend` moves the key to the `keyring`, a `passphrase` or a `kms`.
-- `vault destroy` deletes the vault, after which past scans can no longer be mapped back. It asks you to type the project name; `--yes` skips the question, and it is refused while a scan is running.
+- `vault status` shows metadata of the vault. `--unlock` unlocks it to count the entries. A warning says when the vault is under another key source than the configuration names, because a scan could not open it.
+- `vault rotate` re-encrypts the vault under a new key and seals the egress ledger beside it with the same new key. Older mappings and payloads stay readable, with the new key only.
+- `vault destroy` makes the mappings unreadable, then deletes the vault and its key. Past scans can no longer be mapped back, and an interrupted scan can no longer be resumed. It asks you to type the project name; `--yes` skips the question. The ledger stays: it is the record of what was sent, and holds pseudonyms.
 
-The vault commands are not in this build yet (epic E10). Shell completion is generated for your shell and printed to stdout:
+Both changes are refused while a scan runs (`scan_in_progress`) or another process has the vault open (`vault_in_use`).
+
+### Changing the key of the vault
+
+| You want | Command | Then |
+|---|---|---|
+| a new key in the same place | `codekavach vault rotate` | nothing, for the keyring |
+| a new passphrase | `codekavach vault rotate --new-passphrase env:NEW_VAULT_PASSPHRASE` | put the new passphrase where `privacy.vault.passphrase` looks for it |
+| the key in another place | `codekavach vault rotate --key-backend keyring` (or `passphrase`, `kms`) | set `privacy.vault.key_source` to it |
+| another key of the key-management service | `rotate --key-backend keyring`, change `privacy.vault.kms.key_id`, `rotate --key-backend kms` | set `privacy.vault.key_source` back to `kms` |
+
+The command prints what the configuration still needs (`next_steps` in the JSON). It does not edit the configuration, and it takes no passphrase on the command line, where other users of the machine could read it: `--new-passphrase` takes a reference (`env:NAME`, `file:PATH` or `keyring:NAME`), and without one the passphrase is typed on the terminal. A passphrase needs 12 characters or more.
+
+An interruption (Ctrl-C, a crash, a full disk, a power cut) leaves either the old key opening the vault and the ledger, or the new one opening both. The next command that opens either of them finishes the change or takes it back; it needs no key for that. [ADR-0045](../adr/0045-a-change-of-the-vault-key-is-journalled.md) has the design.
+
+What a rotation and a destruction cannot do:
+
+- A backup, a snapshot or a copy of the state directory keeps the old vault, and the old key opens it. After a leaked passphrase, delete those copies as well.
+- `vault destroy` removes the key from the keyring. A passphrase you know and a key in a key-management service still open such a copy; the command says so. Overwriting a file does not reach every block of an SSD.
+- The payloads in the ledger keep their data key, which is sealed under the new key. Whoever has an old copy of the ledger and the old key can still open its payloads, later ones included. They hold what a provider has received, not the mappings.
+- Registered protected content (`codekavach privacy protect`) is keyed by the vault. After a destruction, scans send nothing until `protected.json` is deleted and the content is registered again.
+
+Shell completion is generated for your shell and printed to stdout:
 
 ```console
 $ codekavach completion bash > ~/.local/share/bash-completion/completions/codekavach
@@ -523,13 +546,15 @@ $ codekavach completion bash > ~/.local/share/bash-completion/completions/codeka
 
 | Symptom | Exit | What to run |
 |---------|------|-------------|
-| `error[backend_unavailable]` with a hint such as `delivered by epic E12` | 2 | The command is not in this build ("What this build can do"). `codekavach doctor` lists the checks that are skipped for the same reason. |
+| `error[server_extra_missing]`, or a format reported as `missing_optional_extra` | 2 | Install the extra the message names, for example `pip install 'codekavach[reports]'`. |
 | `warning[no_stages]` and zero findings | 0 | Nothing was analysed because no analysis stage is installed. `codekavach plugins list` and `codekavach doctor --category plugins` show what is installed. |
 | `error[consent_required]` | 3 | Approve the provider: `codekavach privacy consent grant --provider ID` on a terminal, or `--accept-egress`, or `CODEKAVACH_ACCEPT_EGRESS=1` in a pipeline. |
 | `error[confirmation_required]` in a pipeline | 2 | The session is non-interactive. Pass the flag that the hint names (for example `--yes`). |
 | Configuration refused as untrusted (`CK-CFG-040`, `CK-CFG-041`) | 2 | `codekavach config validate`. Move the provider to your user file, or pass a file outside the project with `--config`, or review the file and run `codekavach config trust`. |
+| `warning[vault_key_unavailable]`, or `No code finding was reviewed by the model` | 0, or 4 with `--strict` | The vault has no usable key. Run the `export` line that the message gives and scan again. |
+| `warning[data_files_missing]` | 0 | `CODEKAVACH_DATA_DIR` names a directory without some of the files of `data/`. Copy the files the message names into it, or unset the variable. |
 | `scan` exits with 1 | 1 | There are findings at or above the threshold. Read the summary and the report, or change the threshold with `--fail-on`. |
-| `scan` exits with 3 under `--strict-privacy` | 3 | The egress guard blocked a payload. `codekavach privacy ledger show --outcome blocked` lists it (epic E12). |
+| `scan` exits with 3 under `--strict-privacy` | 3 | The egress guard blocked a payload. `codekavach privacy ledger show --outcome blocked` lists it. |
 | `WARN provider:ID:configured` | 0 | The reference does not resolve. `codekavach config key status`, then set the variable or change the reference. |
 | `WARN report:pdf` or `report:fonts` | 0 | `codekavach doctor --category report` prints the install hint for your platform. |
 | The JSON is not parseable | | stdout and stderr were merged. Redirect stdout only, as in section 8. |

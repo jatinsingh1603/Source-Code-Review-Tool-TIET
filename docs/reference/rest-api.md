@@ -182,9 +182,9 @@ All paths are below `/api/v1`. Errors have the body
    first download.
 
 The server itself opens no connection to a model: only the pipeline's egress transport does (I1).
-The server code does not unlock the vault; the original side of a ledger pair is the code slice the
-pipeline stored for that candidate, and `GET /vault` reads only each vault's header, row counts and
-file times.
+Apart from a change of its keys, the server code does not unlock the vault; the original side of a
+ledger pair is the code slice the pipeline stored for that candidate, and `GET /vault` reads only
+each vault's header, row counts and file times.
 
 ## Known limits
 

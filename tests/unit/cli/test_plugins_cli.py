@@ -140,7 +140,7 @@ def test_a_build_without_the_registry_exits_two(
     cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def unavailable(*_args: object, **_kwargs: object) -> Any:
-        raise BackendUnavailableError("the plugin registry is not available in this build")
+        raise BackendUnavailableError("the code of the plugin registry is missing")
 
     monkeypatch.setattr("codekavach.cli.plugins.load_backend", unavailable)
     for command in ("list", "check"):

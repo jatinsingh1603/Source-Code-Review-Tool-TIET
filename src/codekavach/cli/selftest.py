@@ -42,6 +42,5 @@ def selftest_command(
         module="codekavach.cli.selftest_runner",
         attribute="run_selftest",
         feature="the self-test",
-        epic="E13",
         arguments={"fixture": fixture, "out": Path(out), "keep_state": keep_state},
     )

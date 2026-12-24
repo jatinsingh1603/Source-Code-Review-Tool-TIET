@@ -245,7 +245,7 @@ def test_kinds(
     assert "200000" in human.stdout
     fake_backend(monkeypatch, REGISTRY, registry())
     empty = cli(["providers", "list", "--kinds"], cwd=project)
-    assert "no provider adapter is installed in this build" in empty.stdout
+    assert "no provider adapter is installed" in empty.stdout
 
 
 def recording_registry(received: list[Any]) -> Callable[..., Any]:

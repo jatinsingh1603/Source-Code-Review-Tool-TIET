@@ -78,7 +78,7 @@ def test_get_command_imports_on_first_use_only() -> None:
 def test_broken_target_names_the_command() -> None:
     group = root()
     broken = LazyEntry("broken", "codekavach.cli.does_not_exist:thing", "command", "Broken.")
-    with pytest.raises(click.ClickException, match="command 'broken' is not available"):
+    with pytest.raises(click.ClickException, match="command 'broken' cannot be loaded"):
         group.resolve_lazy(broken)
 
 

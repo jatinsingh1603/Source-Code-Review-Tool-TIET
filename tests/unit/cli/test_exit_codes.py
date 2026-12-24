@@ -166,14 +166,15 @@ def test_cli_error_code_validation() -> None:
 
 def test_load_backend(tmp_path: Path, fake_site: Path) -> None:
     with pytest.raises(BackendUnavailableError) as error:
-        load_backend("codekavach.nonexistent", "x", feature="ledger", epic="E12")
-    assert error.value.hint == "delivered by epic E12"
+        load_backend("codekavach.nonexistent", "x", feature="ledger")
+    assert error.value.message == "the code of ledger is missing"
+    assert "install the release again" in str(error.value.hint)
     with pytest.raises(BackendUnavailableError):
-        load_backend("codekavach.cli.app", "no_such_attribute", feature="x", epic="E0")
+        load_backend("codekavach.cli.app", "no_such_attribute", feature="x")
     (fake_site / "ck_nested_import.py").write_text("import ck_really_missing\n", encoding="utf-8")
     with pytest.raises(ModuleNotFoundError):
-        load_backend("ck_nested_import", "x", feature="x", epic="E0")
-    assert load_backend("codekavach.cli.exit_codes", "ExitCode", feature="x", epic="E0") is ExitCode
+        load_backend("ck_nested_import", "x", feature="x")
+    assert load_backend("codekavach.cli.exit_codes", "ExitCode", feature="x") is ExitCode
 
 
 def test_help_epilog_matches_reference(cli: Cli) -> None:

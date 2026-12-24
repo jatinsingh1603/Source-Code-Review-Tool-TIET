@@ -242,15 +242,15 @@ class DocxSettings(SectionModel):
     template: Path | None = Field(
         default=None,
         description=(
-            "Client Word template (.docx) filled through the optional report-docx-template extra; "
-            "unset builds the document programmatically."
+            "Client Word template (.docx) filled through the package docxtpl, which you install "
+            "yourself (pip install docxtpl); unset builds the document programmatically."
         ),
         json_schema_extra=restricted(),
     )
     template_fallback: bool = Field(
         default=False,
         description=(
-            "Build the document programmatically when the template extra is not installed, "
+            "Build the document programmatically when docxtpl is not installed, "
             "instead of failing the docx format."
         ),
     )

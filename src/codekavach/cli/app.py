@@ -33,6 +33,7 @@ from typer.core import TyperCommand, TyperGroup
 
 from codekavach.cli import output
 from codekavach.cli._version import get_version
+from codekavach.cli.backends import INCOMPLETE
 from codekavach.cli.completion import COMPLETE_VAR, handle_request
 from codekavach.cli.console import get_err_console
 from codekavach.cli.errors import CliError, error_line, render_error
@@ -69,7 +70,7 @@ class LazyEntry:
     target: str  # "package.module:attribute"
     kind: Literal["command", "group"]
     short_help: str
-    optional: bool = False  # skipped when its module does not exist (its epic has not landed)
+    optional: bool = False  # left out when its module does not exist
 
     @property
     def module(self) -> str:
@@ -149,7 +150,7 @@ class LazyGroup(TyperGroup):
             target: Any = getattr(module, entry.attribute)
         except (ImportError, AttributeError) as error:
             raise click.ClickException(
-                f"command '{entry.name}' is not available in this build ({type(error).__name__})"
+                f"command '{entry.name}' cannot be loaded ({type(error).__name__}); {INCOMPLETE}"
             ) from None
         command = self._build(entry, target)
         attach_global_options(command)

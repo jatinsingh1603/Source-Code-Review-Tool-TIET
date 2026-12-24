@@ -13,10 +13,12 @@ mapping of a refused resume to its error codes, the salt of a resumed scan, and 
 spelling without a value.
 
 A resumed scan must reuse the salt of its first attempt, or its pseudonyms would differ before
-and after the interruption (I5). The checkpoint holds only the salt's fingerprint (I3), so the
-salt itself has to come from the vault (E10). Until the vault exists this build has no stored
-salt, and ``--resume`` is refused with ``resume_salt_changed`` rather than continued with a fresh
-one. The resume hint and the JSON data contain a scan id and a stage name only.
+and after the interruption (I5). The checkpoint holds only the salt's fingerprint (I3). The salt of
+a scan is therefore derived from the project salt, which the vault keeps sealed, and the scan id:
+nothing more is stored, a rotated vault still gives it, and with a destroyed vault it is gone. When
+the vault does not open, a new scan gets a random salt and cannot be resumed, which the message of
+a cancelled scan says, and ``--resume`` is refused rather than continued with other pseudonyms. The
+resume hint and the JSON data contain a scan id and a stage name only.
 """
 
 from collections.abc import Sequence
@@ -24,15 +26,17 @@ from typing import TYPE_CHECKING, Any, Final, NoReturn
 
 from codekavach.cli.backends import load_backend
 from codekavach.cli.console import get_err_console
-from codekavach.cli.errors import BackendUnavailableError, UsageError
+from codekavach.cli.errors import UsageError
 
 if TYPE_CHECKING:
     from codekavach.cli.output import Output
+    from codekavach.config.loader import LoadedConfig
     from codekavach.core.pipeline.resume import ResumeMismatchError
+    from codekavach.core.pipeline.salt import ScanSalt
 
 RESUME_OPTION: Final = "--resume"
 LATEST: Final = "latest"
-SALT_BACKEND: Final = ("codekavach.privacy.vault", "scan_salt_for")
+SALT_BACKEND: Final = ("codekavach.privacy.vault.salt", "get_or_create_salt")
 _DONE: Final = frozenset({"succeeded", "cached"})
 _RESUME_CODES: Final = {
     "checkpoint": "resume_not_found",
@@ -75,16 +79,25 @@ def last_completed_stage(outcome: Any) -> str | None:
     return done[-1] if done else None
 
 
-def cancellation_lines(scan_id: str, target: str, stage: str | None) -> list[str]:
+def cancellation_lines(
+    scan_id: str, target: str, stage: str | None, *, resumable: bool = True
+) -> list[str]:
     """What the user is told after a cancelled scan."""
     where = f"after stage '{stage}'" if stage else "before a stage completed"
+    if not resumable:
+        return [
+            f"scan {scan_id} cancelled {where}",
+            "it cannot be resumed: the vault did not open, so the salt of its pseudonyms is gone",
+        ]
     return [
         f"scan {scan_id} cancelled {where}",
         f"resume with: codekavach scan {target} --resume {scan_id}",
     ]
 
 
-def report_cancelled(out: "Output", target: str, outcome: Any) -> NoReturn:
+def report_cancelled(
+    out: "Output", target: str, outcome: Any, *, resumable: bool = True
+) -> NoReturn:
     """Print the resume hint (stderr) or fill the JSON envelope, then end with exit 130.
 
     Raises:
@@ -93,12 +106,13 @@ def report_cancelled(out: "Output", target: str, outcome: Any) -> NoReturn:
     from codekavach.core.pipeline.cancel import ScanCancelledError  # noqa: PLC0415
 
     scan_id = str(outcome.scan.id)
-    out.result({"scan_id": scan_id, "resumable": True}, human=lambda _console: None)
+    out.result({"scan_id": scan_id, "resumable": resumable}, human=lambda _console: None)
     if out.json_mode:
         out.record_error("cancelled", "the scan was cancelled")
     else:
         console = get_err_console()
-        for line in cancellation_lines(scan_id, target, last_completed_stage(outcome)):
+        stage = last_completed_stage(outcome)
+        for line in cancellation_lines(scan_id, target, stage, resumable=resumable):
             console.print(line, markup=False, soft_wrap=True)
     raise ScanCancelledError("cancelled")
 
@@ -109,25 +123,44 @@ def resume_refusal(error: "ResumeMismatchError") -> UsageError:
     return UsageError(_RESUME_MESSAGES[code], code=code, hint=_WITHOUT_RESUME)
 
 
-def scan_salt(loaded: Any, resume: str | None) -> Any:
-    """The salt of this run: a fresh one for a new scan, the stored one for a resumed scan.
+class SaltOfScan:
+    """What ``run_scan`` asks for the salt of a scan, by its id.
 
-    Raises:
-        UsageError: ``resume_salt_changed`` when a scan is resumed and this build has no vault
-            to return its salt; no fresh salt is generated in that case.
+    ``kept`` is false after a new scan got a salt that nothing keeps.
     """
-    if resume is None:
+
+    def __init__(self, loaded: "LoadedConfig", *, resumed: bool) -> None:
+        self._loaded = loaded
+        self._resumed = resumed
+        self.kept = True
+
+    def __call__(self, scan_id: str) -> "ScanSalt":
+        """The salt derived for ``scan_id``, or a random one for a new scan without a vault.
+
+        Raises:
+            UsageError: ``resume_salt_unavailable`` when a scan is resumed and the vault does not
+                open; no other salt is used in that case.
+        """
+        from codekavach.config.paths import resolve_state_dir  # noqa: PLC0415
         from codekavach.core.pipeline.salt import ScanSalt  # noqa: PLC0415
 
-        return ScanSalt.generate()
-    try:
-        stored = load_backend(
-            *SALT_BACKEND, feature="resuming a scan with its stored salt", epic="E10"
+        settings = self._loaded.settings
+        state_dir = resolve_state_dir(self._loaded.project_root, settings.project.state_dir)
+        salt_of = load_backend(*SALT_BACKEND, feature="the salt of a scan")
+        vault_error = load_backend(
+            "codekavach.privacy.vault.errors", "VaultError", feature="the mapping vault"
         )
-    except BackendUnavailableError:
-        raise UsageError(
-            "this build has no stored scan salt, so the resumed scan would use other pseudonyms",
-            code="resume_salt_changed",
-            hint=_WITHOUT_RESUME,
-        ) from None
-    return stored(loaded, resume)
+        try:
+            salt: ScanSalt = salt_of(
+                state_dir, settings, scan_id=scan_id, mode="scan", create=not self._resumed
+            )
+        except vault_error:
+            if self._resumed:
+                raise UsageError(
+                    "the vault does not open, so the resumed scan would use other pseudonyms",
+                    code="resume_salt_unavailable",
+                    hint="codekavach vault status --unlock checks the key; " + _WITHOUT_RESUME,
+                ) from None
+            self.kept = False
+            return ScanSalt.generate()
+        return salt

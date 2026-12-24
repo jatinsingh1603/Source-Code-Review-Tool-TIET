@@ -3,9 +3,8 @@
 Owning epic: E05.
 
 The command owns option parsing, the lookup of the stored scan and the listing of what was
-written. Content and rendering belong to later epics and are reached through ``load_backend``:
-the report document (E30) and the renderers (E31). A build without them exits 2 with
-``backend_unavailable``; the command never simulates a report.
+written. Content and rendering are reached through ``load_backend``: the report document (E30) and
+the renderers (E31).
 
 Reports contain client code (snippets with real names) and stay inside the client's environment.
 Files are written with mode ``0o640`` below a directory created with ``0o750``. The command
@@ -276,13 +275,13 @@ def _render_delta(
     if previous is None or previous_findings is None:
         raise UsageError("no stored scan with findings matches --baseline", code="scan_not_found")
     build_document = load_backend(
-        "codekavach.report.model", "build_report_document", feature="report content", epic="E30"
+        "codekavach.report.model", "build_report_document", feature="report content"
     )
     model, module = "codekavach.report.model.delta", "codekavach.report.render.delta"
-    build_delta = load_backend(model, "build_delta", feature="delta report", epic="E31")
-    render_delta = load_backend(module, "render_delta_html", feature="delta report", epic="E31")
-    delta_json = load_backend(module, "delta_json", feature="delta report", epic="E31")
-    delta_md = load_backend(module, "delta_markdown", feature="delta report", epic="E31")
+    build_delta = load_backend(model, "build_delta", feature="delta report")
+    render_delta = load_backend(module, "render_delta_html", feature="delta report")
+    delta_json = load_backend(module, "delta_json", feature="delta report")
+    delta_md = load_backend(module, "delta_markdown", feature="delta report")
     before = build_document(previous, previous_findings, settings, None)
     delta = build_delta(before, document)
     html_path = render_delta(delta, document, destination / f"{stem}.delta.html")
@@ -301,9 +300,7 @@ def _write_manifest(
     document: Any, files: Sequence[RenderedFile], destination: Path, signer: Any
 ) -> list[RenderedFile]:
     """Write the integrity manifest over every written file, naming the formats that failed."""
-    write = load_backend(
-        "codekavach.report.render.manifest", "write_manifest", feature="manifest", epic="E31"
-    )
+    write = load_backend("codekavach.report.render.manifest", "write_manifest", feature="manifest")
     written = [item for item in files if item.status == "written"]
     manifest_path, sums = write(
         [item.path for item in written],
@@ -392,7 +389,6 @@ def _model_summary(
         "codekavach.report.narrative.llm",
         "request_model_summary",
         feature="the model-assisted summary",
-        epic="E30",
     )
     return request(
         stored.summary,
@@ -475,10 +471,10 @@ def report_command(  # noqa: PLR0915, PLR0917 - Typer maps each parameter to one
     settings = loaded.settings
     requested = parse_formats(formats or [item.value for item in settings.reporting.formats])
     build_document = load_backend(
-        "codekavach.report.model", "build_report_document", feature="report content", epic="E30"
+        "codekavach.report.model", "build_report_document", feature="report content"
     )
     registry: RendererRegistry = load_backend(
-        "codekavach.report.render", "renderer_registry", feature="report renderers", epic="E31"
+        "codekavach.report.render", "renderer_registry", feature="report renderers"
     )()
     if not formats:
         # The configured defaults name formats whose renderers arrive later (E31): write the
@@ -503,7 +499,7 @@ def report_command(  # noqa: PLR0915, PLR0917 - Typer maps each parameter to one
         loaded.resolve_path(output_dir or settings.reporting.output_dir), state_dir
     )
     lookup: ScanLookup = load_backend(
-        "codekavach.core.store.repositories", "open_scan_lookup", feature="stored scans", epic="E04"
+        "codekavach.core.store.repositories", "open_scan_lookup", feature="stored scans"
     )(state_dir)
     stored = find_scan(
         lookup, scan, loaded.project_root, subdirectory_of(project, loaded.project_root)
@@ -516,10 +512,7 @@ def report_command(  # noqa: PLR0915, PLR0917 - Typer maps each parameter to one
             hint="run codekavach scan again",
         )
     summarise = load_backend(
-        "codekavach.report.model.build",
-        "summarise_ledger",
-        feature="the privacy attestation",
-        epic="E13",
+        "codekavach.report.model.build", "summarise_ledger", feature="the privacy attestation"
     )
     terms_file = terms or loaded.project_root / TERMS_FILE
     if terms is not None and not terms.is_file():

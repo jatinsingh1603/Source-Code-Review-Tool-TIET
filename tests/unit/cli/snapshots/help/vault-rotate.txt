@@ -7,8 +7,11 @@
 │   target      <str>  Project directory. [default: .]                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────────────────────────╮
-│ --key-backend          <keyring|passphrase|kms>  Move the key to another backend.                │
-│ --help         -h                                Show this message and exit.                     │
+│ --key-backend             <keyring|passphrase|kms>  Move the key to another backend.             │
+│ --new-passphrase          REFERENCE                 Where the new passphrase is: env:NAME,       │
+│                                                     file:PATH or keyring:NAME. Without it the    │
+│                                                     passphrase is typed on the terminal.         │
+│ --help            -h                                Show this message and exit.                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Global options ─────────────────────────────────────────────────────────────────────────────────╮
 │ --config                        PATH                        Configuration file to use instead of │

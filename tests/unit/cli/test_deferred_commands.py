@@ -1,8 +1,7 @@
 """``sync github``, ``eval detection``, ``eval leakage`` and ``selftest`` (E05-27).
 
-The grammar is fixed now and the back ends arrive with later epics: without one a command ends
-with ``backend_unavailable`` (exit 2) and names the epic; with one it is called once with the parsed
-arguments. Nothing is simulated, written or sent while the back end is missing.
+Each command checks its arguments and then calls one function with them, once. That the functions
+exist is checked by ``test_backends_resolve.py``.
 """
 
 from collections.abc import Callable
@@ -31,7 +30,7 @@ TRUST = "--trust-project-config"
 
 
 class Case:
-    """One deferred command: its words, back end seam and owning epic."""
+    """One command: its words, the function it calls and the epic the reference names."""
 
     def __init__(self, name: str, words: list[str], seam: str, epic: str, feature: str) -> None:
         self.name = name
@@ -56,8 +55,6 @@ CASES = [
          "codekavach.integrations.github.run_pull_request", "E34", "GitHub sync"),
 ]  # fmt: skip
 IDS = [case.name for case in CASES]
-MISSING: list[Case] = []  # every back end is part of this build
-MISSING_IDS = [case.name for case in MISSING]
 
 
 @pytest.fixture
@@ -125,37 +122,6 @@ def test_the_groups_without_a_command_show_help(cli: Cli, project: Path) -> None
     for group in ("sync", "eval"):
         result = cli([group], cwd=project)
         assert "Usage:" in result.stdout + result.stderr
-
-
-# --- without a back end ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("case", MISSING, ids=MISSING_IDS)
-def test_a_missing_back_end_is_backend_unavailable(case: Case, cli: Cli, project: Path) -> None:
-    before = listing(project)
-    result = cli(case.words, cwd=project)
-    assert result.exit_code == 2
-    assert result.stdout == ""
-    assert f"error[backend_unavailable]: {case.feature} is not available in this build" in " ".join(
-        result.stderr.split()
-    )
-    assert f"hint: delivered by epic {case.epic}" in result.stderr
-    assert listing(project) == before  # nothing was written
-
-
-@pytest.mark.parametrize("case", MISSING, ids=MISSING_IDS)
-def test_a_missing_back_end_in_json_mode_is_one_envelope(
-    case: Case, cli: Cli, project: Path
-) -> None:
-    result = cli(["--json", *case.words], cwd=project)
-    assert result.exit_code == 2
-    envelope = result.json
-    assert envelope["ok"] is False and envelope["exit_code"] == 2
-    assert envelope["data"] is None
-    (error,) = envelope["errors"]
-    assert error["code"] == "backend_unavailable"
-    assert error["hint"] == f"delivered by epic {case.epic}"
-    assert error["message"] == f"{case.feature} is not available in this build"
 
 
 # --- with a back end ----------------------------------------------------------------------------

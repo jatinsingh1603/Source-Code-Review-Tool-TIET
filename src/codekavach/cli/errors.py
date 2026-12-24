@@ -43,7 +43,7 @@ class UsageError(CliError):
 
 
 class BackendUnavailableError(UsageError):
-    """A feature's back end is not part of this build."""
+    """The code of a feature is missing from the installation."""
 
     default_code = "backend_unavailable"
 

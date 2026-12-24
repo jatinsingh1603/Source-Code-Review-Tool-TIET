@@ -1,6 +1,8 @@
-"""Signed one-time report links, bulk triage and vault destruction over the REST API."""
+"""Signed one-time report links, bulk triage, vault rotation and destruction over the REST API."""
 
+import base64
 import io
+import json
 import os
 import time
 import zipfile
@@ -15,6 +17,8 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 
 from codekavach.core.store.admin import ANSWERS_DIR
+from codekavach.privacy.vault.change import in_use
+from codekavach.privacy.vault.salt import vault_path
 from codekavach.report.render.pdf import check_prerequisites
 from codekavach.server.app import create_app
 from codekavach.server.config import ServerConfig
@@ -61,6 +65,25 @@ def ready(
         yield client, admin, scan_id
 
 
+def small_scan(client: TestClient, admin: dict[str, str], level: str) -> str:
+    """The id of a finished scan of one small file, for a test that uses the scan up."""
+    body = {"name": "Small", "source": {"type": "upload"}}
+    project = client.post(f"{API}/projects", json=body, headers=admin).json()["id"]
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as bundle:
+        bundle.writestr("small/app.py", "import os\n\n\nos.system(input())\n")
+    files_sent = {"file": ("small.zip", archive.getvalue(), "application/zip")}
+    client.post(f"{API}/projects/{project}/upload", files=files_sent, headers=admin)
+    created = client.post(
+        f"{API}/projects/{project}/scans",
+        json={"privacy_level": level, "provider": "mock", "send": True},
+        headers=admin,
+    )
+    scan_id: str = created.json()["id"]
+    client.app.state.server.runner.wait(scan_id, timeout=100)  # type: ignore[attr-defined]
+    return scan_id
+
+
 def test_a_signed_link_works_once_and_refuses_tampering(
     ready: tuple[TestClient, dict[str, str], str],
 ) -> None:
@@ -88,20 +111,7 @@ def test_every_installed_format_ends_up_in_the_manifest(
 ) -> None:
     client, admin, _sample = ready
     # One small file: the PDF of the sample project is a hundred pages and tests nothing more.
-    body = {"name": "Small", "source": {"type": "upload"}}
-    project = client.post(f"{API}/projects", json=body, headers=admin).json()["id"]
-    archive = io.BytesIO()
-    with zipfile.ZipFile(archive, "w") as bundle:
-        bundle.writestr("small/app.py", "import os\n\n\nos.system(input())\n")
-    files_sent = {"file": ("small.zip", archive.getvalue(), "application/zip")}
-    client.post(f"{API}/projects/{project}/upload", files=files_sent, headers=admin)
-    created = client.post(
-        f"{API}/projects/{project}/scans",
-        json={"privacy_level": "L2", "provider": "mock", "send": True},
-        headers=admin,
-    )
-    scan_id = created.json()["id"]
-    client.app.state.server.runner.wait(scan_id, timeout=100)  # type: ignore[attr-defined]
+    scan_id = small_scan(client, admin, "L2")
     url = f"{API}/scans/{scan_id}/reports/manifest"
     steps: list[tuple[str, int]] = []
     answer = client.get(url, headers={**admin, "Prefer": "wait=1"})
@@ -162,8 +172,73 @@ def test_dismissing_a_finding_needs_a_reason_one_by_one_and_in_bulk(
     assert client.get(f"{API}/findings/{fid}", headers=admin).json()["status"] == "open"
 
 
-def test_vault_destruction_needs_its_token(ready: tuple[TestClient, dict[str, str], str]) -> None:
+def test_the_keys_of_a_vault_are_changed(ready: tuple[TestClient, dict[str, str], str]) -> None:
     client, admin, scan_id = ready
+    entries = client.get(f"{API}/scans/{scan_id}/ledger", headers=admin).json()["entries"]
+    payload = f"{API}/scans/{scan_id}/ledger/{entries[0]['seq']}"
+    before = client.get(payload, headers=admin).json()["payload_text"]
+    assert before
+
+    def row() -> Any:
+        found = client.get(f"{API}/vault", headers=admin).json()["vaults"]
+        return next(item for item in found if item["scan_id"] == scan_id)
+
+    assert row()["rotated_at"] is None
+    done = client.post(f"{API}/vault/{scan_id}/rotate", headers=admin)
+    assert done.status_code == 200, done.text
+    assert done.json()["records"] == row()["records"] > 0
+    assert done.json()["ledger_key_moved"] is True
+    assert row()["rotated_at"] is not None
+    assert client.get(payload, headers=admin).json()["payload_text"] == before
+    encoded = base64.b64encode(b"a passphrase of somebody").decode()
+    other = {**admin, "X-CodeKavach-New-Vault-Passphrase": encoded}
+    refused = client.post(f"{API}/vault/{scan_id}/rotate", headers=other)
+    assert refused.status_code == 400
+    assert refused.json()["error"]["code"] == "new_passphrase_unused"
+    assert client.post(f"{API}/vault/scn_none/rotate", headers=admin).status_code == 404
+    events = client.get(f"{API}/audit", headers=admin).json()
+    assert "vault.rotate" in json.dumps(events)
+
+
+def test_a_vault_is_not_changed_while_its_scan_runs(
+    ready: tuple[TestClient, dict[str, str], str],
+) -> None:
+    client, admin, scan_id = ready
+    state = client.app.state.server  # type: ignore[attr-defined]
+
+    def set_status(status: str) -> None:
+        with state.db.transaction() as session:
+            session.get(ScanRow, scan_id).status = status
+
+    token = client.get(f"{API}/vault/{scan_id}/confirmation", headers=admin).json()["confirm"]
+    set_status("running")
+    try:
+        for action, body in (("rotate", {}), ("destroy", {"confirm": token})):
+            refused = client.post(f"{API}/vault/{scan_id}/{action}", json=body, headers=admin)
+            assert refused.status_code == 409
+            assert refused.json()["error"]["code"] == "scan_running"
+    finally:
+        set_status("completed")
+
+
+def test_a_vault_in_use_is_not_called_a_wrong_token(
+    ready: tuple[TestClient, dict[str, str], str],
+) -> None:
+    client, admin, scan_id = ready
+    state = client.app.state.server  # type: ignore[attr-defined]
+    with state.db.transaction() as session:
+        workspace = Path(session.get(ScanRow, scan_id).workspace)
+    token = client.get(f"{API}/vault/{scan_id}/confirmation", headers=admin).json()["confirm"]
+    with in_use(vault_path(ScanPaths(workspace).state_dir)):
+        for action, body in (("rotate", {}), ("destroy", {"confirm": token})):
+            refused = client.post(f"{API}/vault/{scan_id}/{action}", json=body, headers=admin)
+            assert refused.status_code == 409
+            assert refused.json()["error"]["code"] == "vault_in_use"
+
+
+def test_vault_destruction_needs_its_token(ready: tuple[TestClient, dict[str, str], str]) -> None:
+    client, admin, _sample = ready
+    scan_id = small_scan(client, admin, "L3")  # the others still need the vault of theirs
     wrong = client.post(f"{API}/vault/{scan_id}/destroy", json={"confirm": "nope"}, headers=admin)
     assert wrong.status_code == 409
     token = client.get(f"{API}/vault/{scan_id}/confirmation", headers=admin)
@@ -174,6 +249,7 @@ def test_vault_destruction_needs_its_token(ready: tuple[TestClient, dict[str, st
     assert destroyed.status_code == 200, destroyed.text
     assert destroyed.json()["records_removed"] >= 0
     assert client.get(f"{API}/vault/{scan_id}/confirmation", headers=admin).status_code == 404
+    assert client.post(f"{API}/vault/{scan_id}/rotate", headers=admin).status_code == 404
 
 
 def test_trends_show_posture_new_and_fixed(ready: tuple[TestClient, dict[str, str], str]) -> None:

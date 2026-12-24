@@ -446,13 +446,13 @@
             }
           ],
           "default": null,
-          "description": "Client Word template (.docx) filled through the optional report-docx-template extra; unset builds the document programmatically.",
+          "description": "Client Word template (.docx) filled through the package docxtpl, which you install yourself (pip install docxtpl); unset builds the document programmatically.",
           "title": "Template",
           "x-ck-restricted": true
         },
         "template_fallback": {
           "default": false,
-          "description": "Build the document programmatically when the template extra is not installed, instead of failing the docx format.",
+          "description": "Build the document programmatically when docxtpl is not installed, instead of failing the docx format.",
           "title": "Template Fallback",
           "type": "boolean"
         }

@@ -44,7 +44,7 @@ from codekavach.cli.errors import (
 from codekavach.cli.exit_codes import ExitCode
 from codekavach.cli.output import TABLE_BOX, Output, get_output, severity_style
 from codekavach.cli.progress import ProgressMode, progress_listener
-from codekavach.cli.signals import report_cancelled, resume_refusal, scan_salt
+from codekavach.cli.signals import SaltOfScan, report_cancelled, resume_refusal
 
 if TYPE_CHECKING:
     # Imported for annotations only: the context and consent modules load the configuration
@@ -220,7 +220,7 @@ def final_exit_code(
     outcome: CliScanResult, threshold: ThresholdResult, *, strict: bool, strict_privacy: bool
 ) -> ExitCode:
     """The exit code of a rendered scan; the single decision point (4 over 3 over 1 over 0)."""
-    if strict and outcome.degraded_stages:
+    if strict and (outcome.degraded_stages or review_failed(outcome.llm_usage)):
         return ExitCode.INTERNAL
     if strict_privacy and outcome.egress_blocked > 0:
         return ExitCode.PRIVACY_BLOCK
@@ -319,29 +319,41 @@ def _check_provider_key(out: Output, cli_ctx: "CliContext", provider_id: str) ->
     )
 
 
-VAULT_HINT: Final = (
-    "no usable OS keyring for the pseudonym vault, so no payload can be prepared for the LLM; "
-    "use a passphrase: export CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE=passphrase "
-    "CODEKAVACH_PRIVACY__VAULT__PASSPHRASE=env:MY_VAULT_PASSPHRASE MY_VAULT_PASSPHRASE=<secret>"
-)
+def _check_vault_key(out: Output, cli_ctx: "CliContext") -> None:
+    """Warn, before any work, that the vault has no key, so no finding will be reviewed (E22).
 
-
-def _check_vault_key(out: Output, cli_ctx: "CliContext", provider_id: str) -> None:
-    """Warn, before any work, that the vault's keyring is unusable for an LLM run (E22).
-
-    Without a vault key the ``privacy-prepare`` stage fails closed (I4) and no candidate reaches
-    the provider; the deterministic findings are still reported. The check only asks which
-    keyring backend is active; it reads no secret.
+    Without a vault key the ``privacy-prepare`` stage fails closed (I4): nothing is prepared, for a
+    local provider either, and the findings are reported from the analysis alone. The check asks
+    which keyring backend is active and whether the passphrase reference resolves; it reads no key.
     """
     from codekavach.config.errors import ConfigError  # noqa: PLC0415
-    from codekavach.config.keys import KeyringUnavailableError, open_keyring  # noqa: PLC0415
+    from codekavach.config.keys import (  # noqa: PLC0415
+        KeyringUnavailableError,
+        open_keyring,
+        secret_status,
+    )
+    from codekavach.core.notices import vault_remedy  # noqa: PLC0415
 
-    if provider_id == "mock" or cli_ctx.settings.privacy.vault.key_source != "keyring":
-        return
-    try:
-        open_keyring("keyring")
-    except (KeyringUnavailableError, ConfigError):
-        out.warn("vault_key_unavailable", VAULT_HINT)
+    vault = cli_ctx.settings.privacy.vault
+    if vault.key_source == "keyring":
+        try:
+            open_keyring("keyring")
+        except (KeyringUnavailableError, ConfigError):
+            usable = False
+        else:
+            usable = True
+    elif vault.key_source == "passphrase":
+        usable = vault.passphrase is not None and secret_status(vault.passphrase).state == "set"
+    else:
+        return  # only the scan itself asks the key-management service
+    if not usable:
+        remedy = vault_remedy(vault.key_source, vault.passphrase)
+        out.warn(
+            "vault_key_unavailable",
+            f"no finding will be reviewed by the model: the vault that keeps the pseudonyms does "
+            f"not open ({remedy.why}), so nothing can be sent",
+            hint=f"stop the scan, {remedy.fix} and scan again",
+        )
 
 
 def resolve_provider(cli_ctx: "CliContext") -> ProviderChoice:
@@ -391,6 +403,28 @@ def _check_rule_packs(cli_ctx: "CliContext") -> None:
             code="rule_pack_invalid",
             hint="check it with 'codekavach rules validate', or correct engines.rule_paths",
         ) from None
+
+
+def _check_data_files(out: Output) -> None:
+    """Say before the scan which data files are missing, and what the result will lack."""
+    from codekavach.config.release_data import (  # noqa: PLC0415
+        PROVIDER_TERMS,
+        missing_files,
+        missing_message,
+    )
+
+    if missing := missing_files():
+        message, hint = missing_message(missing)
+        lacks = [
+            *(["the terms of a provider"] if PROVIDER_TERMS in missing else []),
+            *(["weaknesses, OWASP and compliance clauses"] if set(missing) - {PROVIDER_TERMS}
+              else []),
+        ]  # fmt: skip
+        out.warn(
+            "data_files_missing",
+            f"{message}; the result cannot state {' or '.join(lacks)}",
+            hint=hint,
+        )
 
 
 def _announce_fallback(out: Output, provider: ProviderChoice) -> None:
@@ -557,6 +591,38 @@ def usage_lines(usage: "Mapping[str, Any] | None") -> list[str]:
     return [line for line in lines if line is not None]
 
 
+def _without_review(usage: "Mapping[str, Any] | None") -> dict[str, Any] | None:
+    """The usage without what the JSON says beside it; ``None`` when no model was asked."""
+    left = {key: value for key, value in (usage or {}).items() if key != "review"}
+    return left or None
+
+
+def review_line(usage: "Mapping[str, Any] | None") -> str | None:
+    """How many code findings the model reviewed; ``None`` when there was no model to ask.
+
+    The mock and replay providers are no model: only what they did not answer is said of them.
+    """
+    review = (usage or {}).get("review")
+    if not isinstance(review, dict) or not review.get("code_findings"):
+        return None
+    if not review.get("by_model") and not review["not_reviewed"]:
+        return None
+    total = review["code_findings"]
+    return f"reviewed by the model: {total - review['not_reviewed']} of {total} code findings"
+
+
+def review_failed(usage: "Mapping[str, Any] | None") -> bool:
+    """Whether a review was asked for, did not work, and so left out every code finding."""
+    from codekavach.core.notices import REVIEW_BROKEN  # noqa: PLC0415
+
+    review = (usage or {}).get("review")
+    return (
+        isinstance(review, dict)
+        and review.get("status") == "none"
+        and not REVIEW_BROKEN.isdisjoint(review.get("reasons") or ())
+    )
+
+
 def execute_scan(
     cli_ctx: "CliContext",
     target: str,
@@ -591,9 +657,9 @@ def execute_scan(
     from codekavach.core.pipeline.resume import ResumeMismatchError  # noqa: PLC0415
 
     run_scan = runner or load_backend(
-        "codekavach.core.pipeline.runner", "run_scan", feature="the scan pipeline", epic="E04"
+        "codekavach.core.pipeline.runner", "run_scan", feature="the scan pipeline"
     )
-    salt = scan_salt(cli_ctx.loaded, resume)
+    salt = SaltOfScan(cli_ctx.loaded, resumed=resume is not None)
     bus = InMemoryEventBus()
     # Passed only when given, so a runner written before E06-03 keeps working.
     extra: dict[str, Any] = {}
@@ -626,7 +692,7 @@ def execute_scan(
     if status == "cancelled":
         if out is None:
             raise ScanCancelledError("cancelled")
-        report_cancelled(out, target, outcome)
+        report_cancelled(out, target, outcome, resumable=salt.kept)
     if status == "failed":
         failed = ", ".join(outcome.result.failed_stages()) or "unknown"
         raise InternalError(f"the scan failed in stage {failed}", code="scan_failed")
@@ -700,7 +766,8 @@ def scan_data(
             "by_severity": _counts(result.summary),
         },
         "egress": {"recorded": result.egress_sent, "blocked": result.egress_blocked},
-        "llm_usage": result.llm_usage,
+        "review": (result.llm_usage or {}).get("review"),
+        "llm_usage": _without_review(result.llm_usage),
         "consent": {"source": consent_source},
         "degraded_stages": list(result.degraded_stages),
         "report_files": [str(path) for path in result.report_files],
@@ -799,7 +866,9 @@ def _renderer(
             console.print(f"model on your network: {own.id}, asked {asked}", markup=False)
         for usage in usage_lines(result.llm_usage):
             console.print(usage, markup=False, soft_wrap=True)
-        if provider.kind in LOCAL_KINDS:
+        if (reviewed := review_line(result.llm_usage)) is not None:
+            console.print(reviewed, markup=False, soft_wrap=True)
+        if provider.kind in LOCAL_KINDS and result.egress_sent:
             console.print(
                 "provider is local/mock: payloads were recorded but not transmitted", markup=False
             )
@@ -929,7 +998,12 @@ def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         list[str] | None, typer.Option("--skip-engine", help="Engine to disable; repeatable.")
     ] = None,
     strict: Annotated[
-        bool, typer.Option("--strict", help="Exit 4 when a stage failed and the scan continued.")
+        bool,
+        typer.Option(
+            "--strict",
+            help="Exit 4 when a stage failed and the scan continued, or when the model review did "
+            "not work and no code finding got one.",
+        ),
     ] = False,
     strict_privacy: Annotated[
         bool,
@@ -940,8 +1014,8 @@ def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         typer.Option(
             "--resume",
             metavar="[SCAN_ID|latest]",
-            help="Continue an interrupted scan (latest when no id is given). Needs the stored "
-            "scan salt of the vault (E10); until then it is refused with resume_salt_changed.",
+            help="Continue an interrupted scan (latest when no id is given). A scan with a model "
+            "needs the vault it started with: its key gives the same pseudonyms again.",
         ),
     ] = None,
     no_cache: Annotated[
@@ -1075,6 +1149,7 @@ def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     )
     out = get_output(ctx)
     _check_rule_packs(cli_ctx)
+    _check_data_files(out)
     provider = resolve_provider(cli_ctx)
     maybe_show_first_run_notice(ctx)
     _announce_fallback(out, provider)
@@ -1091,9 +1166,8 @@ def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         out.info(f"remote egress to {provider.id} accepted via {consent.source}")
     if provider.id is not None and not no_llm:
         _check_provider_key(out, cli_ctx, provider.id)
-        if provider.id == "mock" and provider.on_site is not None:
-            _check_vault_key(out, cli_ctx, provider.on_site.id)
-        _check_vault_key(out, cli_ctx, provider.id)
+        if str(cli_ctx.privacy_level.value) != "L0" or provider.on_site is not None:
+            _check_vault_key(out, cli_ctx)
         _check_provider_settings(out, cli_ctx)
     result = execute_scan(
         cli_ctx,
@@ -1139,6 +1213,10 @@ def exit_error(
 ) -> CliError | None:
     """The error that gives a rendered scan its exit code, or ``None`` for 0."""
     if code is ExitCode.INTERNAL:
+        if not result.degraded_stages:
+            return InternalError(
+                "the model reviewed no code finding and --strict is set", code="not_reviewed"
+            )
         stages = ", ".join(result.degraded_stages)
         return InternalError(
             f"stage(s) failed and --strict is set: {stages}", code="stage_degraded"

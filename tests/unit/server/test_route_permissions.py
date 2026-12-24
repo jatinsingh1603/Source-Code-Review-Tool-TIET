@@ -21,7 +21,6 @@ PUBLIC = {
     ("GET", "/api/v1/readyz"),
     ("GET", "/api/v1/version"),
     ("POST", "/api/v1/auth/login"),
-    ("GET", "/api/v1/auth/sso"),
     ("GET", "/api/v1/auth/google/login"),
     ("GET", "/api/v1/auth/google/callback"),
     ("GET", "/api/v1/auth/oidc/login"),

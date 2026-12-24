@@ -203,6 +203,7 @@ def _refused(
 def install_middleware(app: FastAPI, *, max_upload_bytes: int) -> None:
     """Add the middleware to ``app``."""
     app.add_middleware(PassphraseHeader)
+    app.add_middleware(PassphraseHeader, new=True)
     app.add_middleware(BodyLimit, max_bytes=MAX_JSON_BYTES)
 
     @app.middleware("http")

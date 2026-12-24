@@ -124,9 +124,22 @@ curl -s -X POST localhost:8080/api/v1/projects/$PROJECT/scans \
 Use HTTPS, as for the password. Without the passphrase the answer is `409 vault_passphrase_required`
 and no scan is created; with another one, a payload is not opened (`409 vault_passphrase_wrong`),
 while findings, reports and the ledger's metadata stay readable. A new passphrase is a new choice at
-the next scan: older scans keep theirs, and a payload preview passes over scans that the given one
-does not open. The passphrase passes through the memory of the operator's server while a
+the next scan: older scans keep theirs until each is changed as below, and a payload preview passes
+over scans that the given one does not open. The passphrase passes through the memory of the operator's server while a
 scan runs, so this custody protects what is stored, not against an operator who changes the program.
+
+An administrator of the tenant changes the passphrase of a finished scan with both passphrases:
+
+```bash
+curl -s -X POST localhost:8080/api/v1/vault/$SCAN/rotate -H "Authorization: Bearer $TOKEN" \
+  -H "X-CodeKavach-Vault-Passphrase: $(printf %s "$OLD" | base64 -w0)" \
+  -H "X-CodeKavach-New-Vault-Passphrase: $(printf %s "$NEW" | base64 -w0)"
+```
+
+The mappings and the payloads of the scan then open with the new passphrase only. The same request
+without the second header, and for the other custodies without either, gives the vault new keys under
+the same passphrase or key-management key; do that after rotating the key in the service. Backups
+made before keep the old seal.
 
 **A key-management service.** The service speaks the HashiCorp Vault transit API. The operator
 configures it once for the server:

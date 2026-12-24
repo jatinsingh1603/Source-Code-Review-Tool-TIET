@@ -74,7 +74,17 @@ A refused resume exits 2 with one of these codes:
 | `resume_salt_changed` | The scan salt is not the one the scan started with |
 | `resume_target_mismatch` | The scan was started for another target |
 
-A resumed scan needs the salt of its first attempt, which the vault (E10) will store. Until the vault exists the CLI has no stored salt, so `--resume` is refused with `resume_salt_changed` instead of continuing with a fresh salt, which would change the pseudonyms halfway through a scan.
+| `resume_salt_unavailable` | The vault does not open, so the salt of the scan cannot be found |
+
+## Where the salt comes from
+
+A resumed scan needs the salt of its first attempt, or the same name would get two pseudonyms in one scan. The vault holds one sealed salt per project, and the salt of a scan is derived from it and the scan id (HMAC-SHA256), so nothing is stored per scan. It follows that
+
+- `codekavach vault rotate` does not end resumability: the project salt moves with the vault;
+- `codekavach vault destroy` does. The scan is refused with `resume_salt_unavailable`, and once another scan has made a new vault, with `resume_salt_changed`;
+- when the vault does not open while a new scan starts, the scan gets a random salt, sends nothing to a model and cannot be resumed. Its cancellation message says so, and the JSON has `"resumable": false`;
+- a scan without a model (`llm.enabled = false`) has no pseudonyms, opens no vault and is resumed without one;
+- whoever can open the vault can compute the salt of any scan of the project, also of one whose mappings `privacy.vault.retention_days` has deleted. The salt alone names nothing: it lets its holder test whether a guessed name gives a pseudonym that was sent.
 
 ## Known limit
 

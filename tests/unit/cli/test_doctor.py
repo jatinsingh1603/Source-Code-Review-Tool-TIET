@@ -46,6 +46,7 @@ LOCAL_NAMES = [
     "runtime:package",
     "runtime:platform",
     "config:valid",
+    "config:data-files",
     "storage:state-dir",
     "storage:access",
     "storage:artefacts",
@@ -130,6 +131,7 @@ def test_local_checks_are_registered_in_order() -> None:
         "runtime:python",
         "runtime:package",
         "config:valid",
+        "config:data-files",
         "storage:state-dir",
         "parsing:grammar:python",
         "parsing:grammar:javascript",
@@ -172,10 +174,11 @@ def test_timeout_fails_the_check_and_the_runner_returns() -> None:
     assert (result.status, result.summary) == (CheckStatus.FAIL, "timed out")
 
 
-def test_missing_back_end_and_offline_are_skips() -> None:
+def test_missing_code_is_a_failure_and_offline_a_skip() -> None:
     missing = fake("a:missing", error=BackendUnavailableError("x is not available"))
     result = run_check(missing, CliContext(), timeout=5)
-    assert (result.status, result.summary) == (CheckStatus.SKIP, "not available in this build")
+    assert result.status is CheckStatus.FAIL
+    assert result.summary.startswith("its code is missing")
     online = fake("a:net", needs_network=True, error=AssertionError("must not run"))
     offline = run_check(online, CliContext(offline=True), timeout=5)
     assert (offline.status, offline.summary) == (CheckStatus.SKIP, "offline")
@@ -230,9 +233,7 @@ def fixed_results() -> list[CheckResult]:
             duration_ms=12,
             required=True,
         ),
-        CheckResult(
-            "storage:artefacts", "storage", CheckStatus.SKIP, "not available in this build"
-        ),
+        CheckResult("provider:p:reachable", "provider", CheckStatus.SKIP, "offline"),
     ]
 
 
@@ -345,10 +346,10 @@ def test_everything_passes_or_is_skipped_on_a_clean_machine(cli: Cli, project: P
     }
     assert statuses["provider:mock:configured"] == "PASS"
     assert statuses["provider:mock:reachable"] == "SKIP"  # needs --probe-providers
-    assert statuses["storage:artefacts"] == "SKIP"
+    assert statuses["storage:artefacts"] == "PASS"
     assert statuses["parsing:grammar:python"] == "PASS"
     assert statuses["parsing:grammar:go"] == "PASS"
-    assert "not available in this build" in result.stdout
+    assert "its code is missing" not in result.stdout
     assert {statuses[name] for name in ("runtime:python", "runtime:package", "config:valid")} == {
         "PASS"
     }
@@ -420,11 +421,9 @@ def test_state_dir_check(cli: Cli, project: Path) -> None:
 def test_artefact_and_database_checks(
     cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert one(cli, project, "storage:artefacts")["status"] == "skip"
-    stats = "codekavach.core.store.artefacts.store_stats"
-    fake_backend(monkeypatch, stats, lambda _state: {"blobs": 3, "bytes": 2048})
     counted = one(cli, project, "storage:artefacts")
-    assert (counted["status"], counted["summary"]) == ("pass", "3 blob(s), 2048 bytes")
+    assert (counted["status"], counted["summary"]) == ("pass", "0 scan(s), 0 stored result(s)")
+    assert counted["details"]["free_bytes"] > 0
 
     empty = one(cli, project, "storage:database")
     assert (empty["status"], empty["details"]["revision"]) == ("pass", None)

@@ -9,10 +9,10 @@ Headers carry the classification, footers the report id and a page-number field.
 table of contents when the document is opened and fields are updated (F9); the placeholder says
 so rather than pretending the page numbers are already there.
 
-A client Word template (``reporting.docx.template``) is filled through the optional
-``report-docx-template`` extra (docxtpl) in a sandboxed, autoescaping Jinja environment. Without
-the extra the format fails with ``missing_optional_extra``, unless ``template_fallback`` asks for
-the programmatic document instead.
+A client Word template (``reporting.docx.template``) is filled through the package
+docxtpl, which the user installs (LGPL-2.1-only, so it is in no extra), in a sandboxed, autoescaping
+Jinja environment. Without it the format fails with ``missing_optional_extra``, unless
+``template_fallback`` asks for the programmatic document instead.
 
 Evidence is kept readable and inert: each snippet row is marked so Word does not split it across
 pages, a snippet of up to ``KEEP_TOGETHER_LINES`` lines is kept on one page, every code run names
@@ -48,7 +48,7 @@ from codekavach.report.render.theme import DEFAULT_THEME, Theme
 MONO: Final = "Consolas"
 CODE_STYLE: Final = "CodeKavach Code"
 KEEP_TOGETHER_LINES: Final = 40  # a longer snippet may break across pages, row by row
-TEMPLATE_EXTRA: Final = "report-docx-template"
+TEMPLATE_PACKAGE: Final = "docxtpl"
 # Characters XML 1.0 cannot carry (lxml refuses them): C0 controls other than tab, LF and CR,
 # lone surrogates and U+FFFE/U+FFFF. A form feed in scanned source is common.
 _XML_INVALID: Final = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
@@ -808,10 +808,10 @@ def render_template(doc: ReportDocument, out: Path, template: Path, annex: Compl
             template file, ``template_error`` when the template does not render.
     """
     try:
-        docxtpl = importlib.import_module("docxtpl")  # optional extra, licence LGPL-2.1-only
+        docxtpl = importlib.import_module("docxtpl")  # in no extra: LGPL-2.1-only
     except ImportError as error:
         raise RenderError(
-            f"a Word template needs the {TEMPLATE_EXTRA} extra (docxtpl)",
+            f"a Word template needs the package {TEMPLATE_PACKAGE}: pip install {TEMPLATE_PACKAGE}",
             reason_code="missing_optional_extra",
         ) from error
     if not template.is_file():

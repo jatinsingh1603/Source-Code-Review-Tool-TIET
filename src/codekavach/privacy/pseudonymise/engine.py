@@ -208,8 +208,8 @@ class Pseudonymiser:
         ``facts`` is what ``renamed_names`` read from this slice before its redaction.
 
         Raises:
-            PseudonymError: any step failed; the message names the step and no text.
-            PseudonymError: the level is L4, whose payload ``privacy.facts`` makes without code.
+            PseudonymError: any step failed, or the level sends no code (L0, and L4, whose payload
+                ``privacy.facts`` makes); the message names the step and no text.
         """
         if level is PrivacyLevel.L0:
             raise PseudonymError("nothing is sent at L0, so there is no payload")

@@ -134,4 +134,4 @@ def test_stub_orchestrator() -> None:
 def test_fake_backend(monkeypatch: pytest.MonkeyPatch) -> None:
     fake = object()
     fake_backend(monkeypatch, "codekavach.ledger.store.Ledger", fake)
-    assert load_backend("codekavach.ledger.store", "Ledger", feature="ledger", epic="E12") is fake
+    assert load_backend("codekavach.ledger.store", "Ledger", feature="ledger") is fake

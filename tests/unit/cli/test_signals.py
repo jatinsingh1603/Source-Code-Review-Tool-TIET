@@ -8,8 +8,10 @@ import pytest
 
 from codekavach.cli import backends
 from codekavach.cli import scan as scan_module
+from codekavach.cli.errors import UsageError
 from codekavach.cli.signals import (
     SALT_BACKEND,
+    SaltOfScan,
     cancellation_lines,
     normalise_resume,
     resume_refusal,
@@ -18,6 +20,7 @@ from codekavach.config import load_settings
 from codekavach.config.snapshot import settings_fingerprint
 from codekavach.core.models import ScanStatus
 from codekavach.core.models.ids import new_scan_id
+from codekavach.core.pipeline import keys
 from codekavach.core.pipeline import runner as runner_module
 from codekavach.core.pipeline.resume import (
     Checkpoint,
@@ -27,6 +30,8 @@ from codekavach.core.pipeline.resume import (
 )
 from codekavach.core.pipeline.runner import codekavach_version, run_scan
 from codekavach.core.pipeline.salt import ScanSalt
+from codekavach.core.pipeline.stage import StageCategory
+from codekavach.core.plugins.discovery import PluginSpec
 from codekavach.core.plugins.registry import PluginRegistry
 from codekavach.core.store.layout import StateLayout
 from tests.support.cli import CliResult
@@ -50,15 +55,18 @@ def base(project: Path, *args: str) -> list[str]:
     return ["scan", str(project), "--fail-on", "none", *args]
 
 
-def stored_salt(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, str]]:
-    """Register a vault back end that returns ``FIXED_SALT`` and records its calls."""
-    calls: list[tuple[Any, str]] = []
+def stored_salt(
+    monkeypatch: pytest.MonkeyPatch, salt: ScanSalt = FIXED_SALT
+) -> list[tuple[str, bool]]:
+    """Register a vault back end that returns ``salt`` and records the scan ids it was asked for."""
+    calls: list[tuple[str, bool]] = []
 
-    def scan_salt_for(loaded: Any, resume: str) -> ScanSalt:
-        calls.append((loaded, resume))
-        return FIXED_SALT
+    def salt_of(_state: Path, _settings: Any, *, scan_id: str, mode: str, create: bool) -> ScanSalt:
+        assert mode == "scan"
+        calls.append((scan_id, create))
+        return salt
 
-    fake_backend(monkeypatch, SALT_PATH, scan_salt_for)
+    fake_backend(monkeypatch, SALT_PATH, salt_of)
     return calls
 
 
@@ -176,36 +184,48 @@ def test_keyboard_interrupt_outside_run_scan_exits_130(
 # --resume
 
 
-def test_resume_passes_the_stored_salt_and_generates_none(
+def test_the_pipeline_gets_the_salt_of_the_vault(
     cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     stub = install_stub(monkeypatch)
     calls = stored_salt(monkeypatch)
-
-    def refuse() -> ScanSalt:
-        raise AssertionError("a resumed scan must not get a fresh salt")
-
-    monkeypatch.setattr(ScanSalt, "generate", staticmethod(refuse))
-    latest = cli(base(project, "--resume"))
-    assert latest.exit_code == 0, latest.stderr
-    assert stub.calls[0]["resume"] == "latest"
-    assert stub.calls[0]["salt"] is FIXED_SALT
-    named = cli(base(project, "--resume", SCAN))
-    assert named.exit_code == 0, named.stderr
-    assert stub.calls[1]["resume"] == SCAN
-    assert stub.calls[1]["salt"] is FIXED_SALT
-    assert [resume for _, resume in calls] == ["latest", SCAN]
+    assert cli(base(project)).exit_code == 0
+    for number, arguments in enumerate((("--resume",), ("--resume", SCAN)), start=1):
+        result = cli(base(project, *arguments))
+        assert result.exit_code == 0, result.stderr
+        assert stub.calls[number]["resume"] == (arguments[1:] or ("latest",))[0]
+    assert calls == []  # only the pipeline knows when a salt is needed, and for which scan
+    for call in stub.calls:
+        assert call["salt"](SCAN) is FIXED_SALT
+    assert calls == [(SCAN, True), (SCAN, False), (SCAN, False)]  # a resume makes no vault
 
 
-def test_resume_without_a_vault_is_refused(
-    cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch
+def test_a_vault_that_does_not_open(
+    cli: Cli, project: Path, isolated_home: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    stub = install_stub(monkeypatch)
-    result = cli(base(project, "--resume"))
-    assert result.exit_code == 2
-    assert "error[resume_salt_changed]" in result.stderr
-    assert "run without --resume" in result.stderr
-    assert stub.calls == []
+    """The tests have no usable keyring, so this is the real vault back end."""
+    loaded = load_settings(target=project, env={"CODEKAVACH_HOME": str(isolated_home)})
+    with pytest.raises(UsageError) as refused:
+        SaltOfScan(loaded, resumed=True)(SCAN)
+    assert refused.value.code == "resume_salt_unavailable"
+    fresh = SaltOfScan(loaded, resumed=False)
+    kept = [fresh.kept]
+    assert fresh(SCAN) != fresh(SCAN)
+    kept.append(fresh.kept)
+    assert kept == [True, False]
+
+    class Unkept(SaltOfScan):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            super().__init__(*args, **kwargs)
+            self.kept = False
+
+    monkeypatch.setattr(scan_module, "SaltOfScan", Unkept)
+    install_stub(monkeypatch, status=ScanStatus.CANCELLED, order=("ingest", "parse"))
+    result = cli(base(project))
+    assert result.exit_code == 130
+    assert "it cannot be resumed: the vault did not open" in " ".join(result.stderr.split())
+    assert "resume with" not in result.stderr
+    assert cli(base(project, "--json")).json["data"] == {"scan_id": SCAN, "resumable": False}
 
 
 @pytest.mark.parametrize(
@@ -267,19 +287,32 @@ def interrupted_scan(project: Path, home: Path) -> str:
     return scan_id
 
 
+class NamesThings:
+    """A stage of the privacy group, so that the plan has a use for a salt."""
+
+    name = "names-things"
+    category = StageCategory.PRIVACY
+    requires = frozenset({keys.TARGET})
+    provides = frozenset({"names.things"})
+
+    def run(self, ctx: Any) -> None:
+        ctx.artefacts.put("names.things", {"done": True})
+
+
 def test_real_pipeline_refuses_unknown_and_changed_scans(
     cli: Cli, project: Path, isolated_home: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """With the real ``run_scan`` and no stage installed: the refusals come from the pipeline."""
+    """With the real ``run_scan`` and one stage: the refusals come from the pipeline."""
+    here = "tests.unit.cli.test_signals:NamesThings"
+    registry = PluginRegistry([PluginSpec("codekavach.stages", "names-things", here, "p", "1")])
     monkeypatch.setitem(backends._OVERRIDES, RUN_SCAN_KEY, run_scan)
-    monkeypatch.setattr(
-        runner_module, "registry_from_environment", lambda *_settings: PluginRegistry([])
-    )
-    stored_salt(monkeypatch)
+    monkeypatch.setattr(runner_module, "registry_from_environment", lambda *_settings: registry)
+    calls = stored_salt(monkeypatch)
     unknown = cli(base(project, "--resume", SCAN))
     assert unknown.exit_code == 2
     assert "error[resume_not_found]" in unknown.stderr
     assert "error[resume_not_found]" in cli(base(project, "--resume")).stderr
+    assert calls == []  # known without opening the vault
 
     scan_id = interrupted_scan(project, isolated_home)
     plain = ["scan", str(project)]  # the checkpoint was written for the default settings
@@ -288,9 +321,7 @@ def test_real_pipeline_refuses_unknown_and_changed_scans(
     assert "error[resume_config_changed]" in changed.stderr
     elsewhere = cli(["scan", str(project.parent), "--resume", scan_id])
     assert elsewhere.exit_code == 2
-    monkeypatch.setitem(
-        backends._OVERRIDES, SALT_BACKEND, lambda _loaded, _resume: ScanSalt.from_hex("3a" * 32)
-    )
+    stored_salt(monkeypatch, ScanSalt.from_hex("3a" * 32))
     other_salt = cli([*plain, "--resume", scan_id])
     assert "error[resume_salt_changed]" in other_salt.stderr
     stored_salt(monkeypatch)

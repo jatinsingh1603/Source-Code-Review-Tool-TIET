@@ -161,11 +161,11 @@ def templated(tmp_path: Path, **docx_settings: object) -> Any:
     ).reporting
 
 
-def test_a_template_without_its_extra_fails_with_the_extra_named(
+def test_a_template_without_its_package_fails_with_the_package_named(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setitem(sys.modules, "docxtpl", None)
-    with pytest.raises(RenderError, match="report-docx-template") as caught:
+    with pytest.raises(RenderError, match="pip install docxtpl") as caught:
         DocxRenderer().render(document(), tmp_path / "r.docx", context=templated(tmp_path))
     assert caught.value.reason_code == "missing_optional_extra"
     assert not (tmp_path / "r.docx").exists()

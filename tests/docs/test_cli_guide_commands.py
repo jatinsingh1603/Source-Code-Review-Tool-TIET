@@ -6,8 +6,7 @@ from the tool:
 - every ``$ codekavach ...`` line of a ``console`` block, and every ``codekavach ...`` line of a
   ``yaml`` block, names a command path that exists and long and short options that the command (or
   the global options) has, and every command path answers ``--help``;
-- the table "What this build can do" is compared with what the commands do now, so it changes when
-  a back end lands;
+- no command is called missing or planned;
 - the two CI examples are valid YAML with pinned actions, and their shell is run against a stub
   ``codekavach`` for each exit code, so the reporting of code 4 is distinct from codes 1 and 3;
 - the configuration shown holds a reference to a secret and loads as settings;
@@ -63,15 +62,6 @@ SCOPE_STATEMENTS = (
 # with the named test that enforces the design rule it states; the guide has none today.
 CLAIM_WORDS = re.compile("never|guarantee|ensures|impossible|100%|best", re.IGNORECASE)
 ALLOWED_PHRASES: tuple[str, ...] = ()
-# Groups and commands whose bare name stands for a command that can be run.
-PROBES: dict[str, list[str]] = {
-    "privacy consent": ["privacy", "consent", "status"],
-    "config": ["config", "validate"],
-    "completion": ["completion", "bash"],
-    "init": ["init", "--stdout"],
-    "scan": ["scan", "."],
-    "selftest": ["selftest", "--fixture", "./no-such-fixture"],  # refused before any work is done
-}
 BASH = None if sys.platform == "win32" else shutil.which("bash")
 needs_bash = pytest.mark.skipif(BASH is None, reason="needs bash, and a POSIX shell is assumed")
 
@@ -211,49 +201,10 @@ def test_the_scope_statements_and_the_notice_sentence_are_present() -> None:
     assert MEASURED_LINE in section_text("3 See exactly what would be sent")
 
 
-def probe(command: str) -> list[str]:
-    return PROBES.get(command, command.split())
-
-
-def build_table() -> list[tuple[str, str, str]]:
-    """``(command, state, epic)`` for each command of the table 'What this build can do'."""
-    rows: list[tuple[str, str, str]] = []
-    for line in section_text("What this build can do").splitlines():
-        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-        if line.startswith("|") and len(cells) == 3 and cells[1] in {"yes", "not in this build"}:
-            rows += [(name, cells[1], cells[2]) for name in re.findall(r"`([^`]+)`", cells[0])]
-    return rows
-
-
-TABLE = build_table()
-
-
-def test_the_table_covers_every_command_that_needs_a_back_end() -> None:
-    assert {name for name, state, _ in TABLE if state != "yes"} == {
-        "vault status",
-        "vault rotate",
-        "vault destroy",
-    }
-
-
-@pytest.mark.parametrize(("command", "state", "epic"), TABLE, ids=[row[0] for row in TABLE])
-def test_the_table_says_what_the_command_does_today(
-    cli: Cli, project_dir: Path, command: str, state: str, epic: str
-) -> None:
-    (project_dir / ".git").mkdir()
-    assert cli(["scan", "."], cwd=project_dir).exit_code == 0  # the commands read a stored scan
-    result = cli(probe(command), cwd=project_dir)
-    if state == "yes":
-        assert "backend_unavailable" not in result.stderr, (
-            f"{command}: the back end is in this build now; change its row in the table of "
-            "docs/guide/cli.md and the sections that say it is missing"
-        )
-        return
-    assert result.exit_code == 2, result.stderr
-    assert "error[backend_unavailable]" in result.stderr
-    assert f"epic {epic}" in result.stderr, (
-        f"{command}: the hint names another epic; update the table of docs/guide/cli.md"
-    )
+def test_the_guide_calls_no_command_missing() -> None:
+    """Every command exists (``tests/unit/cli/test_backends_resolve.py``), so none may be denied."""
+    for denial in ("not in this build", "later epic", "delivered by epic", "backend_unavailable"):
+        assert denial not in TEXT, denial
 
 
 def yaml_documents() -> list[Any]:

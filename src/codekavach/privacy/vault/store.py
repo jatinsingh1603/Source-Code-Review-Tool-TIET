@@ -372,6 +372,7 @@ class Vault:
         except BaseException:
             self._hold.release()
             raise
+        self._prefix = header.nonce_prefix  # tells a rotation, see ``_check_key``
         _LOG.info(
             "vault_opened", key_source=header.key_source, format_version=header.format_version
         )

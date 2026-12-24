@@ -7,8 +7,7 @@ The server passes the scan's findings, with their triage status, to
 reference (``env:``, ``file:``, ``keyring:``) so no credential travels in a request body or lands
 in the database, and only a reference the server allows (``ServerConfig.github_token_refs``) so a
 caller cannot make the server resolve, probe or send any other secret; without one the result is a
-dry-run plan. When the back end is not installed the
-route answers 501 ``backend_unavailable`` instead of an empty success.
+dry-run plan.
 """
 
 from collections.abc import Iterable, Sequence
@@ -17,6 +16,7 @@ from typing import Any, Final
 from pydantic import SecretStr
 
 from codekavach.core.log import get_logger
+from codekavach.integrations.github.sync import sync_findings
 from codekavach.server.errors import ApiError
 
 _log = get_logger("codekavach.server.github")
@@ -64,12 +64,6 @@ def sync_scan(
         # A preview needs no token: plan as if the repository had no CodeKavach issues yet.
         notes.append(f"{token_ref} is not set on the server: existing issues were not read")
         token_ref = None
-    try:
-        from codekavach.integrations.github.sync import sync_findings  # noqa: PLC0415
-    except ImportError:
-        raise ApiError(
-            501, "backend_unavailable", "the GitHub integration is not installed"
-        ) from None
     items = []
     for row in findings:
         data = dict(row.data or {})

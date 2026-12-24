@@ -13,8 +13,8 @@ every later byte offset and erases the evidence that something was hidden.
 
 The M1 rule: replace each hidden character with a visible, length-preserving sentinel (one code
 point in, one code point out) and attach a report of what was found and where. Raising the report
-as a finding is a later epic's job (the rule engine, E16, and the prompt-injection defences,
-E24); this module only detects, substitutes and reports.
+as a finding is the job of the rule engine (E16) and of the prompt-injection defences (E24);
+this module only detects, substitutes and reports.
 
 Line endings are read, never rewritten, here: this module relies on ``LineIndex`` (which splits
 on ``b"\\n"`` only, matching ``split_lines``) for locations, so a ``\\r\\n`` file needs no

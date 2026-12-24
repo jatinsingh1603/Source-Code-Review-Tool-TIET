@@ -24,6 +24,8 @@ from codekavach.config.keys import SecretStatus
 from codekavach.core.models import PrivacyLevel
 from codekavach.core.pipeline.context import ConsentDecision
 from codekavach.core.plugins.discovery import PluginSpec
+from codekavach.report.render.fonts import find_fonts
+from codekavach.report.render.pdf import check_prerequisites
 from tests.support.cli import CliResult
 from tests.support.fakes import fake_backend
 
@@ -31,7 +33,7 @@ Cli = Callable[..., CliResult]
 TRUST = "--trust-project-config"
 REGISTRY = "codekavach.core.plugins.registry.registry_from_environment"
 PROBE = "codekavach.llm.providers.probe_provider"
-PDF_PROBE = "codekavach.report.render.pdf.probe_pdf_prerequisites"
+PDF_PROBE = "codekavach.report.render.pdf.check_prerequisites"
 SHARED_REPORT_CHECKS = ("report:highlighting", "report:templates", "report:theme")
 FONT_PROBE = "codekavach.report.render.fonts.find_fonts"
 RAW_ERROR = "503 upstream said: secret-looking-transport-text-0000"  # a planted transport message
@@ -348,7 +350,7 @@ def test_a_missing_registry_skips_every_engine_check(
 
     fake_backend(monkeypatch, REGISTRY, unavailable)
     entry = only(cli, project, "engine:semgrep")
-    assert (entry["status"], entry["summary"]) == ("skip", doctor.NOT_IN_BUILD)
+    assert (entry["status"], entry["summary"]) == ("fail", doctor.CODE_MISSING)
 
 
 def test_adapter_text_is_one_short_line() -> None:
@@ -646,16 +648,15 @@ def test_a_crashing_probe_is_reported_by_its_class_only(
     assert RAW_ERROR not in result.stdout + result.stderr
 
 
-def test_without_the_adapters_the_probe_is_skipped_as_not_in_this_build(
+def test_without_the_code_of_the_probe_the_check_fails(
     cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # The adapters ship with this build (E22); a build without them is simulated.
     def unavailable(*_args: object, **_kwargs: object) -> object:
         raise BackendUnavailableError("no provider probe")
 
     fake_backend(monkeypatch, PROBE, unavailable)
     entry = only(cli, project, LOCAL_PROVIDER, "--probe-providers")
-    assert (entry["status"], entry["summary"]) == ("skip", doctor.NOT_IN_BUILD)
+    assert (entry["status"], entry["summary"]) == ("fail", doctor.CODE_MISSING)
 
 
 def test_the_reachable_check_is_a_network_check_for_remote_providers_only() -> None:
@@ -685,7 +686,7 @@ def test_the_remote_probe_check_needs_a_context_for_the_consent_gate(
 def test_pdf_and_font_checks_pass_when_the_probes_do(
     cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    fake_backend(monkeypatch, PDF_PROBE, lambda: SimpleNamespace(ok=True))
+    fake_backend(monkeypatch, PDF_PROBE, lambda: ())
     fake_backend(
         monkeypatch, FONT_PROBE, lambda script: ["Noto Sans Devanagari", "Mangal", "Mangal"]
     )
@@ -708,7 +709,7 @@ def test_pdf_and_font_checks_pass_when_the_probes_do(
 def test_missing_pdf_prerequisites_warn_with_a_platform_hint(
     cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch, system: str, needle: str
 ) -> None:
-    fake_backend(monkeypatch, PDF_PROBE, lambda: SimpleNamespace(ok=False, detail=RAW_ERROR))
+    fake_backend(monkeypatch, PDF_PROBE, lambda: (RAW_ERROR,))
     monkeypatch.setattr(platform, "system", lambda: system)
     result = run(cli, project, "--check", "report:pdf")
     (entry,) = rows(result).values()
@@ -728,11 +729,40 @@ def test_no_devanagari_font_is_a_warning_that_lists_what_was_found(
     assert entry["remediation"] == doctor_checks.FONT_HINT
 
 
-def test_pdf_checks_are_skipped_until_their_back_ends_land(cli: Cli, project: Path) -> None:
+def test_fonts_without_fontconfig_are_a_warning(
+    cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def missing(_script: str) -> list[str]:
+        raise OSError(RAW_ERROR)
+
+    fake_backend(monkeypatch, FONT_PROBE, missing)
+    entry = only(cli, project, "report:fonts")
+    assert (entry["status"], entry["summary"]) == (
+        "warn",
+        "the fonts cannot be read without fontconfig",
+    )
+    assert entry["remediation"]
+
+
+def test_the_report_checks_look_at_this_machine(cli: Cli, project: Path) -> None:
+    """With nothing replaced: each check answers from the renderer or the font library."""
     found = rows(run(cli, project, "--category", "report"))
-    pdf = {name: entry for name, entry in found.items() if name not in SHARED_REPORT_CHECKS}
-    assert {entry["summary"] for entry in pdf.values()} == {doctor.NOT_IN_BUILD}
+    assert found["report:pdf"]["status"] == ("warn" if check_prerequisites() else "pass")
+    assert found["report:fonts"]["status"] in {"pass", "warn"}
     assert {found[name]["status"] for name in SHARED_REPORT_CHECKS} == {"pass"}
+
+
+def test_the_fonts_of_a_script_are_those_that_fontconfig_lists() -> None:
+    listing = shutil.which("fc-list")
+    if listing is None:
+        pytest.skip("fc-list is not installed")
+    said = subprocess.run(
+        [listing, ":lang=hi", "family"], capture_output=True, text=True, check=True
+    ).stdout
+    expected = {line.split(",")[0].strip() for line in said.splitlines() if line.strip()}
+    assert set(find_fonts("devanagari")) == expected
+    with pytest.raises(KeyError):
+        find_fonts("klingon")
 
 
 def test_missing_pygments_is_a_warning_with_the_extra_to_install(

@@ -76,7 +76,7 @@ def test_optional_commands_skip_what_is_absent() -> None:
     broken = LazyEntry("broken", "codekavach.cli.config:no_such_attribute", "command", "x",
                        optional=True)  # fmt: skip
     assert broken.available() is True
-    with pytest.raises(click.ClickException, match="command 'broken' is not available"):
+    with pytest.raises(click.ClickException, match="command 'broken' cannot be loaded"):
         root.resolve_lazy(broken)
 
 

@@ -100,7 +100,7 @@ No environment variable and no configuration key means "yes". Pre-approval is al
 | `eval techniques` | Measure each pseudonymisation technique, on and off, on a labelled dataset. | `codekavach.eval.run_technique_report` | E26 |
 | `selftest` | Check an installation offline on the mock provider: scan, `privacy inspect --list`, `privacy ledger verify --check-terms`, report. | `codekavach.cli.selftest_runner.run_selftest` | E13 |
 
-Each command validates its arguments first (a repository must look like `OWNER/NAME`, a level is `L0` to `L4`, a dataset path must exist, a real run of `sync github` refuses `--offline`), then calls its back end once with the parsed arguments and prints its report. In a build without the back end the command ends with `backend_unavailable` (exit 2); it prints no invented metric, writes no file and opens no connection.
+Each command validates its arguments first (a repository must look like `OWNER/NAME`, a level is `L0` to `L4`, a dataset path must exist, a real run of `sync github` refuses `--offline`), then calls its back end once with the parsed arguments and prints its report. When the code of one is missing the installation is incomplete: the command ends with `backend_unavailable` (exit 2), prints no invented metric, writes no file and opens no connection.
 
 The three `eval` commands apply the global options, the configuration, the organisation policy and egress consent as `scan` does; see the [Evaluation guide](../guide/evaluation.md).
 

@@ -32,11 +32,9 @@ that causes an outbound LLM request, and it follows the rules of a scan (I1, I2,
   probed, because loopback traffic leaves nothing;
 * a failure shows a reason code and its hint, never the text of the transport's error.
 
-Reports. ``report:pdf`` and ``report:fonts`` exist when ``reporting.formats`` names ``pdf``. Epic
-E31 supplies ``probe_pdf_prerequisites()`` (an object with ``ok`` and an optional ``detail``) in
-``codekavach.report.render.pdf`` and ``find_fonts(script)`` (family names) in
-``codekavach.report.render.fonts``; until it lands the checks are ``SKIP not available in this
-build``.
+Reports. ``report:pdf`` and ``report:fonts`` exist when ``reporting.formats`` names ``pdf``. The
+first asks the PDF renderer what it lacks (``codekavach.report.render.pdf``), the second asks
+fontconfig which families cover a script (``codekavach.report.render.fonts``).
 
 Output is pasted into issue trackers. Texts that come from an adapter are limited to one short line
 without control characters. The page ``docs/reference/cli-doctor.md`` lists every check.
@@ -157,7 +155,6 @@ def engine_adapters(settings: "Settings") -> Mapping[str, object]:
         "codekavach.core.plugins.registry",
         "registry_from_environment",
         feature="the plugin registry",
-        epic="E04",
     )(settings)
     found: Mapping[str, object] = registry.engines()
     return found
@@ -400,9 +397,7 @@ def _reachable_outcome(
         skip, decision = _consent_for(plan, provider_id, provider, cli_ctx)
         if skip is not None:
             return skip
-    send = load_backend(
-        "codekavach.llm.providers", "probe_provider", feature="provider probe", epic="E22"
-    )
+    send = load_backend("codekavach.llm.providers", "probe_provider", feature="provider probe")
     kind = str(provider.kind)
     result = send(
         provider_id,
@@ -467,14 +462,10 @@ def provider_checks(settings: "Settings", plan: ProbePlan | None = None) -> list
 
 
 def _pdf_outcome(_ctx: CliContext) -> Outcome:
-    probe = load_backend(
-        "codekavach.report.render.pdf",
-        "probe_pdf_prerequisites",
-        feature="the PDF prerequisite probe",
-        epic="E31",
+    missing = load_backend(
+        "codekavach.report.render.pdf", "check_prerequisites", feature="the PDF report"
     )
-    result = probe()
-    if getattr(result, "ok", False) is True:
+    if not missing():
         return Outcome(CheckStatus.PASS, "WeasyPrint and its libraries load")
     hint = PDF_HINTS.get(platform.system(), PDF_HINT_FALLBACK)
     return Outcome(
@@ -486,10 +477,14 @@ def _pdf_outcome(_ctx: CliContext) -> Outcome:
 
 
 def _fonts_outcome(_ctx: CliContext) -> Outcome:
-    find = load_backend(
-        "codekavach.report.render.fonts", "find_fonts", feature="the font probe", epic="E31"
-    )
-    found = find(SCRIPT_DEVANAGARI)
+    find = load_backend("codekavach.report.render.fonts", "find_fonts", feature="the font probe")
+    try:
+        found = find(SCRIPT_DEVANAGARI)
+    except OSError:
+        hint = PDF_HINTS.get(platform.system(), PDF_HINT_FALLBACK)
+        return Outcome(
+            CheckStatus.WARN, "the fonts cannot be read without fontconfig", remediation=hint
+        )
     families = sorted({family for item in found if (family := _text(item, 60))})
     details: dict[str, JsonValue] = {"script": SCRIPT_DEVANAGARI, "fonts": [*families]}
     if families:
@@ -502,10 +497,7 @@ HIGHLIGHT_HINT: Final = "install the reports extra: pip install 'codekavach[repo
 
 def _highlighting_outcome(_ctx: CliContext) -> Outcome:
     lexer_name = load_backend(
-        "codekavach.report.render.snippets",
-        "lexer_name",
-        feature="the snippet renderer",
-        epic="E31",
+        "codekavach.report.render.snippets", "lexer_name", feature="the snippet renderer"
     )
     lexer_name("python")
     if importlib.util.find_spec("pygments") is None:
@@ -520,10 +512,7 @@ def _highlighting_outcome(_ctx: CliContext) -> Outcome:
 def _templates_outcome(settings: "Settings") -> Probe:
     def probe(_ctx: CliContext) -> Outcome:
         check = load_backend(
-            "codekavach.report.render.env",
-            "check_templates",
-            feature="the report templates",
-            epic="E31",
+            "codekavach.report.render.env", "check_templates", feature="the report templates"
         )
         template_dir = settings.reporting.template_dir
         problems = [text for item in check(template_dir) if (text := _text(item))]
@@ -546,7 +535,7 @@ def _templates_outcome(settings: "Settings") -> Probe:
 def _theme_outcome(settings: "Settings") -> Probe:
     def probe(ctx: CliContext) -> Outcome:
         load = load_backend(
-            "codekavach.report.render.theme", "load_theme", feature="the report theme", epic="E31"
+            "codekavach.report.render.theme", "load_theme", feature="the report theme"
         )
         root = ctx.target_hint if ctx.target_hint is not None else Path.cwd()
         theme, warnings = load(settings.reporting, project_root=root)
@@ -735,10 +724,7 @@ def _languages(settings: "Settings") -> list[str]:
 def _grammars_probe(settings: "Settings") -> Probe:
     def probe(_ctx: CliContext) -> Outcome:
         load = load_backend(
-            "codekavach.parsing.grammars",
-            "load_grammar",
-            feature="tree-sitter grammars",
-            epic="E07",
+            "codekavach.parsing.grammars", "load_grammar", feature="tree-sitter grammars"
         )
         versions: dict[str, JsonValue] = {}
         missing: list[JsonValue] = []

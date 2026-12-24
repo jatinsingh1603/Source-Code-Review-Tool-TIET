@@ -43,14 +43,14 @@
       "summary": "grammar could not be loaded"
     },
     {
-      "category": "storage",
+      "category": "provider",
       "details": {},
       "duration_ms": 0,
-      "name": "storage:artefacts",
+      "name": "provider:p:reachable",
       "remediation": null,
       "required": false,
       "status": "skip",
-      "summary": "not available in this build"
+      "summary": "offline"
     }
   ],
   "totals": {

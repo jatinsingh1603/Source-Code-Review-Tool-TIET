@@ -303,7 +303,7 @@ def test_a_scan_without_a_provider_says_so_in_its_json_and_its_report(
     # without a passphrase or a keyring there is no vault, so nothing could be prepared either
     notice, unseen = result.json["data"]["notices"]
     assert unseen["message"].startswith(
-        "1 of 1 code finding was not reviewed by the model: a step of the scan"
+        "No code finding was reviewed by the model (1 of 1 left out): the vault that keeps"
     )
     assert notice["code"] == "provider_fallback_mock"
     limitations = json.loads(report_text(root))["limitations"]

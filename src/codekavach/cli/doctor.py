@@ -10,7 +10,7 @@ exit code for defects. It only diagnoses; it repairs nothing and creates nothing
 
 Adding a check. A check is an object with ``name`` (``category:detail``), ``category``,
 ``required``, ``needs_network`` and ``run(ctx) -> CheckResult``; ``LocalCheck`` wraps a function
-that returns an ``Outcome``. Another epic registers its checks from its own CLI module::
+that returns an ``Outcome``. Another package registers its checks from its own CLI module::
 
     from codekavach.cli.doctor import LocalCheck, Outcome, CheckStatus, register_check
 
@@ -21,8 +21,8 @@ that returns an ``Outcome``. Another epic registers its checks from its own CLI 
 
     register_check(LocalCheck("engines:installed", "engines", _probe, remediation="..."))
 
-A probe that belongs to an epic that has not landed is obtained with ``load_backend``; the
-resulting ``BackendUnavailableError`` is shown as ``SKIP not available in this build``.
+A probe of another package is obtained with ``load_backend``; when its code is missing, the check
+fails and says that the installation is incomplete.
 
 Output is routinely pasted into public issue trackers, so it holds versions, paths and statuses
 only: no environment variable values, configuration values or exception messages, and secret
@@ -58,7 +58,7 @@ import typer
 from pydantic import JsonValue
 from rich.console import Console
 
-from codekavach.cli.backends import load_backend
+from codekavach.cli.backends import INCOMPLETE, load_backend
 from codekavach.cli.context import CliContext, get_context
 from codekavach.cli.errors import BackendUnavailableError, ThresholdExceeded, UsageError
 from codekavach.cli.output import get_output
@@ -67,7 +67,7 @@ if TYPE_CHECKING:
     from codekavach.config import Settings
 
 DEFAULT_TIMEOUT_SECONDS: Final = 10.0
-NOT_IN_BUILD: Final = "not available in this build"
+CODE_MISSING: Final = f"its code is missing: {INCOMPLETE}"
 MINIMUM_PYTHON: Final = (3, 12)
 STATE_DIR_MODE: Final = 0o700
 REQUIRED_GRAMMARS: Final = ("python", "javascript")
@@ -243,7 +243,7 @@ def run_check(check: Check, ctx: CliContext, *, timeout: float) -> CheckResult:
         return _blank(check, CheckStatus.FAIL, "timed out", duration_ms)
     found = box[0]
     if isinstance(found, BackendUnavailableError):
-        return _blank(check, CheckStatus.SKIP, NOT_IN_BUILD, duration_ms)
+        return _blank(check, CheckStatus.FAIL, CODE_MISSING, duration_ms)
     if isinstance(found, BaseException):
         summary = f"check crashed: {type(found).__name__}"
         return _blank(check, CheckStatus.FAIL, summary, duration_ms)
@@ -428,6 +428,19 @@ def _state_dir(ctx: CliContext) -> Outcome:
     return Outcome(CheckStatus.PASS, "does not exist yet and can be created", details)
 
 
+def _data_files(_ctx: CliContext) -> Outcome:
+    from codekavach.config.release_data import (  # noqa: PLC0415
+        RELEASE_FILES,
+        missing_files,
+        missing_message,
+    )
+
+    if missing := missing_files():
+        message, hint = missing_message(missing)
+        return Outcome(CheckStatus.FAIL, message, {"missing": [*missing]}, remediation=hint)
+    return Outcome(CheckStatus.PASS, f"the {len(RELEASE_FILES)} data files are there")
+
+
 def _existing_state_dir(path: Path) -> tuple[CheckStatus, str]:
     if not path.is_dir():
         return CheckStatus.FAIL, "the state path is not a directory"
@@ -446,10 +459,12 @@ def _state_access(ctx: CliContext) -> Outcome:
 
 
 def _artefacts(ctx: CliContext) -> Outcome:
+    from codekavach.core.store.layout import StateLayout  # noqa: PLC0415
+
     stats = load_backend(
-        "codekavach.core.store.artefacts", "store_stats", feature="artefact statistics", epic="E04"
-    )(state_dir_of(ctx))
-    summary = f"{stats['blobs']} blob(s), {stats['bytes']} bytes"
+        "codekavach.core.store.admin", "cache_probe", feature="the artefact store"
+    )(StateLayout(state_dir_of(ctx)))
+    summary = f"{stats['scan_count']} scan(s), {stats['blob_count']} stored result(s)"
     return Outcome(CheckStatus.PASS, summary, dict(stats))
 
 
@@ -457,7 +472,7 @@ def _database(ctx: CliContext) -> Outcome:
     from codekavach.core.store.layout import StateLayout  # noqa: PLC0415
 
     probe = load_backend(
-        "codekavach.core.store.repositories", "db_probe", feature="the local database", epic="E04"
+        "codekavach.core.store.repositories", "db_probe", feature="the local database"
     )(StateLayout(state_dir_of(ctx)))
     details: dict[str, JsonValue] = {
         "path": probe["path"],
@@ -474,10 +489,7 @@ def _database(ctx: CliContext) -> Outcome:
 def _grammar(language: str) -> Callable[[CliContext], Outcome]:
     def probe(_ctx: CliContext) -> Outcome:
         load = load_backend(
-            "codekavach.parsing.grammars",
-            "load_grammar",
-            feature="tree-sitter grammars",
-            epic="E07",
+            "codekavach.parsing.grammars", "load_grammar", feature="tree-sitter grammars"
         )
         try:
             version = load(language)
@@ -508,7 +520,6 @@ def _ner_model(ctx: CliContext) -> Outcome:
             "codekavach.privacy.detect.pii.ner",
             "ner_status",
             feature="the optional name recogniser",
-            epic="E08",
         )()
     )
     settings = _settings_or_none(ctx)
@@ -542,10 +553,7 @@ def _secret_engines(ctx: CliContext) -> Outcome:
     if not detect.external:
         return Outcome(CheckStatus.PASS, "none configured (privacy.detect.external)")
     engine_of = load_backend(
-        "codekavach.privacy.detect.build",
-        "external_engine",
-        feature="the external secret engines",
-        epic="E08",
+        "codekavach.privacy.detect.build", "external_engine", feature="the external secret engines"
     )
     absent = [name for name in detect.external if not engine_of(name).available()]
     details: dict[str, JsonValue] = {
@@ -569,10 +577,7 @@ def _public_domain_terms(ctx: CliContext) -> Outcome:
     if not listed:
         return Outcome(CheckStatus.PASS, "no domain terms are listed", {"listed": 0, "public": 0})
     found = load_backend(
-        "codekavach.privacy.term_check",
-        "public_terms",
-        feature="the domain-term check",
-        epic="E08",
+        "codekavach.privacy.term_check", "public_terms", feature="the domain-term check"
     )(settings)
     details: dict[str, JsonValue] = {"listed": listed, "public": len(found)}
     if not found:
@@ -668,6 +673,7 @@ def _register_local_checks() -> None:
             remediation="run `codekavach config validate`",
         )
     )  # fmt: skip
+    register_check(LocalCheck("config:data-files", "config", _data_files, required=True))
     register_check(
         LocalCheck(
             "storage:state-dir", "storage", _state_dir, required=True,

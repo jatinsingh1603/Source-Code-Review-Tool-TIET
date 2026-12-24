@@ -63,13 +63,10 @@ def _salt(loaded: "LoadedConfig", state_dir: Path) -> "ScanSalt":
 
     StateLayout(state_dir).ensure()
     get_or_create = load_backend(
-        "codekavach.privacy.vault.salt",
-        "get_or_create_salt",
-        feature="the mapping vault",
-        epic="E10",
+        "codekavach.privacy.vault.salt", "get_or_create_salt", feature="the mapping vault"
     )
     vault_error = load_backend(
-        "codekavach.privacy.vault.errors", "VaultError", feature="the mapping vault", epic="E10"
+        "codekavach.privacy.vault.errors", "VaultError", feature="the mapping vault"
     )
     try:
         salt: ScanSalt = get_or_create(state_dir, loaded.settings, scan_id="")

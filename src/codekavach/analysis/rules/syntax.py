@@ -5,8 +5,8 @@ and C# code states, the declared types, is read by ``declared.py``.
 
 Everything here is syntactic and says so: a "request-derived" value is a name that is a parameter
 of the enclosing function, a value read from ``request`` or ``req``, or a local variable assigned
-from one of those. No data-flow or taint analysis happens here (that is a later epic); the helpers
-answer the small questions a matcher's explicit sink list and safe-form predicate need.
+from one of those. No data-flow or taint analysis happens here (that is ``analysis.taint``); the
+helpers answer the small questions a matcher's explicit sink list and safe-form predicate need.
 """
 
 import re

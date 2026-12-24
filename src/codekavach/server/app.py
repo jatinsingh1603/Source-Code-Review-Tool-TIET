@@ -27,6 +27,7 @@ from codekavach.server.errors import error_body, install_handlers
 from codekavach.server.middleware import install_log_redaction, install_middleware
 from codekavach.server.state import ServerState
 from codekavach.server.vault_access import HEADER as VAULT_PASSPHRASE_HEADER
+from codekavach.server.vault_access import NEW_HEADER as NEW_VAULT_PASSPHRASE_HEADER
 
 _log = get_logger("codekavach.server.app")
 
@@ -153,6 +154,7 @@ def create_app(config: ServerConfig | None = None, *, state: ServerState | None 
                 "X-CodeKavach-Tenant",
                 "X-CSRF-Token",
                 VAULT_PASSPHRASE_HEADER,
+                NEW_VAULT_PASSPHRASE_HEADER,
             ],
         )
     app.include_router(_api_router())

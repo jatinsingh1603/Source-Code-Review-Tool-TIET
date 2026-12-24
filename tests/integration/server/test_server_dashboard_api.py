@@ -1129,16 +1129,6 @@ def test_vault_and_retention_status(
     assert "audit events" in kept["automatic_purge"]
 
 
-def test_not_implemented_features_answer_501(
-    server: tuple[TestClient, Any], admin: dict[str, str]
-) -> None:
-    client = server[0]
-    for url in (f"{API}/auth/sso",):
-        response = client.get(url, headers=admin)
-        assert response.status_code == 501
-        assert response.json()["error"]["code"] == "not_implemented"
-
-
 # --- the caller's settings ------------------------------------------------------------------
 
 
