@@ -28,7 +28,7 @@ which the attestation prints. ``missing`` names each layer that the settings cal
 that could not be used: the prepare stage then sends nothing.
 """
 
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -50,7 +50,7 @@ from codekavach.privacy.detect.secrets.adapters import (
     GitleaksEngine,
 )
 from codekavach.privacy.detect.secrets.builtin import register_secret_detectors
-from codekavach.privacy.detect.terms import DomainTermDetector
+from codekavach.privacy.detect.terms import DomainTermDetector, MinedTermDetector
 
 _log = get_logger("codekavach.privacy.detect")
 
@@ -80,15 +80,16 @@ class DetectorSet:
     missing: tuple[str, ...] = ()
     degraded: tuple[str, ...] = ()
     """The optional layers that were asked for, are not required, and could not be used."""
-    guard_terms: tuple[str, ...] = ()
-    """Domain terms the guard refuses on top of ``privacy.domain_terms`` (mined in this scan)."""
+    guard_only: tuple[Detector, ...] = ()
+    """Detectors that search a finished request and redact nothing."""
 
     def __repr__(self) -> str:
         return f"DetectorSet({len(self.registry.all())} detectors)"
 
     def residual(self, kind: PlaceholderKind) -> DetectorRegistry:
         """The detectors that look for ``kind`` in a finished request: the same objects."""
-        return DetectorRegistry(d for d in self.registry.for_kind(kind) if not slice_only(d))
+        shared = [d for d in self.registry.for_kind(kind) if not slice_only(d)]
+        return DetectorRegistry([*shared, *(d for d in self.guard_only if kind in d.kinds)])
 
     def rows(self) -> tuple[tuple[str, str], ...]:
         """The states as disclosure rows (``detector_ner``: ``ready``): words and counts only."""
@@ -154,18 +155,17 @@ def build_detectors(
     plugins: PluginRegistry | None = None,
     ner: NerDetector | None = None,
     external: ExternalRun | None = None,
-    terms: Sequence[str] = (),
-    guard_terms: Sequence[str] = (),
+    mined: Collection[str] | None = None,
 ) -> DetectorSet:
     """The detectors ``settings`` enable, with the state of every optional layer.
 
     ``plugins`` and ``ner`` replace what is installed (tests); ``external`` is the result of
-    :func:`run_external` for this scan; ``terms`` are domain terms on top of the configured ones,
-    which are redacted, and ``guard_terms`` are the ones only the guard looks for.
+    :func:`run_external` for this scan; ``mined`` are the business words of this repository, which
+    are redacted or only refused by the guard, as ``privacy.domain_miner.apply`` says.
     """
     registry = register_secret_detectors(DetectorRegistry())
     register_pii_detectors(registry, tuple(sorted(settings.privacy.pii_locales)))
-    registry.register(DomainTermDetector([*settings.privacy.domain_terms, *terms]))
+    registry.register(DomainTermDetector(settings.privacy.domain_terms))
 
     if plugins is None:
         plugins = registry_from_environment(settings)
@@ -192,8 +192,16 @@ def build_detectors(
         states.extend(external.states)
         required = settings.privacy.detect.external_required
         (missing if required else degraded).extend(external.unusable)
-    refused = tuple(dict.fromkeys([*terms, *guard_terms]))
-    return DetectorSet(registry, tuple(states), tuple(missing), tuple(degraded), refused)
+    guard_only: tuple[Detector, ...] = ()
+    apply = settings.privacy.domain_miner.apply
+    if mined is not None and apply != OFF:
+        words = MinedTermDetector(mined)
+        states.append(("mined_words", str(len(words))))
+        if apply == "redact":
+            registry.register(words)
+        else:
+            guard_only = (words,)
+    return DetectorSet(registry, tuple(states), tuple(missing), tuple(degraded), guard_only)
 
 
 def reporting_registry() -> DetectorRegistry:

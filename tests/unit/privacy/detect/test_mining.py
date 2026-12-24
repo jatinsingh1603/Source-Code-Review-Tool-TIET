@@ -3,16 +3,18 @@
 import math
 from pathlib import Path
 from textwrap import dedent
+from typing import Any
 
 import pytest
 
-from codekavach.core.models import Language
+from codekavach.core.models import Language, Location
 from codekavach.parsing import REGISTRY, parse
 from codekavach.parsing.models import LiteralSpan
 from codekavach.parsing.subtokens import split_subtokens
 from codekavach.parsing.symbols import SymbolTable
 from codekavach.privacy.detect.mining import (
     MIN_TERM_LENGTH,
+    PRIOR_WORDS,
     Baseline,
     BaselineError,
     MinedTerm,
@@ -36,6 +38,11 @@ BASELINE_PATH = (
 
 def table(source: str) -> SymbolTable:
     return table_of(Language.PYTHON, dedent(source))[1]
+
+
+def literal(text: str, path: str = "a.py") -> LiteralSpan:
+    where = Location(path=path, start_line=1, end_line=1)
+    return LiteralSpan(location=where, kind="natural", raw_text=text)
 
 
 REPOSITORY = table(
@@ -72,16 +79,54 @@ def test_a_domain_word_outranks_a_common_word_and_the_common_word_is_not_suggest
     assert words(everything).index("accrual") < words(everything).index("value")
 
 
-def test_the_score_is_the_log_ratio_of_the_repository_rate_to_the_baseline_rate() -> None:
-    mined = {t.term: t for t in mine_domain_terms([REPOSITORY], [], baseline=BASELINE)}
-    all_words = sum(
-        1
-        for symbol in REPOSITORY.symbols
-        for piece in split_subtokens(symbol.name)
-        if len(piece) >= 2 and piece.isalpha()
-    )
-    expected = math.log((mined["accrual"].occurrences / all_words) / 2e-6)
-    assert mined["accrual"].score == pytest.approx(expected, abs=1e-5)
+def test_a_word_is_a_candidate_by_its_log_ratio_over_general_code() -> None:
+    names = [symbol.name for symbol in REPOSITORY.symbols]
+    pieces = [p.lower() for name in names for p in split_subtokens(name)]
+    total = sum(1 for piece in pieces if len(piece) >= 2 and piece.isalpha())
+    ratio = math.log(pieces.count("accrual") / (total + PRIOR_WORDS) / 2e-6)
+    below = mine_domain_terms([REPOSITORY], [], baseline=BASELINE, min_score=ratio - 1e-6)
+    above = mine_domain_terms([REPOSITORY], [], baseline=BASELINE, min_score=ratio + 1e-6)
+    assert "accrual" in words(below) and "accrual" not in words(above)
+
+
+def mined_from(*names: str, **options: Any) -> tuple[MinedTerm, ...]:
+    flat = Baseline(rates={"value": 0.1, "total": 0.1}, floor_rate=1e-7, source="test")
+    return mine_domain_terms([], [literal(name) for name in names], baseline=flat, **options)
+
+
+def test_a_word_that_stands_with_business_words_comes_before_a_stray_one() -> None:
+    mined = mined_from("tenure_accrual", "tenure_accrual", "greeting_value", "greeting_value")
+    assert words(mined).index("tenure") < words(mined).index("greeting")
+
+
+def test_a_word_used_in_more_files_comes_first() -> None:
+    spread = [literal("mandate", "a.py"), literal("mandate", "b.py")]
+    local = [literal("accrual", "a.py"), literal("accrual", "a.py")]
+    flat = Baseline(rates={}, floor_rate=1e-7, source="test")
+    assert words(mine_domain_terms([], [*local, *spread], baseline=flat)) == ["mandate", "accrual"]
+
+
+def test_a_plural_and_its_singular_are_one_term_with_two_forms() -> None:
+    (term,) = mined_from("loan", "loans", "loans")
+    assert (term.term, term.occurrences, term.forms) == ("loan", 3, ("loan", "loans"))
+    (alone,) = mined_from("paise", "paise")
+    assert alone.forms == ("paise",)
+
+
+def test_a_word_of_the_projects_own_name_comes_first() -> None:
+    names = ["tenure"] * 9 + ["kosha"] * 2
+    assert words(mined_from(*names)) == ["tenure", "kosha"]
+    assert words(mined_from(*names, own_names=["kosha-core"])) == ["kosha", "tenure"]
+
+
+def test_a_run_of_the_alphabet_is_a_test_value_and_no_term() -> None:
+    assert mined_from("abcdefghijkl", "abcdefghijkl", "mnopqr", "mnopqr") == ()
+
+
+def test_a_tiny_project_does_not_turn_ordinary_words_into_terms() -> None:
+    usual = Baseline(rates={"cursor": 2e-4}, floor_rate=1e-7, source="test")
+    literals = [literal("cursor"), literal("cursor")]
+    assert mine_domain_terms([], literals, baseline=usual) == ()
 
 
 def test_a_word_missing_from_the_baseline_gets_the_floor_rate() -> None:
@@ -200,6 +245,14 @@ def test_the_bundled_baseline_loads_and_knows_common_code_words() -> None:
     for common in ("name", "value", "path", "data"):
         assert baseline.rate(common) > baseline.floor_rate * 10, common
     assert baseline.rate("accrual") == baseline.floor_rate
+
+
+def test_plain_english_of_documentation_is_general_and_business_words_are_not() -> None:
+    baseline = bundled_baseline()
+    for usual in ("recent", "reason", "since", "database"):
+        assert baseline.rate(usual) > baseline.floor_rate, usual
+    for business in ("overdraft", "cheque", "tenure", "beneficiary", "loyalty"):
+        assert baseline.rate(business) == baseline.floor_rate, business
 
 
 @pytest.mark.parametrize(

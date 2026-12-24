@@ -195,6 +195,7 @@
       "ner": "off"
     },
     "domain_miner": {
+      "apply": "redact",
       "enabled": true,
       "max_terms": 500,
       "min_score": 0.35

@@ -289,6 +289,24 @@ class PublicAllowlist:
             return self._bundle.version
         return f"{self._bundle.version}+extra{len(self._extra)}"
 
+    def names(self) -> frozenset[str]:
+        """Every name of the list: keywords, packages, their members, contracts and extra names."""
+        bundle = self._bundle
+        return frozenset().union(
+            self._keywords,
+            self._extra,
+            bundle.packages,
+            bundle.listed_in,
+            bundle.contracts,
+            bundle.decorators,
+            bundle.well_known,
+            bundle.attribute_calls,
+            bundle.reflect_objects,
+            *bundle.reflect_objects.values(),
+            bundle.dynamic_code,
+            bundle.magic,
+        )
+
     def is_keyword_or_builtin(self, name: str) -> bool:
         """Whether ``name`` is a reserved word, a soft keyword or a builtin of the language."""
         return name in self._keywords

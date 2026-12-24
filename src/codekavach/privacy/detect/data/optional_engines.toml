@@ -43,10 +43,10 @@ note = "Default spaCy pipeline for the name recogniser; the client installs it o
 [[entry]]
 id = "term-baseline"
 kind = "data"
-spdx = "PSF-2.0"
+spdx = "PSF-2.0 AND MIT AND BSD-3-Clause AND Apache-2.0"
 distribution = "bundled"
 hosted = true
-note = "Sub-word counts derived from the CPython standard library by tools/gen_term_baseline.py; no source text is copied."
+note = "Sub-word counts derived from the CPython standard library and the Python libraries named in the header of the file, by tools/gen_term_baseline.py; no source text is copied."
 
 [[entry]]
 id = "creddata"

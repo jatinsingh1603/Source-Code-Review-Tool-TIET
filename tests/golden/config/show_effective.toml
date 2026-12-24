@@ -183,6 +183,7 @@ outline_neutral_blocks = false
 
 [privacy.domain_miner]
 enabled = true
+apply = "redact"
 min_score = 0.35
 max_terms = 500
 

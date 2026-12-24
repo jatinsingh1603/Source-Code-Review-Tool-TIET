@@ -1,0 +1,1 @@
+Privacy: a scan now finds the business words of the code and hides them although nobody listed them (`privacy.domain_miner.apply`, `redact` by default), and the egress guard refuses a request that still holds one. The attestation records how many, never a word.

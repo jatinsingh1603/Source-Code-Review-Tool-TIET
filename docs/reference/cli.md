@@ -1136,9 +1136,9 @@ Global options apply.
 
 ## codekavach privacy terms suggest
 
-Suggest domain terms mined from a scan, for you to review.
+Suggest domain terms mined from a scan, and add the ones you accept to your list.
 
-Words that are common in this repository and rare in general code (for example "accrual") are written to a file in the state directory, in the format of a terms file. Nothing is redacted from them: a term takes effect only after you copy it into privacy.domain_terms. The list is a summary of your code's vocabulary, so it is written to the private state directory and not to the project, and the terminal shows only a few words; the JSON output carries counts and the file path, never a word.
+Words that are common in this repository and rare in general code (for example "accrual") are written to a file in the state directory, in the format of a terms file. A scan hides such words by itself while privacy.domain_miner.apply is "redact". A term you accept is hidden in every scan and matched inside longer words too: --accept adds the lines you left in a reviewed file to the file that privacy.domain_terms_file names, and --write-top adds the best N without a review. The list is a summary of your code's vocabulary, so it is written to the private state directory and not to the project, and the terminal shows only a few words; the JSON output carries counts and the file path, never a word.
 
 ```text
 Usage: codekavach privacy terms suggest [OPTIONS] [target]
@@ -1156,6 +1156,8 @@ Usage: codekavach privacy terms suggest [OPTIONS] [target]
 |---|---|---|---|
 | `--scan` | TEXT | latest | Scan id, or latest. |
 | `--limit` | INTEGER | 200 | Most terms to suggest. |
+| `--accept` | PATH |  | Add the terms of this reviewed file to your terms file. |
+| `--write-top` | INTEGER |  | Add the N best suggestions to your terms file. |
 
 Global options apply.
 

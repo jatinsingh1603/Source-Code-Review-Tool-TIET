@@ -194,6 +194,7 @@
       },
       "domain_miner": {
         "enabled": true,
+        "apply": "redact",
         "min_score": 0.35,
         "max_terms": 500
       },
@@ -1279,6 +1280,12 @@
       "contributors": []
     },
     "privacy.detect.ner": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.domain_miner.apply": {
       "layer": "default",
       "source": null,
       "line": null,

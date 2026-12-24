@@ -204,9 +204,10 @@ What may leave the machine.
 | `privacy.perturb.elide_dead_context` | bool | `false` | `CODEKAVACH_PRIVACY__PERTURB__ELIDE_DEAD_CONTEXT` |  | Blank statements that touch nothing on the candidate's path. |
 | `privacy.perturb.inline_neutral_helpers` | bool | `false` | `CODEKAVACH_PRIVACY__PERTURB__INLINE_NEUTRAL_HELPERS` |  | Inline single-use, single-expression helpers of the slice. |
 | `privacy.perturb.outline_neutral_blocks` | bool | `false` | `CODEKAVACH_PRIVACY__PERTURB__OUTLINE_NEUTRAL_BLOCKS` |  | Lift a neutral block into a generated helper. |
-| `privacy.domain_miner.enabled` | bool | `true` | `CODEKAVACH_PRIVACY__DOMAIN_MINER__ENABLED` |  | Compute suggestions for codekavach privacy terms suggest. |
-| `privacy.domain_miner.min_score` | float | `0.35` | `CODEKAVACH_PRIVACY__DOMAIN_MINER__MIN_SCORE` |  | Lowest normalised score a mined term needs to be suggested. |
-| `privacy.domain_miner.max_terms` | int | `500` | `CODEKAVACH_PRIVACY__DOMAIN_MINER__MAX_TERMS` |  | Most mined terms suggested. |
+| `privacy.domain_miner.enabled` | bool | `true` | `CODEKAVACH_PRIVACY__DOMAIN_MINER__ENABLED` | restricted | Find the words that are common in this code and rare in general code. When false, nothing is suggested or applied. |
+| `privacy.domain_miner.apply` | off \| guard \| redact | `"redact"` | `CODEKAVACH_PRIVACY__DOMAIN_MINER__APPLY` | restricted | What a scan does with the words it finds: redact replaces them before anything is sent, guard refuses a request that contains one, off leaves them to your review. |
+| `privacy.domain_miner.min_score` | float | `0.35` | `CODEKAVACH_PRIVACY__DOMAIN_MINER__MIN_SCORE` | restricted | Lowest normalised score a mined term needs to be used. |
+| `privacy.domain_miner.max_terms` | int | `500` | `CODEKAVACH_PRIVACY__DOMAIN_MINER__MAX_TERMS` | restricted | Most mined terms used. |
 | `privacy.structured.enabled` | bool | `true` | `CODEKAVACH_PRIVACY__STRUCTURED__ENABLED` |  | Pseudonymise custom keys of YAML, JSON, TOML, properties and XML files and the names in SQL files, through the same names as the code. |
 
 Defaults too long for the table:

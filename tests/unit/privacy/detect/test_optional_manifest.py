@@ -40,7 +40,7 @@ def test_a_bundled_item_has_a_licence_the_project_allows() -> None:
     ]["allowed"]
     bundled = [entry for entry in engine_manifest() if entry.distribution == "bundled"]
     assert bundled
-    assert all(entry.spdx in allowed for entry in bundled)
+    assert all(set(entry.spdx.split(" AND ")) <= set(allowed) for entry in bundled)
 
 
 @pytest.mark.parametrize(

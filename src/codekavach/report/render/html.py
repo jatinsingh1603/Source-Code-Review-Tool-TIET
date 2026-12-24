@@ -155,6 +155,7 @@ DISCLOSURE_LABELS: Final = {
     "detector_plugins": "Detector plugins used",
     "detector_plugins_failed": "Detector plugins that did not load",
     "detector_ner": "Name recogniser",
+    "detector_mined_words": "Business words mined from the code and hidden",
     "detector_gitleaks": "Gitleaks",
     "detector_gitleaks_values": "Values found by Gitleaks",
     "detector_gitleaks_unmapped": "Gitleaks findings of an unknown rule",

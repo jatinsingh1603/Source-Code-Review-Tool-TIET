@@ -569,19 +569,38 @@ class PerturbSettings(SectionModel):
 
 
 class DomainMinerSettings(SectionModel):
-    """``[privacy.domain_miner]``: suggest business vocabulary for review (E26-02)."""
+    """``[privacy.domain_miner]``: find the business vocabulary of the code (E26-02, ADR-0026)."""
 
     enabled: bool = Field(
         default=True,
-        description="Compute suggestions for codekavach privacy terms suggest.",
+        description=(
+            "Find the words that are common in this code and rare in general code. When false, "
+            "nothing is suggested or applied."
+        ),
+        json_schema_extra=restricted(),
+    )
+    apply: Literal["off", "guard", "redact"] = Field(
+        default="redact",
+        description=(
+            "What a scan does with the words it finds: redact replaces them before anything is "
+            "sent, guard refuses a request that contains one, off leaves them to your review."
+        ),
+        json_schema_extra=restricted(),
     )
     min_score: float = Field(
         default=0.35,
         ge=0.0,
         le=1.0,
-        description="Lowest normalised score a mined term needs to be suggested.",
+        description="Lowest normalised score a mined term needs to be used.",
+        json_schema_extra=restricted(),
     )
-    max_terms: int = Field(default=500, ge=1, le=10_000, description="Most mined terms suggested.")
+    max_terms: int = Field(
+        default=500,
+        ge=1,
+        le=10_000,
+        description="Most mined terms used.",
+        json_schema_extra=restricted(),
+    )
 
 
 class StructuredSettings(SectionModel):

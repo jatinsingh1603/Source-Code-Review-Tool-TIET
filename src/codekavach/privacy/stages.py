@@ -31,6 +31,11 @@ because it may quote the code that is being protected.
 ``privacy_detector_unavailable``: nothing is sent, and the deterministic findings are kept. One that
 is only asked for is named in the disclosure record, and the scan goes on.
 
+**Business words.** Unless ``privacy.domain_miner.apply`` is ``off``, the words that are common in
+this repository and rare in general code are mined first (``privacy.mined``) and hidden like the
+listed domain terms. The guard then refuses a request that still holds one. The figures record how
+many.
+
 **Review order and quick review.** The payloads are published most severe first (engine severity,
 then the CWE family, then engine confidence, then the fingerprint), so the model's verdicts on
 critical and high findings arrive first, and each queued candidate is announced with an
@@ -52,7 +57,7 @@ that the restore stage and ``privacy inspect`` can show them beside the payloads
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -61,7 +66,7 @@ from weakref import WeakValueDictionary
 
 from codekavach.config import Settings
 from codekavach.core.log import get_logger
-from codekavach.core.models import Candidate, ContextRequest
+from codekavach.core.models import Candidate, ContextRequest, Language
 from codekavach.core.models.disclosure import DisclosureRows
 from codekavach.core.models.discovery import ReachableFunction
 from codekavach.core.models.enums import (
@@ -88,6 +93,7 @@ from codekavach.core.pipeline.items import (
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.ingest.models import SourceFile
 from codekavach.parsing.callgraph import CallGraph
+from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolsArtefact
 from codekavach.privacy.context import ContextService, Publish, policy_view
 from codekavach.privacy.detect.build import DetectorSet, build_detectors, run_external
@@ -103,6 +109,12 @@ from codekavach.privacy.ir.extract import FactExtractor
 from codekavach.privacy.ir.payload import FactRecord, build_l4_payload
 from codekavach.privacy.ir.schema import AbstractionError
 from codekavach.privacy.levels import UNIT_BUDGET_FACTOR, level_available, plan_for
+from codekavach.privacy.mined import (
+    applicable,
+    mine_repository,
+    own_names,
+    vocabulary_literals,
+)
 from codekavach.privacy.payload_facts import prompt_rule, stub_of
 from codekavach.privacy.policy.decision import PolicyDecision
 from codekavach.privacy.policy.engine import PolicyEngine
@@ -238,7 +250,46 @@ def review_rank(candidate: Candidate) -> tuple[int, int, int, str]:
     )
 
 
-def scan_detectors(ctx: RunContext, index: ParseIndex, paths: Iterable[str]) -> DetectorSet:
+def _mined_words(
+    ctx: RunContext,
+    ast: Mapping[str, ParsedFile],
+    symbols: SymbolsArtefact,
+    files: Mapping[str, SourceFile],
+    reviewed: Iterable[str],
+) -> frozenset[str] | None:
+    """The business words this scan hides, or ``None`` when the settings do not ask for it.
+
+    Names come from every parsed file. Strings come from the files with a candidate, which are
+    parsed for the slices anyway: a string of any other file is not sent.
+    """
+    miner = ctx.config.privacy.domain_miner
+    if not miner.enabled or miner.apply == "off":
+        return None
+    literals = [
+        literal
+        for path in sorted(set(reviewed))
+        if (parsed := ast.get(path)) is not None
+        for literal in vocabulary_literals(path, parsed, ctx.config)
+    ]
+    languages = {files[path].language for path in symbols.tables if path in files}
+    mined = mine_repository(
+        symbols.tables,
+        literals,
+        languages=languages - {Language.UNKNOWN},
+        settings=ctx.config,
+        own_names=own_names(ctx.config, ctx.source_root),
+        limit=miner.max_terms,
+    )
+    return applicable(mined)
+
+
+def scan_detectors(
+    ctx: RunContext,
+    index: ParseIndex,
+    paths: Iterable[str],
+    *,
+    mined: frozenset[str] | None = None,
+) -> DetectorSet:
     """The detectors of one scan: what the settings enable and what the external engines found.
 
     An external engine reads a private copy of the files that code may be sent from; a file that
@@ -248,7 +299,7 @@ def scan_detectors(ctx: RunContext, index: ParseIndex, paths: Iterable[str]) -> 
     if ctx.config.privacy.detect.external:
         readable = [path for path in paths if not index.is_excluded(path)[0]]
         external = run_external(ctx.config, readable, ctx.source_root)
-    detectors = build_detectors(ctx.config, external=external)
+    detectors = build_detectors(ctx.config, external=external, mined=mined)
     if detectors.missing:
         _log.warning("required_detector_missing", detectors=list(detectors.missing))
     if detectors.degraded:
@@ -498,7 +549,9 @@ class PrivacyPrepareStage:
         denominators = Denominators(
             files=counted_files, symbols=counted_symbols, lines=counted_lines
         )
-        detectors = scan_detectors(ctx, index, files)
+        reviewed = [path for c in candidates for path in {loc.path for loc in c.locations}]
+        mined = _mined_words(ctx, ast, symbols, files, reviewed)  # type: ignore[arg-type]
+        detectors = scan_detectors(ctx, index, files, mined=mined)
         unavailable = bool(detectors.missing)
         numbering = PlaceholderNumbering(ctx.scan_salt)
         generator = PseudonymGenerator(ctx.scan_salt)

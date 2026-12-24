@@ -40,6 +40,6 @@
 │                                                             repeated.                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Commands ───────────────────────────────────────────────────────────────────────────────────────╮
-│ suggest  Suggest domain terms mined from a scan, for you to review.                              │
+│ suggest  Suggest domain terms mined from a scan, and add the ones you accept to your list.       │
 │ check    Name the listed domain terms that are also public names.                                │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

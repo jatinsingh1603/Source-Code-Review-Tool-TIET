@@ -390,29 +390,44 @@
     },
     "DomainMinerSettings": {
       "additionalProperties": false,
-      "description": "``[privacy.domain_miner]``: suggest business vocabulary for review (E26-02).",
+      "description": "``[privacy.domain_miner]``: find the business vocabulary of the code (E26-02, ADR-0026).",
       "properties": {
+        "apply": {
+          "default": "redact",
+          "description": "What a scan does with the words it finds: redact replaces them before anything is sent, guard refuses a request that contains one, off leaves them to your review.",
+          "enum": [
+            "off",
+            "guard",
+            "redact"
+          ],
+          "title": "Apply",
+          "type": "string",
+          "x-ck-restricted": true
+        },
         "enabled": {
           "default": true,
-          "description": "Compute suggestions for codekavach privacy terms suggest.",
+          "description": "Find the words that are common in this code and rare in general code. When false, nothing is suggested or applied.",
           "title": "Enabled",
-          "type": "boolean"
+          "type": "boolean",
+          "x-ck-restricted": true
         },
         "max_terms": {
           "default": 500,
-          "description": "Most mined terms suggested.",
+          "description": "Most mined terms used.",
           "maximum": 10000,
           "minimum": 1,
           "title": "Max Terms",
-          "type": "integer"
+          "type": "integer",
+          "x-ck-restricted": true
         },
         "min_score": {
           "default": 0.35,
-          "description": "Lowest normalised score a mined term needs to be suggested.",
+          "description": "Lowest normalised score a mined term needs to be used.",
           "maximum": 1.0,
           "minimum": 0.0,
           "title": "Min Score",
-          "type": "number"
+          "type": "number",
+          "x-ck-restricted": true
         }
       },
       "title": "DomainMinerSettings",

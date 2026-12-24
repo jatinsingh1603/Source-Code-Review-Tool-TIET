@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "32eca1e90c68eca41aed073feab382da86f7c00100c0db847ba2fb7d655cb1fe",
+  "fingerprint": "8a5721d756639f4cd33dc4a2fa755fce54391fde822a3e7374e0fd2ddb037828",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -775,6 +775,12 @@
       "source": null
     },
     "privacy.detect.ner": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "privacy.domain_miner.apply": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1875,6 +1881,7 @@
         "ner": "off"
       },
       "domain_miner": {
+        "apply": "redact",
         "enabled": true,
         "max_terms": 500,
         "min_score": 0.35

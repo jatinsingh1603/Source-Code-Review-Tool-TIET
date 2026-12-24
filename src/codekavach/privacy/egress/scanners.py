@@ -409,8 +409,8 @@ def _best(results: Iterable[tuple[int, int]]) -> tuple[int, int]:
 class DomainTermScanner:
     """Blocks a body that contains a domain term, matched as E08-03 matches it.
 
-    The terms are ``privacy.domain_terms`` and the ones this scan mined (``detectors``). A term
-    detector that a plugin adds runs as well.
+    The terms are ``privacy.domain_terms``. The words this scan mined and a term detector that a
+    plugin adds run as well (``detectors``).
     """
 
     id = "domain_term"
@@ -418,7 +418,6 @@ class DomainTermScanner:
     _PREFILTER_LIMIT = 128
 
     def __init__(self, detectors: DetectorSet | None = None) -> None:
-        self._mined = detectors.guard_terms if detectors is not None else ()
         self._others = [
             detector
             for detector in (
@@ -435,7 +434,7 @@ class DomainTermScanner:
 
     def bind(self, vault: VaultOriginals | None, settings: Settings) -> None:
         """Receive the settings; the detector is rebuilt only when the term list changed."""
-        terms = (*settings.privacy.domain_terms, *self._mined)
+        terms = tuple(settings.privacy.domain_terms)
         if self._detector is None or terms != self._terms:
             self._detector = DomainTermDetector(terms)
             self._terms = terms

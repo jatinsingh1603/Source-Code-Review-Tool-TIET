@@ -1,4 +1,4 @@
-"""The optional detector layers in a whole scan: what they add, and what their absence does.
+"""The optional and the mined detectors in a whole scan: what they add, and what is recorded.
 
 The scan runs the real pipeline over a small project at L1, the level where names and strings
 leave as they are written unless a detector finds them. No model or engine is installed: the name
@@ -100,11 +100,11 @@ class Result:
     codes: set[str]
 
 
-def scan(base: Path, detect: str) -> Result:
+def scan(base: Path, detect: str = "", source: str = SOURCE) -> Result:
     root = base / "project"
     root.mkdir(parents=True)
     (root / ".git").mkdir()
-    (root / "app.py").write_text(SOURCE, encoding="utf-8")
+    (root / "app.py").write_text(source, encoding="utf-8")
     (root / "keys").mkdir()
     (root / "keys" / "held.py").write_text("x = 1\n", encoding="utf-8")
     env = {
@@ -117,7 +117,7 @@ def scan(base: Path, detect: str) -> Result:
     config.parent.mkdir(parents=True, exist_ok=True)
     config.write_text(
         '[privacy]\nnever_send = ["keys/**"]\n[llm]\ndefault_provider = "mock"\n'
-        'tasks = ["triage"]\n[privacy.detect]\n' + detect,
+        'tasks = ["triage"]\n' + (detect if "[" in detect[:1] else "[privacy.detect]\n" + detect),
         encoding="utf-8",
     )
     loaded = load_settings(target=root, env=env)
@@ -210,3 +210,42 @@ def test_an_external_engine_reads_only_what_may_be_sent_and_its_find_is_redacted
     assert engine.paths == ["app.py"]
     assert result.sent and not any(VENDOR_KEY in text for text in result.sent)
     assert result.rows["detector_gitleaks_values"] == "1"
+
+
+LEDGER = '''import sqlite3
+
+
+def overdraft_accrual(db: sqlite3.Connection, mandate: str) -> list[object]:
+    """The overdraft accrual of a mandate."""
+    query = "SELECT * FROM overdraft WHERE mandate = \'" + mandate + "\'"
+    accrual = db.execute(query).fetchall()
+    return accrual
+
+
+def overdraft_mandate(accrual: int, mandate: int) -> int:
+    return accrual * mandate
+'''
+MINER = "[privacy.domain_miner]\napply = "
+
+
+def test_a_scan_hides_the_business_words_it_mines_and_records_only_their_number(
+    tmp_path: Path,
+) -> None:
+    result = scan(tmp_path, source=LEDGER)
+    assert result.sent and all("<TERM:domain:" in text for text in result.sent)
+    for word in ("overdraft", "accrual", "mandate"):
+        assert not any(word in text.lower() for text in result.sent), word
+    assert int(result.rows["detector_mined_words"]) >= 3
+    assert not any("accrual" in value or "overdraft" in value for value in result.rows.values())
+
+
+def test_the_guard_alone_refuses_a_request_that_holds_a_mined_word(tmp_path: Path) -> None:
+    result = scan(tmp_path, MINER + '"guard"\n', LEDGER)
+    assert result.sent == []
+    assert int(result.rows["detector_mined_words"]) >= 3
+
+
+def test_without_the_miner_the_words_leave_at_l1_and_nothing_is_recorded(tmp_path: Path) -> None:
+    result = scan(tmp_path, MINER + '"off"\n', LEDGER)
+    assert any("overdraft" in text for text in result.sent)
+    assert "detector_mined_words" not in result.rows

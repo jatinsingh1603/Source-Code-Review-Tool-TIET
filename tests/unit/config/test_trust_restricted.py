@@ -41,6 +41,7 @@ DOCUMENTED = (
     "privacy.public_allowlist_extra",
     "privacy.pii_locales",
     "privacy.detect.**",
+    "privacy.domain_miner.**",
     "privacy.egress.**",
     "privacy.pseudonym.role_hints",
     "privacy.literals.**",

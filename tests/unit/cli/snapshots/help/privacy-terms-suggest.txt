@@ -1,22 +1,26 @@
 
  Usage: codekavach privacy terms suggest [OPTIONS] [target]
 
- Suggest domain terms mined from a scan, for you to review.
+ Suggest domain terms mined from a scan, and add the ones you accept to your list.
 
  Words that are common in this repository and rare in general code (for example "accrual") are
- written to a file in the state directory, in the format of a terms file. Nothing is redacted
- from them: a term takes effect only after you copy it into privacy.domain_terms. The list is
- a summary of your code's vocabulary, so it is written to the private state directory and not
- to the project, and the terminal shows only a few words; the JSON output carries counts and
- the file path, never a word.
+ written to a file in the state directory, in the format of a terms file. A scan hides such
+ words by itself while privacy.domain_miner.apply is "redact". A term you accept is hidden in
+ every scan and matched inside longer words too: --accept adds the lines you left in a reviewed
+ file to the file that privacy.domain_terms_file names, and --write-top adds the best N without
+ a review. The list is a summary of your code's vocabulary, so it is written to the private
+ state directory and not to the project, and the terminal shows only a few words; the JSON
+ output carries counts and the file path, never a word.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────────────────────────╮
 │   target      <str>  Project directory. [default: .]                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────────────────────────╮
-│ --scan           <str>  Scan id, or latest. [default: latest]                                    │
-│ --limit          <int>  Most terms to suggest. [default: 200]                                    │
-│ --help   -h             Show this message and exit.                                              │
+│ --scan               <str>   Scan id, or latest. [default: latest]                               │
+│ --limit              <int>   Most terms to suggest. [default: 200]                               │
+│ --accept             <path>  Add the terms of this reviewed file to your terms file.             │
+│ --write-top          <int>   Add the N best suggestions to your terms file.                      │
+│ --help       -h              Show this message and exit.                                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Global options ─────────────────────────────────────────────────────────────────────────────────╮
 │ --config                        PATH                        Configuration file to use instead of │

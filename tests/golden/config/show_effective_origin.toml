@@ -186,6 +186,7 @@ outline_neutral_blocks = false  # default
 
 [privacy.domain_miner]
 enabled = true            # default
+apply = "redact"          # default
 min_score = 0.35          # default
 max_terms = 500           # default
 

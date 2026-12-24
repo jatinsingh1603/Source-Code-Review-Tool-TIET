@@ -56,7 +56,7 @@ def test_domain_words_are_written_to_the_state_directory_and_nothing_takes_effec
 ) -> None:
     result = cli(["privacy", "terms", "suggest", str(scanned)])
     assert result.exit_code == 0, result.stderr
-    assert "none is in effect" in result.stdout
+    assert "none was added" in result.stdout
     assert "accrual" in result.stdout and "mandate" in result.stdout
     written = suggestion_file(scanned)
     assert {"accrual", "mandate"} <= set(terms_in(written))
@@ -121,6 +121,71 @@ def test_a_limit_below_one_is_a_usage_error(cli: Cli, scanned: Path) -> None:
     assert cli(["privacy", "terms", "suggest", str(scanned), "--limit", "0"]).exit_code != 0
 
 
-def test_the_help_says_that_nothing_is_redacted_until_a_person_copies_a_term(cli: Cli) -> None:
+# --- accepting ------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def listed(scanned: Path) -> Path:
+    """The project's terms file, with a term and a comment of its own."""
+    terms = scanned / "domain-terms.txt"
+    terms.write_text("# ours\nfestival bonus\nMandate", encoding="utf-8")
+    config = '[privacy]\ndomain_terms_file = "domain-terms.txt"\n'
+    (scanned / "codekavach.toml").write_text(config, encoding="utf-8")
+    return terms
+
+
+def test_a_reviewed_file_is_added_to_the_terms_file_once(
+    cli: Cli, scanned: Path, listed: Path, tmp_path: Path
+) -> None:
+    reviewed = tmp_path / "reviewed.txt"
+    reviewed.write_text("# score 9\naccrual\nmandate\nfestival-bonus\n", encoding="utf-8")
+    argv = ["privacy", "terms", "suggest", str(scanned), "--accept", str(reviewed), "--json"]
+    first = cli(argv)
+    assert first.exit_code == 0, first.stderr
+    assert (first.json["data"]["added"], first.json["data"]["listed"]) == (1, 3)
+    assert "accrual" not in first.stdout
+    text = "# ours\nfestival bonus\nMandate\naccrual\n"
+    assert listed.read_text(encoding="utf-8") == text
+    assert cli(argv).json["data"]["added"] == 0
+    assert listed.read_text(encoding="utf-8") == text
+
+
+def test_the_best_suggestions_can_be_written_without_a_review(
+    cli: Cli, scanned: Path, listed: Path
+) -> None:
+    result = cli(["privacy", "terms", "suggest", str(scanned), "--write-top", "1"])
+    assert result.exit_code == 0, result.stderr
+    assert terms_in(listed) == ["festival bonus", "Mandate", "accrual"]
+    shown = cli(["config", "show", str(scanned), "--reveal-domain-terms"])
+    assert "accrual" in shown.stdout
+
+
+@pytest.mark.parametrize("option", ["--accept", "--write-top"])
+def test_without_a_terms_file_the_command_says_how_to_make_one(
+    cli: Cli, scanned: Path, option: str
+) -> None:
+    value = str(scanned / "billing.py") if option == "--accept" else "3"
+    result = cli(["privacy", "terms", "suggest", str(scanned), option, value])
+    assert result.exit_code != 0
+    assert "privacy.domain_terms_file" in result.stderr
+
+
+def test_the_two_ways_to_accept_exclude_each_other(cli: Cli, scanned: Path, listed: Path) -> None:
+    argv = ["privacy", "terms", "suggest", str(scanned), "--write-top", "3"]
+    assert cli([*argv, "--accept", str(listed)]).exit_code != 0
+
+
+def test_a_reviewed_file_with_a_bad_line_changes_nothing(
+    cli: Cli, scanned: Path, listed: Path, tmp_path: Path
+) -> None:
+    before = listed.read_bytes()
+    bad = tmp_path / "bad.txt"
+    bad.write_text("accrual\nx\n", encoding="utf-8")
+    result = cli(["privacy", "terms", "suggest", str(scanned), "--accept", str(bad)])
+    assert result.exit_code != 0
+    assert listed.read_bytes() == before
+
+
+def test_the_help_says_what_a_scan_does_by_itself_and_how_to_accept(cli: Cli) -> None:
     text = " ".join(cli(["privacy", "terms", "suggest", "--help"]).stdout.split())
-    assert "Nothing is redacted" in text and "privacy.domain_terms" in text
+    assert "privacy.domain_miner.apply" in text and "privacy.domain_terms_file" in text

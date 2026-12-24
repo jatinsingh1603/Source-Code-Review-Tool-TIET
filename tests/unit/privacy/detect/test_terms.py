@@ -16,6 +16,7 @@ from codekavach.privacy.detect.terms import (
     MIN_TERM_LENGTH,
     AhoCorasick,
     DomainTermDetector,
+    MinedTermDetector,
     TermStats,
     fold,
     register_term_detector,
@@ -225,3 +226,32 @@ def test_the_module_calls_no_file_reading_function() -> None:
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name | ast.Attribute)
     }
     assert not called & {"open", "read_text", "read_bytes", "Path", "getenv", "urlopen"}
+
+
+# --- mined words --------------------------------------------------------------------------
+
+
+def mined(text: str, *words: str) -> list[str]:
+    data = text.encode()
+    spans = MinedTermDetector(words).detect(RawCode(text), path="a.py", language=Language.PYTHON)
+    assert {(s.kind, s.subtype, s.detector) for s in spans} <= {
+        (PlaceholderKind.TERM, "domain", "term.mined")
+    }
+    return [data[s.start_byte : s.end_byte].decode() for s in spans]
+
+
+def test_a_mined_word_matches_as_a_whole_word_of_a_name_or_a_text_only() -> None:
+    text = 'riskBand = risk_band + BAND_LIMIT  # a "band" of bandwidth in a husband'
+    assert mined(text, "band") == ["Band", "band", "BAND", "band"]
+
+
+def test_a_mined_word_never_matches_the_label_of_a_placeholder_of_ours() -> None:
+    text = "transfer(<PII:bank_account_number:1>, bank)"
+    assert mined(text, "bank") == ["bank"]
+    assert mined("x = '<PII:overdraft:1>'", "overdraft") == ["overdraft"]  # not one of ours
+
+
+def test_mined_spans_are_utf8_bytes_and_the_repr_holds_no_word() -> None:
+    assert mined("naam = 'नमस्ते'; ledger_x = 1", "ledger") == ["ledger"]
+    assert "ledger" not in repr(MinedTermDetector(["ledger"]))
+    assert mined("anything") == []

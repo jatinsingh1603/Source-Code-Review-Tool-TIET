@@ -48,9 +48,11 @@ from typing import Final, Self
 
 from codekavach.config.models.root import Settings
 from codekavach.core.models import Confidence, Language, PlaceholderKind, RawCode, RepoPath
+from codekavach.parsing.subtokens import split_subtokens
 from codekavach.privacy.detect.base import TypedSpan
 from codekavach.privacy.detect.offsets import ByteOffsets
 from codekavach.privacy.detect.registry import DetectorRegistry
+from codekavach.privacy.detect.vocabulary import VOCABULARY
 
 DETECTOR_ID: Final = "term.domain"
 SUBTYPE: Final = "domain"
@@ -217,6 +219,68 @@ def _original(compact_index: int, runs: list[tuple[int, int]], starts: list[int]
     """The index in the original text of the character at ``compact_index`` of the folded text."""
     run = bisect_right(starts, compact_index) - 1
     return runs[run][0] + compact_index - starts[run]
+
+
+MINED_ID: Final = "term.mined"
+_LETTERS: Final = re.compile(r"[^\W\d_]{4,}")
+_LABEL: Final = re.compile(r"<(SECRET|PII|TERM):([a-z0-9_]+):\d+>")
+
+
+class MinedTermDetector:
+    """The ``term.mined`` detector: the business words mined from this repository (ADR-0026).
+
+    A listed term matches wherever its letters occur, because a person chose it. A mined word was
+    chosen by counting words, so it matches only as a whole word of a name or a text: ``band``
+    matches ``riskBand`` and ``risk_band`` and not ``bandwidth``. The label inside a placeholder is
+    ours and never matches (``bank`` in ``<PII:bank_account_number:1>``).
+    """
+
+    id = MINED_ID
+    kinds = frozenset({PlaceholderKind.TERM})
+    __ck_never_persist__ = True
+
+    def __init__(self, words: Iterable[str]) -> None:
+        self._words = frozenset(word.lower() for word in words)
+
+    def __repr__(self) -> str:
+        return f"MinedTermDetector(words={len(self._words)})"
+
+    def __len__(self) -> int:
+        return len(self._words)
+
+    def detect(self, text: RawCode, *, path: RepoPath, language: Language) -> list[TypedSpan]:
+        """A ``TERM`` span for every whole word of ``text`` that was mined."""
+        if not self._words:
+            return []
+        raw = text.expose()
+        ours = [
+            match.span()
+            for match in _LABEL.finditer(raw)
+            if match[2] in VOCABULARY[PlaceholderKind(match[1])]
+        ]
+        offsets: ByteOffsets | None = None
+        spans: list[TypedSpan] = []
+        for run in _LETTERS.finditer(raw):
+            position = run.start()
+            for piece in split_subtokens(run.group()):
+                begin = raw.index(piece, position)
+                position = begin + len(piece)
+                if piece.lower() not in self._words:
+                    continue
+                if any(start <= begin < end for start, end in ours):
+                    continue
+                offsets = offsets or ByteOffsets(raw)
+                spans.append(
+                    TypedSpan(
+                        kind=PlaceholderKind.TERM,
+                        subtype=SUBTYPE,
+                        start_byte=offsets.at(begin),
+                        end_byte=offsets.at(position),
+                        confidence=Confidence.MEDIUM,
+                        detector=self.id,
+                    )
+                )
+        return spans
 
 
 def register_term_detector(registry: DetectorRegistry, settings: Settings) -> DetectorRegistry:

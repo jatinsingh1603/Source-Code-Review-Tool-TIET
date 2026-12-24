@@ -347,6 +347,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.privacy.policy.resolve",
         "codekavach.privacy.stages",
         "codekavach.privacy.inspect_source",
+        "codekavach.privacy.mined",
         "codekavach.privacy.suggest",
         "codekavach.privacy.term_check",
         "codekavach.privacy.detect.prefilter",

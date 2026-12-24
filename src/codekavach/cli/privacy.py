@@ -38,6 +38,7 @@ from codekavach.cli.privacy_policy import explain_command, score_command
 
 if TYPE_CHECKING:
     from codekavach.config import Settings
+    from codekavach.config.loader import LoadedConfig
     from codekavach.core.models.candidate import Candidate
     from codekavach.core.models.payload import SanitisedPayload
     from codekavach.core.models.slice import CodeSlice
@@ -477,27 +478,72 @@ def inspect_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         )
 
 
+def _terms_file(loaded: "LoadedConfig") -> Path:
+    """Where accepted terms go: the file that ``privacy.domain_terms_file`` names."""
+    configured = loaded.settings.privacy.domain_terms_file
+    if configured is None:
+        raise UsageError(
+            "there is no terms file to add to",
+            code="no_terms_file",
+            hint='create an empty file and set privacy.domain_terms_file = "domain-terms.txt"',
+        )
+    path = configured.expanduser()
+    return path if path.is_absolute() else loaded.project_root / path
+
+
+def _accept_terms(ctx: typer.Context, words: Sequence[str]) -> None:
+    accept = load_backend(
+        "codekavach.privacy.suggest",
+        "accept_terms",
+        feature="domain-term suggestions",
+        epic="E08",
+    )
+    done = accept(_terms_file(get_context(ctx).loaded), words)
+    data = {"file": str(done.path), "added": done.added, "listed": done.listed, "applied": True}
+
+    def render(console: Console) -> None:
+        console.print(
+            f"{done.added} term(s) added to {done.path}, which now lists {done.listed}. They are "
+            "hidden from the next scan on.",
+            markup=False,
+        )
+
+    get_output(ctx).result(data, human=render)
+
+
 @terms_app.command("suggest")
-def terms_suggest_command(
+def terms_suggest_command(  # noqa: PLR0917 - Typer options
     ctx: typer.Context,
     target: Annotated[str, typer.Argument(help="Project directory.")] = ".",
     scan: Annotated[str, typer.Option("--scan", help="Scan id, or latest.")] = "latest",
     limit: Annotated[int, typer.Option("--limit", help="Most terms to suggest.")] = 200,
+    accept: Annotated[
+        Path | None,
+        typer.Option("--accept", help="Add the terms of this reviewed file to your terms file."),
+    ] = None,
+    write_top: Annotated[
+        int | None,
+        typer.Option("--write-top", help="Add the N best suggestions to your terms file."),
+    ] = None,
 ) -> None:
-    """Suggest domain terms mined from a scan, for you to review.
+    """Suggest domain terms mined from a scan, and add the ones you accept to your list.
 
     Words that are common in this repository and rare in general code (for example "accrual") are
-    written to a file in the state directory, in the format of a terms file. Nothing is redacted
-    from them: a term takes effect only after you copy it into privacy.domain_terms. The list is
-    a summary of your code's vocabulary, so it is written to the private state directory and not
-    to the project, and the terminal shows only a few words; the JSON output carries counts and
-    the file path, never a word.
+    written to a file in the state directory, in the format of a terms file. A scan hides such
+    words by itself while privacy.domain_miner.apply is "redact". A term you accept is hidden in
+    every scan and matched inside longer words too: --accept adds the lines you left in a reviewed
+    file to the file that privacy.domain_terms_file names, and --write-top adds the best N without
+    a review. The list is a summary of your code's vocabulary, so it is written to the private
+    state directory and not to the project, and the terminal shows only a few words; the JSON
+    output carries counts and the file path, never a word.
     """
     from codekavach.config.paths import resolve_state_dir  # noqa: PLC0415
     from codekavach.core.store.layout import StateLayout  # noqa: PLC0415
 
-    if limit < 1:
-        raise UsageError("--limit must be at least 1", code="bad_limit")
+    if limit < 1 or (write_top is not None and write_top < 1):
+        raise UsageError("--limit and --write-top must be at least 1", code="bad_limit")
+    if accept is not None and write_top is not None:
+        raise UsageError("use --accept or --write-top, not both", code="bad_option")
     path = Path(target)
     if not path.is_dir():
         raise UsageError(f"project directory does not exist: {target}", code="target_not_found")
@@ -509,6 +555,13 @@ def terms_suggest_command(
             code="miner_disabled",
             hint="set privacy.domain_miner.enabled = true",
         )
+    if accept is not None:
+        from codekavach.config.domain_terms import read_terms_file  # noqa: PLC0415
+
+        _accept_terms(ctx, read_terms_file(accept, confine_to=None))
+        return
+    if write_top is not None:
+        _terms_file(loaded)  # say that it is missing before the work, not after
     state = StateLayout(resolve_state_dir(loaded.project_root, loaded.settings.project.state_dir))
     scan_id = resolve_scan(state, scan)
     suggest = load_backend(
@@ -527,11 +580,14 @@ def terms_suggest_command(
         "files_examined": result.files_examined,
         "applied": False,
     }
+    if write_top is not None:
+        _accept_terms(ctx, result.terms[:write_top])
+        return
 
     def render(console: Console) -> None:
         console.print(
             f"{result.count} suggested term(s) from {result.files_examined} file(s) of scan "
-            f"{result.scan_id}; none is in effect.",
+            f"{result.scan_id}; none was added to your list.",
             markup=False,
         )
         console.print(f"written to {result.path}", markup=False)
@@ -544,7 +600,8 @@ def terms_suggest_command(
                 f"  ... and {result.count - len(result.sample)} more in the file", markup=False
             )
         console.print(
-            "Review the file, then copy the terms you want into privacy.domain_terms.", markup=False
+            "Review the file, then run codekavach privacy terms suggest --accept FILE.",
+            markup=False,
         )
 
     get_output(ctx).result(data, human=render)

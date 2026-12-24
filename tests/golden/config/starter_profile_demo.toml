@@ -304,11 +304,13 @@ level = "L3"
 
 #~ Business-vocabulary suggestions.
 [privacy.domain_miner]
-#~ Compute suggestions for codekavach privacy terms suggest.
+#~ Find the words that are common in this code and rare in general code. When false, nothing is suggested or applied.
 # enabled = true
-#~ Lowest normalised score a mined term needs to be suggested.
+#~ What a scan does with the words it finds: redact replaces them before anything is sent, guard refuses a request that contains one, off leaves them to your review.
+# apply = "redact"
+#~ Lowest normalised score a mined term needs to be used.
 # min_score = 0.35
-#~ Most mined terms suggested.
+#~ Most mined terms used.
 # max_terms = 500
 
 #~ Configuration files and SQL.

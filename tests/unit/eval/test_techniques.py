@@ -20,7 +20,7 @@ from codekavach.eval.techniques import (
     run_technique_report,
 )
 from codekavach.privacy.detect.mining import MinedTerm
-from codekavach.privacy.suggest import keep_normalised
+from codekavach.privacy.mined import keep_normalised
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -109,7 +109,9 @@ def test_the_committed_report_is_current() -> None:
 
 def test_the_miner_minimum_score_is_on_a_zero_to_one_scale() -> None:
     terms = tuple(
-        MinedTerm(term=word, score=score, occurrences=3, sample_kinds=("identifier",))
+        MinedTerm(
+            term=word, score=score, occurrences=3, sample_kinds=("identifier",), forms=(word,)
+        )
         for word, score in (("accrual", 4.0), ("mandate", 2.0), ("ledger", 1.0))
     )
     assert [t.term for t in keep_normalised(terms, 0.35)] == ["accrual", "mandate"]

@@ -193,21 +193,26 @@ def test_an_engine_that_did_not_finish_degrades_or_stops(
     assert state == ("not installed" if found is None else "failed")
 
 
-def test_a_term_for_the_guard_alone_blocks_and_is_not_redacted() -> None:
-    detectors = build_detectors(Settings(), plugins=NO_PLUGINS, guard_terms=["overdraft"])
+@pytest.mark.parametrize(("apply", "count"), [("redact", 1), ("guard", 0), ("off", 0)])
+def test_mined_words_are_redacted_or_only_refused_as_the_setting_says(
+    apply: str, count: int
+) -> None:
+    chosen = Settings.model_validate({"privacy": {"domain_miner": {"apply": apply}}})
+    detectors = build_detectors(chosen, plugins=NO_PLUGINS, mined=["overdraft"])
     text = RawCode("def overdraft_fee(): ...")
-    assert not detect_all(
-        text, path="a.py", language=Language.PYTHON, settings=Settings(),
-        registry=detectors.registry,
-    )  # fmt: skip
+    spans = detect_all(
+        text, path="a.py", language=Language.PYTHON, settings=chosen, registry=detectors.registry
+    )
+    assert len(spans) == count
     scanner = DomainTermScanner(detectors)
-    scanner.bind(None, Settings())
-    assert scanner.scan(b'{"x": "OverdraftFee"}', META)
-    assert not scanner.scan(b'{"x": "fee"}', META)
+    scanner.bind(None, chosen)
+    assert bool(scanner.scan(text.expose().encode(), META)) is (apply != "off")
+    assert dict(detectors.rows()).get("detector_mined_words") == (None if apply == "off" else "1")
+    assert "overdraft" not in repr(detectors) + repr(detectors.rows())
 
 
 def test_the_report_has_a_label_for_every_state_a_layer_can_record() -> None:
-    names = {f"detector_{name}" for name in ("plugins", "plugins_failed", "ner")}
+    names = {f"detector_{name}" for name in ("plugins", "plugins_failed", "ner", "mined_words")}
     for engine in ("gitleaks", "detect-secrets"):
         row = f"detector_{engine.replace('-', '_')}"
         names |= {row, f"{row}_values", f"{row}_unmapped"}
