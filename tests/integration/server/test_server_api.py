@@ -42,7 +42,10 @@ def _login(client: TestClient, username: str, password: str) -> dict[str, str]:
 
 @pytest.fixture(scope="module")
 def server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[TestClient, Any]]:
-    data = tmp_path_factory.mktemp("server-data")
+    # A server may be started inside a checkout; what it scans is still a project of its own.
+    checkout = tmp_path_factory.mktemp("server-data")
+    (checkout / ".git").mkdir()
+    data = checkout / "data"
     config = ServerConfig(
         data_dir=data, ui_dir=None, workers=2, admin_password=ADMIN_PASSWORD,
         force_password_change=False,
@@ -518,6 +521,15 @@ def test_a_report_of_a_scan_deleted_meanwhile_leaves_nothing_behind(
             out_dir=copy / "reports", zero_leak=None, stem="report",
         )  # fmt: skip
     assert not copy.exists()
+
+
+def test_a_fingerprint_does_not_depend_on_where_the_server_keeps_its_data(
+    server: tuple[TestClient, Any], scan: dict[str, Any], users: dict[str, dict[str, str]]
+) -> None:
+    report = server[0].get(f"/api/v1/scans/{scan['id']}/reports/json", headers=users["viewer"])
+    findings = report.json()["findings"]
+    assert findings
+    assert all(f["fingerprint_path"] == f["primary_path"] for f in findings)
 
 
 def test_findings_search_matches_the_report_fingerprint(
