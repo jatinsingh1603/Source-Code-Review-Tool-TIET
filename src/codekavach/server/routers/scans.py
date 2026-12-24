@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 from codekavach.config.errors import ConfigError
 from codekavach.config.snapshot import with_scanned_providers
 from codekavach.core.log import get_logger
-from codekavach.core.store.layout import StateLayout
+from codekavach.core.store.layout import StateLayout, StateLayoutError
 from codekavach.ingest.sources.git import check_ref
 from codekavach.server import audit, notices
 from codekavach.server.auth.dependencies import (
@@ -357,7 +357,7 @@ def scan_frameworks(state: ServerState, row: ScanRow | None) -> tuple[str, ...] 
         return None
     try:
         settings = _scan_settings(state, row, ScanPaths(Path(row.workspace)))
-    except (ConfigError, OSError, ValueError):
+    except (ConfigError, StateLayoutError, OSError, ValueError):
         # The page still opens when the scan's own settings cannot be read any more.
         return None
     return tuple(str(item.value) for item in settings.reporting.compliance)
