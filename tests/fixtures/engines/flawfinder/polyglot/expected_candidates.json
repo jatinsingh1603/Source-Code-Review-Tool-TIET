@@ -1,5 +1,6 @@
 [
   {
+    "change": null,
     "cwe": [
       119,
       120
@@ -44,6 +45,7 @@
     "taint_path": null
   },
   {
+    "change": null,
     "cwe": [
       120
     ],

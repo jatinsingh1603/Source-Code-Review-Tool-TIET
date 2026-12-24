@@ -1,5 +1,6 @@
 [
   {
+    "change": null,
     "cwe": [
       330
     ],
@@ -47,6 +48,7 @@
     "taint_path": null
   },
   {
+    "change": null,
     "cwe": [
       73
     ],
@@ -94,6 +96,7 @@
     "taint_path": null
   },
   {
+    "change": null,
     "cwe": [
       327
     ],
@@ -141,6 +144,7 @@
     "taint_path": null
   },
   {
+    "change": null,
     "cwe": [
       532
     ],
@@ -188,6 +192,7 @@
     "taint_path": null
   },
   {
+    "change": null,
     "cwe": [
       921
     ],
@@ -235,6 +240,7 @@
     "taint_path": null
   },
   {
+    "change": null,
     "cwe": [
       319
     ],
@@ -282,6 +288,7 @@
     "taint_path": null
   },
   {
+    "change": null,
     "cwe": [
       489
     ],
@@ -329,6 +336,7 @@
     "taint_path": null
   },
   {
+    "change": null,
     "cwe": [
       1021
     ],
