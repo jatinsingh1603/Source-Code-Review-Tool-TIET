@@ -34,7 +34,10 @@ def assert_hardened(path: Path) -> None:
     """Assert the hardening rules of E01-18 for one workflow file."""
     text = path.read_text(encoding="utf-8")
     assert "pull_request_target" not in text, f"{path.name}: pull_request_target is forbidden"
-    assert "secrets." not in text, f"{path.name}: secrets must not be referenced"
+    # The context (``secrets.NAME``, ``secrets["NAME"]``, ``secrets: inherit``, ``toJSON(secrets)``)
+    # and not a word that ends in it, such as the file name ``detect-secrets.txt``.
+    used = re.search(r"(?<![\w-])secrets(?:\s*[.\[:)])", text)
+    assert used is None, f"{path.name}: secrets must not be referenced"
     workflow = load_workflow(path)
     assert workflow.get("permissions") == {"contents": "read"}, f"{path.name}: permissions"
     for name, job in workflow.get("jobs", {}).items():
