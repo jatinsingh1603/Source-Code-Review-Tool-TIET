@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { SseParser, subscribeScanEvents, toScanEvent, type StreamState } from "@/api/events";
-import { groupStages, reduceLive } from "@/api/useScanEvents";
+import { api } from "@/api/client";
 import type { ScanEvent } from "@/api/types";
 
 describe("SseParser", () => {
@@ -82,21 +82,46 @@ describe("subscribeScanEvents", () => {
     expect(state).toBe("fallback");
     expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
-});
 
-describe("live scan reducer", () => {
-  it("groups analyse sub-stages and finishes on done", () => {
-    let s = reduceLive(undefined as never, { kind: "reset" });
-    s = reduceLive(s, { kind: "event", at: 1, e: { type: "stage", name: "analyse-rules", status: "started" } });
-    s = reduceLive(s, { kind: "event", at: 2, e: { type: "stage", name: "analyse-taint", status: "completed" } });
-    expect(s.stages.find((x) => x.name === "analyse")?.state).toBe("running");
-    s = reduceLive(s, { kind: "event", at: 3, e: { type: "done", status: "completed" } });
-    expect(s.stages.find((x) => x.name === "analyse")?.state).toBe("done");
-    expect(s.stages.find((x) => x.name === "analyse")?.members).toEqual(["analyse-rules", "analyse-taint"]);
-    expect(s.percent).toBe(100);
-  });
-  it("keeps unknown stages as their own steps", () => {
-    const v = groupStages({ custom: { state: "done" } }, ["custom"], null);
-    expect(v[v.length - 1]).toMatchObject({ name: "custom", state: "done" });
+  it("reads the event log while the stream is down, without repeating an event, until the scan is over", async () => {
+    let n = 0;
+    const fetchImpl = vi.fn(async () => {
+      n++;
+      if (n === 1) return streamOf('id: 1\nevent: log\ndata: {"level":"info","message":"a"}\n\n');
+      return new Response("no", { status: 503 });
+    });
+    const log = [
+      { id: 1, type: "log", data: { level: "info", message: "a" } },
+      { id: 2, type: "log", data: { level: "info", message: "b" } },
+      { id: 3, type: "done", data: { status: "completed" } },
+    ];
+    let polls = 0;
+    api.setMockHandler(async (_m, path) => {
+      expect(path).toBe("/scans/s1/log");
+      polls++;
+      return polls === 1 ? log.slice(0, 2) : log;
+    });
+    const events: ScanEvent[] = [];
+    const states: StreamState[] = [];
+    try {
+      await new Promise<void>((resolve) => {
+        subscribeScanEvents("s1", {
+          onEvent: (e) => events.push(e),
+          onState: (s) => {
+            states.push(s);
+            if (s === "closed") resolve();
+          },
+          baseDelayMs: 1,
+          pollMs: 1,
+          fetchImpl: fetchImpl as unknown as typeof fetch,
+        });
+      });
+    } finally {
+      api.setMockHandler(null);
+    }
+    expect(events.map((e) => (e.type === "log" ? e.message : e.type))).toEqual(["a", "b", "done"]);
+    expect(states).toContain("fallback");
+    // The stream is tried again between two readings of the log.
+    expect(fetchImpl.mock.calls.length).toBeGreaterThan(3);
   });
 });

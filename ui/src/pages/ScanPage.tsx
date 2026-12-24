@@ -127,7 +127,7 @@ export default function ScanPage() {
   const project = useProject(scan?.project_id).data;
   const providers = useProviders().data;
   const running = scan?.status === "running" || scan?.status === "queued";
-  const { events, ready } = useScanTimeline(id, !!scan, !!scan && !running);
+  const { events, stream, ready } = useScanTimeline(id, !!scan, !!scan && !running);
   const doneEv = events.find((e) => e.type === "done") as (Ev & { type: "done" }) | undefined;
   const status = doneEv?.status ?? scan?.status;
   const finished = status === "completed";
@@ -156,19 +156,29 @@ export default function ScanPage() {
     return () => clearInterval(t);
   }, [running]);
 
+  // The scan ends when the stream says so or when its polled status does, whichever comes first:
+  // a page whose stream was lost must not wait for a `done` that never arrives.
+  const ended = status === "completed" || status === "failed" || status === "cancelled";
   useEffect(() => {
-    if (running) wasRunning.current = true;
-    if (doneEv && wasRunning.current) {
-      wasRunning.current = false;
-      void qc.invalidateQueries({ queryKey: qk.scan(id!) });
-      void qc.invalidateQueries({ queryKey: qk.scansAll });
-      void qc.invalidateQueries({ queryKey: qk.stats });
-      void qc.invalidateQueries({ queryKey: qk.health });
-      if (doneEv.status === "completed") toast.success("Scan completed", "Findings and the egress ledger are ready.");
-      // A cancel the viewer asked for is confirmed by the cancel button's own toast.
-      else if (doneEv.status === "failed") toast.error("Scan failed", scan?.error ?? undefined);
-    }
-  }, [doneEv, running, id, qc, toast, scan?.error]);
+    if (running && !ended) wasRunning.current = true;
+    if (!ended || !wasRunning.current) return;
+    wasRunning.current = false;
+    for (const queryKey of [
+      qk.scan(id!),
+      qk.scansAll,
+      qk.stats,
+      qk.health,
+      qk.findingsAll,
+      qk.discoveries(id!),
+      qk.privacy(id!),
+      qk.ledger(id!),
+      qk.reports(id!),
+    ])
+      void qc.invalidateQueries({ queryKey });
+    if (status === "completed") toast.success("Scan completed", "Findings and the egress ledger are ready.");
+    // A cancel the viewer asked for is confirmed by the cancel button's own toast.
+    else if (status === "failed") toast.error("Scan failed", scan?.error ?? undefined);
+  }, [ended, status, running, id, qc, toast, scan?.error]);
 
   const stages = useMemo(() => deriveStages(events, scan), [events, scan]);
   const egress = useMemo(() => [...events].reverse().find((e) => e.type === "egress") as EgressEv | undefined, [events]);
@@ -289,6 +299,11 @@ export default function ScanPage() {
         <div className="banner bad sm" role="alert">
           {scan.error ?? "The scan failed."}
           {/privacy|I4/i.test(scan.error ?? "") ? " Request aborted under I4. Nothing was sent." : ""}
+        </div>
+      )}
+      {running && !ended && (stream === "reconnecting" || stream === "fallback") && (
+        <div className="banner warn sm" role="status">
+          {stream === "fallback" ? t("scanPage.live_updates_are_down") : t("scanPage.live_updates_were_interrupted")}
         </div>
       )}
       <ScanNotices notices={scan.notices} />
