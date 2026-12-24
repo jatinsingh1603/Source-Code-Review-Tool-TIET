@@ -30,6 +30,7 @@ archive holds a ``.git`` directory, because nothing shows that its files belong 
 
 import tempfile
 import time
+from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from functools import partial
@@ -52,6 +53,7 @@ from codekavach.ingest.gitmeta import (
     read_git_metadata,
     unfetched_submodules,
 )
+from codekavach.ingest.langdetect import unsupported_language
 from codekavach.ingest.limits import IngestLimits, effective_ingest
 from codekavach.ingest.models import SourceFile
 from codekavach.ingest.options import IngestOptions
@@ -208,7 +210,7 @@ class IngestStage:
     """Discovers, filters and classifies the files of the scan target."""
 
     name = "ingest"
-    version = "2"
+    version = "3"
     requires = frozenset({keys.TARGET})
     provides = frozenset({keys.FILES, keys.LANGUAGES, keys.INGEST_COVERAGE, keys.INVENTORY})
     category = StageCategory.INGEST
@@ -246,6 +248,14 @@ class IngestStage:
         if report.submodules_not_scanned:
             ctx.warn("submodules_not_scanned")
         files = _narrow(ctx, root, files, options, report)
+        report.unsupported = dict(
+            Counter(
+                name
+                for file in files
+                if file.language is Language.UNKNOWN
+                and (name := unsupported_language(file.path)) is not None
+            )
+        )
 
         languages = sorted({f.language for f in files} - {Language.UNKNOWN}, key=_by_value)
         ctx.emit_progress(len(files), len(files), "files")

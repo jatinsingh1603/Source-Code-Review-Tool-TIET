@@ -265,17 +265,18 @@ def _not_covered(legacy: Sequence[Candidate], shipped: Sequence[Candidate]) -> l
 
 
 class AnalyseRulesStage:
-    """Runs the DSL rule packs and the thin-slice code matchers over Python and JavaScript files.
+    """Runs the DSL rule packs, and the thin-slice code matchers over Python and JavaScript files.
 
     The packs come from ``engines.native.rules`` and friends (E16-01). The code matchers stay
     until the shipped packs of E16-03 reproduce their findings; both feed ``candidates.raw``.
+    ``rules.coverage`` names the languages of the scan some rule looked at.
     """
 
     name = "analyse-rules"
-    version = "2"
+    version = "3"
     requires = frozenset({keys.FILES, keys.SYMBOLS})
     optional_requires = frozenset({keys.AST, keys.CALL_GRAPH})
-    provides = frozenset({keys.CANDIDATES_RAW})
+    provides = frozenset({keys.CANDIDATES_RAW, keys.RULES_COVERAGE})
     category = StageCategory.ANALYSE
 
     def __init__(
@@ -314,6 +315,17 @@ class AnalyseRulesStage:
                 ctx.emit_progress(done, len(analysable), "files")
         ctx.emit_progress(len(analysable), len(analysable), "files")
         ctx.artefacts.put_part(keys.CANDIDATES_RAW, self.name, candidates)
+        covered = packs.languages if packs is not None else frozenset()
+        ctx.artefacts.put(
+            keys.RULES_COVERAGE,
+            sorted(
+                {
+                    f.language.value
+                    for f in files
+                    if f.language.value in covered or self._registry.for_language(f.language)
+                }
+            ),
+        )
 
     def _load(self, ctx: RunContext) -> _Packs | None:
         if not ctx.config.engines.native.rules:

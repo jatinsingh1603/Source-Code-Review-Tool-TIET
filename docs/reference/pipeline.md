@@ -134,6 +134,7 @@ Stages are wired together by key. A key matches `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9
 | `verdicts.restored` | `restore` | |
 | `slices.expanded` | `restore` | Raw code: the wider slice of each context round. |
 | `payloads.expanded` | `restore` | Each payload of a context round, without its text. |
+| `rules.coverage` | `analyse-rules` | The languages of the scan at least one pattern rule looked at. |
 | `taint.coverage` | `analyse-taint` | Counts of the calls `taint.unknown_callee = "block"` made clean and of the functions left out of the analysis across calls; `rate` copies them into the scan summary and the report states them. |
 | `privacy.disclosed` | `restore` | `privacy.disclosure` with the context rounds counted; consumers prefer it. |
 | `findings` | `rate` | |

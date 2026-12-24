@@ -1,0 +1,151 @@
+"""What a scan did not look at, in sentences the CLI and the report share.
+
+Owning epic: E31 (used by E05). A scan with few findings must not read like a clean bill of health
+for code nobody analysed. ``coverage_notes`` states, from the scan summary, which files were left
+out and which languages have no rules or no data-flow analysis, and, from the settings, which
+analysers and stages the configuration switched off, whether the operator or the project did it.
+The sentences hold counts, language names, engine ids and setting names only.
+"""
+
+from collections.abc import Mapping, Sequence
+from types import MappingProxyType
+from typing import Final
+
+from codekavach.config.models.root import Settings
+from codekavach.core.models.enums import Language
+from codekavach.core.models.summary import ScanSummary
+
+UNREAD: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "too_large": "larger than the file size limit",
+        "too_deep": "in directories below the depth limit",
+        "unreadable": "not readable",
+        "undecodable": "in an unknown text encoding",
+        "not_parsed": "not parsed (too large, too many syntax errors or out of time)",
+        "submodule": "Git submodules that are not checked out",
+    }
+)
+"""Reasons that leave code out against the reader's expectation: also a warning of the CLI."""
+NARROWED: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "outside_diff": "not changed since the base of the comparison",
+        "outside_subproject": "outside the chosen sub-projects",
+        "excluded": "excluded by scan.include, scan.exclude or as CodeKavach output",
+        "ignored": "matched by an ignore file or by ingest.excludes",
+        "symlink": "symbolic links",
+        "binary": "binary",
+    }
+)
+_NATIVE: Final = (
+    ("rules", "pattern rules"),
+    ("secrets", "secret detection"),
+    ("sca", "dependency analysis"),
+    ("iac", "infrastructure-as-code checks"),
+)
+
+
+def _listed(counts: Sequence[tuple[str, int]], words: Mapping[str, str]) -> str:
+    return "; ".join(f"{count} {words[reason]}" for reason, count in counts if reason in words)
+
+
+def _languages(counts: Sequence[tuple[str, int]]) -> str:
+    return ", ".join(f"{_display(name)} ({count})" for name, count in counts)
+
+
+def _display(name: str) -> str:
+    try:
+        return Language(name).display_name
+    except ValueError:
+        return name
+
+
+def warning_notes(summary: ScanSummary | None, settings: Settings | None) -> tuple[str, ...]:
+    """The gaps a reader of the terminal output must know: code that was not analysed."""
+    notes: list[str] = []
+    if summary is not None:
+        unread = _listed(summary.files_left_out, UNREAD)
+        if unread:
+            notes.append(f"Some of the code was not analysed: {unread}.")
+        if summary.files_without_rules:
+            notes.append(
+                "CodeKavach has no rules and no data-flow analysis for these files, so the "
+                "absence of findings in them means nothing: "
+                f"{_languages(summary.files_without_rules)}."
+            )
+        if summary.files_without_taint:
+            notes.append(
+                "Data-flow (taint) analysis does not cover these files; their findings come from "
+                f"pattern rules only: {_languages(summary.files_without_taint)}."
+            )
+    return (*notes, *_switched_off(settings))
+
+
+def coverage_notes(summary: ScanSummary | None, settings: Settings | None) -> tuple[str, ...]:
+    """Everything the limitations section of the report says about what was not looked at."""
+    notes = list(warning_notes(summary, settings))
+    if summary is not None:
+        narrowed = _listed(summary.files_left_out, NARROWED)
+        if narrowed:
+            notes.append(f"Files and directories left out of the scan by choice: {narrowed}.")
+        notes.extend(_taint_limits(summary))
+    return tuple(notes)
+
+
+def _switched_off(settings: Settings | None) -> list[str]:
+    """The analysers and stages the settings of the run left out."""
+    if settings is None:
+        return []
+    engines, notes = settings.engines, []
+    if not engines.native.taint:
+        notes.append("Data-flow (taint) analysis was switched off for this run.")
+    off = [words for name, words in _NATIVE if not getattr(engines.native, name)]
+    if not settings.sca.enabled and engines.native.sca:
+        off.append("dependency analysis")
+    if off:
+        notes.append(f"Switched off for this run: {', '.join(off)}.")
+    forced = {name: options.enabled for name, options in engines.options.items()}
+    disabled = {name for name in engines.disabled if forced.get(name) is not True}
+    disabled |= {name for name, enabled in forced.items() if enabled is False}
+    if disabled:
+        notes.append(
+            "The configuration switched off these external engines: "
+            f"{', '.join(sorted(disabled))}. What they would have found is not in the results."
+        )
+    if engines.enabled:
+        chosen = sorted(
+            ({*engines.enabled} | {name for name, on in forced.items() if on}) - disabled
+        )
+        notes.append(
+            "The configuration limited the external engines to: "
+            f"{', '.join(chosen) or 'none of them'}."
+        )
+    if settings.scan.skip_stages:
+        notes.append(
+            f"The configuration skipped these stages: {', '.join(settings.scan.skip_stages)}."
+        )
+    return notes
+
+
+def _taint_limits(summary: ScanSummary) -> list[str]:
+    """Where the settings or the size of the project cut data-flow analysis short."""
+    notes = []
+    if summary.taint_calls_blocked is not None:
+        notes.append(
+            "Data-flow analysis ran with taint.unknown_callee = block: the result of a call to a "
+            "function it has no model of was treated as clean. This applied to "
+            f"{summary.taint_calls_blocked} call(s) that could carry untrusted data, and a flow "
+            "through one of them is not reported."
+        )
+    if summary.taint_functions_unsummarised:
+        notes.append(
+            f"Data flow across function calls left out {summary.taint_functions_unsummarised} "
+            "function(s), because the scan reached the limit taint.max_summarised_functions or "
+            "their analysis failed. A call to one of them was treated as a call to unknown code."
+        )
+    if summary.taint_functions_skipped:
+        notes.append(
+            f"Data-flow analysis did not look into {summary.taint_functions_skipped} function(s) "
+            "that are larger than taint.max_function_nodes or taint.max_blocks or took longer than "
+            "taint.timeout_seconds. A flow that starts or ends inside one of them is not reported."
+        )
+    return notes

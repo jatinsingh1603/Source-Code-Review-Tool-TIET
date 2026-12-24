@@ -18,17 +18,13 @@ from pathlib import Path
 from typing import Any
 
 from codekavach import __version__
-from codekavach.analysis.taint.lowering import (
-    LoweringUnavailable,
-    coverage_note,
-    get_lowering,
-)
 from codekavach.config import Settings
 from codekavach.config.provider_terms import recipient_of, recorded_provider
+from codekavach.core.coverage import coverage_notes
 from codekavach.core.log import get_logger
 from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.disclosure import DisclosureRows
-from codekavach.core.models.enums import EgressOutcome, Language
+from codekavach.core.models.enums import EgressOutcome
 from codekavach.core.models.finding import Finding
 from codekavach.core.models.payload import PLACEHOLDER_PATTERN
 from codekavach.core.models.scan import Scan
@@ -374,49 +370,6 @@ def _revision_statement(scan: Scan) -> str:
     return "The code reviewed is the version identified by the commit above."
 
 
-def _taint_gaps(ledger: LedgerSummary | None, settings: Settings | None) -> tuple[str, ...]:
-    """What data-flow analysis left out: all of it when switched off, else per language."""
-    if settings is not None and not settings.engines.native.taint:
-        return ("Data-flow (taint) analysis was switched off for this run.",)
-    found = {name for _, name, _ in ledger.files} if ledger else set()
-    notes = []
-    for language in sorted(Language, key=lambda item: item.value):
-        if language.value not in found or not language.is_programming_language:
-            continue
-        try:
-            get_lowering(language)
-        except LoweringUnavailable:
-            notes.append(coverage_note(language))
-    return tuple(notes)
-
-
-def _taint_limits(summary: ScanSummary | None) -> tuple[str, ...]:
-    """Where the settings or the size of the project cut data-flow analysis short."""
-    if summary is None:
-        return ()
-    notes = []
-    if summary.taint_calls_blocked is not None:
-        notes.append(
-            "Data-flow analysis ran with taint.unknown_callee = block: the result of a call to a "
-            "function it has no model of was treated as clean. This applied to "
-            f"{summary.taint_calls_blocked} call(s) that could carry untrusted data, and a flow "
-            "through one of them is not reported."
-        )
-    if summary.taint_functions_unsummarised:
-        notes.append(
-            f"Data flow across function calls left out {summary.taint_functions_unsummarised} "
-            "function(s), because the scan reached the limit taint.max_summarised_functions or "
-            "their analysis failed. A call to one of them was treated as a call to unknown code."
-        )
-    if summary.taint_functions_skipped:
-        notes.append(
-            f"Data-flow analysis did not look into {summary.taint_functions_skipped} function(s) "
-            "that are larger than taint.max_function_nodes or taint.max_blocks or took longer than "
-            "taint.timeout_seconds. A flow that starts or ends inside one of them is not reported."
-        )
-    return tuple(notes)
-
-
 def _limitations(
     scan: Scan,
     settings: Settings | None,
@@ -488,7 +441,7 @@ def _limitations(
                 "marked undecided, keep their deterministic rating and need human review.",
             )
         )
-    for note in (*_taint_gaps(ledger, settings), *_taint_limits(summary)):
+    for note in coverage_notes(summary, settings):
         items.append(Limitation(id=f"L-{len(items) + 1}", kind="coverage", statement=note))
     return tuple(items)
 

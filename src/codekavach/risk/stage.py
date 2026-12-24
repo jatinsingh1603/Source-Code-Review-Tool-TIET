@@ -16,12 +16,17 @@ therefore still reports every deterministic finding. With no restored verdicts a
 was disabled, blocked or failed) every candidate still becomes a finding.
 """
 
+from collections import Counter
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Final
+
+from pydantic import JsonValue
 
 from codekavach import __version__
 from codekavach.analysis.iac.directives import RULE_DIRECTIVE, RULE_HIDDEN_TEXT
 from codekavach.analysis.secrets.mask import mask_secret_values
+from codekavach.analysis.taint.stage import LANGUAGES as TAINT_LANGUAGES
 from codekavach.config.models.root import Settings
 from codekavach.core.log import get_logger
 from codekavach.core.models.candidate import Candidate
@@ -133,6 +138,60 @@ def _taint_coverage(ctx: RunContext) -> TaintCoverage:
     if not ctx.artefacts.has(keys.TAINT_COVERAGE):
         return TaintCoverage()
     return ctx.artefacts.get(keys.TAINT_COVERAGE, TaintCoverage)
+
+
+def _left_out(ctx: RunContext) -> tuple[tuple[str, int], ...]:
+    """Files and directories nothing looked at, by reason, as ingest and parse recorded them."""
+    counts: Counter[str] = Counter()
+    record = _record(ctx, keys.INGEST_COVERAGE)
+    skipped = record.get("skipped")
+    if isinstance(skipped, dict):
+        counts.update({str(key): int(str(value)) for key, value in skipped.items()})
+    counts["outside_diff"] = int(str(record.get("diff_excluded") or 0))
+    counts["outside_subproject"] = int(str(record.get("subproject_excluded") or 0))
+    submodules = record.get("submodules_not_scanned")
+    counts["submodule"] = len(submodules) if isinstance(submodules, list) else 0
+    counts["not_parsed"] = len(
+        {item.item_id for item in ctx.item_failures.snapshot() if item.stage == "parse"}
+    )
+    return tuple(sorted((key, count) for key, count in counts.items() if count))
+
+
+def _record(ctx: RunContext, key: str) -> dict[str, JsonValue]:
+    value = ctx.artefacts.get_json(key) if ctx.artefacts.has(key) else None
+    return value if isinstance(value, dict) else {}
+
+
+def _uncovered(
+    ctx: RunContext, files: Sequence[SourceFile]
+) -> tuple[tuple[tuple[str, int], ...], tuple[tuple[str, int], ...]]:
+    """The scanned files without any code analysis, and those without data-flow analysis.
+
+    An analysis the settings switched off is stated as such by the report, not per language.
+    """
+    if not ctx.artefacts.has(keys.RULES_COVERAGE):
+        return (), ()
+    names = ctx.artefacts.get_json(keys.RULES_COVERAGE)
+    ruled = {str(name) for name in names} if isinstance(names, list) else set()
+    native = ctx.config.engines.native
+    nothing: Counter[str] = Counter()
+    rules_only: Counter[str] = Counter()
+    for file in files:
+        language = file.language
+        if not language.is_programming_language or language in TAINT_LANGUAGES:
+            continue
+        if language.value in ruled:
+            rules_only[language.value] += native.taint
+        else:
+            nothing[language.value] += native.rules
+    unsupported = _record(ctx, keys.INGEST_COVERAGE).get("unsupported")
+    if isinstance(unsupported, dict):
+        nothing.update({str(key): int(str(value)) for key, value in unsupported.items()})
+    return _ranked(nothing), _ranked(rules_only)
+
+
+def _ranked(counts: Counter[str]) -> tuple[tuple[str, int], ...]:
+    return tuple(sorted((+counts).items(), key=lambda pair: (-pair[1], pair[0])))
 
 
 def _totals(ctx: RunContext) -> EgressTotals:
@@ -357,10 +416,17 @@ class RateStage:
     """Turns candidates and their restored verdicts into rated findings and a scan summary."""
 
     name = "rate"
-    version = "1"
+    version = "2"
     requires = frozenset({keys.CANDIDATES})
     optional_requires = frozenset(
-        {keys.VERDICTS_RESTORED, keys.FILES, keys.DISCLOSED, keys.TAINT_COVERAGE}
+        {
+            keys.VERDICTS_RESTORED,
+            keys.FILES,
+            keys.DISCLOSED,
+            keys.TAINT_COVERAGE,
+            keys.RULES_COVERAGE,
+            keys.INGEST_COVERAGE,
+        }
     )
     provides = frozenset({keys.FINDINGS, keys.SCAN_SUMMARY})
     category = StageCategory.RATE
@@ -390,6 +456,7 @@ class RateStage:
         )
         rounds, expansions = _context_figures(ctx)
         taint = _taint_coverage(ctx)
+        without_rules, without_taint = _uncovered(ctx, files)
         summary = ScanSummary.from_findings(
             findings,
             files_scanned=len(files),
@@ -403,6 +470,9 @@ class RateStage:
             taint_calls_blocked=taint.calls_blocked,
             taint_functions_unsummarised=taint.functions_unsummarised,
             taint_functions_skipped=taint.functions_skipped,
+            files_left_out=_left_out(ctx),
+            files_without_rules=without_rules,
+            files_without_taint=without_taint,
         )
         _log.info("findings_rated", findings=len(findings), candidates=len(candidates))
         ctx.artefacts.put(keys.FINDINGS, findings)

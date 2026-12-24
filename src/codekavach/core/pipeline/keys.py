@@ -16,6 +16,7 @@ Key                    Constant                Produced by                 Notes
 ``ast``                ``AST``                 parse (E07)                 transient, raw code
 ``symbols``            ``SYMBOLS``             parse (E07)                 raw code
 ``callgraph``          ``CALL_GRAPH``          parse (E07)                 raw code
+``rules.coverage``     ``RULES_COVERAGE``      analyse-rules (E16)         language names
 ``taint.coverage``     ``TAINT_COVERAGE``      analyse-taint (E17-03)      counts only
 ``candidates.raw``     ``CANDIDATES_RAW``      analyse-* (E14 to E20)      multi-provider
 ``candidates``         ``CANDIDATES``          aggregate (E21)             raw code
@@ -59,6 +60,7 @@ INVENTORY: Final = "scan.inventory"
 AST: Final = "ast"
 SYMBOLS: Final = "symbols"
 CALL_GRAPH: Final = "callgraph"
+RULES_COVERAGE: Final = "rules.coverage"
 TAINT_COVERAGE: Final = "taint.coverage"
 CANDIDATES_RAW: Final = "candidates.raw"
 CANDIDATES: Final = "candidates"

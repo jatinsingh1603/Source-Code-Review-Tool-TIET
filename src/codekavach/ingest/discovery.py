@@ -49,6 +49,7 @@ class DiscoveryReport:
     set when the base could not be resolved and everything was scanned), ``subproject_excluded``
     the files outside the requested sub-projects, ``subprojects`` the kinds and directories
     detected, and ``submodules_not_scanned`` the submodule paths that are not checked out.
+    ``unsupported`` counts the scanned source files of languages CodeKavach has no analysis for.
     """
 
     skipped: dict[SkipReason, int] = field(default_factory=dict)
@@ -59,6 +60,7 @@ class DiscoveryReport:
     subproject_excluded: int = 0
     subprojects: tuple[tuple[str, str], ...] = ()
     submodules_not_scanned: tuple[str, ...] = ()
+    unsupported: dict[str, int] = field(default_factory=dict)
 
     def record(self, reason: SkipReason) -> None:
         """Count one more skipped candidate against ``reason``."""
@@ -75,6 +77,7 @@ class DiscoveryReport:
             "subproject_excluded": self.subproject_excluded,
             "subprojects": [list(item) for item in self.subprojects],
             "submodules_not_scanned": list(self.submodules_not_scanned),
+            "unsupported": dict(sorted(self.unsupported.items())),
         }
 
 

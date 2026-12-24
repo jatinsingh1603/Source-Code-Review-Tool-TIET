@@ -164,6 +164,17 @@ class ScanSummary(KavachModel):
         ge=0,
         description="Functions too large or too slow for data-flow analysis, not looked into.",
     )
+    files_left_out: tuple[tuple[str, int], ...] = Field(
+        default=(),
+        description="Files and directories that were not analysed, counted by reason (E06-03).",
+    )
+    files_without_rules: tuple[tuple[str, int], ...] = Field(
+        default=(),
+        description="Scanned files of languages with neither pattern rules nor data-flow analysis.",
+    )
+    files_without_taint: tuple[tuple[str, int], ...] = Field(
+        default=(), description="Scanned files that only pattern rules looked at, by language."
+    )
     egress: EgressTotals
     duration_seconds: float = Field(ge=0.0, allow_inf_nan=False)
 
@@ -207,6 +218,9 @@ class ScanSummary(KavachModel):
         taint_calls_blocked: int | None = None,
         taint_functions_unsummarised: int = 0,
         taint_functions_skipped: int = 0,
+        files_left_out: tuple[tuple[str, int], ...] = (),
+        files_without_rules: tuple[tuple[str, int], ...] = (),
+        files_without_taint: tuple[tuple[str, int], ...] = (),
     ) -> Self:
         """Aggregate findings; the result does not depend on the order of ``findings``."""
         items = list(findings)
@@ -247,6 +261,9 @@ class ScanSummary(KavachModel):
             taint_calls_blocked=taint_calls_blocked,
             taint_functions_unsummarised=taint_functions_unsummarised,
             taint_functions_skipped=taint_functions_skipped,
+            files_left_out=files_left_out,
+            files_without_rules=files_without_rules,
+            files_without_taint=files_without_taint,
             egress=egress,
             duration_seconds=duration_seconds,
         )

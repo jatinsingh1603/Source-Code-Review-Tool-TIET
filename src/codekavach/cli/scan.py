@@ -50,6 +50,7 @@ if TYPE_CHECKING:
     # models (Pydantic), which ``scan --help`` must not import (start-up budget, E05-31).
     from codekavach.cli.consent import EgressConsent
     from codekavach.cli.context import CliContext
+    from codekavach.config.models.root import Settings
     from codekavach.core.models.enums import Severity
     from codekavach.core.models.finding import Finding
     from codekavach.core.models.summary import ScanSummary
@@ -610,7 +611,8 @@ def _check_cost_limits(out: Output, cli_ctx: "CliContext") -> None:
             out.warn("cost_limit_without_prices", message, hint=issue.hint)
 
 
-def _warnings(out: Output, result: CliScanResult) -> None:
+def _warnings(out: Output, result: CliScanResult, settings: "Settings") -> None:
+    from codekavach.core.coverage import warning_notes  # noqa: PLC0415
     from codekavach.core.notices import MOCK_FALLBACK  # noqa: PLC0415
     from codekavach.core.store.usage import notices_of  # noqa: PLC0415
 
@@ -620,6 +622,8 @@ def _warnings(out: Output, result: CliScanResult) -> None:
         name, _, engine = stage.partition(":")
         what = f"engine {engine} did not finish" if engine else f"stage {name} failed"
         out.warn("stage_degraded", f"{what}; the scan continued without it")
+    for note in warning_notes(result.summary, settings):
+        out.warn("not_analysed", note)
     if result.egress_blocked:
         out.warn(
             "egress_blocked",
@@ -853,7 +857,7 @@ def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     )
     level = str(cli_ctx.privacy_level.value)
     threshold = evaluate_threshold(result.findings, cli_ctx.settings.scan.fail_on)
-    _warnings(out, result)
+    _warnings(out, result, cli_ctx.settings)
     out.result(
         scan_data(
             result,

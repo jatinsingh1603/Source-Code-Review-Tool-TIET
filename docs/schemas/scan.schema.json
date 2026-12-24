@@ -250,10 +250,67 @@
         "egress": {
           "$ref": "#/$defs/EgressTotals"
         },
+        "files_left_out": {
+          "default": [],
+          "description": "Files and directories that were not analysed, counted by reason (E06-03).",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Files Left Out",
+          "type": "array"
+        },
         "files_scanned": {
           "minimum": 0,
           "title": "Files Scanned",
           "type": "integer"
+        },
+        "files_without_rules": {
+          "default": [],
+          "description": "Scanned files of languages with neither pattern rules nor data-flow analysis.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Files Without Rules",
+          "type": "array"
+        },
+        "files_without_taint": {
+          "default": [],
+          "description": "Scanned files that only pattern rules looked at, by language.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Files Without Taint",
+          "type": "array"
         },
         "findings_total": {
           "minimum": 0,

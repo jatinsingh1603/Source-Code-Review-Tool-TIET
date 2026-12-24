@@ -130,6 +130,98 @@ UNANALYSED_EXTENSIONS: Final[frozenset[str]] = frozenset(
     }
 )
 
+UNSUPPORTED_SOURCES: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        ".rs": "Rust",
+        ".swift": "Swift",
+        ".scala": "Scala",
+        ".sc": "Scala",
+        ".dart": "Dart",
+        ".groovy": "Groovy",
+        ".jenkinsfile": "Groovy",
+        ".pl": "Perl",
+        ".pm": "Perl",
+        ".m": "Objective-C or MATLAB",
+        ".mm": "Objective-C or MATLAB",
+        ".lua": "Lua",
+        ".r": "R",
+        ".ex": "Elixir",
+        ".exs": "Elixir",
+        ".erl": "Erlang",
+        ".hrl": "Erlang",
+        ".hs": "Haskell",
+        ".clj": "Clojure",
+        ".cljs": "Clojure",
+        ".cljc": "Clojure",
+        ".fs": "F#",
+        ".fsx": "F#",
+        ".vb": "Visual Basic",
+        ".vbs": "Visual Basic",
+        ".bas": "Visual Basic",
+        ".cbl": "COBOL",
+        ".cob": "COBOL",
+        ".cpy": "COBOL",
+        ".abap": "ABAP",
+        ".pls": "PL/SQL",
+        ".plsql": "PL/SQL",
+        ".pks": "PL/SQL",
+        ".pkb": "PL/SQL",
+        ".sol": "Solidity",
+        ".ps1": "PowerShell",
+        ".psm1": "PowerShell",
+        ".bat": "Windows batch",
+        ".cmd": "Windows batch",
+        ".jl": "Julia",
+        ".zig": "Zig",
+        ".nim": "Nim",
+        ".ml": "OCaml",
+        ".mli": "OCaml",
+        ".coffee": "CoffeeScript",
+        ".trigger": "Apex",
+        ".apex": "Apex",
+        ".cfm": "ColdFusion",
+        ".cfc": "ColdFusion",
+        ".vue": "Vue",
+        ".svelte": "Svelte",
+        ".astro": "Astro",
+        ".jsp": "JSP",
+        ".jspx": "JSP",
+        ".tag": "JSP",
+        ".cshtml": "ASP.NET page",
+        ".vbhtml": "ASP.NET page",
+        ".razor": "ASP.NET page",
+        ".aspx": "ASP.NET page",
+        ".ascx": "ASP.NET page",
+        ".asp": "ASP.NET page",
+        ".erb": "Template",
+        ".haml": "Template",
+        ".slim": "Template",
+        ".twig": "Template",
+        ".ejs": "Template",
+        ".hbs": "Template",
+        ".mustache": "Template",
+        ".pug": "Template",
+        ".jade": "Template",
+        ".j2": "Template",
+        ".jinja": "Template",
+        ".jinja2": "Template",
+        ".ftl": "Template",
+        ".vm": "Template",
+        ".liquid": "Template",
+        ".tmpl": "Template",
+        ".gohtml": "Template",
+    }
+)
+"""Extensions of source and template files no analysis covers, with the name a report gives them."""
+
+
+def unsupported_language(path: RepoPath | str) -> str | None:
+    """The language of a source file CodeKavach does not analyse, or ``None`` for other files."""
+    name = str(path).rsplit("/", 1)[-1]
+    dot = name.rfind(".")
+    return UNSUPPORTED_SOURCES.get(name[dot:].lower()) if dot >= 0 else None
+
+
 FILENAME_MAP: Final[Mapping[str, Language]] = _table(
     {
         "Dockerfile": Language.DOCKERFILE,

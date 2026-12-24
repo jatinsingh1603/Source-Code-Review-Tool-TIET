@@ -93,6 +93,9 @@
     "taint_calls_blocked": null,
     "taint_functions_unsummarised": 0,
     "taint_functions_skipped": 0,
+    "files_left_out": [],
+    "files_without_rules": [],
+    "files_without_taint": [],
     "egress": {
       "requests_sent": 0,
       "requests_blocked": 0,

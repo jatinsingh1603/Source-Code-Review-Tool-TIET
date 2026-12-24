@@ -70,13 +70,13 @@
       "file": "scan.schema.json",
       "name": "Scan",
       "schema_version": 1,
-      "sha256": "d7789e830e8886d7ecfdb10e6a1eeea1cb348ed41c183d81269ff4df5a9fb641"
+      "sha256": "fcaadd1eb30686e70798d625cf9f9cb2652f7618092e7e998c86512c991229f1"
     },
     {
       "file": "scan_summary.schema.json",
       "name": "ScanSummary",
       "schema_version": 0,
-      "sha256": "36c4591789024b7a75e4de87c22e5c30a89781c7efa577f76b14ab59698908d8"
+      "sha256": "7ab901c5b85ddd4f9b54bf9e7505e4caa4a60867b2646fac3fc10d9d06fcbdcb"
     },
     {
       "file": "taint_path.schema.json",

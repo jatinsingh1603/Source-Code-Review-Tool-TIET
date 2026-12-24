@@ -14,7 +14,7 @@ from codekavach.analysis.taint.ir import (
     Return,
     Unknown,
 )
-from codekavach.analysis.taint.lowering import coverage_note, get_lowering, lowering_languages
+from codekavach.analysis.taint.lowering import get_lowering, lowering_languages
 from codekavach.core.models import Language
 from tests.support.golden import assert_matches_golden
 from tests.support.taint import calls, function_of, lower_source, statements
@@ -167,7 +167,6 @@ def test_the_registry_has_python_javascript_and_pending_stubs() -> None:
     languages = set(lowering_languages())
     assert {Language.PYTHON, Language.JAVASCRIPT, Language.TYPESCRIPT, Language.GO} <= languages
     assert get_lowering(Language.PYTHON).version
-    assert "go" in coverage_note(Language.GO)
 
 
 def test_the_transfer_handler_lowering_matches_the_golden_file() -> None:

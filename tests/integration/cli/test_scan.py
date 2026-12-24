@@ -59,3 +59,38 @@ def test_the_report_files_are_paths_of_the_files_written(tmp_path: Path) -> None
     shown = run_cli(args, home=tmp_path / "home", env=environment)
     lines = [line.removeprefix("report: ") for line in shown.stdout.splitlines()]
     assert {str(path) for path in files} <= set(lines)
+
+
+def test_code_nobody_analysed_is_stated_by_the_command_and_the_report(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    (project / "src").mkdir(parents=True)
+    (project / "src" / "main.rs").write_text("fn main() {}\n", encoding="utf-8")
+    (project / "src" / "App.vue").write_text("<template></template>\n", encoding="utf-8")
+    (project / "src" / "a.kt").write_text("fun main() {}\n", encoding="utf-8")
+    (project / "src" / "big.py").write_text("x = 1\n" * 400, encoding="utf-8")
+    (project / "legacy").mkdir()
+    (project / "legacy" / "old.py").write_text("eval(input())\n", encoding="utf-8")
+    (project / "codekavach.toml").write_text(
+        '[scan]\nexclude = ["legacy/**"]\nmax_file_size_kb = 1\n'
+        '[engines]\ndisabled = ["semgrep-ce"]\n',
+        encoding="utf-8",
+    )
+    result = run_cli(
+        ["scan", str(project), "--no-llm", "--offline"],
+        home=tmp_path / "home",
+        env={"CODEKAVACH_REPORTING__FORMATS": "json"},
+    )
+    assert result.exit_code == 0, result.stderr
+    (path,) = [
+        line.removeprefix("report: ")
+        for line in result.stdout.splitlines()
+        if line.endswith("report.json")
+    ]
+    report = " ".join(Path(path).read_text(encoding="utf-8").split())
+    shown = " ".join(result.stderr.split())
+    for text in (shown, report):
+        assert "Rust (1), Vue (1)" in text
+        assert "Kotlin (1)" in text
+        assert "1 larger than the file size limit" in text
+        assert "switched off these external engines: semgrep-ce" in text
+    assert "excluded by scan.include, scan.exclude" in report

@@ -2,11 +2,10 @@
 
 Owning epic: E17. A ``Lowering`` turns a parsed file and its symbol table into an ``IRModule``.
 The registry is keyed by language. A language with no lowering costs taint *coverage*, never an
-exception inside a stage: ``get_lowering`` raises ``LoweringUnavailable`` for it, and the caller
-records a coverage note naming the language (``coverage_note``), which the report's scope and
-limitations section prints. Java, Go, PHP and C# have stubs that raise the same error until their
-lowerings are written, so the registry has its final shape now and each language is a small,
-separate change later.
+exception inside a stage: ``get_lowering`` raises ``LoweringUnavailable`` for it, and the command
+line and the report name the language and the number of its files (``codekavach.core.coverage``).
+Java, Go, PHP and C# have stubs that raise the same error until their lowerings are written, so
+the registry has its final shape now and each language is a small, separate change later.
 """
 
 from collections.abc import Callable
@@ -63,8 +62,7 @@ def _load_defaults() -> None:
 def get_lowering(language: Language, settings: TaintSettings | None = None) -> Lowering:
     """The lowering of ``language`` configured by ``settings``.
 
-    Raises ``LoweringUnavailable`` when there is none; the stage catches it and records a coverage
-    note instead of failing.
+    Raises ``LoweringUnavailable`` when there is none.
     """
     _load_defaults()
     factory = _REGISTRY.get(language)
@@ -77,11 +75,3 @@ def lowering_languages() -> tuple[Language, ...]:
     """The languages with a registered lowering (stubs included), in value order."""
     _load_defaults()
     return tuple(sorted(_REGISTRY, key=lambda language: language.value))
-
-
-def coverage_note(language: Language) -> str:
-    """The sentence the report prints for a language that cannot be taint-analysed."""
-    return (
-        f"Taint analysis does not cover {language.value} yet: "
-        "findings in these files come from pattern rules and the reasoning step only."
-    )

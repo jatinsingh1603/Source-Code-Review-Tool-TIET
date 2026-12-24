@@ -21,6 +21,7 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 from collections import Counter
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Final
 
@@ -157,8 +158,16 @@ def engines(state: StateDep) -> list[dict[str, Any]]:
 # --- project inventory ----------------------------------------------------------------------
 
 
+@lru_cache(maxsize=1)
+def _rule_languages() -> frozenset[str]:
+    """The languages the shipped rule packs have rules for."""
+    from codekavach.analysis.rules.loader import load_packs  # noqa: PLC0415
+    from codekavach.config.models.root import Settings  # noqa: PLC0415
+
+    return frozenset(name for pack in load_packs(Settings()) for name in pack.languages)
+
+
 def _support(language: str) -> dict[str, Any]:
-    from codekavach.analysis.rules.engine import SUPPORTED_LANGUAGES  # noqa: PLC0415
     from codekavach.analysis.taint.stage import LANGUAGES as TAINT  # noqa: PLC0415
     from codekavach.core.models.enums import Language  # noqa: PLC0415
     from codekavach.parsing.stage import SUPPORTED as PARSED  # noqa: PLC0415
@@ -170,7 +179,7 @@ def _support(language: str) -> dict[str, Any]:
         lang = None
     features = {
         "parse": lang in PARSED,
-        "rules": lang in SUPPORTED_LANGUAGES,
+        "rules": language in _rule_languages(),
         "taint": lang in TAINT,
         "slicing": lang in SLICED,
         "secrets": True,

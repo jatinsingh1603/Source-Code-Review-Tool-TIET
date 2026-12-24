@@ -485,6 +485,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.core.pipeline.salt",
         "codekavach.core.pipeline.signals",
         "codekavach.core.pipeline.stage",
+        "codekavach.core.coverage",
         "codekavach.core.models.base",
         "codekavach.core.models.candidate",
         "codekavach.core.models.canonical",
