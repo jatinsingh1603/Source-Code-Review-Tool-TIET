@@ -508,6 +508,7 @@ class _Source:
     unread_changed: int = 0
     fail_on: str | None = None
     fail_on_unread: bool | None = None
+    without_rules: tuple[tuple[str, int], ...] = ()
     directory: str | None = None
     commit: str | None = None
     branch: str | None = None
@@ -554,6 +555,7 @@ def _source(scan: Any, settings: Any, target: Path) -> _Source:
         unread_changed=stored.unread_changed,
         fail_on=stored.fail_on,
         fail_on_unread=stored.fail_on_unread,
+        without_rules=stored.without_rules,
         directory=subdirectory_of(inner, top),
         commit=stored.git_commit,
         branch=stored.git_branch,
@@ -709,6 +711,7 @@ def _publish(
             done = create_check_run(
                 client, repo, commit, findings, fail_on=fail_on,
                 failed_stages=source.failed_stages, annotate=shown, unread=unread,
+                without_rules=source.without_rules,
             )  # fmt: skip
             status = "skipped" if done["skipped"] else "created"
             report["checks"] = {**planned, **done, "status": status}

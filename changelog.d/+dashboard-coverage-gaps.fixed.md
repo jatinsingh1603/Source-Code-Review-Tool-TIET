@@ -1,0 +1,1 @@
+The scan page of the dashboard, the summary on a pull request and the check run now say which languages of a project no rule covers, so a scan without findings in them does not read as a clean result.

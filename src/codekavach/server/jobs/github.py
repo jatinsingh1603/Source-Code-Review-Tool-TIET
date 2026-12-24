@@ -407,7 +407,7 @@ class _Review:
                     client, target.repo, target.commit, views, annotate=(),
                     fail_on=fail_on, failed_stages=stored.failed_stages,
                     unread=failing_unread(stored.unread_changed, stored.fail_on_unread, fail_on),
-                    details_url=self._details(scan_id),
+                    without_rules=stored.without_rules, details_url=self._details(scan_id),
                 )  # fmt: skip
                 self._record(target, scan_id, {"check": written.get("id"),
                                                "skipped": written["skipped"]})  # fmt: skip

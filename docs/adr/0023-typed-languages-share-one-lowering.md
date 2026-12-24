@@ -45,6 +45,8 @@ Data-flow analysis covered Python, JavaScript and TypeScript. There a sink is fo
 
 **An escape that a project wrote itself is read, not named.** A text in which every `<` and every `"` was replaced or removed can hold no markup, so a chain of `replace`, a `re.sub` or a `str_replace` over lists counts as an escape for HTML, whatever the function around it is called. A replacement of the first occurrence only does not, nor does one whose replacement is a function unless its pattern asks for `&`, `<` and `"` together. Turning `&lt;` back into `<` takes the escape away. Nothing is concluded for a shell, a query or a file name.
 
+**Escaped quotes need quotes around them.** `mysqli_real_escape_string` and its relatives protect `name = '$name'` and not `id = $id`. Their catalogue entries say `quotes: true`, and the engine reads the literal text in front of the value. Where that text does not say, the value counts as harmless, because most code that escapes also quotes; such a flow is missed.
+
 **What a file holds is not its name.** The content read from a path that a request chose no longer counts as request data in a page, a query or a command. It still does for a parser that can run code, because whoever picks the file picks its content.
 
 **Accessors nobody wrote.** A record has a method for each component, and Lombok adds getters and setters. The Java lowering adds the same functions, so the declared type of the field and what a setter stored are known.

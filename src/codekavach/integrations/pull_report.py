@@ -42,6 +42,7 @@ Word = Annotated[str, StringConstraints(pattern=r"^[a-z_]{0,40}$")]
 Short = Annotated[str, StringConstraints(max_length=300)]
 Long = Annotated[str, StringConstraints(max_length=3000)]
 Count = Annotated[int, Field(ge=0, le=1_000_000)]
+LanguageWord = Annotated[str, StringConstraints(pattern=r"^[A-Za-z][A-Za-z0-9 #+./-]{0,39}$")]
 
 
 class ReportRefused(ValueError):  # noqa: N818 - says what happened to the file
@@ -131,6 +132,11 @@ class PullReport(KavachModel):
         default=0,
         description="Source files of the change that could not be read or parsed and that fail the "
         "gate; 0 when the settings of the scan do not count them.",
+    )
+    without_rules: tuple[tuple[LanguageWord, Count], ...] = Field(
+        default=(),
+        max_length=100,
+        description="Files of the scanned directory that no code analysis covers, by language.",
     )
     detail: Literal["full", "minimal"]
     privacy_level: Literal["L0", "L1", "L2", "L3", "L4"]
@@ -253,6 +259,7 @@ def build_report(
             "failed_stages": [name[:100] for name in stored.failed_stages[:100]],
             "fail_on": fail_on,
             "unread_files": failing_unread(stored.unread_changed, stored.fail_on_unread, fail_on),
+            "without_rules": stored.without_rules[:100],
             "detail": detail,
             "privacy_level": getattr(level, "value", level),
             "suppressions_attempted": sum(state in ("proposed", "refused") for state in decided),

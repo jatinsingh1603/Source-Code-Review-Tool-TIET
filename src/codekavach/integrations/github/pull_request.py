@@ -19,6 +19,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Final, TypedDict
 
+from codekavach.core.coverage import without_rules_sentence
 from codekavach.core.log import get_logger
 from codekavach.integrations.conversation import BACK, Outcome, Plan, Words, carry_out, plan
 from codekavach.integrations.github.checks import conclusion_for, create_check_run
@@ -373,6 +374,8 @@ def render_summary(report: PullReport, planned: Plan, *, trusted: bool) -> str:
     for reason, count in sorted(planned.withheld.items()):
         said.append(f"- {count} finding(s) are not shown here, because their text did not pass the "
                     f"guard for secrets and confidential terms (`{reason}`).")  # fmt: skip
+    if uncovered := without_rules_sentence(report.without_rules):
+        said.append(f"- **Not covered:** {md_text(uncovered)}")
     said.append(_privacy(report))
     said += ["", f"Scan `{report.scan_id}`. CodeKavach reports findings and does not change code."]
     return "\n".join(said)
@@ -505,7 +508,7 @@ def _finish(
             fail_on=report.fail_on, failed_stages=report.failed_stages,
             annotate=[f.view for f, why in planned.listed if why != "resolved"],
             conclusion=None if trusted else "neutral",
-            unread=report.unread_files,
+            unread=report.unread_files, without_rules=report.without_rules,
             details_url=details_url,
         )  # fmt: skip
         result["checks"] = check

@@ -9,6 +9,7 @@ reason instead of failing the run.
 from collections.abc import Sequence
 from typing import Any, Final
 
+from codekavach.core.coverage import without_rules_sentence
 from codekavach.integrations.github.findings import SEVERITIES, FindingView
 from codekavach.integrations.github.transport import GitHubClient, GitHubError
 
@@ -76,6 +77,7 @@ def create_check_run(
     annotate: Sequence[FindingView] | None = None,
     conclusion: str | None = None,
     unread: int = 0,
+    without_rules: Sequence[tuple[str, int]] = (),
     details_url: str | None = None,
 ) -> dict[str, Any]:
     """Create a completed check run and attach annotations in batches of 50.
@@ -100,6 +102,8 @@ def create_check_run(
             f" {unread} source file(s) of this change could not be read or parsed, so nothing was "
             "looked for in them."
         )
+    if uncovered := without_rules_sentence(without_rules):
+        summary += f" {uncovered}"
     output = {"title": "CodeKavach security review", "summary": summary}
     body: dict[str, Any] = {
         "name": CHECK_NAME,

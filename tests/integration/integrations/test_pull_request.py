@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 from tests.support.cli import CliResult, run_cli
 from tests.support.github_fake import FakeGitHub, FakePullRequest
 
@@ -13,6 +14,7 @@ from codekavach.cli.errors import UsageError
 from codekavach.config import Settings
 from codekavach.integrations.github import run_pull_request
 from codekavach.integrations.github.pull_request import new_side, publish
+from codekavach.integrations.github.render import md_text
 from codekavach.integrations.pull_report import (
     MAX_REPORT_BYTES,
     PullReport,
@@ -178,6 +180,15 @@ def test_a_changed_file_that_nobody_could_read_fails_the_gate_in_the_summary(
     send(fake, report(unread_files=1, fail_on="none"), checks=True)
     assert "1 source file(s) of this change could not be read or parsed" in summary(fake)
     assert "**Gate: failed.**" in summary(fake)
+
+
+def test_the_summary_and_the_check_name_the_languages_without_rules(fake: FakeGitHub) -> None:
+    send(fake, report(without_rules=[["Rust", 3], ["Objective-C", 1]]), checks=True)
+    assert "no rules and no data-flow analysis for these files" in summary(fake)
+    assert md_text("Rust (3), Objective-C (1)") in summary(fake)
+    assert "Rust (3)" in fake.check_runs[-1]["output"]["summary"]
+    with pytest.raises(ValidationError):  # the author of a pull request can write this file
+        report(without_rules=[["Rust](https://example.invalid)", 3]])
 
 
 def test_one_refused_comment_does_not_lose_the_others(fake: FakeGitHub) -> None:

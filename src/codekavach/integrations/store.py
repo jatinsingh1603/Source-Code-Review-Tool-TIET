@@ -42,6 +42,7 @@ class StoredScan:
     are what the scan applied, not what the change under review words; ``fail_on`` is ``None`` in a
     scan of an older version. ``change`` says what a change scan was compared with and
     ``suppressed_and_known`` who suppressed what, why and until when, in the words of the reports.
+    ``without_rules`` counts the files of each language that no code analysis covers.
     """
 
     scan_id: str
@@ -55,6 +56,7 @@ class StoredScan:
     unread_changed: int = 0
     fail_on: str | None = None
     fail_on_unread: bool | None = None
+    without_rules: tuple[tuple[str, int], ...] = ()
     git_commit: str | None = None
     git_branch: str | None = None
     git_dirty: bool | None = None
@@ -241,6 +243,7 @@ def stored_scan(
         unread_changed=unread,
         fail_on=stored.summary.fail_on if stored.summary else None,
         fail_on_unread=stored.summary.fail_on_unread if stored.summary else None,
+        without_rules=stored.summary.files_without_rules if stored.summary else (),
         git_commit=stored.git_commit,
         git_branch=stored.git_branch,
         git_dirty=stored.git_dirty,

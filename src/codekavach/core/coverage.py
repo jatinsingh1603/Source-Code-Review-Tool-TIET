@@ -65,11 +65,17 @@ def _display(name: str) -> str:
 
 def without_rules_notes(summary: ScanSummary) -> tuple[str, ...]:
     """The languages of the project that no code analysis covers, in one sentence, if any."""
-    if not summary.files_without_rules:
-        return ()
+    said = without_rules_sentence(summary.files_without_rules)
+    return (said,) if said else ()
+
+
+def without_rules_sentence(counts: Sequence[tuple[str, int]]) -> str:
+    """The sentence about files, counted by language, that no code analysis covers."""
+    if not counts:
+        return ""
     return (
         "CodeKavach has no rules and no data-flow analysis for these files, so the absence of "
-        f"findings in them means nothing: {_languages(summary.files_without_rules)}.",
+        f"findings in them means nothing: {_languages(counts)}."
     )
 
 

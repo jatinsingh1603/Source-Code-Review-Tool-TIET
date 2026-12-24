@@ -997,14 +997,22 @@ def _run_pipeline(  # noqa: PLR0917 - the parts of one run
     return outcome, loaded.settings
 
 
-def _notices(paths: ScanPaths, core_id: str, log: EventLog) -> list[dict[str, str]]:
-    """The scan's notices for its record, each also said in the scan log."""
+def _notices(
+    paths: ScanPaths, core_id: str, log: EventLog, summary: Any, settings: Any
+) -> list[dict[str, str]]:
+    """The scan's notices and what it did not analyse, for its record and its log.
+
+    A project in a language without rules would otherwise look like one without findings.
+    """
+    from codekavach.core.coverage import warning_notes  # noqa: PLC0415
     from codekavach.core.store.usage import read_notices  # noqa: PLC0415
 
-    notices = read_notices(paths.state_dir, core_id)
-    for notice in notices:
-        log.append("log", {"level": "warning", "message": notice.message})
-    return [{"code": notice.code, "message": notice.message} for notice in notices]
+    said = [(notice.code, notice.message) for notice in read_notices(paths.state_dir, core_id)]
+    gaps = warning_notes(summary, settings)
+    said += [(f"not_analysed_{number}", text) for number, text in enumerate(gaps, 1)]
+    for _, message in said:
+        log.append("log", {"level": "warning", "message": message})
+    return [{"code": code, "message": message} for code, message in said]
 
 
 def _render_reports(  # noqa: PLR0917 - the parts of one result
@@ -1106,7 +1114,7 @@ def _store(  # noqa: PLR0917 - the parts of one result
     privacy_json = with_attestation(
         privacy, paths, core_id, settings, _terms_file(project, job, paths)
     )
-    privacy_json["notices"] = _notices(paths, core_id, log)
+    privacy_json["notices"] = _notices(paths, core_id, log, summary, settings)
     with state.db.transaction() as session:
         row = session.get(ScanRow, job.scan_id)
         if row is not None:
