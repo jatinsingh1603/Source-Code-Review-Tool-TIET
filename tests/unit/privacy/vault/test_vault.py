@@ -118,6 +118,7 @@ class TestEnvelope:
     def test_nonces_are_a_prefix_and_a_counter(self) -> None:
         assert crypto.build_nonce(b"abcd", 1) == b"abcd" + (1).to_bytes(8, "big")
         assert len({crypto.build_nonce(b"abcd", n) for n in range(1, 500)}) == 499
+        assert crypto.build_nonce(b"abcdef", 1) == b"abcdef" + (1).to_bytes(6, "big")
         for bad in (0, crypto.COUNTER_LIMIT + 1):
             with pytest.raises(VaultKeyError):
                 crypto.build_nonce(b"abcd", bad)
@@ -423,7 +424,27 @@ class TestStore:
         (salt_nonce,) = rows(db, "SELECT salt_nonce FROM header")[0]
         (counter,) = rows(db, "SELECT nonce_counter FROM header")[0]
         assert len({*nonces, salt_nonce}) == len(nonces) + 1 == counter
-        assert {nonce[:4] for nonce in nonces} == {salt_nonce[:4]}
+        assert len({nonce[:6] for nonce in (*nonces, salt_nonce)}) == 6  # one prefix per write
+
+    def test_a_restored_older_copy_repeats_no_nonce(self, db: Path, tmp_path: Path) -> None:
+        """The counter goes back with the file, the data key stays: the prefix has to differ."""
+        names = [(f"var_{n}", f"name_{n}") for n in range(1, 21)]
+        with Vault(db, KeySource.EPHEMERAL, KEY) as first:
+            first.put(batch(("fn_1", "alpha_name")))
+        execute(db, "PRAGMA wal_checkpoint(TRUNCATE)")
+        snapshot = db.read_bytes()
+        used: list[bytes] = []
+        open_all_along = Vault(db, KeySource.EPHEMERAL, KEY)
+        for reopen in (False, True, True):
+            for old in db.parent.glob(f"{db.name}*"):
+                old.unlink()
+            db.write_bytes(snapshot)
+            vault = Vault(db, KeySource.EPHEMERAL, KEY) if reopen else open_all_along
+            vault.put(batch(*names))
+            assert vault.lookup("var_7") == "name_7"
+            used += [row[0] for row in rows(db, "SELECT nonce FROM records WHERE kind = 'var'")]
+            vault.close()
+        assert len(used) == 60 == len(set(used))
 
     def test_a_counter_that_went_backwards_is_refused(self, vault: Vault, db: Path) -> None:
         vault.put(batch(("fn_1", "alpha_name"), ("fn_2", "bravo_name")))

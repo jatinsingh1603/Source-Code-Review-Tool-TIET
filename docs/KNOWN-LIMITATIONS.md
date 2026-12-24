@@ -133,12 +133,6 @@ Not fixed:
   it. The server warns at each start and under Admin, System; the
   [deployment guide](guide/deploy.md#keep-the-keys-away-from-the-data) says how to keep both
   elsewhere and how to have the server refuse to start otherwise.
-- **Restoring an older copy of a vault file can repeat GCM nonces (low).** Record nonces are a
-  per-vault prefix plus a counter stored in the vault header. The store refuses a counter lower
-  than the number of records, but a whole-file rollback to an earlier snapshot is consistent, and
-  later records then reuse counter values already used in the discarded copy under the same data
-  key. It matters only to someone who holds both copies and can make the user write to the
-  restored one.
 - **An account that has not signed in since the upgrade keeps its cheaper password hash (low).**
   Passwords are stored with scrypt N=2^15, r=8, p=3, one of the settings the OWASP password storage
   guidance lists as equivalent. Earlier builds used N=2^14, p=1; such a hash is replaced when
@@ -146,9 +140,11 @@ Not fixed:
   stretched with N=2^15, r=8, p=1, a third of that cost: use a long random one, as the server does
   when it makes its own.
 - **File modes are POSIX only (low).** Every file in the state directory (vault, ledger, payload,
-  header, lock and index) and the server's `server.db` with its `-wal`
-  and `-shm` files are 0600 in 0700 directories, and a test checks the state directory after a
-  scan. Nothing checks modes or ACLs on Windows.
+  header, lock and index) and the server's `server.db` with its `-wal` and `-shm` files are 0600 in
+  0700 directories, and a test checks the state directory after a scan. On Windows a new directory
+  has the access list of the folder above it. `codekavach doctor` (`storage:access`) warns when that
+  lets another account in and names the command that closes it; CodeKavach does not change the list
+  itself, and the check was tested with recorded access lists, not on Windows.
 - **Ledger metadata is not encrypted (informational).** `encrypt_at_rest` seals payload bodies.
   `chain.ndjson` (provider, model, task, level, token counts, hashes, scan and candidate ids) and
   the index are plain text by design, so the chain can be verified without a key.

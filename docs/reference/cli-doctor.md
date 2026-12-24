@@ -27,6 +27,7 @@ The first twelve checks do not depend on the settings. The rest are built from t
 | `runtime:platform` | runtime | no | no | Operating system, architecture, locale and stdout encoding (UTF-8 expected); the names, not the values, of `CODEKAVACH_*` variables. |
 | `config:valid` | config | yes | no | The configuration loads; lists the codes of problems, not their text. |
 | `storage:state-dir` | storage | yes | no | The state directory exists and is writable and private, or can be created. |
+| `storage:access` | storage | no | no | On Windows, nobody but you and the administrators may open the state directory; skipped elsewhere, where the mode above says it. |
 | `storage:artefacts` | storage | no | no | The artefact store can be read (epic E04). |
 | `storage:database` | storage | no | no | The local database is at the newest schema revision (epic E04). |
 | `parsing:grammar:python` | parsing | yes | no | The tree-sitter grammar loads (epic E07). |

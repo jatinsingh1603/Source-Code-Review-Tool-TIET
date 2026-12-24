@@ -12,12 +12,16 @@ pseudonym, so a ciphertext moved to another pseudonym or another scan fails auth
 instead of restoring the wrong original.
 
 **Nonces.** GCM fails catastrophically when a nonce repeats under one key, so a nonce is never
-drawn at random per record. It is a 32-bit random per-vault prefix followed by a 64-bit counter
-kept in the header. The store reads the counter, uses the values after it and writes the new
-counter in the same write transaction as the records, so two writers (threads or processes) take
-turns and cannot hand out the same value. The data-key wrap is the one random nonce: it is made
-once per master key, so with a few wraps in the life of a vault the chance of a repeat is
-negligible.
+drawn at random per record. It is a random prefix followed by a counter kept in the header. The
+store reads the counter, uses the values after it and writes the new counter in the same write
+transaction as the records, so two writers (threads or processes) take turns and cannot hand out
+the same value. The counter goes back when somebody restores an older copy of the file, and the key
+stays the same. Each write transaction therefore draws a 48-bit prefix of its own, so that the
+records written after a restore differ from those of the discarded copy; for one pair of
+transactions the chance of a repeat is 2^-48. (Earlier versions wrote one 32-bit prefix per vault;
+the nonce is stored with each record, so their records open as before.) The data-key wrap has a
+wholly random nonce: it is made once per master key, so with a few wraps in the life of a vault the
+chance of a repeat is negligible.
 
 **Index.** ``index_hash`` is ``HMAC-SHA256(subkey of the data key, original)`` cut to 16 bytes. It
 lets the vault find an original without a plaintext index. It is deterministic, so whoever holds
@@ -39,9 +43,9 @@ from codekavach.privacy.vault.errors import VaultKeyError
 
 KEY_BYTES = 32
 NONCE_BYTES = 12
-PREFIX_BYTES = 4
-COUNTER_BYTES = 8
-COUNTER_LIMIT = 2**63 - 1  # the largest integer SQLite stores in the header
+PREFIX_BYTES = 4  # the prefix in the header, used when a rotation seals everything again
+WRITE_PREFIX_BYTES = 6
+COUNTER_LIMIT = 2**48 - 1  # what fits beside the longer prefix
 INDEX_BYTES = 16
 _INDEX_LABEL = b"ck-vault-index-v1"
 _DERIVE_LABEL = b"ck-derive-v1"
@@ -54,15 +58,20 @@ def new_data_key() -> bytes:
 
 
 def new_nonce_prefix() -> bytes:
-    """The random per-vault part of every record nonce."""
+    """The random part of the nonces under a new data key."""
     return secrets.token_bytes(PREFIX_BYTES)
 
 
+def new_write_prefix() -> bytes:
+    """The random part of the nonces of one write transaction."""
+    return secrets.token_bytes(WRITE_PREFIX_BYTES)
+
+
 def build_nonce(prefix: bytes, counter: int) -> bytes:
-    """The 96-bit nonce of record number ``counter`` (1-based) of a vault with this prefix."""
-    if len(prefix) != PREFIX_BYTES or not 0 < counter <= COUNTER_LIMIT:
+    """The 96-bit nonce of record number ``counter`` (1-based) of a vault."""
+    if len(prefix) not in {PREFIX_BYTES, WRITE_PREFIX_BYTES} or not 0 < counter <= COUNTER_LIMIT:
         raise VaultKeyError("the nonce counter of this vault is exhausted or invalid")
-    return prefix + counter.to_bytes(COUNTER_BYTES, "big")
+    return prefix + counter.to_bytes(NONCE_BYTES - len(prefix), "big")
 
 
 def wrap_data_key(master_key: bytes, data_key: bytes) -> bytes:

@@ -439,6 +439,12 @@ def _existing_state_dir(path: Path) -> tuple[CheckStatus, str]:
     return CheckStatus.PASS, "exists and is writable"
 
 
+def _state_access(ctx: CliContext) -> Outcome:
+    from codekavach.cli.state_access import access_of  # noqa: PLC0415
+
+    return access_of(state_dir_of(ctx))
+
+
 def _artefacts(ctx: CliContext) -> Outcome:
     stats = load_backend(
         "codekavach.core.store.artefacts", "store_stats", feature="artefact statistics", epic="E04"
@@ -666,6 +672,12 @@ def _register_local_checks() -> None:
         LocalCheck(
             "storage:state-dir", "storage", _state_dir, required=True,
             remediation="chmod 700 .codekavach",
+        )
+    )  # fmt: skip
+    register_check(
+        LocalCheck(
+            "storage:access", "storage", _state_access,
+            remediation='icacls .codekavach /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F"',
         )
     )  # fmt: skip
     register_check(

@@ -16,8 +16,9 @@ and nothing else about it.
 
 **Concurrency.** Every write is one ``BEGIN IMMEDIATE`` transaction, which takes SQLite's database
 write lock; a second writer, in this process or another, waits (30 s) for it. The nonce counter is
-read and written inside that transaction, so no two records ever share a nonce. Two scans of one
-project may run at once: their records are keyed by scan id and do not conflict. The journal is
+read and written inside that transaction, and the transaction draws a random nonce prefix of its
+own, so that records written after an older copy of the file was restored repeat none. Two scans of
+one project may run at once: their records are keyed by scan id and do not conflict. The journal is
 write-ahead, so readers do not block the writer.
 
 **Memory.** Decrypted values live in local variables for as long as the caller keeps them. This is
@@ -61,6 +62,7 @@ from codekavach.privacy.vault.crypto import (
     build_nonce,
     new_data_key,
     new_nonce_prefix,
+    new_write_prefix,
     record_aad,
     unwrap_data_key,
     wrap_data_key,
@@ -360,7 +362,6 @@ class Vault:
             header, master = self._create()
         self._check_header(header)
         self._cipher = RecordCipher(self._unwrap(header, master))
-        self._prefix = header.nonce_prefix
         _LOG.info(
             "vault_opened", key_source=header.key_source, format_version=header.format_version
         )
@@ -495,9 +496,6 @@ class Vault:
         counter: int = row[0]
         return counter
 
-    def _nonce(self, number: int) -> bytes:
-        return build_nonce(self._prefix, number)
-
     # --- mappings -------------------------------------------------------------------------
 
     def put(self, batch: MappingBatch) -> None:
@@ -513,7 +511,7 @@ class Vault:
             raise VaultError("a batch needs a scan id")
         added = 0
         with self._write() as connection:
-            counter = self._counter(connection)
+            counter, prefix = self._counter(connection), new_write_prefix()
             for statement in filter(None, (part.strip() for part in LIFECYCLE_SCHEMA.split(";"))):
                 connection.execute(statement)
             connection.execute(
@@ -535,7 +533,7 @@ class Vault:
                         )
                     continue
                 counter += 1
-                nonce = self._nonce(counter)
+                nonce = build_nonce(prefix, counter)
                 sealed = self._cipher.seal(
                     nonce,
                     record_aad(batch.scan_id, entry.pseudonym),
@@ -679,7 +677,7 @@ class Vault:
                 sealed = self._salt_row(writer)
                 if sealed is None:
                     counter = self._counter(writer) + 1
-                    nonce = self._nonce(counter)
+                    nonce = build_nonce(new_write_prefix(), counter)
                     value = ScanSalt.generate()
                     ciphertext = self._cipher.seal(nonce, SALT_AAD, value.reveal())
                     writer.execute(

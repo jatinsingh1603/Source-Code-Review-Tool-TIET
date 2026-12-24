@@ -47,6 +47,7 @@ LOCAL_NAMES = [
     "runtime:platform",
     "config:valid",
     "storage:state-dir",
+    "storage:access",
     "storage:artefacts",
     "storage:database",
     "parsing:grammar:python",

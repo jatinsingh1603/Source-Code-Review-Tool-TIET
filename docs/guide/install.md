@@ -48,6 +48,8 @@ The rest of this page has the steps behind the script and the installation witho
 
 Supported platforms: Linux (x86-64 and arm64) and macOS, and Windows through Docker Desktop or WSL 2. `setup.ps1` also has a local mode for Windows itself. It is tested in PowerShell 7 on Linux, and the test suite of the product does not run on Windows, so prefer Docker Desktop or WSL 2 there.
 
+On Windows itself, files have no owner-only mode: the state directory `.codekavach`, which holds the vault, gets the access list of the folder above it. Keep checkouts under your user profile, and run `codekavach doctor`: its check `storage:access` warns when another account of the machine may open the directory and shows the `icacls` command that closes it.
+
 ## Docker Compose by hand
 
 ```console
