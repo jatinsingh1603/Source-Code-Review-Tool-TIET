@@ -1,0 +1,1 @@
+Privacy: wherever level L1 can be chosen for a remote provider (command line, dashboard, VS Code, GitHub Action, MCP) CodeKavach now says, before anything is sent, that every business term which is neither listed nor recognised reaches the provider. The organisation policy guide shows how to forbid L1 for remote providers.

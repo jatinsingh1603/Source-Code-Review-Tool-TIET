@@ -8,7 +8,7 @@ Strictness order: L1 < L2 < L3 < L4 < L0. The default is L3. `privacy.level`, `p
 | Level | Unit | Redact | Pseudonymise | Comments retained | Minimise | Sends code | Description |
 |---|---|---|---|---|---|---|---|
 | L0 | none | no | no | no | no | no | Nothing leaves the machine; no payload is built. |
-| L1 | file | yes | no | yes | no | yes | Typed placeholders for secrets, personal data and domain terms; whole files, code otherwise intact. |
+| L1 | file | yes | no | yes | no | yes | Typed placeholders for secrets, personal data and the business terms that are listed or recognised; whole files with every other name, term and comment as written. |
 | L2 | file | yes | yes | no | no | yes | Placeholders plus pseudonymised identifiers, on every file of the candidate, whole. |
 | L3 | slice | yes | yes | no | yes | yes | Placeholders plus pseudonyms on the minimal slice around the candidate. |
 | L4 | none | no | no | no | no | no | Abstract facts from a closed vocabulary and one question; no code line. |

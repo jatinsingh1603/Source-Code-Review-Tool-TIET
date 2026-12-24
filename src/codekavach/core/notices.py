@@ -25,6 +25,13 @@ NOT_REVIEWED: Final = "code_findings_not_reviewed"
 ENGINE_NOTE: Final = "engine_note"
 IGNORE_RULES_CHANGED: Final = "ignore_rules_changed"
 CHANGED_NOT_READ: Final = "changed_files_not_read"
+TERMS_IN_CLEAR: Final = "l1_sends_business_terms"
+L1_SENDS_TERMS: Final = (
+    "At L1 your code is sent with its own names, comments and text, and a business term is hidden "
+    "only when it is listed or was recognised: expect every other business term to reach the "
+    "provider."
+)
+"""What a person must read before code leaves at L1; the dashboard and the action say the same."""
 SETTINGS_CHANGED: Final = "project_settings_changed"
 BASE_UNKNOWN: Final = "base_unknown"
 BASE_INCOMPLETE: Final = "base_incomplete"

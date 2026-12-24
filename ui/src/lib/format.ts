@@ -196,10 +196,10 @@ export const LEVEL_INFO: Record<
   L1: {
     name: "Redacted code",
     short: "Code with secrets and PII replaced",
-    leaves: "Source code with only secrets and personal data replaced by typed placeholders.",
+    leaves: "Source code with only secrets, personal data and the business terms that are listed or recognised replaced by typed placeholders.",
     use: "Trusted local or private model",
     detail: [
-      "Identifiers, literals and comments are sent as written.",
+      "Identifiers, literals, comments and every other business term are sent as written.",
       "Suitable only for a model you trust with your source code.",
       "Highest disclosure of all levels.",
     ],

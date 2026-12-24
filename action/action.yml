@@ -10,7 +10,7 @@ inputs:
     description: "Directory to scan."
     default: "."
   privacy-level:
-    description: "Privacy level L0 to L4 (L3 is the default of the tool)."
+    description: "Privacy level L0 to L4 (L3 is the default of the tool). L1 sends your code with its own names, comments and every business term that is not listed or recognised."
     default: "L3"
   provider:
     description: "LLM provider id (mock, replay, agentrouter, openai, anthropic, ollama, ...). Use 'none' for deterministic analysis only."

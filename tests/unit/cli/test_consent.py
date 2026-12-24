@@ -26,6 +26,7 @@ from codekavach.cli.consent import (
 from codekavach.config import Settings
 from codekavach.config.models.llm import ProviderSettings
 from codekavach.core.models import PrivacyLevel
+from codekavach.core.notices import L1_SENDS_TERMS
 from codekavach.core.pipeline.context import ConsentDecision
 from tests.support.cli import CliResult
 from tests.support.scan_stub import install_stub
@@ -309,6 +310,32 @@ def test_explicit_acceptance_runs_and_stores_nothing(  # noqa: PLR0917 - fixture
     assert not (isolated_home / CONSENT_FILE).exists()
     machine = remote_scan(cli, project, *args, "--json", env=env)
     assert machine.json["data"]["consent"] == {"source": source}
+
+
+PRIVATE_L1 = (
+    REMOTE + 'trust_tier = "private"\n[privacy.provider_tier_levels]\nprivate = "{floor}"\n'
+)
+
+
+@pytest.mark.parametrize(
+    ("floor", "level", "told"), [("L1", "L1", True), ("L2", "L1", False), ("L1", "L2", False)]
+)
+def test_l1_says_that_unlisted_terms_leave_before_anything_is_sent(  # noqa: PLR0917 - fixtures
+    cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch, floor: str, level: str, told: bool
+) -> None:
+    """However consent was given; not where a floor raises the level, because nothing leaves so."""
+    stub = install_stub(monkeypatch)
+    (project / "codekavach.toml").write_text(PRIVATE_L1.format(floor=floor), encoding="utf-8")
+    refused = remote_scan(cli, project, "--privacy-level", level)
+    assert (refused.exit_code, stub.calls) == (3, [])
+    assert (L1_SENDS_TERMS in " ".join(refused.stderr.split())) is told
+    accepted = remote_scan(cli, project, "--privacy-level", level, "--accept-egress")
+    assert accepted.exit_code == 0, accepted.stderr
+    shown = " ".join(accepted.stderr.split())  # the console wraps long lines
+    assert (f"warning[l1_sends_business_terms]: {L1_SENDS_TERMS}" in shown) is told
+    arguments = ("privacy", "consent", "grant", "--provider", "primary", "--level", level, "--yes")
+    granted = cli([*arguments, TRUST], cwd=project)
+    assert (L1_SENDS_TERMS in " ".join(granted.stderr.split())) is told
 
 
 @pytest.mark.parametrize("value", ["true", "yes", "0", "", " 1"])

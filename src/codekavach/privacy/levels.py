@@ -89,8 +89,8 @@ LEVEL_PLANS: Final[dict[PrivacyLevel, LevelPlan]] = {
         False,
         False,
         True,
-        "Typed placeholders for secrets, personal data and domain terms; whole files, "
-        "code otherwise intact.",
+        "Typed placeholders for secrets, personal data and the business terms that are listed or "
+        "recognised; whole files with every other name, term and comment as written.",
     ),
     PrivacyLevel.L2: LevelPlan(
         PrivacyLevel.L2,

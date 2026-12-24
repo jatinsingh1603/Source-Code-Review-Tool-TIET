@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Final, TextIO
 
 from codekavach import __version__
+from codekavach.core.notices import L1_SENDS_TERMS
 from codekavach.integrations.github.findings import SEVERITIES, mask_text
 
 PROTOCOL_VERSION: Final = "2024-11-05"
@@ -36,7 +37,11 @@ TOOLS: Final[list[dict[str, Any]]] = [
             "type": "object",
             "properties": {
                 "path": _PATH,
-                "privacy_level": {"type": "string", "enum": ["L0", "L1", "L2", "L3", "L4"]},
+                "privacy_level": {
+                    "type": "string",
+                    "enum": ["L0", "L1", "L2", "L3", "L4"],
+                    "description": L1_SENDS_TERMS,
+                },
                 "provider": {
                     "type": "string",
                     "description": "LLM provider id; omit for deterministic analysis only.",

@@ -77,6 +77,17 @@ allow_trust = false                 # a repository cannot unlock its own restric
 
 Two complete, fictitious examples are kept as files and are validated by tests: [`policy.minimal.toml`](../examples/policy.minimal.toml), which shows every rule with a comment, and [`policy.bank-strict.toml`](../examples/policy.bank-strict.toml), which is the binding counterpart of the built-in `bank-strict` profile.
 
+### Forbidding L1 for remote providers
+
+L1 sends the code with its own names, and with every business term that is neither listed nor recognised. Without any policy, `privacy.provider_tier_levels` already keeps L1 for local providers: the default is L2 for `private` and L3 for `public`. A user can lower the `private` floor, so an organisation that wants to exclude L1 for remote providers sets it in its policy, where nobody can lower it:
+
+```toml
+[privacy]
+min_level_by_tier = { private = "L2", public = "L3" }   # L1 stays possible for a local model only
+```
+
+Both example policies go further: `min_level = "L3"` excludes L1 and L2 for every provider. Where L1 is allowed for a remote provider, the command line, the dashboard, the VS Code extension and the GitHub Action say what it sends before anything is sent.
+
 ## Discovery and cumulative application
 
 CodeKavach reads a policy from fixed places and nowhere else:

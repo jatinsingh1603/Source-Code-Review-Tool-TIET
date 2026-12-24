@@ -220,7 +220,7 @@ For a hosted provider with no explicit `api_key`, the loader tries the conventio
 | Level | What leaves the machine |
 |-------|-------------------------|
 | L0 | Nothing. Local engines and local models only. |
-| L1 | Code with secrets and personal data replaced by typed placeholders. |
+| L1 | Code with secrets, personal data and the business terms that are listed or recognised replaced by typed placeholders. Every other name, comment and business term is sent as written. |
 | L2 | L1, plus identifiers, literals and comments pseudonymised. |
 | L3 | L2, but only the minimal slice of code relevant to one suspected weakness. |
 | L4 | No code. Abstract data-flow facts and questions only. |

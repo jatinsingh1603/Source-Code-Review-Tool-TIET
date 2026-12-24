@@ -1,5 +1,10 @@
 import type { PrivacyLevel, ProviderInfo } from "@/api/types";
 
+/** What a person must read before code leaves at L1. The command line says the same sentence
+ *  (L1_SENDS_TERMS in src/codekavach/core/notices.py; a repository test compares them). */
+export const L1_SENDS_TERMS =
+  "At L1 your code is sent with its own names, comments and text, and a business term is hidden only when it is listed or was recognised: expect every other business term to reach the provider.";
+
 /** Plain-language summary of what leaves at a level, for a provider. */
 export function egressSummary(level: PrivacyLevel, provider: ProviderInfo | undefined, send: boolean): {
   tone: "success" | "info" | "warning";
@@ -18,7 +23,7 @@ export function egressSummary(level: PrivacyLevel, provider: ProviderInfo | unde
     L4: "At level L4 CodeKavach sends no code. Each candidate goes out as numbered abstract facts from a closed vocabulary (the kinds of source, sink, sanitiser and guard, public API names, the length of the flow) and one question from a fixed set; a candidate whose facts cannot be proven closed is withheld.",
     L3: "At level L3 CodeKavach sends a minimal slice of the code around each candidate finding. Before sending, detected secrets and personal data are replaced by typed placeholders, internal names are replaced by neutral pseudonyms, the text of comments and docstrings is removed (a docstring leaves a placeholder of the same length), and string literals keep their shape but lose domain words. Public library and framework names are kept so that the model can recognise sources and sinks.",
     L2: "At level L2 CodeKavach sends the relevant files in full, with secrets and personal data replaced by typed placeholders and identifiers, literals and comments pseudonymised. This discloses more of the repository than L3 in exchange for more context.",
-    L1: "At level L1 CodeKavach sends source code with only secrets and personal data replaced by typed placeholders. Identifiers, literals and comments are sent as written, so use this level only with a model you trust with your code.",
+    L1: `At level L1 CodeKavach sends whole files, with secrets and personal data replaced by typed placeholders. ${L1_SENDS_TERMS} Use this level only with a model you trust with your code.`,
   };
   const what = base[level];
   if (!send) {
@@ -42,7 +47,7 @@ export function egressSummary(level: PrivacyLevel, provider: ProviderInfo | unde
     body: `${what} What is sent is recorded in the hash-chained ledger and can be read afterwards in the Privacy Centre.`,
     remains:
       level === "L1"
-        ? "Still visible to the provider: your source code apart from the redacted values, including internal names and comments."
+        ? "Still visible to the provider: your source code apart from the redacted values, including internal names, comments and unlisted business terms."
         : level === "L4"
           ? "Still visible to the provider: the public API names on each path, the framework, the kind of weakness asked about, and how many candidates were sent and when."
           : "Still visible to the provider: the structure of the code sent, the technology stack through public library names, and the kind of weakness suspected.",

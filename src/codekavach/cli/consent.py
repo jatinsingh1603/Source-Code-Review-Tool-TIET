@@ -46,6 +46,7 @@ from codekavach.config import Settings
 from codekavach.config.models.llm import ProviderSettings
 from codekavach.config.paths import user_config_dir
 from codekavach.core.models import PrivacyLevel
+from codekavach.core.notices import L1_SENDS_TERMS, TERMS_IN_CLEAR
 
 if TYPE_CHECKING:
     from codekavach.core.pipeline.context import ConsentDecision
@@ -56,6 +57,10 @@ STORE_FILE_MODE: Final = 0o600
 STORE_DIR_MODE: Final = 0o700
 ACCEPT_VARIABLE: Final = "CODEKAVACH_ACCEPT_EGRESS"
 PANEL_TITLE: Final = "Remote egress"
+L1_HINT: Final = (
+    "choose L2 or stricter, list the terms in privacy.domain_terms, or let privacy.min_level or an "
+    "organisation policy forbid L1"
+)
 DISCLOSURE: Final = (
     "Payloads are slices with secrets and personal data replaced by placeholders and internal "
     "names pseudonymised. The provider still sees code structure, public API names and literal "
@@ -254,6 +259,19 @@ def consent_summary(
     return Panel(Text("\n".join(lines)), title=PANEL_TITLE, title_align="left")
 
 
+def warn_of_terms_in_clear(
+    ctx: click.Context, provider: ProviderSettings, settings: Settings, level: PrivacyLevel
+) -> None:
+    """Say, before anything is sent, that L1 lets unlisted business terms out.
+
+    Said only where L1 is what the provider would get: a floor for its trust tier, or
+    ``privacy.min_level``, raises the level and then no such code leaves.
+    """
+    floor = settings.privacy.floor_for_tier(provider.effective_trust_tier)
+    if level is PrivacyLevel.L1 and level.at_least(floor):
+        get_output(ctx).warn(TERMS_IN_CLEAR, L1_SENDS_TERMS, hint=L1_HINT)
+
+
 def question(provider_id: str, provider: ProviderSettings, level: PrivacyLevel) -> str:
     """The yes/no question of the gate."""
     host = provider.host or "unknown host"
@@ -337,6 +355,7 @@ def ensure_egress_consent(
     effective = get_context(ctx).settings if settings is None else settings
     if not consent_required(provider, effective):
         return EgressConsent("not-required")
+    warn_of_terms_in_clear(ctx, provider, effective, level)
     store = ConsentStore.load(os.environ)
     if find_grant(store, provider_id, provider, level) is not None:
         return EgressConsent("stored")
@@ -432,6 +451,7 @@ def grant_command(
         out.info(f"provider {provider_id} at {granted_level.value} sends nothing off the machine")
         out.result({"granted": False, "reason": "not-required", "path": None})
         return
+    warn_of_terms_in_clear(ctx, provider, cli_ctx.settings, granted_level)
     if is_interactive(ctx):
         get_err_console().print(
             consent_summary(

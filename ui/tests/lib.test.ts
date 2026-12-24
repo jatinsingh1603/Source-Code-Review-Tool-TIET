@@ -3,7 +3,7 @@ import { countPlaceholders, segmentLines } from "@/lib/markup";
 import { applyFiltersToParams, filtersFromParams, toggleListValue } from "@/lib/filters";
 import { cvssRating, parseVector } from "@/lib/cvss";
 import { atLeastAsStrict, confidenceFraction, fmtRemediation, LEVELS_BY_STRICTNESS } from "@/lib/format";
-import { egressSummary } from "@/lib/egress";
+import { egressSummary, L1_SENDS_TERMS } from "@/lib/egress";
 import { suggestName, validateGitUrl } from "@/lib/validate";
 import { permissionsFor, refusalText } from "@/lib/permissions";
 import { auditTarget, fmtDate, fmtDayMonth, fmtLong, languageLabel, setDisplayPrefs } from "@/lib/display";
@@ -91,7 +91,7 @@ describe("privacy levels", () => {
     expect(egressSummary("L3", local, true).body).toMatch(/nothing is sent to a third party/);
   });
   it("still explains the level with a local model or a dry run", () => {
-    expect(egressSummary("L1", local, true).body).toMatch(/only secrets and personal data/);
+    expect(egressSummary("L1", local, true).body).toContain(L1_SENDS_TERMS);
     expect(egressSummary("L3", local, true).body).toMatch(/minimal slice/);
     expect(egressSummary("L2", hosted, false).body).toMatch(/pseudonymised/);
   });

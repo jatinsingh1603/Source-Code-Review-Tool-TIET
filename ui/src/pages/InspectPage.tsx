@@ -265,7 +265,7 @@ function Inspect({ scanId, seq }: { scanId: string; seq: number }) {
               )}
               {level === "L1" && shown && (
                 <div className="banner warn sm" style={{ marginTop: 10 }}>
-                  At L1 real names, business terms and rates leave the machine. Only secrets and PII are removed.
+                  {L1_SENDS_TERMS}
                 </div>
               )}
               {level === "L4" && shown && (

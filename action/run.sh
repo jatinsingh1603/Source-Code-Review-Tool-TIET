@@ -144,6 +144,12 @@ ERRORS
   fail "CodeKavach: $name failed with exit code $status."
 }
 
+# The scan says it too, but in the JSON result, which is read after the code was sent.
+case "$level:$provider" in
+  L1:none | L1:mock | L1:replay | L1:ollama) ;; # nothing leaves the runner
+  L1:*) echo "::warning::At L1 your code is sent with its own names, comments and text, and a business term is hidden only when it is listed or was recognised: expect every other business term to reach the provider." ;;
+esac
+
 run_codekavach "the scan" "$out/scan.json" "${args[@]}"
 scan_id="$(py -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["data"]["scan_id"])' "$out/scan.json")"
 run_codekavach "reading the findings" "$out/findings.json" --json findings "$target" --scan "$scan_id"

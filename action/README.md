@@ -25,7 +25,7 @@ commit.
 | Input | Default | Meaning |
 |---|---|---|
 | `target` | `.` | Directory to scan; a sub-directory of the checkout is allowed |
-| `privacy-level` | `L3` | L0 to L4; what may leave your machine to an LLM |
+| `privacy-level` | `L3` | L0 to L4; what may leave your machine to an LLM. L1 sends the code with its own names and every business term that is not listed or recognised, and the job says so before it runs |
 | `provider` | `none` | `none` runs deterministic analysis only; otherwise a provider id |
 | `model` | | Model override |
 | `fail-on` | `high` | Fail the job at or above this severity (`none` never fails) |

@@ -15,6 +15,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from codekavach.core.notices import L1_SENDS_TERMS
+
 ACTION = Path(__file__).resolve().parents[3] / "action"
 INJECTION = 'import os\n\n\ndef run(name):\n    os.system("ls " + name)\n'
 SECRET = "sk-synthetic-not-a-key"  # pragma: allowlist secret
@@ -114,6 +116,18 @@ def test_a_clean_directory_passes_and_a_vulnerable_one_does_not(
     assert (clean.code, clean.outputs["outcome"]) == (0, "passed"), clean.log
     found = action(CK_TARGET="services/pay", CK_FAIL_ON="medium")
     assert (found.code, found.outputs["outcome"]) == (0, "failed"), found.log
+
+
+@pytest.mark.parametrize(
+    ("level", "provider", "told"),
+    [("L1", "openai", True), ("L1", "none", False), ("L3", "openai", False)],
+)
+def test_l1_with_a_provider_says_what_leaves_before_the_scan(
+    action: Callable[..., Run], level: str, provider: str, told: bool
+) -> None:
+    run = action(CK_LEVEL=level, CK_PROVIDER=provider, CK_TEST_BREAK="scan")
+    assert run.code == 2  # the scan itself was not started
+    assert (f"::warning::{L1_SENDS_TERMS}" in run.log) is told
 
 
 def test_the_mock_provider_reviews_and_the_gate_still_holds(action: Callable[..., Run]) -> None:

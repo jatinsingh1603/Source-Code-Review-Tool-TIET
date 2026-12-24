@@ -105,7 +105,7 @@ From the strictest to the most open. **The numbers are not the order**: L0 is th
 | **L4** | No code: abstract data-flow facts and one question for each finding. |
 | **L3** (default) | The smallest slice of code that explains the finding, with secrets and personal data replaced by typed placeholders, identifiers by pseudonyms (`fn_3`, `param_1`), and without comments. |
 | **L2** | The whole files of a finding, replaced and pseudonymised in the same way. |
-| **L1** | The whole files with only secrets, personal data and [listed terms](../reference/privacy-levels.md) replaced. Your names, comments and logic are visible. |
+| **L1** | The whole files with only secrets, personal data and [listed terms](../reference/privacy-levels.md) replaced. Your names, comments and logic are visible, and so is every business term that is not listed or [recognised](../reference/detection-extras.md#business-words). |
 
 A stricter level gives the model less to work with. Choose the strictest level that still gives you useful findings; the [whitepaper](whitepaper.md) gives what was measured at each. From L2 on, the **egress guard** blocks a payload that still contains one of your recorded names, and at every level one that contains a recorded secret or a listed business term.
 

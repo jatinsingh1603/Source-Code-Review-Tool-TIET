@@ -8,6 +8,7 @@ import { qk, useCreateProject, useIntake, useOptional, usePolicy, useProject, us
 import { endpoints, uploadArchive } from "@/api/endpoints";
 import type { PrivacyLevel, Project, ProviderInfo, SourceType } from "@/api/types";
 import { atLeastAsStrict } from "@/lib/format";
+import { L1_SENDS_TERMS } from "@/lib/egress";
 import { fmtInt, languageLabel, LEVEL_BARS, LEVEL_NAME } from "@/lib/display";
 import { ENGINE_GROUPS } from "@/lib/pipeline";
 import { policyDoc } from "@/lib/policy";
@@ -18,7 +19,7 @@ const STEPS = ["Connect repository", "Detect inventory", "Privacy level", "Provi
 
 const LEVEL_CARDS: { l: PrivacyLevel; title: string; sub: string }[] = [
   { l: "L0", title: "Local only", sub: "Nothing leaves. Local model or deterministic engines." },
-  { l: "L1", title: "Redacted", sub: "Code with secrets and PII redacted." },
+  { l: "L1", title: "Redacted", sub: "Secrets and PII redacted. Names and unlisted business terms are sent." },
   { l: "L2", title: "Pseudonymised", sub: "L1, plus identifiers, strings and comments renamed." },
   { l: "L3", title: "Minimal slice", sub: "L2, but only the vulnerability-relevant slice." },
   { l: "L4", title: "Facts only", sub: "No code: abstract facts and one fixed question per candidate." },
@@ -26,7 +27,7 @@ const LEVEL_CARDS: { l: PrivacyLevel; title: string; sub: string }[] = [
 
 const LEAVES: Record<PrivacyLevel, [string, string]> = {
   L0: ["Nothing. No network connection is opened.", "All code, secrets, identifiers and comments.\nVault and ledger."],
-  L1: ["Source files with secrets and PII replaced by typed placeholders.\nReal identifiers, strings and comments.", "Secret values and PII.\nVault and ledger."],
+  L1: ["Source files with secrets and PII replaced by typed placeholders.\nReal identifiers, strings, comments and every business term that is not listed or recognised.", "Secret values and PII.\nVault and ledger."],
   L2: ["Source files with identifiers, strings and comments pseudonymised.\nControl flow and literal shapes.", "Secrets, PII, real names and business terms.\nVault mapping pseudonyms back."],
   L3: ["Only the lines on the source-to-sink slice, pseudonymised.\nControl flow and public API names in that slice.", "Whole files, secrets, PII, real names and business terms.\nEverything outside the slice."],
   L4: [
@@ -498,6 +499,7 @@ export default function OnboardingPage() {
               </p>
             </div>
           </div>
+          {level === "L1" && <div className="banner warn sm">{L1_SENDS_TERMS}</div>}
           <div className="note">
             <b>{t("onboardingPage.what_this_does_not_cover")}</b> At L2 and L3, control flow, literal shapes and public API names are still visible to the model. The
             leak check is verbatim only.

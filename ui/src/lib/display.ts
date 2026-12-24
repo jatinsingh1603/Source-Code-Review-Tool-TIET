@@ -25,7 +25,7 @@ export const LEVEL_CAPTION: Record<PrivacyLevel, string> = {
   L4: "no code",
   L3: "default",
   L2: "whole files, renamed",
-  L1: "secrets and PII removed",
+  L1: "real names are sent",
 };
 
 let TZ = "Asia/Kolkata";

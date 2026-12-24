@@ -9,6 +9,7 @@ import { useFindings, usePolicy, useSavePolicy } from "@/api/queries";
 import type { PrivacyLevel } from "@/api/types";
 import { locationOf } from "@/lib/domain";
 import { LEVEL_NAME } from "@/lib/display";
+import { L1_SENDS_TERMS } from "@/lib/egress";
 import { globToRegExp, matches, pathRulesOf, policyDoc, rulesToToml, type PathRule } from "@/lib/policy";
 import { Button, Content, Empty, ErrorBanner, Guard, Skeleton, StatusDot, useToast } from "@/components/ui";
 
@@ -269,6 +270,11 @@ export default function PolicyPage() {
                     </tr>
                   </tbody>
                 </table>
+              </div>
+            )}
+            {rules.some((r) => !r.never_send && r.level === "L1") && (
+              <div className="banner warn sm" style={{ marginTop: 10 }}>
+                {L1_SENDS_TERMS}
               </div>
             )}
             {advanced && (

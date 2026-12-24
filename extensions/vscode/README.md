@@ -29,7 +29,7 @@ The numbers are not the order. From the strictest to the most open:
 | L4 | Abstract facts and one question, no line of code |
 | L3 (default) | The minimal slice around a finding, with secrets and personal data replaced and names pseudonymised |
 | L2 | The whole files of a finding, replaced and pseudonymised in the same way |
-| L1 | The whole files with only secrets, personal data and listed terms replaced; your own names and logic are visible |
+| L1 | The whole files with only secrets, personal data and listed terms replaced; your own names, your logic and every business term that is not listed or recognised are visible |
 
 Requires the `codekavach` command on the PATH (or set `codekavach.executable`). The extension
 calls the CLI with `--json` and uses `codekavach findings`; it never reads the vault.

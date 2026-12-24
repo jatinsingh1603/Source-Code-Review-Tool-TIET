@@ -48,7 +48,10 @@ NOTICE_TITLE: Final = "CodeKavach privacy notice"
 LEVEL_LINES: Final[Mapping[PrivacyLevel, str]] = MappingProxyType(
     {
         PrivacyLevel.L0: "Nothing leaves. Only local engines or a local model.",
-        PrivacyLevel.L1: "Secrets and PII replaced by typed placeholders.",
+        PrivacyLevel.L1: (
+            "Secrets and PII replaced by typed placeholders; your names and most business terms "
+            "are sent as written."
+        ),
         PrivacyLevel.L2: "L1 plus identifiers, literals and comments pseudonymised.",
         PrivacyLevel.L3: "L2 applied to the minimal slice only (default).",
         PrivacyLevel.L4: "No code; abstract data-flow facts and questions.",
