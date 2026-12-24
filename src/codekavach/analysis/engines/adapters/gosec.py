@@ -57,6 +57,7 @@ SPEC: Final = EngineSpec(
     name="gosec",
     languages=frozenset({Language.GO}),
     tier=BuildTier.NO_BUILD,
+    needs_build_inputs=True,
     output_format="sarif",
     spdx_licence="Apache-2.0",
     distribution=DistributionMode.CLIENT_INSTALLED,

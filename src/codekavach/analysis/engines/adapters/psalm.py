@@ -43,6 +43,7 @@ SPEC: Final = EngineSpec(
     name="Psalm (taint analysis)",
     languages=frozenset({Language.PHP}),
     tier=BuildTier.NO_BUILD,
+    needs_build_inputs=True,
     output_format="sarif",
     spdx_licence="MIT",
     distribution=DistributionMode.CLIENT_INSTALLED,

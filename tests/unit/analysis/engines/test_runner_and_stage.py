@@ -12,7 +12,7 @@ from pydantic import BaseModel, JsonValue
 from codekavach.analysis.engines import scheduler
 from codekavach.analysis.engines.adapters.njsscan import SPEC as NJSSCAN
 from codekavach.analysis.engines.adapters.semgrep_ce import SPEC as SEMGREP
-from codekavach.analysis.engines.base import OUTPUT_TOKEN, EngineInvocation, EngineRun
+from codekavach.analysis.engines.base import OUTPUT_TOKEN, BuildTier, EngineInvocation, EngineRun
 from codekavach.analysis.engines.doctor import engine_checks
 from codekavach.analysis.engines.errors import (
     CODE_ERROR,
@@ -31,6 +31,7 @@ from codekavach.analysis.engines.sandbox import SandboxLimits, SandboxSet, Subpr
 from codekavach.analysis.engines.stage import AnalyseEnginesStage
 from codekavach.config import Settings
 from codekavach.core.models import Candidate, Language
+from codekavach.core.models.ids import new_candidate_id
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.memo import MemoStats
@@ -42,6 +43,7 @@ from tests.support.engines import (
     source_file,
     stub_sandboxes,
 )
+from tests.support.factories import make_candidate, make_location
 
 
 def limits(tmp_path: Path, cap: int = 1024 * 1024) -> RunLimits:
@@ -139,7 +141,7 @@ def test_the_stage_declares_itself_as_a_degrading_analyse_stage() -> None:
     assert info.category is StageCategory.ANALYSE
     assert info.failure_policy is FailurePolicy.DEGRADE
     assert info.requires == frozenset({keys.FILES})
-    assert info.optional_requires == frozenset({keys.LANGUAGES})
+    assert info.optional_requires == frozenset({keys.LANGUAGES, keys.INGEST_COVERAGE})
     assert info.provides == frozenset({keys.CANDIDATES_RAW})
     assert info.cacheable is False
 
@@ -397,3 +399,101 @@ def test_a_candidate_in_an_excluded_file_is_dropped(tmp_path: Path) -> None:
     )
     make_stage(registry).run(other)
     assert candidates_of(other) == []
+
+
+class LookingAdapter(FakeAdapter):
+    """Notes which files its copy of the source holds, and reports a finding in each of them."""
+
+    def __init__(self, engine_id: str, **spec: Any) -> None:
+        super().__init__(engine_id, **spec)
+        self.seen: list[str] = []
+
+    def build_invocation(self, root: Path, *rest: Any) -> EngineInvocation | None:
+        self.seen = sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file())
+        return super().build_invocation(root, *rest)
+
+    def parse(self, run: EngineRun, root: Path) -> list[Candidate]:
+        return [
+            make_candidate(
+                id=new_candidate_id(),
+                engine=self.spec.id,
+                fingerprint=f"ckfp1:{number:032x}",
+                taint_path=None,
+                locations=(make_location(path=path, start_line=1, end_line=1),),
+            )
+            for number, path in enumerate(self.seen)
+        ]
+
+
+REPOSITORY = (
+    ".codekavachignore", ".gitignore", "build/app.jar", "build/app.py", "generated/gen.py",
+    "node_modules/x/index.js", "private/plan.py", "skipped/a.py", "src/app.py", "src/app.min.js",
+    "tests/t.py", "vendor/autoload.php",
+)  # fmt: skip
+
+
+def look(
+    tmp_path: Path, *adapters: LookingAdapter, coverage: dict[str, int] | None = None
+) -> list[str]:
+    """Scan a repository that leaves files out in every way; the files with a kept finding."""
+    ctx = make_engine_context(
+        tmp_path,
+        engines={"sandbox": {"mode": "subprocess"}},
+        scan={"exclude": ["skipped"], "include": ["src/**", "build/**"]},
+        files=[source_file("src/app.py")],
+    )
+    for name in REPOSITORY:
+        path = ctx.source_root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x = 1\n", encoding="utf-8")
+    (ctx.source_root / ".gitignore").write_text("generated/\n", encoding="utf-8")
+    (ctx.source_root / ".codekavachignore").write_text("private/\n", encoding="utf-8")
+    (ctx.source_root / "src" / "large.py").write_text("x = 1\n", encoding="utf-8")
+    if coverage is not None:
+        ctx.artefacts.put(keys.INGEST_COVERAGE, coverage)
+    registry = EngineRegistry()
+    for adapter in adapters:
+        registry.register(adapter)
+    make_stage(registry).run(ctx)
+    return [c.primary_location.path for c in candidates_of(ctx)]
+
+
+def test_an_engine_does_not_see_what_the_scan_leaves_out(tmp_path: Path) -> None:
+    adapter = LookingAdapter("plain")
+    kept = look(tmp_path, adapter)
+    # tests/t.py is outside scan.include: the reviewed files may use it, so it is there to read.
+    assert adapter.seen == [
+        ".codekavachignore", ".gitignore", "app.py", "src/app.py", "src/large.py", "tests/t.py",
+    ]  # fmt: skip
+    assert kept == ["src/app.py", "src/large.py"]
+
+
+@pytest.mark.parametrize("spec", [{"needs_build_inputs": True}, {"tier": BuildTier.BUILD}])
+def test_an_engine_that_needs_build_inputs_sees_them_and_reports_none(
+    tmp_path: Path, spec: dict[str, Any]
+) -> None:
+    plain, building = LookingAdapter("plain"), LookingAdapter("building", **spec)
+    kept = look(tmp_path, plain, building)
+    assert set(building.seen) - set(plain.seen) == {
+        "build/app.jar", "build/app.py", "generated/gen.py", "vendor/autoload.php",
+    }  # fmt: skip
+    assert kept == ["src/app.py", "src/large.py"] * 2
+
+
+@pytest.mark.parametrize("cause", ["diff_excluded", "subproject_excluded"])
+def test_a_narrowed_scan_keeps_no_finding_outside_the_files_it_reviews(
+    tmp_path: Path, cause: str
+) -> None:
+    adapter = LookingAdapter("plain")
+    assert look(tmp_path, adapter, coverage={cause: 1}) == ["src/app.py"]
+    assert "src/large.py" in adapter.seen
+
+
+def test_the_engines_that_read_installed_dependencies_say_so() -> None:
+    registry = EngineRegistry()
+    registry.load_plugins(Settings())
+    seeing = {a.spec.id for a in registry if a.spec.sees_build_inputs}
+    assert {"psalm-taint", "gosec", "external-sarif", "codeql", "spotbugs-fsb", "clang-tidy"} <= (
+        seeing
+    )
+    assert not seeing & {"bandit", "opengrep", "eslint-security", "semgrep-ce", "joern"}

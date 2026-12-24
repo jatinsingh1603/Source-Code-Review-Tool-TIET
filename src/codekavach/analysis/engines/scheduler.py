@@ -265,12 +265,14 @@ def run_all(
     *,
     languages: Collection[Language],
     files: Sequence[SourceFile],
-    view: Path,
+    view: Path | Mapping[str, Path],
     work_dir: Path,
     sandboxes: SandboxSet,
     manifest: Mapping[str, ManifestEntry] | None = None,
 ) -> list[EngineRun]:
     """Run ``adapters`` concurrently; the result is in engine-id order.
+
+    ``view`` is the read-only copy of the source, or the copy of each engine by engine id.
 
     An engine that raises unexpectedly yields an ``error`` run, never an exception. Cancelling the
     scan stops engines that have not started.
@@ -294,7 +296,7 @@ def run_all(
                 ctx,
                 languages=languages,
                 files=files,
-                view=view,
+                view=view if isinstance(view, Path) else view[adapter.spec.id],
                 work_dir=work_dir,
                 sandboxes=sandboxes,
                 manifest=manifest,

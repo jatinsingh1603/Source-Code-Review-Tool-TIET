@@ -4,12 +4,15 @@ Owning epic: E14.
 
 ``materialise_readonly`` copies the regular files of the scan root into a private directory and
 marks the copy read-only, so an engine cannot change the client's tree even if it tries: the
-original is never opened for writing. Symbolic links are not followed or copied (CWE-59), and the
-``.git`` directory is left out. ``neutralise_repo_config`` then moves the engine configuration
-files the repository ships (an ESLint configuration, a Ruby style file, a scanner ignore file) out
-of the view, because an engine may execute or honour such a file and the adapter passes its own
-configuration explicitly (``docs/research/INSIGHTS.md`` section 7). Hiding in the copy, not
-deleting in the original, keeps the original tree untouched.
+original is never opened for writing. Symbolic links are not followed or copied (CWE-59). The
+``.git`` directory and everything the scan leaves out (``ingest.filters.Exclusions``) are not
+copied either.
+
+``neutralise_repo_config`` then moves the engine configuration files the repository ships (an
+ESLint configuration, a Ruby style file, a scanner ignore file) out of the view, because an engine
+may execute or honour such a file and the adapter passes its own configuration explicitly
+(``docs/research/INSIGHTS.md`` section 7). Hiding in the copy, not deleting in the original, keeps
+the original tree untouched.
 
 Read-only is enforced with file modes. That holds against an engine running as the same user that
 does not change modes itself; it is not a security boundary against a hostile engine, which is what
@@ -20,7 +23,7 @@ import fnmatch
 import os
 import shutil
 import stat
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from types import MappingProxyType
 from typing import Final
@@ -52,12 +55,14 @@ def materialise_readonly(
     into: Path,
     leave_out: Sequence[Path] = (),
     own_reports: Mapping[Path, str] = MappingProxyType({}),
+    excluded: Callable[[str, bool], bool] | None = None,
 ) -> Path:
     """Copy the regular files of ``root`` below ``into / "src"`` and make the copy read-only.
 
     Returns the view. ``into`` must exist and be outside ``root``. ``leave_out`` names directories
     and ``own_reports`` files (with their hashes) an engine must not see: the vault and the reports
-    of earlier scans are not the client's code.
+    of earlier scans are not the client's code. ``excluded`` is asked about each path below
+    ``root`` with whether it is a directory; what it names is not copied.
 
     Raises:
         ValueError: ``into`` is inside ``root``.
@@ -74,6 +79,10 @@ def materialise_readonly(
         base = Path(current)
         directories[:] = [d for d in directories if base / d not in hidden]
         relative = base.relative_to(root)
+        if excluded is not None:
+            directories[:] = [
+                d for d in directories if not excluded((relative / d).as_posix(), True)
+            ]
         for directory in list(directories):
             if (base / directory).is_symlink():
                 directories.remove(directory)
@@ -82,6 +91,8 @@ def materialise_readonly(
         target_dir.mkdir(parents=True, exist_ok=True)
         for name in sorted(names):
             source = base / name
+            if excluded is not None and excluded((relative / name).as_posix(), False):
+                continue
             if source.is_symlink() or not source.is_file():
                 skipped_links += 1
                 continue

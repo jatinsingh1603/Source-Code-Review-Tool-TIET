@@ -60,6 +60,7 @@ SPEC: Final = EngineSpec(
     name="External SARIF",
     languages=ALL_LANGUAGES,
     tier=BuildTier.NO_BUILD,
+    needs_build_inputs=True,
     output_format="sarif",
     spdx_licence="MIT",
     distribution=DistributionMode.BUNDLED,

@@ -1,0 +1,1 @@
+External engines no longer read files the scan leaves out (`ingest.excludes`, `scan.exclude`, `.gitignore`, `.codekavachignore`), and their findings outside a scan narrowed with `--diff-since` or `--subproject` are dropped. An engine that needs installed dependencies or build output still sees those, but reports nothing in them.

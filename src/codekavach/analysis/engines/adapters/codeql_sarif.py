@@ -28,6 +28,7 @@ SPEC: Final = EngineSpec(
     name="CodeQL (client-produced SARIF)",
     languages=ALL_LANGUAGES,
     tier=BuildTier.NO_BUILD,
+    needs_build_inputs=True,
     output_format="sarif",
     spdx_licence="LicenseRef-CodeQL-Terms",
     distribution=DistributionMode.EVALUATION_ONLY,

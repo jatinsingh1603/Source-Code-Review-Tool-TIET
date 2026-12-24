@@ -78,6 +78,15 @@ class EngineSpec:
     # Address space the engine needs under the sandbox's RLIMIT_AS; 0 keeps the configured limit.
     # semgrep-core reserves more than 8 GiB of address space and dies silently below that.
     min_memory_mb: int = 0
+    # An engine sees no file the scan leaves out. One that cannot work without installed
+    # dependencies or files the client made for it sees those too; its findings in them are dropped.
+    # An engine of the build tier always does.
+    needs_build_inputs: bool = False
+
+    @property
+    def sees_build_inputs(self) -> bool:
+        """Whether the engine's view holds what git ignores and the default build directories."""
+        return self.needs_build_inputs or self.tier is BuildTier.BUILD
 
     def __post_init__(self) -> None:
         if not ENGINE_ID_PATTERN.match(self.id) or not SLUG_PATTERN.match(self.id):

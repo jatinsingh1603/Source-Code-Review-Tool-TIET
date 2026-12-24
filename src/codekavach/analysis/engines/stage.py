@@ -23,7 +23,7 @@ engine installed afterwards. Each engine's candidates are cached on their own by
 """
 
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Final
 
@@ -44,10 +44,11 @@ from codekavach.core.models import Candidate, Language
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.stage import FailurePolicy, StageCategory
-from codekavach.ingest.filters import ScanScope, globs_root
+from codekavach.ingest.filters import Exclusions, globs_root
 from codekavach.ingest.models import SourceFile
 
 UNKNOWN_ID_WARNING: Final = "engine_unknown_id"
+_NARROWED: Final = ("diff_excluded", "subproject_excluded")
 _log = get_logger("codekavach.analysis.engines.stage")
 
 
@@ -57,7 +58,7 @@ class AnalyseEnginesStage:
     name = "analyse-engines"
     version = "2"
     requires = frozenset({keys.FILES})
-    optional_requires = frozenset({keys.LANGUAGES})
+    optional_requires = frozenset({keys.LANGUAGES, keys.INGEST_COVERAGE})
     provides = frozenset({keys.CANDIDATES_RAW})
     category = StageCategory.ANALYSE
     failure_policy = FailurePolicy.DEGRADE
@@ -120,30 +121,20 @@ class AnalyseEnginesStage:
             else scratch / "run"
         )
         try:
-            view = materialise_readonly(
-                ctx.source_root,
-                into=scratch,
-                leave_out=ctx.own_output,
-                own_reports=ctx.own_reports,
-            )
-            for adapter in adapters:
-                hidden = neutralise_repo_config(view, adapter.spec)
-                if hidden:
-                    _log.info("engine_config_hidden", engine=adapter.spec.id, count=len(hidden))
+            views = _views(ctx, adapters, scratch)
             runs = run_all(
                 adapters,
                 ctx,
                 languages=languages,
                 files=files,
-                view=view,
+                view=views,
                 work_dir=work_dir,
                 sandboxes=sandboxes,
                 manifest=self._manifest,
             )
         finally:
             remove_view(scratch)
-        project = globs_root(ctx.source_root, ctx.project_root, ctx.state_dir)
-        scope = ScanScope(ctx.config, ctx.source_root, project)
+        reviewed = _reviewed(ctx, files)
         found: list[Candidate] = []
         for done, run in enumerate(runs, start=1):
             _log.info(
@@ -162,12 +153,56 @@ class AnalyseEnginesStage:
                 )
             if run.status != "skipped" and (run.status != "ok" or run.error_code):
                 ctx.fail_item(run.engine, run.error_code or CODE_ERROR)
-            # An engine scans a copy of the whole tree, also the files the scan leaves out.
-            found.extend(c for c in run.candidates if scope.admits(c.primary_location.path))
+            # An engine also sees files that only help it to understand the reviewed ones.
+            found.extend(c for c in run.candidates if reviewed(c.primary_location.path))
             ctx.emit_progress(done, len(runs), "engines")
         for note in sandboxes.notes:
             ctx.warn(note)
         return found
+
+
+def _exclusions(ctx: RunContext, *, build_inputs: bool = False) -> Exclusions:
+    project = globs_root(ctx.source_root, ctx.project_root, ctx.state_dir)
+    return Exclusions(ctx.config, ctx.source_root, project, build_inputs=build_inputs)
+
+
+def _views(ctx: RunContext, adapters: Sequence[EngineAdapter], scratch: Path) -> dict[str, Path]:
+    """The read-only copy of the source for each engine id, one copy per kind of engine."""
+    views: dict[str, Path] = {}
+    for build_inputs in (False, True):
+        group = [a for a in adapters if a.spec.sees_build_inputs is build_inputs]
+        if not group:
+            continue
+        into = scratch / ("with-build-inputs" if build_inputs else "source")
+        into.mkdir()
+        view = materialise_readonly(
+            ctx.source_root,
+            into=into,
+            leave_out=ctx.own_output,
+            own_reports=ctx.own_reports,
+            excluded=_exclusions(ctx, build_inputs=build_inputs).hides,
+        )
+        for adapter in group:
+            hidden = neutralise_repo_config(view, adapter.spec)
+            if hidden:
+                _log.info("engine_config_hidden", engine=adapter.spec.id, count=len(hidden))
+            views[adapter.spec.id] = view
+    return views
+
+
+def _reviewed(ctx: RunContext, files: Sequence[SourceFile]) -> Callable[[str], bool]:
+    """Whether a finding in a file belongs to this scan.
+
+    A file discovery excluded does not. A scan narrowed to a diff or a sub-project reviews the
+    files it kept and no others; every other scan also keeps a finding in a file it could not read
+    itself, such as one above the size limit.
+    """
+    rules = _exclusions(ctx)
+    key = keys.INGEST_COVERAGE
+    record = ctx.artefacts.get_json(key) if ctx.artefacts.has(key) else None
+    narrowed = isinstance(record, dict) and any(record.get(name) for name in _NARROWED)
+    kept = {file.path for file in files}
+    return lambda path: rules.admits(path) and (not narrowed or path in kept)
 
 
 def _degraded(candidate: Candidate) -> bool:

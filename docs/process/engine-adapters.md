@@ -38,7 +38,11 @@ An adapter is an object with a `spec: EngineSpec` and five methods (`EngineAdapt
 | `parse(run, root)` | Candidates from `run.output_path`. Raise on malformed output; the scheduler records an `engine_error` and caches nothing. |
 | `install_hint()` | One line telling the user how to install the engine. No network access. |
 
-`root` is the read-only view, not the client's tree. An argument vector such as
+`root` is the read-only view, not the client's tree. It holds nothing the scan leaves out: no file
+or directory named by `ingest.excludes`, `scan.exclude`, `.gitignore` or `.codekavachignore`, no
+earlier report and no state directory. Files outside `scan.include`, `--diff-since` or
+`--subproject` are there, because the reviewed files may use them; a finding in one of them is
+dropped. An argument vector such as
 `("opengrep", "scan", "--sarif-output", OUTPUT_TOKEN + "/out.sarif", ROOT_TOKEN)` stays valid
 whatever temporary directory a run uses, which also keeps the cache key stable.
 
@@ -61,6 +65,7 @@ whatever temporary directory a run uses, which also keeps the cache key stable.
 | `expect_exit_codes` | Exit codes that mean the run worked (some engines exit 1 when they find issues). |
 | `code_flow_order` | `source_first` or `sink_first`; read by the SARIF conversion. |
 | `default_kind` | The `CandidateKind` of the engine's results. |
+| `needs_build_inputs` | True for an engine that cannot work without installed dependencies or files the client made for it (`psalm-taint`, `gosec`, `external-sarif`, `codeql`). Its view also holds what `.gitignore` names and the default excludes `vendor`, `build`, `dist` and `codekavach-report`; its findings in them are dropped. An engine of the `build` tier always gets that view. |
 | `weight` | Scheduling cost from 1 to 16; a JVM side-car uses a high weight. |
 
 The manifest row, when there is one, takes precedence over the licence, hosting and weight facts

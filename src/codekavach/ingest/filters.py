@@ -12,19 +12,22 @@ after the gitignore rules so a client can exclude a tracked path from review.
 
 ``ScanScope`` is the other half: ``scan.include`` and ``scan.exclude`` (``--include`` and
 ``--exclude``). An excluded file is not read, not analysed and never prepared for a model. The
-external engines scan a copy of the whole tree, so their stage asks the same scope about each
-candidate.
+external engines scan a copy of the tree, which ``Exclusions`` keeps free of everything that
+discovery leaves out.
 """
 
 import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from codekavach.config.models.ingest import IngestSettings
+from codekavach.config.models.ingest import DEFAULT_REPORT_DIR, IngestSettings
 from codekavach.config.models.root import Settings
 
 CODEKAVACH_IGNORE_FILE = ".codekavachignore"
 GITIGNORE_FILE = ".gitignore"
+# The default excludes that hold what some engines need beside the source: installed dependencies,
+# build output, and the files a client's own analysis left for CodeKavach to read.
+BUILD_INPUTS = frozenset({"vendor", "build", "dist", DEFAULT_REPORT_DIR})
 
 
 @dataclass(frozen=True, slots=True)
@@ -232,4 +235,48 @@ class ScanScope:
         """True when the file ``rel_path`` is included and not excluded."""
         return not self.excludes(rel_path) and any(
             _hit(self._include, name) for name in self._names(rel_path)
+        )
+
+
+class Exclusions:
+    """Everything the settings and the repository leave out of a scan of one root.
+
+    The rules of discovery (``ingest.excludes``, ``.gitignore``, ``.codekavachignore``,
+    ``scan.include`` and ``scan.exclude``) for a caller that walks the tree itself. With
+    ``build_inputs``, ``hides`` lets through what git ignores and ``BUILD_INPUTS``, because an
+    engine may need them to understand the source; ``admits`` never does.
+    """
+
+    def __init__(
+        self,
+        settings: Settings,
+        root: Path,
+        project_root: Path | None = None,
+        *,
+        build_inputs: bool = False,
+    ) -> None:
+        self._scope = ScanScope(settings, root, project_root)
+        self._ignores = IgnoreSet.from_root(root, settings.ingest)
+        self._hidden = self._ignores
+        if build_inputs:
+            kept = [name for name in settings.ingest.excludes if name not in BUILD_INPUTS]
+            update = {"respect_gitignore": False, "excludes": kept}
+            self._hidden = IgnoreSet.from_root(root, settings.ingest.model_copy(update=update))
+
+    def hides(self, rel_path: str, is_dir: bool) -> bool:
+        """True when a walk that reached ``rel_path`` must pass over it.
+
+        A file that ``scan.include`` does not name is not hidden: it is not reviewed, but the
+        files that are may depend on it.
+        """
+        return self._scope.excludes(rel_path) or self._hidden.matches(rel_path, is_dir=is_dir)
+
+    def admits(self, rel_path: str) -> bool:
+        """True when discovery would accept the file ``rel_path``, going by its name."""
+        parts = rel_path.split("/")
+        above = ("/".join(parts[:count]) for count in range(1, len(parts)))
+        return (
+            self._scope.admits(rel_path)
+            and not any(self._ignores.matches(directory, is_dir=True) for directory in above)
+            and not self._ignores.matches(rel_path, is_dir=False)
         )
