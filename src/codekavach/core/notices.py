@@ -17,6 +17,8 @@ from typing import Final
 MOCK_FALLBACK: Final = "provider_fallback_mock"
 MODEL_NOT_AVAILABLE: Final = "model_not_available"
 CLIENT_NOT_ACCEPTED: Final = "client_not_accepted"
+KEY_NOT_ACCEPTED: Final = "key_not_accepted"
+NO_ANSWER: Final = "provider_no_answer"
 ENDPOINT_REFUSED: Final = "provider_endpoint_refused"
 RESPONSE_STORED: Final = "response_stored_by_provider"
 ENGINE_NOTE: Final = "engine_note"
@@ -100,6 +102,25 @@ def client_not_accepted(provider_id: str) -> Notice:
         "client programs it has approved, and the key is not the cause. Ask its support to allow "
         "the client codekavach for your account, or use a client it accepts through a command "
         "provider (docs/guide/providers.md).",
+    )
+
+
+def key_not_accepted(provider_id: str) -> Notice:
+    """The provider answered that the API key is not valid."""
+    return Notice(
+        KEY_NOT_ACCEPTED,
+        f"Provider {provider_id} does not accept the API key. Check the secret that "
+        f"llm.providers.{provider_id}.api_key names with `codekavach config key status`; its "
+        "value is never shown.",
+    )
+
+
+def no_answer(provider_id: str) -> Notice:
+    """Every request of the scan failed, for another reason than the notices above give."""
+    return Notice(
+        NO_ANSWER,
+        f"Provider {provider_id} answered no request of this scan. The findings are reported "
+        f"without its review. `codekavach providers test {provider_id}` says what is wrong.",
     )
 
 

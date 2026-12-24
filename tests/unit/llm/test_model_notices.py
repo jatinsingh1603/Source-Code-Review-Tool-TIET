@@ -5,7 +5,12 @@ from typing import Any
 
 import pytest
 
-from codekavach.core.notices import MODEL_NOT_AVAILABLE, RESPONSE_STORED
+from codekavach.core.notices import (
+    KEY_NOT_ACCEPTED,
+    MODEL_NOT_AVAILABLE,
+    NO_ANSWER,
+    RESPONSE_STORED,
+)
 from codekavach.llm.providers.base import model_unknown, stored_by_provider
 from codekavach.privacy.egress.session import Dispatch
 from tests.unit.llm.test_adapters import OK_BODY, FakeSession, managed, send
@@ -77,6 +82,41 @@ def test_one_refusal_after_an_answer_does_not_end_the_review() -> None:
     session = managed(fake, [])
     assert [send(session).status for _ in range(3)] == [200, 404, 200]
     assert [notice.code for notice in session.notices] == [MODEL_NOT_AVAILABLE]
+
+
+def test_a_refused_key_is_said_and_ends_the_review() -> None:
+    fake = FakeSession(Dispatch("answered", status=401, body=b'{"error": {"message": "secret"}}'))
+    session = managed(fake, [])
+    assert send(session).status == 401
+    assert send(session).error_kind == KEY_NOT_ACCEPTED
+    assert fake.calls == 1
+    (notice,) = session.notices
+    assert notice.code == KEY_NOT_ACCEPTED
+    assert "llm.providers.p.api_key" in notice.message and "secret that" in notice.message
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        Dispatch("failed", error_kind="connect"),
+        Dispatch("failed", error_kind="command_not_found"),
+        Dispatch("answered", status=500, body=b"{}"),
+        Dispatch("answered", status=403, body=b"{}"),
+    ],
+)
+def test_a_scan_that_got_no_answer_says_so(failure: Dispatch) -> None:
+    answer = Dispatch("answered", status=200, body=OK_BODY)
+    assert managed(FakeSession(failure), []).notices == ()  # nothing was asked yet
+    silent = managed(FakeSession(failure), [])
+    send(silent)
+    (notice,) = silent.notices
+    assert notice.code == NO_ANSWER
+    assert "codekavach providers test p" in notice.message
+    # one answer is enough: what else failed stands beside its candidate
+    mixed = managed(FakeSession(*[failure] * silent.budget.requests, answer), [])
+    send(mixed)
+    send(mixed)
+    assert mixed.notices == ()
 
 
 @pytest.mark.parametrize(

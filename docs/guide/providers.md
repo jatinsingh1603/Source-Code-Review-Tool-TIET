@@ -341,7 +341,7 @@ The estimate printed before the first request is an upper figure for the request
 
 ### Notices about the model review
 
-Five things change what the verdicts of a scan are worth, so they are said by the scan command, in its JSON (`data.notices`), on the scan's page and among the limitations of the report:
+Seven things change what the verdicts of a scan are worth, so they are said by the scan command, in its JSON (`data.notices`), on the scan's page and among the limitations of the report:
 
 | Code | Meaning | What to do |
 |------|---------|------------|
@@ -349,6 +349,8 @@ Five things change what the verdicts of a scan are worth, so they are said by th
 | `provider_endpoint_refused` | `auto` chose a provider whose host the egress settings do not permit, so every request was blocked. (A provider you name yourself is refused before the scan, with CK-CFG-034.) | Do what the message says: usually add the host to `privacy.egress.provider_host_allowlist`. |
 | `model_not_available` | The provider answered that it does not know the model, or does not offer it to your key. Such an answer is not retried. If the model has not answered before, no further candidate is sent. | Set `llm.providers.<id>.model` (or `--model` for one run) to a model your key may use. |
 | `client_not_accepted` | The gateway answered that it does not accept CodeKavach as a client. No further candidate is sent. | Ask its support to accept it, or reach it through a [command](#a-provider-that-is-a-command). |
+| `key_not_accepted` | The provider answered that the API key is not valid (HTTP 401). If it has not answered before, no further candidate is sent. | Check the key with `codekavach config key status`, and that it belongs to this provider. |
+| `provider_no_answer` | Every request of the scan failed for another reason: no connection, a time limit, an error status, or a command that did not run. | Run `codekavach providers test <id>`; it says what is wrong. |
 | `response_stored_by_provider` | A Responses API answer said `store: true` although the request asked for `store: false`. | Check the provider's retention terms before you send more. |
 
 The same places also show `engine_note.<engine>`: what an external engine did not look at, and why (no compilation database, packages that are not restored, results of a SARIF log about files the source does not have).

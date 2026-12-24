@@ -29,9 +29,10 @@ flow is unchanged while every request gains:
    more with twice the room, if the budget allows. Any other 4xx is final.
 
 An answer that says the model is unknown or not offered is final whatever its status, and so is one
-that says the provider does not accept this client. When no request of the scan has been answered
-before, it holds for the whole scan: nothing more is sent.
-That, and an answer the provider says it stored, is kept as a notice for the reader of the scan.
+that says the provider does not accept this client or the API key. When no request of the scan has
+been answered before, it holds for the whole scan: nothing more is sent.
+That, an answer the provider says it stored, and a scan of which no request was answered are kept as
+notices for the reader of the scan.
 
 Every request, retried or rebuilt, is a fresh dispatch: the guard evaluates the body again and
 issues a new ticket, the ledger records it and the budget is reserved for it.
@@ -47,6 +48,7 @@ import time
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
+from http import HTTPStatus
 from pathlib import Path
 from typing import Any, Final
 from urllib.parse import urlsplit
@@ -56,10 +58,13 @@ from codekavach.core.log import get_logger
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.notices import (
     CLIENT_NOT_ACCEPTED,
+    KEY_NOT_ACCEPTED,
     MODEL_NOT_AVAILABLE,
     Notice,
     client_not_accepted,
+    key_not_accepted,
     model_not_available,
+    no_answer,
     response_stored,
 )
 from codekavach.core.store.spend import DailySpend
@@ -154,6 +159,7 @@ class ManagedSession:
         self._learned: tuple[Adjustment, ...] = ()  # the changes a provider accepted in this scan
         self._failed_adjustments = 0
         self._answered = False  # whether the model has answered any request of this scan
+        self._failed: str | None = None  # the provider, once a request failed without a notice
         self._stopped: str | None = None  # why no request of this scan can be answered
         self._notices: dict[str, Notice] = {}
         self.retries = 0
@@ -190,15 +196,19 @@ class ManagedSession:
     def notices(self) -> tuple[Notice, ...]:
         """What the reader of the scan must know about the answers, each code once."""
         with self._lock:
+            if self._failed is not None and not self._answered and not self._notices:
+                return (no_answer(self._failed),)
             return tuple(self._notices.values())
 
     def _observe(self, request: Any, result: Dispatch) -> None:
         """Take from an answer what the reader must know and what stops further requests."""
-        if result.kind != "answered":
+        if result.kind not in {"answered", "failed"}:
             return
         status = result.status or 0
         with self._lock:
-            if 200 <= status < 300:
+            if result.kind == "failed":
+                self._failed = request.provider
+            elif 200 <= status < 300:
                 self._answered = True
                 if stored_by_provider(result.body):
                     self._note(response_stored(request.provider))
@@ -208,6 +218,11 @@ class ManagedSession:
             elif client_refused(status, result.body):
                 self._note(client_not_accepted(request.provider))
                 self._stop(CLIENT_NOT_ACCEPTED)
+            elif status == HTTPStatus.UNAUTHORIZED:
+                self._note(key_not_accepted(request.provider))
+                self._stop(KEY_NOT_ACCEPTED)
+            else:
+                self._failed = request.provider
 
     def _stop(self, code: str) -> None:
         """No further request, unless one was answered before: then the cause may pass."""
@@ -216,7 +231,7 @@ class ManagedSession:
 
     def _note(self, notice: Notice) -> None:
         if notice.code not in self._notices:
-            _log.warning("llm_notice", code=notice.code)
+            _log.warning("llm_notice", notice=notice.code)
             self._notices[notice.code] = notice
 
     def _key(self, request: PreparedRequest, task: str, payload: SanitisedPayload) -> CacheKey:
