@@ -42,7 +42,7 @@
 | one says vulnerable and another one not vulnerable | undecided, with low confidence |
 | none says vulnerable and at least one is undecided | undecided, with low confidence |
 
-The confidence is the lowest on the deciding side. `llm.consensus_tie` is about the answers of one model and does not settle a split between models. Neither the order nor the name of a model counts. A finding stays in the report whatever they say.
+A dismissal also needs a reason that holds from every model: the evidence check ([ADR-0024](0024-answers-are-checked-against-the-code.md)) tests what each of them rests on, not only the answer that is shown, and sets the dismissal aside when one fails. The confidence is the lowest on the deciding side. `llm.consensus_tie` is about the answers of one model and does not settle a split between models. Neither the order nor the name of a model counts. A finding stays in the report whatever they say.
 
 **When one does not answer.** The others still decide, and the finding says which model gave no answer and why. This holds for a request that the guard refused, an exposure budget without room, a missing key and an exhausted limit.
 

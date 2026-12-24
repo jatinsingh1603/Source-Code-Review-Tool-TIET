@@ -52,7 +52,7 @@ from codekavach.privacy.payload_facts import stub_of
 from codekavach.privacy.restore.engine import RestoreEngine
 from codekavach.privacy.restore.errors import RestoreError
 from codekavach.privacy.restore.facts import restore_abstract
-from codekavach.privacy.restore.models import RestoredVerdict
+from codekavach.privacy.restore.models import RestoredReason, RestoredVerdict
 from codekavach.privacy.restore.routes import restore_routes
 from codekavach.privacy.vault.keys import KeySource
 from codekavach.privacy.vault.salt import vault_path
@@ -99,19 +99,32 @@ def _reading(
     item: CandidateVerdict,
     other: OtherAnswer,
     restore: Callable[[CandidateVerdict, LLMVerdict, ReviewProvenance], RestoredVerdict],
-) -> ModelReading:
-    """What another model said, in real names; without its words when they cannot be restored."""
-    said = ""
+) -> tuple[ModelReading, RestoredReason]:
+    """What another model said and what that rests on, in real names.
+
+    Without its words, and with a reason that holds nothing, when they cannot be restored.
+    """
+    said, reason = "", RestoredReason(verdict_dropped=True)
     with guard_extra(lambda: _log.info("other_answer_not_restored")):
-        said = restore(item, other.verdict, other.provenance).reasoning
+        found = restore(item, other.verdict, other.provenance)
+        said, reason = (
+            found.reasoning,
+            RestoredReason(
+                verdict_dropped=found.verdict_dropped,
+                cited_locations=found.cited_locations,
+                sanitiser=found.sanitiser,
+                dropped_claims=found.dropped_claims,
+            ),
+        )
     source = other.provenance
-    return ModelReading(
+    reading = ModelReading(
         provider=source.provider,
         model=source.model,
         reasoning=said[:4000],
         ledger_seq=source.ledger_seq,
         from_cache=source.from_cache,
     )
+    return reading, reason
 
 
 def _read[Model: BaseModel](ctx: RunContext, key: str, model: type[Model]) -> list[Model]:
@@ -239,7 +252,7 @@ class RestoreStage:
         }
     )
     category = StageCategory.RESTORE
-    version = "1"
+    version = "2"  # 2: what the other models rest on
 
     def run(self, ctx: RunContext) -> None:
         """Restore each verdict, isolate failures per candidate and publish the restored list."""
@@ -301,7 +314,14 @@ class RestoreStage:
             for item in verdicts:
                 with guard_item(ctx, str(item.candidate_id), RESTORE_FAILED):
                     answer = _decided(restore(item, item.verdict, item.provenance), item)
-                    others = tuple(_reading(item, other, restore) for other in item.others)
-                    restored.append(answer.evolve(others=others))
+                    others = [_reading(item, other, restore) for other in item.others]
+                    restored.append(
+                        answer.evolve(
+                            others=tuple(reading for reading, _ in others),
+                            other_reasons=tuple(reason for _, reason in others)
+                            if answer.is_vulnerable is False
+                            else (),
+                        )
+                    )
         _log.info("verdicts_restored", count=len(restored), requested=len(verdicts))
         ctx.artefacts.put(keys.VERDICTS_RESTORED, restored)

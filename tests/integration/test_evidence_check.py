@@ -26,6 +26,7 @@ from tests.support.context_scan import (
     verdict,
     write_project,
 )
+from tests.support.two_models import HOSTED, HOUSE, Model, TwoModels
 
 VERIFIED = (*STAGES[:3], "analyse-taint", *STAGES[3:-1], "verify", STAGES[-1])
 UNVERIFIED = tuple(name for name in VERIFIED if name != "verify")
@@ -250,3 +251,32 @@ def test_a_stage_that_breaks_down_never_lets_a_dismissal_through(
     assert (finding.confidence, finding.risk) == (alone.confidence, alone.risk)
     check = check_of(finding)
     assert check.problem == "check_failed" and check.dismissal_set_aside
+
+
+@pytest.mark.parametrize("inventing", [HOSTED, HOUSE])
+def test_a_dismissal_of_several_models_needs_the_reason_of_each(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, inventing: str
+) -> None:
+    """Whichever answer is shown, no model may rest on a check that is not there."""
+
+    def cites(confidence: str) -> Any:
+        return lambda prompt: verdict(
+            False, confidence=confidence, cited=[line_with(prompt, "execute(")]
+        )
+
+    def names(prompt: str) -> dict[str, Any]:
+        said = dismissal("escape_sql", "execute(")(prompt)
+        return {**said, "confidence": "medium"}  # the other answer is the one that is shown
+
+    two = TwoModels.of(tmp_path, monkeypatch)
+    judges = {"local_provider": None, "consensus_models": [HOUSE]}
+    stages = (*STAGES[:-1], "verify", STAGES[-1])
+    two.hosted, two.house = Model(HOSTED, cites("high")), Model(HOUSE, cites("high"))
+    agreed = two.scan(judges, stages=stages).finding("shop/orders.py")
+    assert agreed.provenance.llm_reviews[0].is_vulnerable is False
+    assert not check_of(agreed).dismissal_set_aside
+    setattr(two, "hosted" if inventing == HOSTED else "house", Model(inventing, names))
+    finding = two.scan(judges, stages=stages).finding("shop/orders.py")
+    check = check_of(finding)
+    assert (check.problem, check.dismissal_set_aside) == ("sanitiser_not_found", True)
+    assert finding.provenance.llm_reviews[0].abstained

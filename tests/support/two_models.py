@@ -117,6 +117,7 @@ class TwoModels:
         *,
         consent: bool = True,
         no_send: bool = False,
+        stages: tuple[str, ...] = STAGES,
     ) -> ContextScan:
         models = {HOUSE: self.house, HOSTED: self.hosted, THIRD: self.third}
         self.monkeypatch.setenv(PASSPHRASE_VARIABLE, "synthetic passphrase for tests only")
@@ -140,7 +141,7 @@ class TwoModels:
             loaded,
             str(self.root),
             salt=ScanSalt.from_hex(SALT_HEX),
-            registry=stages_registry(*STAGES),
+            registry=stages_registry(*stages),
             persist=False,
             consent=ConsentDecision(granted=True, source="flag") if consent else None,
             no_send=no_send,

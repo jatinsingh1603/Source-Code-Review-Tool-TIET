@@ -106,6 +106,25 @@ class RestoredSanitiser(KavachModel):
     __str__ = __repr__
 
 
+class RestoredReason(KavachModel):
+    """What the dismissal of one more model rests on (``llm.consensus_models``).
+
+    ``verdict_dropped`` says that nothing of that answer could be restored.
+    """
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.RAW
+
+    verdict_dropped: bool = False
+    cited_locations: tuple[Location, ...] = ()
+    sanitiser: RestoredSanitiser | None = None
+    dropped_claims: tuple[DroppedClaim, ...] = ()
+
+    def __repr__(self) -> str:
+        return f"RestoredReason(dropped={self.verdict_dropped}, claims={len(self.dropped_claims)})"
+
+    __str__ = __repr__
+
+
 class RestoredVerdict(KavachModel):
     """A verdict after restoration: original names, real file lines, and what was dropped.
 
@@ -131,6 +150,8 @@ class RestoredVerdict(KavachModel):
     consensus: ConsensusSummary | None = None
     # What the other models said, when several judged the finding.
     others: tuple[ModelReading, ...] = ()
+    # What they rest on when all of them dismiss the finding: each of these reasons is checked too.
+    other_reasons: tuple[RestoredReason, ...] = ()
     cited_locations: tuple[Location, ...] = ()
     # Issues the discover task suggested, each restored to a real line; reported apart (E23-02).
     discovered: tuple[ModelDiscovery, ...] = ()

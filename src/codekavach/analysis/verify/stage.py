@@ -93,6 +93,31 @@ def _result(
     )
 
 
+def _weakest(
+    verdict: RestoredVerdict, candidate: Candidate, shown: Shown, code: ScanCode
+) -> Rationale:
+    """The check of ``verdict``, or of the first other model whose dismissal does not hold.
+
+    With ``llm.consensus_models`` a dismissal needs every model that answered. One whose reason
+    does not hold is not among them, whichever answer is shown.
+    """
+    found = check_rationale(verdict, candidate, shown, code)
+    for reason in verdict.other_reasons if verdict.is_vulnerable is False else ():
+        if found.status == "unsupported":
+            break
+        if reason.verdict_dropped:
+            return Rationale("unsupported", "line_not_shown")
+        other = verdict.evolve(
+            cited_locations=reason.cited_locations,
+            sanitiser=reason.sanitiser,
+            dropped_claims=reason.dropped_claims,
+        )
+        result = check_rationale(other, candidate, shown, code)
+        if result.status == "unsupported":
+            return result
+    return found
+
+
 class VerifyStage:
     """Checks what every restored answer rests on, and the code it proposes."""
 
@@ -155,7 +180,7 @@ class VerifyStage:
             "unsupported" if verdict.is_vulnerable is False else "not_checked", "check_failed"
         )
         with guard_item(ctx, item, VERIFY_FAILED):
-            rationale = check_rationale(verdict, candidate, shown, code)
+            rationale = _weakest(verdict, candidate, shown, code)
         example = None
         if verdict.secure_example is not None:
             example = ExampleResult("not_checked", "check_failed")
