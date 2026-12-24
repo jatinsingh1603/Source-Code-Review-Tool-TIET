@@ -831,6 +831,13 @@ def test_an_evaluation_run_always_names_the_mock_provider_and_only_asked_for_lev
         # Without a level the command evaluates those the organisation policy permits.
         assert "--level" not in words
         assert ("--limit" in words) is (kind == "detection")
+    arms = {
+        kind: evaluation._command(kind, tmp_path, [], tmp_path / "out", None)
+        for kind in ("leakage", evaluation.SUPPLIED)
+    }
+    for kind, listed in (("leakage", "none"), (evaluation.SUPPLIED, "supplied")):
+        words = arms[kind]
+        assert words[words.index("--dictionary") + 1] == listed and words[5] == "leakage"
 
 
 def test_evaluation_run_reports_a_failed_canary_gate_as_its_own_outcome(
@@ -843,6 +850,7 @@ def test_evaluation_run_reports_a_failed_canary_gate_as_its_own_outcome(
     client = server[0]
     leaked = {
         "kind": "leakage",
+        "arm": {"dictionary": "none", "label": "blind"},
         "dataset": {"name": "kavachbank"},
         "levels": {"L3": {"canary": {"passed": False, "seq": [4],
                                      "by_category": {"term": {"checked": 9, "occurrences": 1}}},
@@ -851,8 +859,19 @@ def test_evaluation_run_reports_a_failed_canary_gate_as_its_own_outcome(
         "zero_leak": False,
     }  # fmt: skip
 
+    # No attack runs after a failed gate; the other arm has the figures, under its own label.
+    listed = {
+        **leaked,
+        "arm": {"dictionary": "supplied", "label": "supplied dictionary"},
+        "levels": {"L3": {"canary": {"passed": True}, "identifier": {"subword_rate": 0.3},
+                          "leakage_score": 18.0}},
+        "frontier": [{"level": "L3", "privacy_score": 82.0, "leakage_score": 18.0, "f1": 0.8}],
+        "zero_leak": True,
+    }  # fmt: skip
+
     def fake_command(kind: str, dataset: Any, levels: list[str], out: Any, limit: Any) -> list[str]:
-        report = leaked if kind == "leakage" else {"kind": kind, "arms": []}
+        reports = {"leakage": leaked, "leakage-supplied": listed}
+        report = reports.get(kind, {"kind": kind, "arms": []})
         script = (
             "import pathlib, sys; out = pathlib.Path(sys.argv[1]); "
             "out.mkdir(parents=True, exist_ok=True); "
@@ -867,12 +886,17 @@ def test_evaluation_run_reports_a_failed_canary_gate_as_its_own_outcome(
         thread.join(timeout=60)
     done = client.get(f"{API}/evaluation/runs/{job['id']}", headers=admin).json()
     assert done["status"] == "gate_failed", done
-    assert [step["status"] for step in done["steps"]] == ["completed", "gate_failed"]
+    assert [(step["kind"], step["status"]) for step in done["steps"]] == [
+        ("detection", "completed"), ("leakage", "gate_failed"), ("leakage-supplied", "completed"),
+    ]  # fmt: skip
     body = client.get(f"{API}/evaluation", headers=admin).json()
     assert body["zero_leak"] is False
     canary = next(row for row in body["attacks"] if row["experiment"] == "canary")
-    assert canary["by_level"]["L3"] is False
+    assert canary["by_level"]["L3"] is True and body["attacks_arm"]["dictionary"] == "supplied"
     assert body["leakage"]["results"]["levels"]["L3"]["canary"]["seq"] == [4]
+    assert body["leakage"]["results"]["arm"]["label"] == "blind", "the verdict is the blind one"
+    assert body["leakage_supplied"]["results"]["arm"]["dictionary"] == "supplied"
+    assert body["frontier"][0]["privacy_score"] == 82.0
 
 
 # --- administration -------------------------------------------------------------------------

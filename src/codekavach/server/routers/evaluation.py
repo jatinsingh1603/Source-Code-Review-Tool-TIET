@@ -10,8 +10,12 @@ leakage`` as child processes (each with its own home directory and vault passphr
 server's environment is untouched) on a background thread, one run at a time. Nothing is sent to a
 model; the leakage harness attacks the payloads locally.
 
-A run whose canary gate fails is not a failed run: the step and the run end as ``gate_failed``, and
-the report that names the category and the ledger entries is served like any other.
+The leakage step is **blind**: the privacy layer is not told which business terms are planted, so
+the gate shows what the tool protects by itself. A run whose canary gate fails is not a failed run:
+the step and the run end as ``gate_failed``, and the report that names the category and the ledger
+entries is served like any other. No attack runs after a failed gate, so a second leakage step
+follows in which the terms are listed (``leakage-supplied``). Its figures say what a client gets who
+lists every term. They are served with their arm named, and never as the verdict of the gate.
 """
 
 import json
@@ -19,6 +23,7 @@ import os
 import subprocess
 import sys
 import threading
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
@@ -41,6 +46,8 @@ router = APIRouter(tags=["evaluation"])
 ReadDep = Depends(require(Permission.read))
 RunDep = Depends(require(Permission.settings_write))
 KINDS: Final = ("detection", "leakage")
+SUPPLIED: Final = "leakage-supplied"
+"""The step that follows a blind leakage run whose gate failed; its result has the other arm."""
 JOB_FILE: Final = "job.json"
 RUN_TIMEOUT_SECONDS: Final = 3600
 GATE_FAILED: Final = "gate_failed"
@@ -55,7 +62,26 @@ def evaluation_dir(state: ServerState) -> Path:
     return state.config.data_dir / "evaluation"
 
 
-def _latest(root: Path, kind: str) -> tuple[Path, dict[str, Any]] | None:
+def _supplied(data: dict[str, Any]) -> bool:
+    """Whether the planted terms were listed for the scan of this leakage result.
+
+    A result without an arm was written before arms existed, when they always were.
+    """
+    return bool((data.get("arm") or {}).get("dictionary", "supplied") == "supplied")
+
+
+def _attacked(data: dict[str, Any]) -> bool:
+    """Whether an attack was run: none is after a failed gate."""
+    return any(
+        (entry.get("identifier") or {}).get("subword_rate") is not None
+        or entry.get("leakage_score") is not None
+        for entry in (data.get("levels") or {}).values()
+    )
+
+
+def _latest(
+    root: Path, kind: str, wanted: Callable[[dict[str, Any]], bool] = lambda _data: True
+) -> tuple[Path, dict[str, Any]] | None:
     best: tuple[float, Path, dict[str, Any]] | None = None
     if not root.is_dir():
         return None
@@ -68,6 +94,7 @@ def _latest(root: Path, kind: str) -> tuple[Path, dict[str, Any]] | None:
         if (
             isinstance(data, dict)
             and data.get("kind") == kind
+            and wanted(data)
             and (best is None or mtime > best[0])
         ):
             best = (mtime, path, data)
@@ -106,6 +133,12 @@ def _attacks(data: dict[str, Any]) -> list[dict[str, Any]]:
         ("identifier", "Identifier recovery (sub-word rate)", "identifier", "subword_rate"),
         ("inference", "Sector inference (evidence share)", "inference", "evidence_share"),
         ("stitching", "Slice stitching (coverage)", "stitching", "coverage"),
+        (
+            "reidentification",
+            "Project recognised among public ones (first of all)",
+            "reidentification",
+            "top1_rate",
+        ),
         ("leakage_score", "Leakage score (0 to 100)", None, "leakage_score"),
     )
 
@@ -149,20 +182,30 @@ def get_evaluation(state: StateDep, principal: Principal = ReadDep) -> dict[str,
     """The newest detection and leakage results, shaped for the evaluation page."""
     root = evaluation_dir(state)
     detection = _latest(root, "detection")
-    leakage = _latest(root, "leakage")
+    blind = _latest(root, "leakage", lambda data: not _supplied(data))
+    supplied = _latest(root, "leakage", _supplied)
+    leakage = blind or supplied
+    # The figures of the attacks: from the blind run, or from the other one when its gate failed.
+    attacked = next((run for run in (blind, supplied) if run and _attacked(run[1])), leakage)
     result: dict[str, Any] = {
         "sample": False,
         "available": detection is not None or leakage is not None,
         "benchmarks": _benchmarks(detection[1]) if detection else [],
-        "frontier": (leakage[1].get("frontier") or []) if leakage else [],
-        "attacks": _attacks(leakage[1]) if leakage else [],
+        "frontier": (attacked[1].get("frontier") or []) if attacked else [],
+        "attacks": _attacks(attacked[1]) if attacked else [],
+        "attacks_arm": (attacked[1].get("arm") or None) if attacked else None,
         "zero_leak": leakage[1].get("zero_leak") if leakage else None,
-        "ablations": (leakage[1].get("ablations") or []) if leakage else [],
+        "ablations": (attacked[1].get("ablations") or []) if attacked else [],
         "detection": None,
         "leakage": None,
+        "leakage_supplied": None,
         "job": _shown(_job(state), principal),
     }
-    for kind, found in (("detection", detection), ("leakage", leakage)):
+    for kind, found in (
+        ("detection", detection),
+        ("leakage", leakage),
+        ("leakage_supplied", supplied),
+    ):
         if found is not None:
             path, data = found
             result[kind] = {
@@ -182,13 +225,16 @@ def _write_job(path: Path, job: dict[str, Any]) -> None:
 def _command(
     kind: str, dataset: Path, levels: list[str], out: Path, limit: int | None
 ) -> list[str]:
-    command = [sys.executable, "-P", "-m", "codekavach", "eval", kind, "--dataset", str(dataset)]
+    name = "leakage" if kind == SUPPLIED else kind
+    command = [sys.executable, "-P", "-m", "codekavach", "eval", name, "--dataset", str(dataset)]
     for level in levels:
         command += ["--level", level]
     # Always named: a provider in the server's environment must not turn this into a real run.
     command += ["--provider", "mock"]
     if kind == "detection" and limit is not None:
         command += ["--limit", str(limit)]
+    if name == "leakage":
+        command += ["--dictionary", "supplied" if kind == SUPPLIED else "none"]
     return [*command, "--out", str(out)]
 
 
@@ -203,7 +249,7 @@ def _child_env(home: Path) -> dict[str, str]:
 
 
 def run_job(state: ServerState, run_dir: Path, job: dict[str, Any], dataset: Path) -> None:
-    """Run detection then leakage in child processes; record each step in ``job.json``."""
+    """Run the steps in child processes, one after the other; record each in ``job.json``."""
     job_file = run_dir / JOB_FILE
     home = run_dir / "home"
     home.mkdir(parents=True, exist_ok=True)
@@ -225,9 +271,11 @@ def run_job(state: ServerState, run_dir: Path, job: dict[str, Any], dataset: Pat
             written = (out / "results.json").is_file()
             if completed.returncode == 0 and written:
                 step["status"] = "completed"
-            elif completed.returncode == GATE_EXIT and written and step["kind"] == "leakage":
+            elif completed.returncode == GATE_EXIT and written and step["kind"] != "detection":
                 # The evaluation worked and says that something leaked: its report is shown.
                 step["status"] = GATE_FAILED
+                if step["kind"] == "leakage":
+                    job["steps"].append({"kind": SUPPLIED, "status": "queued"})
             else:
                 step["status"] = "failed"
             step["exit_code"] = completed.returncode

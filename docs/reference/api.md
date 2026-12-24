@@ -240,8 +240,12 @@ is shown as `set by the operator`.
 `GET /evaluation` (R): `{available, sample: false, benchmarks: [{dataset, arm, level, provider,
 findings, precision, recall, f1, f1_ci, tp, fp, fn, skipped_reason}], frontier: [{level,
 privacy_score, leakage_score, f1}], attacks: [{experiment, description, by_level}], zero_leak,
-ablations, detection, leakage, job}` from the newest `results.json` of each kind below
-`<data-dir>/evaluation` (written by a run, or by `codekavach eval ... --out` into that folder).
+attacks_arm, ablations, detection, leakage, leakage_supplied, job}` from the newest `results.json` of
+each kind below `<data-dir>/evaluation` (written by a run, or by `codekavach eval ... --out` into that
+folder). `leakage` is the blind run (`arm.dictionary` `none`: the tool was not told of any planted
+business term) and gives `zero_leak`; `leakage_supplied` is the run in which every term was listed.
+`frontier`, `attacks` and `ablations` come from the blind run, or from the other one when the gate of
+the blind run failed and no attack was run; `attacks_arm` says which.
 
 `POST /evaluation/run {levels?, limit?}` (A, 202): starts `codekavach eval detection` and then
 `codekavach eval leakage` on the bundled sample with the mock provider, as child processes with
@@ -250,7 +254,8 @@ evaluates L1 to L4 without those below the floor of the server's organisation po
 says `levels: null`. Returns the job
 `{id, status, steps: [{kind, status, exit_code?, error?}], ...}`; `GET /evaluation/runs/{id}` (R)
 polls it. Nothing is sent to a model. A step is `completed`, `failed` or `gate_failed`; the last
-means that the leakage evaluation ran and found a planted value in a payload (exit code 3). The job
+means that the leakage evaluation ran and found a planted value in a payload (exit code 3). After a
+blind `leakage` step that failed its gate, a step `leakage-supplied` is added. The job
 then ends as `gate_failed`, and `GET /evaluation` serves the report, which names the category and
 the ledger entries. A rate, `privacy_score` or `leakage_score` that was not measured is `null`.
 

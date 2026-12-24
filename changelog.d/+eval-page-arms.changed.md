@@ -1,0 +1,1 @@
+The Evaluation page shows the zero-leak gate of a blind run, with the count and 95 percent interval of each kind of planted value, and how much of the project was disclosed at each level. When the gate fails the server runs a second leakage evaluation in which every term is listed, and the attack figures that come from it are labelled as such.
