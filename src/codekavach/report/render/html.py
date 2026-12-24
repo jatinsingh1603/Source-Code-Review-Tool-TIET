@@ -28,6 +28,7 @@ from markupsafe import Markup, escape
 from codekavach.config.models.reporting import ReportingSettings
 from codekavach.core.models.enums import Severity
 from codekavach.core.models.evidence import Evidence
+from codekavach.core.notices import ANSWERS_REUSED
 from codekavach.report.model.access import ACCESS_NOTE
 from codekavach.report.model.annex import ComplianceAnnex, build_annex
 from codekavach.report.model.decisions import SETTLED_NOTE, SETTLED_TITLE
@@ -147,6 +148,7 @@ DISCLOSURE_LABELS: Final = {
     "repository_fraction_pct": "Share of the repository disclosed (%)",
     "call_edges": "Call edges summarised",
     "context_expansions": "Context expansions",
+    ANSWERS_REUSED: "Model answers reused from the response cache (nothing sent)",
     "discovery_planned": "Functions chosen for discovery",
     "discovery_not_prepared": "Functions discovery left out (budget or preparation)",
     "discovery_slices": "Of the slices, for discovery",

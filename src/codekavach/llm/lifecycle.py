@@ -5,8 +5,7 @@ Owning epic: E22.
 ``ManagedSession`` has the ``dispatch`` signature of ``EgressSession`` and wraps one, so the review
 flow is unchanged while every request gains:
 
-1. **a cache lookup** (``llm.cache``): an answer stored for the same provider kind, host, model,
-   task, prompt version and hash, request settings, payload hash, variant hash and sample index is
+1. **a cache lookup** (``llm.cache``): an answer stored for the same request (``CacheKey``) is
    returned without egress and without a ledger entry, marked ``from_cache``. The sample index is
    the number of earlier requests for the same task, payload and variant in this scan; a context
    round has a payload of its own and the final request a variant of its own, so none shares an
@@ -267,6 +266,9 @@ class ManagedSession:
             variant=request.variant_hash,
             settings=request.settings_key,
             labels=self._labels,
+            schema=request.schema_hash,
+            account=request.account,
+            scope=self._cache.scope if self._cache is not None else "",
         )
 
     def _backoff(self, attempt: int, result: Dispatch) -> float:

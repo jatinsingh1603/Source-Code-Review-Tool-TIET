@@ -31,6 +31,7 @@ from codekavach.core.models.scan import Scan
 from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
+from codekavach.core.store.usage import reused_rows
 from codekavach.privacy.attest import (
     PrivacyScore,
     ScoreInputs,
@@ -286,6 +287,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
         store = None
     scan_level = str(level or _recorded_level(store) or settings.privacy.level)
     rows, disclosure = _gather(store, settings)
+    disclosure |= dict(reused_rows(layout.root, scan_id))
 
     provider = model = None
     tier = TrustTier.LOCAL

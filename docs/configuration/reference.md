@@ -262,6 +262,7 @@ Language models and their providers.
 | `llm.review_limit` | int \| unset | unset | `CODEKAVACH_LLM__REVIEW_LIMIT` |  | Review only the N most severe candidates; 0 reviews all. Unset uses the provider's review_limit option, and without one every candidate is reviewed. |
 | `llm.review_only` | list[str] | `[]` | `CODEKAVACH_LLM__REVIEW_ONLY` |  | Finding fingerprints; when set, only those candidates are reviewed (the on-demand review of one finding). |
 | `llm.cache` | bool | `true` | `CODEKAVACH_LLM__CACHE` | volatile | Cache responses keyed on the payload hash. |
+| `llm.cache_ttl_days` | int | `30` | `CODEKAVACH_LLM__CACHE_TTL_DAYS` | volatile | Days a cached response is kept; an older one is deleted and asked again. |
 | `llm.budget.max_requests` | int \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_REQUESTS` |  | Maximum LLM requests. |
 | `llm.budget.max_total_input_tokens` | int \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_TOTAL_INPUT_TOKENS` |  | Maximum input tokens across all requests. |
 | `llm.budget.max_total_output_tokens` | int \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_TOTAL_OUTPUT_TOKENS` |  | Maximum output tokens across all requests. |

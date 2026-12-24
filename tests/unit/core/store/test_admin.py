@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from codekavach.core.pipeline.memo import DiskItemMemo, memo_key
 from codekavach.core.store import admin as admin_module
 from codekavach.core.store.admin import (
+    ANSWERS_DIR,
     HYSTERESIS,
     TMP_MAX_AGE_SECONDS,
     CacheAdmin,
@@ -112,6 +113,25 @@ def blob_names(layout: StateLayout) -> set[str]:
 
 
 # --- statistics ---------------------------------------------------------------------------------
+
+
+def test_cached_answers_are_counted_pruned_by_age_and_cleared(
+    layout: StateLayout, admin: CacheAdmin
+) -> None:
+    root = layout.root / ANSWERS_DIR
+    old = write(root / "aa" / digest_of("old"), 100, age=31 * 86_400)
+    young = write(root / "ab" / digest_of("young"), 200, age=29 * 86_400)
+    legacy = write(root / "ac" / f"{digest_of('legacy')}.json", 300)  # an earlier, readable format
+    stale = write(root / "ab" / ".x.tmp", 10, age=2 * HOUR)
+    assert (admin.stats().answer_count, admin.stats().answer_bytes) == (3, 600)
+    kept = admin.prune(KIB, 1, now=NOW)
+    assert kept.removed_answers == 0 and not stale.exists()
+    report = admin.prune(KIB, 1, answers_max_age_days=30, now=NOW)
+    assert (report.removed_answers, report.freed_bytes) == (2, 400)
+    assert young.exists() and not old.exists() and not legacy.exists()
+    assert not old.parent.exists()
+    assert admin.clear().removed_answers == 1
+    assert not young.exists()
 
 
 def test_stats_of_a_missing_state_directory_are_zero(admin: CacheAdmin) -> None:
@@ -586,7 +606,7 @@ def test_cache_probe_has_the_stats_and_the_free_space(layout: StateLayout) -> No
     assert probe["blob_bytes"] == 100
     assert set(probe) == {
         "blob_count", "blob_bytes", "stage_records", "item_entries", "item_bytes",
-        "scan_count", "tmp_files", "free_bytes",
+        "scan_count", "tmp_files", "answer_count", "answer_bytes", "free_bytes",
     }  # fmt: skip
     assert isinstance(probe["free_bytes"], int)
     assert probe["free_bytes"] > 0

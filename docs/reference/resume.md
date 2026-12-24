@@ -78,4 +78,4 @@ A resumed scan needs the salt of its first attempt, which the vault (E10) will s
 
 ## Known limit
 
-Until the LLM response cache (E22) exists, a resumed scan can send payloads that the first attempt already sent. The payloads are identical, so nothing new leaves the machine, but the provider is called and billed again.
+A resumed scan prepares the same payloads as its first attempt. The answers the first attempt accepted come from the response cache (`llm.cache`), so only what was not answered is sent; with the cache off, the provider is called and billed again for the same payloads.

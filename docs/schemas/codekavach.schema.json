@@ -1435,6 +1435,15 @@
           "type": "boolean",
           "x-ck-volatile": true
         },
+        "cache_ttl_days": {
+          "default": 30,
+          "description": "Days a cached response is kept; an older one is deleted and asked again.",
+          "maximum": 3650,
+          "minimum": 1,
+          "title": "Cache Ttl Days",
+          "type": "integer",
+          "x-ck-volatile": true
+        },
         "consensus": {
           "default": 1,
           "description": "Models or samples asked per candidate.",

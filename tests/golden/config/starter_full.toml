@@ -400,6 +400,8 @@ level = "L3"
 # review_only = []
 #~ Cache responses keyed on the payload hash.
 # cache = true
+#~ Days a cached response is kept; an older one is deleted and asked again.
+# cache_ttl_days = 30
 
 #~ example: llm.providers
 #~ Named providers; mock is always present.

@@ -31,6 +31,7 @@ context window (``options.context_window`` overrides the adapter's figure); too 
 answer the task needs is ``PromptTooLarge``.
 """
 
+import hashlib
 from collections.abc import Mapping
 from dataclasses import replace
 from types import MappingProxyType
@@ -82,6 +83,18 @@ _LIMIT_FIELDS: Final = frozenset({"max_tokens", "max_completion_tokens"})
 def schema_text(task: ReviewTask) -> str:
     """The answer schema as the task reports it in its static text, for use inside a string."""
     return canonical_text(task.output_schema())
+
+
+def schema_hash(task: ReviewTask) -> str:
+    """What tells two answer schemas apart in the response cache."""
+    return hashlib.sha256(schema_text(task).encode("utf-8")).hexdigest()
+
+
+def account_of(identity: str | None) -> str:
+    """What tells two credentials apart in the response cache: a digest, held in memory only."""
+    if identity is None:
+        return ""
+    return hashlib.sha256(b"ck-llm-account-v1\x00" + identity.encode("utf-8")).hexdigest()
 
 
 def choose_strategy(capabilities: ProviderCapabilities, pinned: str | None = None) -> str:
@@ -200,6 +213,10 @@ class HttpProvider:
             return {}
         return {"authorization": f"Bearer {self._key.get_secret_value()}"}
 
+    def account(self) -> str:
+        """Whose credential signs the requests; answers are never shared between two of them."""
+        return account_of(self._key.get_secret_value() if self._key else None)
+
     # -- the protocol ----------------------------------------------------------------------
 
     def prepare(self, task: ReviewTask, payload: SanitisedPayload) -> PreparedRequest:
@@ -261,6 +278,8 @@ class HttpProvider:
             input_tokens=input_tokens,
             output_limit=wanted.max_output_tokens,
             settings_key=wanted.key,
+            schema_hash=schema_hash(task),
+            account=self.account(),
             renew=headers if self.signs_requests else None,
             adjust=adjust,
         )

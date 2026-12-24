@@ -2,37 +2,48 @@
 
 Owning epic: E22 to E24. Normative layout: docs/ARCHITECTURE.md section 3.
 
-A second scan of unchanged code with the same scan salt produces the same payloads (I5), so the
-same question would be asked again. The cache answers it from disk instead: no egress, no ledger
-entry, no tokens. The key is SHA-256 over the provider kind, the endpoint host, the model, the
-task, the prompt version and hash, the payload hash, the variant hash, the request settings and
-the sample index, so changing the prompt, the model, a setting or the sample is a miss. The variant
+A question about the same payload may be asked again: in a resumed scan, or in a later scan that
+keeps its salt (``privacy.pseudonym.link_mode = per_engagement``), whose payloads are then the same
+(I5). The cache answers it from disk instead: no egress, no ledger entry, no tokens. The key is
+SHA-256 over the provider kind, the endpoint host, the model, the account of the credential, the
+task, the prompt version and hash, the schema of the answer, the payload hash, the variant hash,
+the request settings and the sample index, so changing the prompt, the schema, the model, a
+setting or the sample is a miss. The variant
 hash covers what a request says beyond the payload (the review perspective, the earlier answer a
 follow-up task builds on, and the notice that no further context is available), so two requests
 about one payload that ask different things never share an answer. The request settings are those
 that can change an accepted answer: temperature, effort and structured-output mode. Exact and coarse
 placeholder labels (``privacy.redact.label_detail``) are kept apart too.
 
+**Whose answers.** The key also holds the scope of the scan's ``AnswerSeal``, which stands for the
+salt of its pseudonyms: an answer is never served to a scan with another salt.
+
 **What is stored** is the provider's response body for a 2xx answer that parsed as a verdict: text
-in pseudonym space, the same class of data as the ledger's completed entries and the replay
-cassettes. It lives in the scan state directory (``<state>/llm-cache``), next to the vault whose
+in pseudonym space, the same class of data as the payload bodies of the ledger, and it is encrypted
+like them. It lives in the state directory (``<state>/llm-cache``), next to the vault whose
 salt produced the pseudonyms, with owner-only permissions. A failed, refused or unparseable
 answer is never cached, and neither is one the output defence rejects: ``ManagedSession`` holds an
 answer back until the reviewer accepts it.
+
+**How long.** An answer older than ``llm.cache_ttl_days`` is not served, and the file is deleted;
+``core.store.admin`` deletes those that nothing asks for again.
 """
 
 import contextlib
 import hashlib
 import json
-import os
-from dataclasses import dataclass
+import time
+from collections.abc import Callable
+from dataclasses import astuple, dataclass, field
 from pathlib import Path
 from typing import Final
 
-CACHE_DIR: Final = "llm-cache"
-_FILE_MODE: Final = 0o600
-_DIR_MODE: Final = 0o700
-_VERSION: Final = 3
+from codekavach.core.store.layout import StateLayoutError, atomic_write_bytes
+from codekavach.privacy.egress.answers import AnswerSeal
+
+SECONDS_PER_DAY: Final = 86_400
+DEFAULT_TTL_DAYS: Final = 30
+_VERSION: Final = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,27 +61,15 @@ class CacheKey:
     variant: str = ""
     labels: str = ""  # how much a placeholder says (``privacy.redact.label_detail``)
     settings: str = ""  # the request settings that can change an answer (``settings_key``)
+    schema: str = ""  # the digest of the schema the answer had to follow
+    # whose credential asked: a digest, never the key
+    account: str = field(default="", repr=False)
+    scope: str = ""  # whose pseudonyms the payload has (``AnswerSeal.scope``)
 
     @property
     def digest(self) -> str:
         """The file name of the entry."""
-        material = json.dumps(
-            [
-                _VERSION,
-                self.kind,
-                self.host,
-                self.model,
-                self.task,
-                self.prompt_version,
-                self.prompt_hash,
-                self.payload_hash,
-                self.sample,
-                self.variant,
-                self.settings,
-                self.labels,
-            ],
-            separators=(",", ":"),
-        )
+        material = json.dumps([_VERSION, *astuple(self)], separators=(",", ":"))
         return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
 
@@ -83,41 +82,61 @@ class CachedResponse:
 
 
 class ResponseCache:
-    """Answers on disk below ``directory``, one JSON file per key."""
+    """Answers on disk below ``directory``, one file per key.
 
-    def __init__(self, directory: Path) -> None:
+    ``seal`` encrypts them; without one they are readable, as with
+    ``privacy.egress.encrypt_at_rest = false``.
+    """
+
+    def __init__(
+        self,
+        directory: Path,
+        seal: AnswerSeal | None = None,
+        *,
+        ttl_days: int = DEFAULT_TTL_DAYS,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
         self._dir = directory
+        self._seal = seal or AnswerSeal("", None)
+        self._ttl = ttl_days * SECONDS_PER_DAY
+        self._clock = clock
         self.hits = 0
         self.misses = 0
 
-    def _path(self, key: CacheKey) -> Path:
-        digest = key.digest
-        return self._dir / digest[:2] / f"{digest}.json"
+    @property
+    def scope(self) -> str:
+        """Whose answers this cache serves; part of every key."""
+        return self._seal.scope
+
+    def _path(self, digest: str) -> Path:
+        return self._dir / digest[:2] / digest
 
     def get(self, key: CacheKey) -> CachedResponse | None:
-        """The stored answer for ``key``, or ``None``; an unreadable entry is a miss."""
-        path = self._path(key)
+        """The stored answer for ``key``, or ``None``; an old or unreadable entry is a miss."""
+        digest = key.digest
+        path = self._path(digest)
+        found = None
         try:
-            document = json.loads(path.read_text(encoding="utf-8"))
-            found = CachedResponse(int(document["status"]), document["body"].encode("utf-8"))
+            opened = self._seal.open(digest, path.read_bytes())
+            document = json.loads(opened) if opened is not None else {}
+            if 0 <= self._clock() - float(document["at"]) < self._ttl:
+                found = CachedResponse(int(document["status"]), document["body"].encode("utf-8"))
+            else:
+                path.unlink(missing_ok=True)
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
-            self.misses += 1
-            return None
-        self.hits += 1
+            found = None
+        self.hits += found is not None
+        self.misses += found is None
         return found
 
     def put(self, key: CacheKey, status: int, body: bytes) -> None:
         """Store an answer; a failure to write is ignored (the cache is an optimisation)."""
-        path = self._path(key)
         try:
             text = body.decode("utf-8")
         except UnicodeDecodeError:
             return
-        document = json.dumps({"status": status, "body": text}, separators=(",", ":"))
-        with contextlib.suppress(OSError):
-            path.parent.mkdir(mode=_DIR_MODE, parents=True, exist_ok=True)
-            temporary = path.with_suffix(".tmp")
-            descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, _FILE_MODE)
-            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-                handle.write(document)
-            temporary.replace(path)
+        entry = {"at": round(self._clock(), 3), "status": status, "body": text}
+        document = json.dumps(entry, separators=(",", ":")).encode("utf-8")
+        digest = key.digest
+        with contextlib.suppress(OSError, StateLayoutError):
+            atomic_write_bytes(self._path(digest), self._seal.seal(digest, document))

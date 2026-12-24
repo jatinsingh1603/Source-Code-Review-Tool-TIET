@@ -1033,6 +1033,11 @@ class LedgerWriter(LedgerReader):
     def __repr__(self) -> str:
         return "LedgerWriter(<state directory>)"
 
+    def purpose_key(self, label: bytes) -> bytes | None:
+        """A key for one other purpose under the ledger's data key; ``None`` when not encrypted."""
+        cipher = self._cipher_for(self._current_header())
+        return None if cipher is None else cipher.subkey(label)
+
     def _create_header(self) -> _Header:
         ledger_id = secrets.token_hex(8)
         if not self._encrypt:

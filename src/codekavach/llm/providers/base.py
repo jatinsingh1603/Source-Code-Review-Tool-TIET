@@ -351,6 +351,9 @@ class PreparedRequest:
     output_limit: int = 0
     # The settings that shape the answer, in one line, for the response cache and the log.
     settings_key: str = ""
+    # The digest of the answer schema, and one of the credential: both for the response cache only.
+    schema_hash: str = ""
+    account: str = ""
     # The headers of one attempt, for a service whose signature carries the time it was made.
     renew: "Callable[[], Mapping[str, str]] | None" = field(default=None, compare=False)
     # Builds the request an ``Adjustment`` allows, or ``None`` when there is none.

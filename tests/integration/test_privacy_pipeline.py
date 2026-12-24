@@ -39,9 +39,9 @@ from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.runner import ScanOutcome, run_scan
 from codekavach.core.pipeline.salt import ScanSalt
+from codekavach.core.store.admin import ANSWERS_DIR
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
-from codekavach.llm.cache import CACHE_DIR
 from codekavach.privacy.egress.facts_payload import FACT_LINE
 from codekavach.privacy.egress.guard import EgressGuard
 from codekavach.privacy.egress.ledger import open_reader
@@ -380,9 +380,8 @@ def test_per_request_link_mode_shares_no_token_between_payloads_and_still_restor
     linked = measure_linkability(sent.payloads)
     assert linked.shared_fraction > 0 and linked.linked_pairs > 0 and linked.co_occurrences > 0
     # every payload is unique, so the response cache is never written
-    assert not (run.outcome.state_dir / CACHE_DIR).exists() or not any(
-        (run.outcome.state_dir / CACHE_DIR).rglob("*.json")
-    )
+    answers = run.outcome.state_dir / ANSWERS_DIR
+    assert not [path for path in answers.rglob("*") if path.is_file()]
 
 
 def test_per_engagement_keeps_one_name_across_scans_of_a_project(tmp_path: Path) -> None:

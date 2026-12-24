@@ -444,6 +444,12 @@
       "line": null,
       "source": null
     },
+    "llm.cache_ttl_days": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "llm.consensus": {
       "contributors": [],
       "layer": "default",
@@ -1856,6 +1862,7 @@
         "max_total_output_tokens": null
       },
       "cache": true,
+      "cache_ttl_days": 30,
       "consensus": 1,
       "consensus_tie": "abstain",
       "default_provider": "mock",

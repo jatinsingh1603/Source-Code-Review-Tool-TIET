@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, Final
 
-from codekavach.core.notices import Notice
+from codekavach.core.notices import ANSWERS_REUSED, Notice
 from codekavach.core.store.layout import StateLayout, atomic_write_bytes
 
 USAGE_FILE: Final = "llm-usage.json"
@@ -29,6 +29,18 @@ def read_usage(state_dir: Path, scan_id: str) -> dict[str, Any]:
     except (OSError, ValueError):
         return {}
     return document if isinstance(document, dict) else {}
+
+
+def reused_answers(state_dir: Path, scan_id: str) -> int:
+    """How many answers of ``scan_id`` came from the response cache instead of a provider."""
+    count = read_usage(state_dir, scan_id).get("cache_hits")
+    return count if isinstance(count, int) and not isinstance(count, bool) and count > 0 else 0
+
+
+def reused_rows(state_dir: Path, scan_id: str) -> tuple[tuple[str, str], ...]:
+    """That count as a disclosure figure of the attestation; empty when there is none."""
+    count = reused_answers(state_dir, scan_id)
+    return ((ANSWERS_REUSED, str(count)),) if count else ()
 
 
 def write_usage(state_dir: Path, scan_id: str, usage: dict[str, Any]) -> None:

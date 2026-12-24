@@ -268,7 +268,10 @@ def retention(
         "vault_retention_days": settings.privacy.vault.retention_days,
         "ledger_payloads": "kept with each scan until the scan is deleted",
         "audit_retention_days": state.config.audit_retention_days,
-        "automatic_purge": "audit events and report records, at every server start",
+        "cached_answer_retention_days": settings.llm.cache_ttl_days,
+        "automatic_purge": (
+            "audit events, report records and cached model answers, at every server start"
+        ),
         "how_to_purge": "DELETE /api/v1/scans/{id} removes a scan's workspace, vault and ledger",
     }
 

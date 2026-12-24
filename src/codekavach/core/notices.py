@@ -21,6 +21,7 @@ KEY_NOT_ACCEPTED: Final = "key_not_accepted"
 NO_ANSWER: Final = "provider_no_answer"
 ENDPOINT_REFUSED: Final = "provider_endpoint_refused"
 RESPONSE_STORED: Final = "response_stored_by_provider"
+ANSWERS_REUSED: Final = "answers_reused"
 NOT_REVIEWED: Final = "code_findings_not_reviewed"
 ENGINE_NOTE: Final = "engine_note"
 IGNORE_RULES_CHANGED: Final = "ignore_rules_changed"
@@ -273,6 +274,19 @@ def time_words(seconds: int | None) -> str:
         return f"up to about {seconds} seconds"
     minutes = (seconds + 59) // 60
     return f"up to about {minutes} minutes"
+
+
+def answers_reused(reused: int, sent: int) -> Notice:
+    """Some answers came from the response cache; without this the review would look fresh."""
+    number = "One model answer" if reused == 1 else f"{reused} model answers"
+    was = "was" if reused == 1 else "were"
+    asked = "one request was" if sent == 1 else f"{sent} requests were"
+    return Notice(
+        ANSWERS_REUSED,
+        f"{number} of this scan {was} reused from the response cache: the same question about the "
+        f"same payload was answered before. For the rest, {asked} sent. "
+        "Set llm.cache to false to ask everything again.",
+    )
 
 
 def response_stored(provider_id: str) -> Notice:

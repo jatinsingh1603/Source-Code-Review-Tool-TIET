@@ -503,8 +503,8 @@ def run_scan(
     artefacts.put(keys.SCAN_RECORD, scan)
     if recorder is not None:
         recorder.finish(scan, result.stage_runs, _findings(artefacts))
-    if cache_on and store is None:
-        _prune_cache(layout, settings)
+    if store is None:
+        _prune_cache(layout, settings, stages=cache_on)
     return ScanOutcome(
         result=result,
         scan=scan,
@@ -513,12 +513,22 @@ def run_scan(
     )
 
 
-def _prune_cache(layout: StateLayout, settings: Settings) -> None:
-    """Keep the cache within ``scan.cache_max_size_mb`` after a scan; never fails the scan."""
+def _prune_cache(layout: StateLayout, settings: Settings, *, stages: bool) -> None:
+    """Keep the cache within ``scan.cache_max_size_mb`` after a scan; never fails the scan.
+
+    Answers of models past ``llm.cache_ttl_days`` go after every scan, one without the stage cache
+    (``stages``) included.
+    """
+    days = settings.llm.cache_ttl_days
     try:
-        CacheAdmin(layout).prune(
-            settings.scan.cache_max_size_mb * MEGABYTE, settings.scan.cache_keep_scans
-        )
+        if stages:
+            CacheAdmin(layout).prune(
+                settings.scan.cache_max_size_mb * MEGABYTE,
+                settings.scan.cache_keep_scans,
+                answers_max_age_days=days,
+            )
+        else:
+            CacheAdmin(layout).prune_answers(days)
     except Exception as error:  # noqa: BLE001 - housekeeping must not lose a finished scan
         _log.warning("cache_prune_failed", error_type=type(error).__name__)
 

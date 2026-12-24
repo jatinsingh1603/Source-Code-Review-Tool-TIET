@@ -83,11 +83,6 @@ Not fixed:
   with `needs_context` can name up to three pseudonyms per round, two rounds per candidate, and
   the resolver fetches those symbols' code. It is sanitised, guard-scanned, recorded in the ledger
   and counted against the budget like any payload, but a steered model decides which symbols.
-- **The response cache key has no context or prior answer in it (informational).** The key is
-  made of the provider, the model, the task, the prompt, the payload and the settings of the
-  request. A cached explain or remediate answer is reused for the same payload even if the triage
-  reasoning it was written for has changed. Cached answers are validated again on every read, and
-  an answer the output defence rejects is not cached.
 
 ## Cryptography and tamper evidence (vault, egress ledger, attestation, reports), 2026-11-15
 

@@ -214,8 +214,13 @@ and nothing else, and goes through the egress guard and the ledger.
   prompt and model were already answered in the same state directory, without egress, for the
   combined task as for the others. Pseudonyms depend on the scan salt, and every new scan draws a
   fresh salt (so a provider cannot link two scans by their pseudonyms); a new scan of unchanged
-  code therefore asks again, and only repeated payloads within a scan, or runs that reuse a salt,
-  are answered from the cache.
+  code therefore asks again, and only repeated payloads within a scan, or runs that reuse a salt
+  (`privacy.pseudonym.link_mode = "per_engagement"`), are answered from the cache. The salt, the
+  credential, the answer schema and the request settings are part of the key, so an answer is not
+  given to another project, key or salt. Entries are encrypted with a key derived from the
+  ledger's while `privacy.egress.encrypt_at_rest` is on, and one older than `llm.cache_ttl_days`
+  (30) is deleted: when it is asked for, after a scan, and when the server starts. How many answers
+  a scan reused is the notice `answers_reused` and a row of the privacy section.
 
 ### Reports that take long
 

@@ -5,6 +5,7 @@ The settings give ``scan.cache_max_size_mb`` a minimum of 64, so the tests shrin
 (about 5 KB of blobs) and not two.
 """
 
+import os
 from pathlib import Path
 
 import pytest
@@ -17,7 +18,7 @@ from codekavach.core.pipeline.runner import ScanOutcome, run_scan
 from codekavach.core.pipeline.salt import ScanSalt
 from codekavach.core.plugins.discovery import discover
 from codekavach.core.plugins.registry import PluginRegistry
-from codekavach.core.store.admin import CacheAdmin
+from codekavach.core.store.admin import ANSWERS_DIR, CacheAdmin
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
 from tests.support import fake_stages_module
@@ -164,3 +165,16 @@ def test_a_scan_without_the_cache_does_not_prune(
     monkeypatch.setattr(CacheAdmin, "prune", refuse)
     outcome = scan(fake_site, repo, use_cache=False)
     assert outcome.result.status is ScanStatus.COMPLETED
+
+
+def test_answers_past_their_time_go_after_a_scan_with_or_without_the_stage_cache(
+    fake_site: Path, repo: Path
+) -> None:
+    state = scan(fake_site, repo).state_dir
+    for use_cache in (True, False):
+        answer = state / ANSWERS_DIR / "aa" / ("a" * 64)
+        answer.parent.mkdir(parents=True, exist_ok=True)
+        answer.write_bytes(b"x")
+        os.utime(answer, (1.0, 1.0))
+        scan(fake_site, repo, use_cache=use_cache)
+        assert not answer.exists()

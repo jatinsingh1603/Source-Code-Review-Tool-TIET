@@ -1,9 +1,11 @@
 """Signed one-time report links, bulk triage and vault destruction over the REST API."""
 
 import io
+import os
 import time
 import zipfile
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -12,9 +14,12 @@ pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient
 
+from codekavach.core.store.admin import ANSWERS_DIR
 from codekavach.report.render.pdf import check_prerequisites
 from codekavach.server.app import create_app
 from codekavach.server.config import ServerConfig
+from codekavach.server.db.models import ScanRow
+from codekavach.server.results import ScanPaths
 from tests.support.server import ADMIN_PASSWORD
 
 API = "/api/v1"
@@ -233,3 +238,21 @@ def test_an_accepted_risk_with_an_expiry_opens_again_after_it(
     assert body["status"] == "open" and body["risk_expires_on"] is None
     history = client.get(f"{url}/history", headers=admin).json()
     assert any("risk acceptance ended" in (item.get("comment") or "") for item in history)
+
+
+def test_the_sweep_deletes_cached_answers_past_their_time_from_stored_scans(
+    ready: tuple[TestClient, dict[str, str], str],
+) -> None:
+    client, _admin, scan = ready
+    state = client.app.state.server  # type: ignore[attr-defined]
+    with state.db.transaction() as session:
+        row = session.get(ScanRow, scan)
+        assert row is not None and row.workspace
+        answers = ScanPaths(Path(row.workspace)).state_dir / ANSWERS_DIR / "aa"
+    answers.mkdir(parents=True, exist_ok=True)
+    old, young = answers / ("a" * 64), answers / ("b" * 64)
+    for path in (old, young):
+        path.write_bytes(b"x")
+    os.utime(old, (1.0, 1.0))
+    assert state.sweep_retention()["cached_answers"] == 1
+    assert young.exists() and not old.exists()

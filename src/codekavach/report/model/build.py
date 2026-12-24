@@ -39,7 +39,7 @@ from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.base import ArtefactError
 from codekavach.core.store.layout import StateLayout
-from codekavach.core.store.usage import read_notices
+from codekavach.core.store.usage import read_notices, reused_rows
 from codekavach.privacy.chain import check_chain
 from codekavach.privacy.egress.ledger import open_reader
 from codekavach.privacy.levels import plan_for
@@ -321,7 +321,7 @@ def summarise_ledger(
         head_hash=head,
         entries=entries,
         by_outcome=tuple(sorted(outcomes.items())),
-        disclosure=disclosure,
+        disclosure=disclosure + reused_rows(state_dir, scan_id),
         not_reviewed=tuple(sorted(failures.items())),
         zero_leak=zero_leak or ZeroLeak(),
         chain_ok=chain.ok,

@@ -370,6 +370,7 @@ Eight things change what the verdicts of a scan are worth, so they are said by t
 | `key_not_accepted` | The provider answered that the API key is not valid (HTTP 401). If it has not answered before, no further candidate is sent. | Check the key with `codekavach config key status`, and that it belongs to this provider. |
 | `provider_no_answer` | Every request of the scan failed for another reason: no connection, a time limit, an error status, or a command that did not run. | Run `codekavach providers test <id>`; it says what is wrong. |
 | `response_stored_by_provider` | A Responses API answer said `store: true` although the request asked for `store: false`. | Check the provider's retention terms before you send more. |
+| `answers_reused` | Some answers came from the response cache, because the same question about the same payload was answered before. | Nothing; set `llm.cache` to `false` to ask everything again. |
 
 The same places also show `engine_note.<engine>`: what an external engine did not look at, and why (no compilation database, packages that are not restored, results of a SARIF log about files the source does not have).
 

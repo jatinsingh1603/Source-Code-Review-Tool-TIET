@@ -45,7 +45,7 @@ from codekavach.server.config import (
     configured_admin_password,
 )
 from codekavach.server.db.engine import Database
-from codekavach.server.db.models import Membership, Project, SettingRow, User
+from codekavach.server.db.models import Membership, Project, ScanRow, SettingRow, User
 from codekavach.server.db.secrets import load_server_key
 from codekavach.server.db.tenancy import (
     DEFAULT_TENANT,
@@ -526,7 +526,25 @@ class ServerState:
         with self.db.transaction() as session:
             removed = retention_sweep(session, days=self.config.audit_retention_days)
             removed["risk_acceptances_expired"] = expire_risk_acceptances(session)
-            return removed
+            workspaces = [path for path in session.scalars(select(ScanRow.workspace)) if path]
+        removed["cached_answers"] = self._expire_answers(workspaces)
+        return removed
+
+    def _expire_answers(self, workspaces: list[str]) -> int:
+        """Delete the cached model answers of stored scans past ``llm.cache_ttl_days``."""
+        from pathlib import Path  # noqa: PLC0415
+
+        from codekavach.core.store.admin import CacheAdmin  # noqa: PLC0415
+        from codekavach.core.store.layout import StateLayout  # noqa: PLC0415
+        from codekavach.server.results import ScanPaths  # noqa: PLC0415
+        from codekavach.server.routers.platform import server_settings  # noqa: PLC0415
+
+        days = server_settings(self).llm.cache_ttl_days
+        removed = 0
+        for workspace in workspaces:
+            layout = StateLayout(ScanPaths(Path(workspace)).state_dir)
+            removed += CacheAdmin(layout).prune_answers(days)[0]
+        return removed
 
     def close(self) -> None:
         """Stop the workers and close the database."""

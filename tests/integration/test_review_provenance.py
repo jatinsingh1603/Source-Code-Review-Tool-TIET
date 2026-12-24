@@ -12,9 +12,13 @@ from typing import Any
 import pytest
 
 from codekavach.core.models.enums import EgressOutcome
+from codekavach.core.notices import ANSWERS_REUSED
+from codekavach.core.store.admin import ANSWERS_DIR
+from codekavach.core.store.usage import read_notices, reused_answers
+from codekavach.llm.cache import CachedResponse, CacheKey, ResponseCache
 from codekavach.llm.tasks import build_task
 from codekavach.privacy.egress.transport import Transport
-from codekavach.report.model.build import build_report_document
+from codekavach.report.model.build import build_report_document, summarise_ledger
 from codekavach.report.render.manifest import build_manifest
 from tests.support.context_scan import (
     RemoteScriptedProvider,
@@ -111,3 +115,39 @@ def test_a_second_scan_answered_from_the_cache_keeps_its_review(
     assert review.is_vulnerable is False and review.context_rounds == 1
     assert review.consensus is not None and review.consensus.second_look == "agreed"
     assert all(vote.from_cache and vote.ledger_seq is None for vote in review.consensus.votes)
+    # said to the reader, in the notices and in the privacy section, and unreadable on disk
+    state = second.outcome.state_dir
+    core_id = str(second.outcome.scan.id)
+    assert reused_answers(state, core_id) == 3
+    assert ANSWERS_REUSED in [notice.code for notice in read_notices(state, core_id)]
+    assert ANSWERS_REUSED not in [
+        notice.code for notice in read_notices(state, str(first.outcome.scan.id))
+    ]
+    ledger = summarise_ledger(state, core_id, second.settings)
+    assert (ANSWERS_REUSED, "3") in ledger.disclosure
+    stored = [path for path in (state / ANSWERS_DIR).rglob("*") if path.is_file()]
+    assert len(stored) == 3
+    assert not any(b"is_vulnerable" in path.read_bytes() for path in stored)
+
+
+@pytest.mark.privacy
+def test_another_salt_is_never_answered_from_the_cache(
+    monkeypatch: pytest.MonkeyPatch, root: Path
+) -> None:
+    overrides = settings_overrides()
+    overrides["llm"]["verify"] = "off"
+    provider = RemoteScriptedProvider(script=[lambda _: verdict(True, confidence="high")])
+    monkeypatch.setattr(Transport, "send", provider.send)
+    scopes: list[str] = []
+    original = ResponseCache.get
+
+    def get(self: ResponseCache, key: CacheKey) -> CachedResponse | None:
+        scopes.append(key.scope)
+        return original(self, key)
+
+    monkeypatch.setattr(ResponseCache, "get", get)
+    for salt in ("5a" * 32, "5b" * 32):  # as every new scan draws one (per_scan, the default)
+        done = scan_with(monkeypatch, root, provider, overrides, salt=salt)
+        assert done.ledger(SENT)
+    assert len(set(scopes)) == 2
+    assert all(scopes)

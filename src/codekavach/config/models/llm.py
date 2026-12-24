@@ -1319,6 +1319,11 @@ class LLMSettings(SectionModel):
         description="Cache responses keyed on the payload hash.",
         json_schema_extra=volatile(),
     )
+    cache_ttl_days: Annotated[int, in_range(1, 3650, "llm.cache_ttl_days")] = Field(
+        default=30,
+        description="Days a cached response is kept; an older one is deleted and asked again.",
+        json_schema_extra=bounds(1, 3650) | volatile(),
+    )
     budget: BudgetSettings = Field(
         default_factory=BudgetSettings, description="Limits for one scan."
     )

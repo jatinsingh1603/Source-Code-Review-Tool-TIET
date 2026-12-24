@@ -178,6 +178,6 @@ A stage, language, engine, detector, provider or renderer can ship in its own pa
 
 - Plugin code is trusted code and is not sandboxed. The allow-list narrows which installed code runs; it does not constrain what an allowed plugin does with the rights of the process.
 - The scoped store is a guard against mistakes, not a security boundary.
-- A resumed scan may send identical payloads again until the LLM response cache exists.
+- A resumed scan sends identical payloads again when the response cache (`llm.cache`) is off.
 - Pruning deletes with `unlink`; pruned client data may remain recoverable from the disk until its blocks are reused.
 - The integrity checks of the cache detect corruption and casual tampering, not a determined local attacker.

@@ -45,6 +45,7 @@ from codekavach.llm.providers.http import (
     TOOL_DESCRIPTION,
     TOOL_NAME,
     HttpProvider,
+    account_of,
     schema_name,
     schema_text,
 )
@@ -167,6 +168,11 @@ class BedrockProvider(HttpProvider):
             raise ProviderError("aws_credentials_not_available")
         self._access, self._secret, self._token = found
         self._clock = clock or (lambda: datetime.datetime.now(datetime.UTC))
+
+    def account(self) -> str:
+        """The named profile, or the access key that the variables hold."""
+        profile = self._settings.aws_profile
+        return account_of(f"profile {profile}" if profile else self._access.get_secret_value())
 
     def url(self) -> str:
         """``<base>/model/<model-id>/converse``; the model id is percent-encoded."""

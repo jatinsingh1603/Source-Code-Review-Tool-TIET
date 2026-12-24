@@ -456,7 +456,7 @@ While a scan runs, the runner keeps `checkpoint.json` up to date after every sta
 
 ## Resume
 
-Resuming runs the same scan again under the same identity and lets the stage cache skip what is done: `ingest` and stages with transient outputs run again, completed cacheable stages are cache hits, and privacy, LLM and restore stages always run again. The version, the settings, the salt and the target are verified to be the same, so the payloads are byte-identical to the first attempt (I5). Until the LLM response cache exists, a resumed scan may send the same payloads again. [Checkpoints and resuming a scan](resume.md) has the details and the command line.
+Resuming runs the same scan again under the same identity and lets the stage cache skip what is done: `ingest` and stages with transient outputs run again, completed cacheable stages are cache hits, and privacy, LLM and restore stages always run again. The version, the settings, the salt and the target are verified to be the same, so the payloads are byte-identical to the first attempt (I5). What the first attempt had answered comes from the response cache (`llm.cache`); with the cache off it is sent again. [Checkpoints and resuming a scan](resume.md) has the details and the command line.
 
 ## Settings that belong to the pipeline
 
@@ -494,7 +494,7 @@ Resuming runs the same scan again under the same identity and lets the stage cac
 
 - Plugin code is trusted code and is not sandboxed. The allow-list narrows which installed code runs; it does not constrain what an allowed plugin does.
 - The scoped store is a guard against mistakes, not a security boundary.
-- A resumed scan may send identical payloads again until the LLM response cache exists.
+- A resumed scan sends identical payloads again when the response cache (`llm.cache`) is off.
 - Pruning deletes with `unlink`; pruned client data may remain recoverable from the disk until its blocks are reused.
 - The integrity checks of the store detect corruption and casual tampering, not a determined local attacker.
 - Another process that prunes the same state directory can remove blobs a running scan still needs; a scan keeps its bindings only while its directory is among the newest, and a stage that then reads a removed blob fails under the normal policy. There is no cross-process lock.

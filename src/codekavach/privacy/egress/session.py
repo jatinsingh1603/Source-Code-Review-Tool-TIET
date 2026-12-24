@@ -50,6 +50,7 @@ from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.timeutil import utc_now
 from codekavach.core.pipeline.context import ConsentDecision
 from codekavach.privacy.detect.build import DetectorSet
+from codekavach.privacy.egress.answers import ANSWERS_KEY_LABEL, AnswerSeal
 from codekavach.privacy.egress.command import CommandRunner
 from codekavach.privacy.egress.guard import EgressGuard, ScannerRegistry, VaultOriginals
 from codekavach.privacy.egress.ledger import EgressDraft, LedgerWriter, open_writer
@@ -128,7 +129,10 @@ class EgressSession:
         over_budget: Collection[str] = (),
         project_root: Path | None = None,
         detectors: DetectorSet | None = None,
+        answer_scope: str | None = None,
     ) -> None:
+        # whose cached answers this scan may use; None: no salt is known, so none may be used
+        self._answer_scope = answer_scope
         # what the prepare stage redacted with; the guard checks every request with the same set
         self._detectors = detectors
         # the code under review: a command provider runs outside it and is not looked up in it
@@ -203,6 +207,14 @@ class EgressSession:
         if self._registry is not None:
             release(self._registry)
         self._stack.close()
+
+    def answer_seal(self) -> AnswerSeal | None:
+        """How answers of this scan are cached; ``None`` when they must not be cached at all."""
+        if self._ledger is None:
+            raise RuntimeError("the egress session is not open")
+        if self._answer_scope is None:
+            return None
+        return AnswerSeal(self._answer_scope, self._ledger.purpose_key(ANSWERS_KEY_LABEL))
 
     def dispatch(
         self,

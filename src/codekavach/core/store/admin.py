@@ -4,10 +4,11 @@ Owning epic: E04.
 
 The content-addressed store never overwrites, so it only grows: every scan adds blobs, stage
 records and memo entries below ``<state>/cache``. ``CacheAdmin`` keeps that bounded and removes
-what a crash or a hard exit leaves behind. It touches only ``cache/`` and ``scans/``; the vault,
-the ledger and the database belong to other modules and are not looked at.
+what a crash or a hard exit leaves behind. It touches only ``cache/``, ``scans/`` and
+``llm-cache/`` (the cached answers of models); the vault, the ledger and the database belong to
+other modules and are not looked at.
 
-``prune`` works in six steps:
+``prune`` works in seven steps:
 
 1. temporary files (``.*.tmp``) older than one hour are deleted;
 2. the blobs referenced by the bindings of the ``keep_scans`` newest scans are protected (scan ids
@@ -18,12 +19,14 @@ the ledger and the database belong to other modules and are not looked at.
    hysteresis keeps a scan from pruning every time it ends);
 5. stage cache records that point at a missing blob are deleted, because they would be hits that
    cannot be served;
-6. empty shard directories are removed.
+6. cached answers older than ``answers_max_age_days`` (``llm.cache_ttl_days``) are deleted, and so
+   is every file of an earlier format, which nothing reads any more;
+7. empty shard directories are removed.
 
 Recency is the modification time, which a cache hit refreshes (``touch``); the access time is not
 used because ``noatime`` mounts make it unreliable.
 
-Safety: paths come from ``os.scandir`` below ``cache/`` and ``scans/`` only, symbolic links are
+Safety: paths come from ``os.scandir`` below those three only, symbolic links are
 neither followed nor deleted, and a file that has already gone (another process may prune at the
 same time) is ignored. A scan running in another process keeps its bindings because its scan
 directory is among the newest; if its blobs were removed anyway, its next read raises
@@ -52,13 +55,16 @@ from codekavach.core.store.layout import StateLayout
 
 TMP_MAX_AGE_SECONDS: Final = 3600.0
 HYSTERESIS: Final = 0.9
+ANSWERS_DIR: Final = "llm-cache"
+_ANSWER: Final = re.compile(r"^[0-9a-f]{64}$")  # the names ``codekavach.llm.cache`` gives
+SECONDS_PER_DAY: Final = 86_400
 _SCAN_ID: Final = re.compile(r"^scan_[0-9A-HJKMNP-TV-Z]{26}$")
 _log = get_logger("codekavach.store.admin")
 
 
 @dataclass(frozen=True, slots=True)
 class CacheStats:
-    """What is below ``cache/`` and ``scans/``; no file content is read to produce it."""
+    """What is below ``cache/``, ``scans/`` and ``llm-cache/``; no file content is read for it."""
 
     blob_count: int = 0
     blob_bytes: int = 0
@@ -67,6 +73,8 @@ class CacheStats:
     item_bytes: int = 0
     scan_count: int = 0
     tmp_files: int = 0
+    answer_count: int = 0
+    answer_bytes: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,6 +86,7 @@ class PruneReport:
     removed_records: int = 0
     removed_scans: int = 0
     removed_tmp: int = 0
+    removed_answers: int = 0
     freed_bytes: int = 0
     remaining_bytes: int = 0
 
@@ -210,10 +219,28 @@ class CacheAdmin:
         root = self._cache / "stages"
         return [file for file in _files(root) if not _is_tmp(file.path.name)]
 
+    @property
+    def _answers(self) -> Path:
+        return self._layout.root / ANSWERS_DIR
+
+    def _answer_files(self) -> list[_File]:
+        return [file for file in _files(self._answers) if not _is_tmp(file.path.name)]
+
+    def prune_answers(self, max_age_days: int, *, now: float | None = None) -> tuple[int, int]:
+        """Delete the cached answers older than ``max_age_days``; the number and bytes removed."""
+        oldest = (time.time() if now is None else now) - max_age_days * SECONDS_PER_DAY
+        removed = _delete_all(
+            file
+            for file in self._answer_files()
+            if file.mtime < oldest or not _ANSWER.fullmatch(file.path.name)
+        )
+        _remove_empty_directories(self._answers)
+        return removed
+
     def _tmp_files(self) -> list[_File]:
         return [
             file
-            for top in (self._cache, self._scans)
+            for top in (self._cache, self._scans, self._answers)
             for file in _files(top)
             if _is_tmp(file.path.name)
         ]
@@ -240,6 +267,7 @@ class CacheAdmin:
     def stats(self) -> CacheStats:
         """The counts and byte totals of the cache; reads no file content."""
         blobs, items = self._blob_files(), self._item_files()
+        answers = self._answer_files()
         return CacheStats(
             blob_count=len(blobs),
             blob_bytes=sum(file.size for file in blobs),
@@ -248,14 +276,24 @@ class CacheAdmin:
             item_bytes=sum(file.size for file in items),
             scan_count=len(self._scan_directories()),
             tmp_files=len(self._tmp_files()),
+            answer_count=len(answers),
+            answer_bytes=sum(file.size for file in answers),
         )
 
     # --- pruning -------------------------------------------------------------------------------
 
-    def prune(self, max_bytes: int, keep_scans: int, *, now: float | None = None) -> PruneReport:
+    def prune(
+        self,
+        max_bytes: int,
+        keep_scans: int,
+        *,
+        answers_max_age_days: int | None = None,
+        now: float | None = None,
+    ) -> PruneReport:
         """Bring the cache below ``max_bytes`` while keeping the ``keep_scans`` newest scans whole.
 
-        ``now`` is the clock for the age of temporary files; it is injected by tests.
+        ``answers_max_age_days`` is how long a cached model answer is kept (``None``: whatever its
+        age). ``now`` is the clock for ages; it is injected by tests.
 
         Raises:
             ValueError: ``max_bytes`` is negative or ``keep_scans`` is less than 1.
@@ -273,6 +311,9 @@ class CacheAdmin:
         removed_scans, freed_scans = _delete_directories(drop)
         removed_blobs, removed_items, freed_content = self._evict(max_bytes, protected)
         removed_records, freed_records = self._drop_dangling_records()
+        removed_answers = freed_answers = 0
+        if answers_max_age_days is not None:
+            removed_answers, freed_answers = self.prune_answers(answers_max_age_days, now=clock)
         for top in (self._layout.blobs_dir, self._cache / "stages", self._cache / "items"):
             _remove_empty_directories(top)
         return PruneReport(
@@ -281,7 +322,8 @@ class CacheAdmin:
             removed_records=removed_records,
             removed_scans=removed_scans,
             removed_tmp=removed_tmp,
-            freed_bytes=freed + freed_scans + freed_content + freed_records,
+            removed_answers=removed_answers,
+            freed_bytes=freed + freed_scans + freed_content + freed_records + freed_answers,
             remaining_bytes=self._content_bytes(),
         )
 
@@ -349,18 +391,22 @@ class CacheAdmin:
     # --- clearing ------------------------------------------------------------------------------
 
     def clear(self, *, include_scans: bool = False) -> PruneReport:
-        """Remove everything below ``cache/``, and with ``include_scans`` below ``scans/`` too.
+        """Remove everything below ``cache/`` and every cached model answer.
+
+        With ``include_scans`` everything below ``scans/`` goes too.
 
         Nothing else in the state directory is touched, and symbolic links are left alone.
         """
         removed_blobs, freed_blobs = _delete_all(self._blob_files())
         removed_items, freed_items = _delete_all(self._item_files())
         removed_records, freed_records = _delete_all(self._record_files())
+        removed_answers, freed_answers = _delete_all(self._answer_files())
         removed_tmp, freed_tmp = _delete_all(self._tmp_files())
         removed_scans = freed_scans = 0
         if include_scans:
             removed_scans, freed_scans = _delete_directories(self._scan_directories())
-        for top in (self._cache, self._scans) if include_scans else (self._cache,):
+        tops = (self._cache, self._answers, *((self._scans,) if include_scans else ()))
+        for top in tops:
             _remove_empty_directories(top)
         return PruneReport(
             removed_blobs=removed_blobs,
@@ -368,7 +414,10 @@ class CacheAdmin:
             removed_records=removed_records,
             removed_scans=removed_scans,
             removed_tmp=removed_tmp,
-            freed_bytes=freed_blobs + freed_items + freed_records + freed_tmp + freed_scans,
+            removed_answers=removed_answers,
+            freed_bytes=sum(
+                (freed_blobs, freed_items, freed_records, freed_answers, freed_tmp, freed_scans)
+            ),
             remaining_bytes=self._content_bytes(),
         )
 
@@ -420,6 +469,8 @@ def cache_probe(layout: StateLayout) -> dict[str, JsonValue]:
         "item_bytes": stats.item_bytes,
         "scan_count": stats.scan_count,
         "tmp_files": stats.tmp_files,
+        "answer_count": stats.answer_count,
+        "answer_bytes": stats.answer_bytes,
         "free_bytes": None,
     }
     location = layout.root

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from codekavach.config.models.reporting import ReportingSettings
+from codekavach.core.notices import ANSWERS_REUSED
 from codekavach.report.model.decisions import SETTLED_TITLE
 from codekavach.report.model.document import ReportDocument
 from codekavach.report.model.finding_view import DISCOVERY_NOTE, dropped_sentence
@@ -273,6 +274,7 @@ def _tail_lines(doc: ReportDocument) -> list[str]:
     att = doc.privacy_attestation
     if not att or not doc.has_section("privacy"):
         return []
+    reused = att.figure(ANSWERS_REUSED, "")
     return [
         "## Privacy attestation",
         "",
@@ -281,6 +283,7 @@ def _tail_lines(doc: ReportDocument) -> list[str]:
         *([f"- Recipient of payloads: {md(att.provider_terms)}"] if att.provider_terms else []),
         f"- Ledger entries: {att.ledger_entries}; sent {att.requests_sent}, blocked "
         f"{att.requests_blocked}",
+        *([f"- Answers reused from the response cache, not sent: {reused}"] if reused else []),
         f"- Ledger head: `{md(att.ledger_head_hash or 'none')}`; chain {md(att.chain_text)}",
         f"- Zero-leak check: {md(att.zero_leak.text)}",
     ]

@@ -56,6 +56,7 @@ from codekavach.core.log import get_logger
 from codekavach.core.models.access import RouteAnswer
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.verdict import CandidateVerdict, DiscoveryAnswer, ReviewHint
+from codekavach.core.notices import ANSWERS_REUSED, answers_reused
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import ConsentDecision, RunContext
 from codekavach.core.pipeline.events import ItemReviewed, LlmEstimated
@@ -67,15 +68,17 @@ from codekavach.core.pipeline.items import (
     guard_item,
 )
 from codekavach.core.pipeline.stage import StageCategory
+from codekavach.core.store.admin import ANSWERS_DIR
 from codekavach.core.store.base import ArtefactTypeError
 from codekavach.core.store.usage import (
     add_notices,
     read_pace,
     read_usage,
     record_pace,
+    replace_notice,
     write_usage,
 )
-from codekavach.llm.cache import CACHE_DIR, ResponseCache
+from codekavach.llm.cache import ResponseCache
 from codekavach.llm.defence.output import (
     OutputRejected,
     check_text,
@@ -203,6 +206,10 @@ def _write_usage(
     try:
         write_usage(state_dir, scan_id, usage)
         add_notices(state_dir, scan_id, managed.notices)
+        hits, sent = managed.budget.cache_hits, managed.budget.requests
+        replace_notice(
+            state_dir, scan_id, ANSWERS_REUSED, answers_reused(hits, sent) if hits else None
+        )
         if managed.timed:
             record_pace(state_dir, *managed.pace_key, managed.answer_seconds / managed.timed)
     except Exception as error:  # noqa: BLE001 - the summary line is a convenience, not a result
@@ -469,12 +476,14 @@ class LlmReviewStage:
                     reason="link_mode_per_request",
                     cost="every payload is sent and paid for, even on a rerun of the same scan",
                 )
+            seal = egress.answer_seal()
+            cached = llm.cache and not ctx.no_send and not fresh_names and seal is not None
             managed = ManagedSession.for_settings(
                 egress,
                 provider_settings,
                 limits=llm.budget,
-                cache=ResponseCache(ctx.state_dir / CACHE_DIR)
-                if llm.cache and not ctx.no_send and not fresh_names
+                cache=ResponseCache(ctx.state_dir / ANSWERS_DIR, seal, ttl_days=llm.cache_ttl_days)
+                if cached
                 else None,
                 max_retries=llm.max_retries,
                 state_dir=ctx.state_dir,

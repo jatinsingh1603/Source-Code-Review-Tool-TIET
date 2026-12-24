@@ -126,6 +126,7 @@ from codekavach.privacy.egress.aggregation import (
     ExposureAccount,
     key_from_salt,
 )
+from codekavach.privacy.egress.answers import answer_scope
 from codekavach.privacy.egress.session import EgressSession
 from codekavach.privacy.ir.extract import FactExtractor
 from codekavach.privacy.ir.payload import FactRecord, build_l4_payload
@@ -445,6 +446,8 @@ _POLICIES: dict[str, dict[str, tuple[str, str]]] = {}
 # each request with ``aggregation_budget``; a resumed scan without this entry re-checks nothing
 # here, but the guard still enforces the in-memory per-scan ceiling.
 _OVER_BUDGET: dict[str, frozenset[str]] = {}
+# Whose cached answers each running scan may use: a digest of the salt of its pseudonyms (E22-03).
+_ANSWER_SCOPES: dict[str, str] = {}
 # The context service of each running scan. It refers to the parsed repository, so it lives only as
 # long as the scan's own artefact store holds it (``privacy.context``, never written to disk).
 _SERVICES: WeakValueDictionary[str, ContextService] = WeakValueDictionary()
@@ -488,6 +491,7 @@ def _open(
             over_budget=_OVER_BUDGET.pop(scan_id, frozenset()),
             project_root=project_root,
             detectors=_DETECTORS.pop(scan_id, None),
+            answer_scope=_ANSWER_SCOPES.pop(scan_id, None),
         ) as session,
     ):
         yield session, vault
@@ -690,6 +694,7 @@ class PrivacyPrepareStage:
         link_mode = LinkMode(ctx.config.privacy.pseudonym.link_mode)
         per_request = requires_fresh_mappings(link_mode)
         previous: PseudonymGenerator | None = None
+        answers_salt = ctx.scan_salt
         privacy = ctx.config.privacy
         if privacy.literals.security_vocabulary_keeplist:
             # A deliberate disclosure (E26-02): generic role and permission words stay in clear.
@@ -728,6 +733,8 @@ class PrivacyPrepareStage:
                     salt_for(link_mode, project_salt=vault.salt(), scan_id=str(ctx.scan_id))
                 )
                 generator.reserve(scanned_names)
+                answers_salt = vault.salt()
+            _ANSWER_SCOPES[ctx.scan_id] = answer_scope(answers_salt.reveal())
             sanitiser = Sanitiser(
                 settings=ctx.config,
                 registry=detectors.registry,
