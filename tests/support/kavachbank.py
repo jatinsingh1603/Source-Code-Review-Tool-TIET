@@ -108,7 +108,6 @@ class Manifest(_Strict):
     business_domain_dictionary: tuple[str, ...]
 
 
-
 def resolve_value_ref(value_ref: str) -> str:
     """The synthetic value that ``value_ref`` names.
 

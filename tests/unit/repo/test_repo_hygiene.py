@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-EXEMPT_PREFIXES = ("fixtures/", "tests/fixtures/")
+EXEMPT_PREFIXES = ("fixtures/", "tests/fixtures/", "docs/samples/kavachbank/")
 BAD_INDEX_ENDINGS = ("i/crlf", "i/mixed")
 
 
@@ -30,7 +30,7 @@ def git(*arguments: str) -> str:
 
 
 def is_exempt(path: str) -> bool:
-    """Whether ``path`` is byte-exact: a fixture or a golden file."""
+    """Whether ``path`` is byte-exact: a fixture, a golden file or a sample report."""
     return path.startswith(EXEMPT_PREFIXES) or (path.startswith("tests/") and "/golden/" in path)
 
 

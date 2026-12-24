@@ -8,13 +8,13 @@
         79
       ],
       "impact": "Mock impact statement.",
-      "is_vulnerable": false,
+      "is_vulnerable": true,
       "needs_context": [],
-      "reasoning": "Mock analysis of payload 071d9068e623: the data flow was not executed.",
+      "reasoning": "Mock analysis of payload f1c4e83e8b44: the data flow was not executed.",
       "remediation": "Mock remediation: validate the input before it reaches the sink.",
       "secure_example": null
     }
   },
-  "payload_hash": "071d9068e6239543d5696f56932f8a2dff7a70c1c179b3ae0b890cbf0f61129f",
+  "payload_hash": "f1c4e83e8b4413fe846d93b0da86220d6d064cdb83a16e42bab442458f6684f5",
   "status": 200
 }

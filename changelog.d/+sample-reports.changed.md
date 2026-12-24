@@ -1,0 +1,1 @@
+The sample reports in `docs/samples` are rebuilt with one command, `uv run python tools/docs/build_samples.py`, offline with the `mock` provider, and say that no language model reviewed the code. The README shows the dashboard and has a short troubleshooting table.

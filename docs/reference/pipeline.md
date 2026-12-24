@@ -236,7 +236,7 @@ Every event has `scan_id`, `at` and `seq`; the bus numbers events 1, 2, 3, ... i
 | `ItemQueued` | `item.queued` | `stage`, `item_id`, `rank`, `total`, `severity`, `cwe` |
 | `ItemContext` | `item.context` | `stage`, `item_id`, `round`, `outcome`, `delivered`, `refused` |
 | `ItemReviewed` | `item.reviewed` | `stage`, `item_id`, `verdict`, `confidence`, `current`, `total` |
-| `LlmEstimated` | `llm.estimated` | `stage`, `candidates`, `requests`, `input_tokens`, `output_tokens`, `cost_microusd`, `limit`, `functions` |
+| `LlmEstimated` | `llm.estimated` | `stage`, `candidates`, `requests`, `input_tokens`, `output_tokens`, `cost_microusd`, `limit`, `functions`, `seconds` |
 | `WarningRaised` | `warning` | `stage`, `code` |
 | `ScanCancelled` | `scan.cancelled` | `stages_completed` |
 | `ScanFinished` | `scan.finished` | `status`, `duration_ms`, `findings_total` |

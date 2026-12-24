@@ -2,12 +2,12 @@
 
 Usage: ``uv run python tools/gen_cassettes.py [--check]``.
 
-The self-test scans under a fixed salt, so its payload hashes are stable; the replay provider answers
-from ``fixtures/kavachbank/cassettes/<payload_hash>.json``. After a change to the redactor, the
-pseudonymiser or the slicer the hashes change and the cassettes go stale. Without ``--check`` this
-rewrites the directory from a fresh scan; with ``--check`` it writes nothing and exits 1 listing
-every cassette that is missing, unused or different. The recorder uses the mock provider, never a
-network, and is refused when ``CI`` is set.
+The self-test scans under a fixed salt, so its payload hashes are stable; the replay provider
+answers from ``fixtures/kavachbank/cassettes/<payload_hash>.json``. After a change to the redactor,
+the pseudonymiser or the slicer the hashes change and the cassettes go stale. Without ``--check``
+this rewrites the directory from a fresh scan; with ``--check`` it writes nothing and exits 1
+listing every cassette that is missing, unused or different. The recorder uses the mock provider,
+never a network, and is refused when ``CI`` is set.
 
 This is development tooling and is not shipped in the package.
 """

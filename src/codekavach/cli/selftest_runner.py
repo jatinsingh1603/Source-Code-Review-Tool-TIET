@@ -162,7 +162,7 @@ def run_selftest(
 
     ``provider`` is ``mock`` or ``replay`` (answers from ``cassette_dir``, by default
     ``fixtures/kavachbank/cassettes``). The CLI runs ``--no-send``; ``send=True`` lets the offline
-    provider answer, which a replay rehearsal needs. Both providers answer on this machine.
+    provider answer, which a replay run needs. Both providers answer on this machine.
 
     Raises:
         UsageError: the fixture is missing, or the configured provider is not a local one.

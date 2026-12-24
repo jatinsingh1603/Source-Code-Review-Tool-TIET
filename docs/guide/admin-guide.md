@@ -60,6 +60,8 @@ An organisation can hold the key of its own scans. Under **Admin**, **Organisati
 
 Sessions use bearer tokens that expire after 12 hours and are revoked on logout, on a role or password change and when a user is deactivated. Passwords are stored as scrypt hashes. Login is rate limited per client address and per user name. Every login, every denial and every read of an original-versus-sent pair is written to a hash-chained audit log, which only admins and auditors can read.
 
+Audit events and rendered reports are deleted when they are older than the retention period (365 days); the pseudonym vault has its own, `privacy.vault.retention_days`. **Admin** shows what the server holds and since when. To run scans in processes of their own, or on PostgreSQL, see [Hosted mode](../deployment/hosted-mode.md#api-and-workers-in-separate-processes).
+
 Give the original-versus-sent pair only to people who are allowed to see the original code, since it displays it next to what was sent.
 
 ## 3. Policy

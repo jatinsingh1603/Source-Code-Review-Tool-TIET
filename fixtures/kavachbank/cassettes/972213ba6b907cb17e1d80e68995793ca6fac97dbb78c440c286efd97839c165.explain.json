@@ -5,13 +5,13 @@
         "application data",
         "user accounts"
       ],
-      "analysis": "Mock analysis 6a8ef2b7e767: attacker-influenced data reaches the sink.",
+      "analysis": "Mock analysis 972213ba6b90: attacker-influenced data reaches the sink.",
       "attack_scenario": "Mock scenario: the attacker sends crafted input.",
       "exploit_preconditions": "Mock: the entry point is reachable by an untrusted caller.",
       "impact": "Mock impact: an attacker could read or modify data handled by this code.",
-      "severity": "medium"
+      "severity": "high"
     }
   },
-  "payload_hash": "6a8ef2b7e767b71d277c0517033475ea92f196ba5272947ad936bc7fe897c35b",
+  "payload_hash": "972213ba6b907cb17e1d80e68995793ca6fac97dbb78c440c286efd97839c165",
   "status": 200
 }

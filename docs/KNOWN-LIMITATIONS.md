@@ -38,8 +38,8 @@ Not fixed:
   list of mapped CWEs, so their findings show no OWASP category. This is correct, not a gap.
 - **The CVSS parser is strict (informational).** It accepts only `CVSS:3.1/` and `CVSS:4.0/`
   prefixes; a lower-case prefix or v4.0 metrics out of the specification order are rejected rather
-  than normalised. A 3.0 vector is accepted from an advisory of a dependency, and nowhere else. v3.1 temporal metrics are accepted and ignored: the
-  score shown is the base score.
+  than normalised. A 3.0 vector is accepted from an advisory of a dependency, and nowhere else. v3.1
+  temporal metrics are accepted and ignored: the score shown is the base score.
 
 ## Prompt injection and the model boundary, 2026-11-15
 
@@ -84,10 +84,10 @@ Not fixed:
   the resolver fetches those symbols' code. It is sanitised, guard-scanned, recorded in the ledger
   and counted against the budget like any payload, but a steered model decides which symbols.
 - **The response cache key has no context or prior answer in it (informational).** The key is
-  made of the provider, the model, the task, the prompt, the payload and the settings of the request. A cached
-  explain or remediate answer is reused for the same payload even if the triage reasoning it
-  was written for has changed. Cached answers are validated again on every read, and an answer
-  the output defence rejects is not cached.
+  made of the provider, the model, the task, the prompt, the payload and the settings of the
+  request. A cached explain or remediate answer is reused for the same payload even if the triage
+  reasoning it was written for has changed. Cached answers are validated again on every read, and
+  an answer the output defence rejects is not cached.
 
 ## Cryptography and tamper evidence (vault, egress ledger, attestation, reports), 2026-11-15
 

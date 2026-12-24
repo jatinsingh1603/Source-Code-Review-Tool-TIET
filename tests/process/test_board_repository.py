@@ -53,7 +53,10 @@ def test_no_file_links_to_the_old_repository_name(name: str) -> None:
     path = REPO / name
     if not path.exists():
         pytest.skip(f"{name} does not exist")
-    names = {match.group(1) for match in URL.finditer(path.read_text(encoding="utf-8"))}
+    names = {
+        match.group(1).removesuffix(".git")
+        for match in URL.finditer(path.read_text(encoding="utf-8"))
+    }
     assert names <= {REPOSITORY}, f"{name} names {sorted(names - {REPOSITORY})}"
 
 

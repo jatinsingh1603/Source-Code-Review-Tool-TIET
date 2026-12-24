@@ -6,12 +6,15 @@ matches the integrity manifest, and no secret value planted in the fixture appea
 format or inside the DOCX and XLSX archives.
 """
 
+import hashlib
+import json
 import re
 import zipfile
 from pathlib import Path
 
 import pytest
 import yaml
+from pypdf import PdfReader
 
 from codekavach.report.render.bundle import verify_manifest
 
@@ -56,3 +59,33 @@ def test_no_planted_secret_appears_in_a_sample() -> None:
         data = _contents(path)
         for value in values:
             assert value.encode() not in data, f"{path.name} contains a planted secret"
+
+
+def _checksums() -> dict[str, str]:
+    lines = (SAMPLES / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
+    return {name: digest for digest, name in (line.split(maxsplit=1) for line in lines if line)}
+
+
+def test_the_checksum_file_lists_every_report_with_its_digest() -> None:
+    listed = _checksums()
+    reports = {p.name for p in SAMPLES.iterdir()} - {"SHA256SUMS", "report.manifest.json"}
+    assert reports <= set(listed)
+    for name, digest in listed.items():
+        assert hashlib.sha256((SAMPLES / name).read_bytes()).hexdigest() == digest, name
+
+
+def test_the_first_page_of_the_pdf_is_the_cover() -> None:
+    document = json.loads((SAMPLES / "report.json").read_text(encoding="utf-8"))
+    page = PdfReader(SAMPLES / "report.pdf").pages[0].extract_text()
+    text = " ".join(page.split())
+    assert document["report"]["title"] in text
+    assert "Example Client" in text
+
+
+def test_the_samples_say_that_no_model_judged_the_findings() -> None:
+    for name in ("report.md", "report.html"):
+        text = " ".join((SAMPLES / name).read_text(encoding="utf-8").split())
+        assert "mock" in text, name
+        assert "agentrouter" not in text.lower(), name
+    page = (SAMPLES.parent / "README.md").read_text(encoding="utf-8")
+    assert "No language model reviewed this code." in page

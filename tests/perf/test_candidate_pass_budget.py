@@ -1,8 +1,8 @@
 """Performance budget of the candidate pass (E13-01).
 
-A full candidate pass over the KavachBank fixture completes in under 5 seconds, because the self-test
-job runs on every push. The pass is every file parsed once and all matchers run over one traversal.
-The budget is scaled by the performance factor.
+A full candidate pass over the KavachBank fixture completes in under 5 seconds, because the
+self-test job runs on every push. The pass is every file parsed once and all matchers run over one
+traversal. The budget is scaled by the performance factor.
 """
 
 import pytest

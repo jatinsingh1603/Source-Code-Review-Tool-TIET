@@ -4,6 +4,8 @@
 fixtures/** -text linguist-vendored
 tests/**/golden/** -text
 tests/fixtures/** -text
+# Byte-exact renderer output with a checksum file next to it.
+docs/samples/kavachbank/** -text
 
 # Binary assets
 *.png binary

@@ -3,18 +3,18 @@
     "content": {
       "cited_lines": [],
       "claimed_sanitiser": null,
-      "confidence": "medium",
+      "confidence": "low",
       "cwe": [
-        79
+        918
       ],
       "impact": "Mock impact statement.",
       "is_vulnerable": true,
       "needs_context": [],
-      "reasoning": "Mock analysis of payload 69937c064a1f: the data flow was not executed.",
+      "reasoning": "Mock analysis of payload f894714fd02a: the data flow was not executed.",
       "remediation": "Mock remediation: validate the input before it reaches the sink.",
       "secure_example": null
     }
   },
-  "payload_hash": "69937c064a1f77157cfef5330470be50d3c5f4ffc1873aadb53064480cb1cef6",
+  "payload_hash": "f894714fd02a9f26381c633ca418139204f3018de68477feee277d2c6a638b91",
   "status": 200
 }
