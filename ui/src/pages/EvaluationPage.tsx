@@ -142,6 +142,12 @@ export function ExposureTable({ rows }: { rows: ExposureRow[] }) {
   );
 }
 
+/** The columns of the attack table: L1, where the most can be read, is shown when it was attacked. */
+export function attackLevels(attacks: EvaluationData["attacks"]): string[] {
+  const measured = (level: string) => (attacks ?? []).some((a) => typeof a.by_level?.[level] === "number");
+  return [...(measured("L1") ? ["L1"] : []), "L2", "L3", "L4"];
+}
+
 /** Evaluation (SCREENS.md §17): detection by arm, the frontier and attacker experiments. */
 export default function EvaluationPage() {
   const toast = useToast();
@@ -191,7 +197,7 @@ export default function EvaluationPage() {
   const isDefault = (arm: string) => /L3/.test(arm) && !/mock/i.test(arm);
   const arms = bench.filter((b) => b.dataset === bench[0]?.dataset);
   const base = arms.find((a) => /sast only/i.test(a.arm));
-  const levels = ["L2", "L3", "L4"];
+  const levels = attackLevels(data.attacks);
   const gate = data.gate ?? [];
   const f1s = (data.frontier ?? []).map((p) => p.f1.toFixed(2));
   const flatF1 = f1s.length > 1 && new Set(f1s).size === 1;

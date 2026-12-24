@@ -5,7 +5,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { asEvaluation, Frontier } from "@/components/Frontier";
 import { leakageViews, levelViews, rateText, sampleEvaluation, type LevelLeak } from "@/lib/sampleEval";
-import { ExposureTable, GateTable } from "@/pages/EvaluationPage";
+import { attackLevels, ExposureTable, GateTable } from "@/pages/EvaluationPage";
 
 const ROOT = join(__dirname, "..", "..");
 const PAIRS: [string, string][] = [
@@ -96,6 +96,12 @@ describe("the arm of a leakage result", () => {
     expect(levelViews(levels).attacks?.find((a) => a.experiment === "Call graph")?.by_level).toEqual({ L3: 0.25, L4: null });
     const real = levelViews({ L3: { "model-identifier": { exact: 0.1, run: { provider: "lab", model: "lab-1" } } } });
     expect(real.attacks?.find((a) => a.experiment === "Names guessed")?.description).toContain("The model lab-1 (lab)");
+  });
+
+  it("shows the attacks at L1, the level that gives the most away, when they were run", () => {
+    expect(attackLevels(sampleEvaluation().attacks)).toEqual(["L1", "L2", "L3", "L4"]);
+    expect(attackLevels(levelViews({ L1: { identifier: { subword_rate: null } }, L3: { identifier: { subword_rate: 0.2 } } }).attacks)).toEqual(["L2", "L3", "L4"]);
+    expect(attackLevels(undefined)).toEqual(["L2", "L3", "L4"]);
   });
 
   it("shows how much of the project left", () => {
