@@ -163,9 +163,15 @@ class Attacker(Protocol):
 
 
 def read_answer(text: str) -> Answer:
-    """The JSON object of an answer; anything else is a missing answer."""
+    """The JSON object of an answer; anything else is a missing answer.
+
+    An escaped half of a surrogate pair is valid JSON and no text that can be encoded: it becomes
+    a question mark, so that one answer cannot end the run.
+    """
     try:
         data = json.loads(unwrap_json(text))
+        whole = json.dumps(data, ensure_ascii=False).encode("utf-8", "replace")
+        data = json.loads(whole)
     except (ValueError, RecursionError):
         return Answer(missing="unreadable", size=len(text))
     if not isinstance(data, dict):

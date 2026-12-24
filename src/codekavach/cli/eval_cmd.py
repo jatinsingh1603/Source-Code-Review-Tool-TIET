@@ -427,6 +427,11 @@ def leakage_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         check_names([provider], option="--provider")
     if attacker_provider is not None:
         check_names([attacker_provider], option="--attacker-provider")
+    elif attacker_seeds is not None:
+        raise UsageError(
+            "--attacker-seeds repeats the model attacks, which need --attacker-provider",
+            code="attacker_provider_required",
+        )
     report = _run(
         ctx,
         attribute="run_leakage_eval",

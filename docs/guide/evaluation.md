@@ -92,7 +92,7 @@ A stored scan has the arm `configured`: the terms the project itself lists. The 
 
 [Leakage attackers](../eval/ATTACKERS.md) explains each of them, what it needs and what its figure does not show.
 
-A gate that had no payload to check is `incomplete`, not passed.
+A gate that had no payload to check at one of the levels, or whose ledger no longer holds the text of one, is `incomplete`, not passed.
 
 An attack with nothing to measure says why and gives no rate. At L4 a payload holds abstract facts and is cut from no line of code, so identifier recovery is not applicable there, which is not the same as zero.
 

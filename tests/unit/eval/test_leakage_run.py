@@ -21,7 +21,7 @@ from codekavach.eval.datasets.layouts import load_dataset
 from codekavach.eval.errors import EvaluationError
 from codekavach.eval.leakage import run_leakage, run_leakage_eval
 from codekavach.eval.techniques import TECHNIQUES, measure
-from codekavach.privacy.egress.ledger import open_reader
+from codekavach.privacy.egress.ledger import LedgerReader, open_reader
 
 PASSPHRASE = {
     "CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE": "passphrase",
@@ -344,6 +344,42 @@ def test_nothing_checked_is_not_a_pass(toy: Path) -> None:
     assert "nothing to check" in str(leakage.gate_note(results))
     entry = results["levels"]["L0"]["stitching"]
     assert entry["status"] == "not_applicable" and entry["coverage"] is None
+
+
+def test_a_level_that_checked_nothing_is_named_and_the_gate_does_not_pass(
+    toy: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = scanrun.scan_dataset
+
+    def one_level_without_payloads(*args: Any, **options: Any) -> Any:
+        art = real(*args, **options)
+        if art.level == "L3":
+            art.payloads = []
+        return art
+
+    monkeypatch.setattr(leakage, "scan_dataset", one_level_without_payloads)
+    results = run_leakage(dataset=str(toy), levels=["L2", "L3"], ablations=False)
+    assert results["levels"]["L2"]["payloads_prepared"]
+    assert results["zero_leak"] is None, "L3 was not checked, so the run did not pass"
+    assert "No payload was recorded at L3" in str(leakage.gate_note(results))
+
+
+def test_a_payload_whose_text_is_gone_was_not_checked(
+    toy: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    read = LedgerReader.payload_text
+    asked: list[str] = []
+
+    def lose_the_first(self: Any, payload_hash: str) -> Any:
+        asked.append(payload_hash)
+        return None if payload_hash == asked[0] else read(self, payload_hash)
+
+    options: dict[str, Any] = {"levels": ["L2"], "ablations": False, "seed": 1}
+    assert run_leakage(dataset=str(toy), **options)["zero_leak"] is True
+    monkeypatch.setattr(LedgerReader, "payload_text", lose_the_first)
+    results = run_leakage(dataset=str(toy), **options)
+    assert results["levels"]["L2"]["payloads_prepared"] and results["zero_leak"] is None
+    assert "no longer holds the text" in str(leakage.gate_note(results))
 
 
 # --- which variants may run -----------------------------------------------------------------------

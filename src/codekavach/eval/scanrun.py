@@ -123,6 +123,8 @@ class ScanArtifacts:
     disclosed: Disclosed = field(default_factory=Disclosed)
     dictionary: Dictionary = "none"
     """What the privacy layer was told of the planted business terms."""
+    missing: int = 0
+    """Payloads whose text the ledger did not keep, so that nothing could be searched in them."""
     sources: dict[str, str] = field(default_factory=dict, repr=False)
     """The text of each scanned source file. Client code: memory only."""
     live: LiveScan | None = field(default=None, repr=False)
@@ -540,6 +542,7 @@ def scan_dataset(
                     layout, scan_id=scan_id, settings=loaded.settings
                 )
                 found.payloads = list(corpus)
+                found.missing = corpus.missing
                 found.facts = ScanFacts.from_store(layout, scan_id)
                 found.sources = _read(root, found)
                 asked = next((payload.provider for payload in found.payloads), None)

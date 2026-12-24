@@ -11,15 +11,17 @@ from typing import Any
 
 import pytest
 
+from codekavach.core.models import Language
 from codekavach.core.pipeline.context import ConsentDecision
 from codekavach.core.store.layout import StateLayout
 from codekavach.eval import attackers, leakage, scanrun
-from codekavach.eval.attack_model import Question
+from codekavach.eval.attack_model import Question, read_answer
 from codekavach.eval.attackers import ATTACKERS, MODEL_ATTACKERS, NEEDS, RATES, SCORED
 from codekavach.eval.controls import RunControls
 from codekavach.eval.datasets.layouts import load_dataset
 from codekavach.eval.errors import EvaluationError, PrivacyRefusal
 from codekavach.eval.leakage import ModelPlan, leakage_markdown, run_leakage
+from codekavach.eval.reconstruction import compare
 from codekavach.llm.providers.base import RawResponse
 from codekavach.llm.providers.mock import MockProvider
 from codekavach.privacy.egress.ledger import open_reader
@@ -228,6 +230,25 @@ def test_a_named_model_attack_needs_an_attacker_and_a_dataset(farm: Path) -> Non
     with pytest.raises(EvaluationError) as raised:
         run_leakage(dataset=str(farm), attackers=["model-identifier"])
     assert raised.value.code == "attacker_provider_required"
+
+
+@pytest.mark.usefixtures("no_scan")
+def test_an_attacker_that_would_not_be_asked_is_refused(farm: Path) -> None:
+    cases: tuple[dict[str, Any], ...] = (
+        {"dataset": str(farm), "attackers": ["identifier"]},
+        {"scan": "latest"},
+    )
+    for options in cases:
+        with pytest.raises(EvaluationError) as raised:
+            run_leakage(attacker_provider="offline", **options)
+        assert raised.value.code == "attacker_provider_unused"
+
+
+def test_half_a_character_in_an_answer_does_not_end_the_run() -> None:
+    answer = read_answer('{"code": "x = \\"\\ud800\\"", "summary": "a \\udfff bank"}')
+    assert answer.data == {"code": 'x = "?"', "summary": "a ? bank"}
+    guess = compare(answer.data["code"], "x = 1\n", Language.PYTHON)
+    assert guess["syntax"] is not None
 
 
 @pytest.mark.usefixtures("no_scan")

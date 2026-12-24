@@ -1,0 +1,1 @@
+`codekavach eval leakage` no longer passes the zero-leak gate when one level prepared no payload or lost the text of one: the run is `incomplete` and names the level. An attacker model that answers with half of a character no longer ends the run, and `--attacker-provider` or `--attacker-seeds` that would have no effect is an error.

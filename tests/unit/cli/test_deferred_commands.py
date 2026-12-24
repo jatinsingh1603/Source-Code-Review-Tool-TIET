@@ -342,6 +342,18 @@ def test_eval_leakage_exits_with_a_privacy_block_after_showing_a_failed_gate(
     [
         (["--dataset", "kavachbank", "--attacker", "nosuch"], "unknown_attacker"),
         (["--dataset", "kavachbank", "--attacker", "llm"], "unknown_attacker"),
+        (
+            [
+                "--dataset",
+                "kavachbank",
+                "--attacker",
+                "identifier",
+                "--attacker-provider",
+                "offline",
+            ],
+            "attacker_provider_unused",
+        ),
+        (["--dataset", "kavachbank", "--attacker-seeds", "5"], "attacker_provider_required"),
         (["--level", "L2"], "level_with_scan"),
         (["--provider", "mock"], "level_with_scan"),
         (["--no-ablations"], "level_with_scan"),

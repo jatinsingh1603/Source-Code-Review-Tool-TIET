@@ -500,6 +500,7 @@ def _dataset_results(
             overall = evaluate_arm(dataset, art, arm=f"{provider}@{level}").overall
             entry["exposure"] = exposure(art.payloads, art.disclosed)
             entry["detection_f1"], entry["detection_recall"] = overall["f1"], overall["recall"]
+            entry["payloads_missing"] = art.missing
             per_level[level] = entry
     rows: list[dict[str, Any]] = []
     if passed:
@@ -513,7 +514,7 @@ def _dataset_results(
             rows.append(row)
             if not row["canary_passed"]:
                 break  # the gate stops the run here as it does at a level
-    seen = any(art.payloads for art in scans.values())
+    complete = all(art.payloads and not art.missing for art in scans.values())
     leaked = not passed or any(row["canary_passed"] is False for row in rows)
     return {
         "dataset": {
@@ -528,8 +529,8 @@ def _dataset_results(
         "levels": per_level,
         "levels_not_run": [level for level in levels if level not in scans],
         "ablations": rows,
-        # Not a pass when no payload was prepared: there was nothing to check.
-        "zero_leak": False if leaked else (True if seen else None),
+        # Not a pass when a level prepared no payload or lost a text: it was not checked.
+        "zero_leak": False if leaked else (True if complete else None),
     }
 
 
@@ -744,6 +745,13 @@ def run_leakage(
             hint=f"pass --dataset and --attacker-provider ID, or {OFFLINE} for a baseline "
             "without a model",
         )
+    if attacker_provider is not None and (scan is not None or not chosen & set(MODEL_ATTACKERS)):
+        raise EvaluationError(
+            "an attacker was named and no model attack is to be run",
+            code="attacker_provider_unused",
+            hint=f"leave --attacker out, or name one of {', '.join(MODEL_ATTACKERS)}; a stored "
+            "scan is not attacked by a model",
+        )
     options: list[tuple[str, str | None]] = []
     if scan is not None:
         if levels:
@@ -869,9 +877,19 @@ def gate_note(results: Mapping[str, Any]) -> str | None:
                 "nothing about them. codekavach privacy terms suggest proposes terms to list."
             )
         return None
-    missing = (results["scan"] or {}).get("payloads_missing")
+    return _unchecked(results)
+
+
+def _unchecked(results: Mapping[str, Any]) -> str:
+    """Why the gate is incomplete."""
+    missing = (results["scan"] or {}).get("payloads_missing") or sum(
+        entry.get("payloads_missing", 0) for entry in results["levels"].values()
+    )
     if missing:
         return f"The ledger no longer holds the text of {missing} payloads; they were not checked."
+    empty = [level for level, e in results["levels"].items() if not e["payloads_prepared"]]
+    if len(empty) < len(results["levels"]):
+        return f"No payload was recorded at {', '.join(empty)}, so nothing was checked there."
     return "No payload was recorded, so there was nothing to check."
 
 
