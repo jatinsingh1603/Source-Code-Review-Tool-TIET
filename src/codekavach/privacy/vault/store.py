@@ -47,12 +47,13 @@ from typing import Any, Final, Self
 
 from codekavach.config import Settings
 from codekavach.core.log import get_logger
+from codekavach.core.models.enums import PlaceholderKind
 from codekavach.core.models.location import Location
 from codekavach.core.models.timeutil import utc_now
 from codekavach.core.pipeline.salt import ScanSalt
 from codekavach.core.store.layout import FILE_MODE, secure_mkdir
 from codekavach.privacy.pseudonymise.generator import PSEUDONYM_SHAPE, PseudonymKind
-from codekavach.privacy.pseudonymise.mapping import MappingBatch
+from codekavach.privacy.pseudonymise.mapping import MappingBatch, MappingEntry
 from codekavach.privacy.vault.crypto import (
     COUNTER_LIMIT,
     KEY_BYTES,
@@ -86,6 +87,25 @@ BUSY_TIMEOUT_SECONDS: Final = 30.0
 _FETCH_SIZE: Final = 256
 SALT_AAD: Final = b"ck-vault-salt-v1"
 _PSEUDONYM: Final = re.compile(PSEUDONYM_SHAPE)
+_TERM: Final = PlaceholderKind.TERM.value
+_TERM_TOKEN: Final = re.compile(rf"<{_TERM}:[a-z][a-z0-9_]{{0,47}}:[1-9][0-9]{{0,5}}>")
+# The words behind a term placeholder are stored to restore an answer. They are not names a scan
+# replaced everywhere: the guard searches a request for the terms of the scan (DomainTermScanner),
+# not for those of every earlier scan.
+_NAMES_ONLY: Final = f"kind <> '{_TERM}'"
+
+
+def _kind_of(value: str) -> PseudonymKind | PlaceholderKind:
+    return PlaceholderKind.TERM if value == _TERM else PseudonymKind(value)
+
+
+def _has_shape(entry: MappingEntry) -> bool:
+    """Whether the token is of the shape its kind has."""
+    if entry.kind is PlaceholderKind.TERM:
+        return _TERM_TOKEN.fullmatch(entry.pseudonym) is not None
+    return _PSEUDONYM.match(entry.pseudonym) is not None
+
+
 _LOG = get_logger("codekavach.privacy.vault")
 
 _SCHEMA: Final = """
@@ -501,7 +521,7 @@ class Vault:
                 (batch.scan_id, utc_now().isoformat()),
             )
             for entry in batch.entries:
-                if not _PSEUDONYM.match(entry.pseudonym) or not entry.original:
+                if not _has_shape(entry) or not entry.original:
                     raise VaultError("a mapping needs a pseudonym of the generator's shape")
                 index = self._cipher.index_hash(entry.original)
                 existing = connection.execute(
@@ -527,7 +547,7 @@ class Vault:
                     (
                         batch.scan_id,
                         entry.pseudonym,
-                        PseudonymKind(entry.kind).value,
+                        _kind_of(entry.kind).value,
                         index,
                         len(entry.original),
                         nonce,
@@ -595,7 +615,7 @@ class Vault:
 
     def reverse(self, original: str, *, scan_id: str | None = None) -> str | None:
         """The pseudonym of ``original`` (newest first), found by its keyed index."""
-        sql = "SELECT pseudonym FROM records WHERE original_index = ?"
+        sql = f"SELECT pseudonym FROM records WHERE original_index = ? AND {_NAMES_ONLY}"  # noqa: S608 - a constant
         args: tuple[Any, ...] = (self._cipher.index_hash(original),)
         if scan_id is not None:
             sql += " AND scan_id = ?"
@@ -609,7 +629,7 @@ class Vault:
         return pseudonym
 
     def iter_originals(self, *, min_len: int = 4) -> Iterator[str]:
-        """Yield each distinct stored original of at least ``min_len`` characters, lazily.
+        """Yield each distinct name of at least ``min_len`` characters, lazily; no domain term.
 
         For the egress guard's automaton. The caller must not persist, log or copy the values
         beyond that automaton, and must not collect them into a list that outlives it.
@@ -619,9 +639,10 @@ class Vault:
         connection = self._connect()
         try:
             cursor = connection.execute(
-                "SELECT scan_id, pseudonym, nonce, ciphertext FROM records "
+                "SELECT scan_id, pseudonym, nonce, ciphertext FROM records "  # noqa: S608 - constants
                 "WHERE original_length >= ? AND id IN "
-                "(SELECT MIN(id) FROM records GROUP BY original_index) ORDER BY id",
+                f"(SELECT MIN(id) FROM records WHERE {_NAMES_ONLY} GROUP BY original_index) "
+                "ORDER BY id",
                 (min_len,),
             )
             while rows := cursor.fetchmany(_FETCH_SIZE):
@@ -631,11 +652,12 @@ class Vault:
             connection.close()
 
     def original_count(self, min_len: int = 4) -> int:
-        """How many distinct originals have at least ``min_len`` characters; decrypts nothing."""
+        """How many distinct names have at least ``min_len`` characters; decrypts nothing."""
         connection = self._connect()
         try:
             row = connection.execute(
-                "SELECT COUNT(DISTINCT original_index) FROM records WHERE original_length >= ?",
+                "SELECT COUNT(DISTINCT original_index) FROM records "  # noqa: S608 - a constant
+                f"WHERE original_length >= ? AND {_NAMES_ONLY}",
                 (min_len,),
             ).fetchone()
         finally:
@@ -696,7 +718,7 @@ class Vault:
         return MappingRecord(
             pseudonym=pseudonym,
             original=data["o"],
-            kind=PseudonymKind(kind),
+            kind=_kind_of(kind),
             scope=str(data.get("s", "")),
             first_location=None if location is None else Location.model_validate_json(location),
         )

@@ -401,7 +401,12 @@ OK_BODY = json.dumps(ENVELOPES["chat"]).encode()
 
 
 def managed(
-    session: FakeSession, sleeps: list[float], *, cache: ResponseCache | None = None, **limits: Any
+    session: FakeSession,
+    sleeps: list[float],
+    *,
+    cache: ResponseCache | None = None,
+    labels: str = "",
+    **limits: Any,
 ) -> ManagedSession:
     from codekavach.config.models.llm import BudgetSettings  # noqa: PLC0415
 
@@ -410,6 +415,7 @@ def managed(
         provider_settings=settings("openai-compatible", base_url="https://llm.example.org/v1"),
         budget=ScanBudget(BudgetSettings(**limits), prices_for(settings("openai"))),
         cache=cache,
+        labels=labels,
         max_retries=2,
         sleep=sleeps.append,
     )
@@ -465,6 +471,15 @@ def test_an_answer_is_cached_only_once_the_output_defence_accepts_it(tmp_path: A
     assert (fake.calls, second.budget.cache_hits) == (2, 0)
 
 
+def test_an_answer_about_exact_labels_is_not_reused_for_coarse_ones(tmp_path: Any) -> None:
+    cache = ResponseCache(tmp_path / "cache")
+    fake = FakeSession(Dispatch("answered", status=200, body=OK_BODY))
+    for labels in ("exact", "coarse", "exact"):
+        session = managed(fake, [], cache=cache, labels=labels)
+        session.accept(send(session))
+    assert fake.calls == 2
+
+
 def test_a_refusal_or_an_error_is_never_cached(tmp_path: Any) -> None:
     cache = ResponseCache(tmp_path / "cache")
     refusal = json.dumps(REFUSALS["chat"]).encode()
@@ -482,6 +497,7 @@ def test_the_cache_key_changes_with_model_prompt_and_sample() -> None:
         CacheKey("openai", "h", "m", "triage", "v2", "abc", "f" * 64),
         CacheKey("openai", "h", "m", "triage", "v1", "abc", "f" * 64, sample=1),
         CacheKey("openai", "h", "m", "triage", "v1", "abc", "f" * 64, settings="temperature=1"),
+        CacheKey("openai", "h", "m", "triage", "v1", "abc", "f" * 64, labels="coarse"),
     ):
         assert changed.digest != base.digest
 

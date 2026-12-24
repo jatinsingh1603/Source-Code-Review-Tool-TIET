@@ -16,7 +16,7 @@ from codekavach.analysis.rules.loader import (
     load_pack,
 )
 from codekavach.core.log import get_logger
-from codekavach.core.models import Candidate
+from codekavach.core.models import Candidate, PlaceholderKind
 from codekavach.core.models.disclosure import PayloadStub
 from codekavach.core.models.payload import (
     MAX_STUB_SUMMARIES,
@@ -25,6 +25,7 @@ from codekavach.core.models.payload import (
     SanitisedPayload,
 )
 from codekavach.core.models.slice import CodeSlice
+from codekavach.privacy.detect.vocabulary import VOCABULARY, coarse_label
 from codekavach.privacy.slicing.stubs import is_valid_summary
 
 _log = get_logger("codekavach.privacy.stages")
@@ -88,6 +89,10 @@ def prompt_rule(candidate: Candidate) -> str:
     """
     rule_id = candidate.rule_id
     engine = candidate.engine
+    if engine == "codekavach-secrets":
+        subtype = rule_id.removeprefix("secret.").split(".")[0]
+        if subtype in VOCABULARY[PlaceholderKind.SECRET]:  # the type may name a vendor
+            return f"secret.{coarse_label(PlaceholderKind.SECRET, subtype)}"
     if engine in _OWN_ENGINES:
         return _safe_rule(rule_id)
     if engine == _RULES_ENGINE and rule_id in _bundled_rule_ids():
@@ -153,4 +158,5 @@ def stub_of(payload: SanitisedPayload) -> PayloadStub:
         line_map=payload.line_map,
         payload_hash=payload.payload_hash,
         facts=payload.facts,
+        detected={ref.token: ref.detected for ref in payload.placeholders if ref.detected},
     )

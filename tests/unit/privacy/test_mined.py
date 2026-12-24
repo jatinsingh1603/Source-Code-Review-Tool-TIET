@@ -84,9 +84,8 @@ def literals_of(source: str) -> list[str]:
 
 
 def test_a_string_on_the_line_of_a_secret_is_not_vocabulary() -> None:
-    assert literals_of('password = "Overdraft2Zq9xLm"\nlabel = "overdraftRate"\n') == [
-        "overdraftRate"
-    ]
+    source = 'password = "Overdraft2Zq9xLm"\n'  # pragma: allowlist secret
+    assert literals_of(source + 'label = "overdraftRate"\n') == ["overdraftRate"]
 
 
 @pytest.mark.parametrize(("origin", "proposed"), [("stdlib", False), ("third_party", True)])

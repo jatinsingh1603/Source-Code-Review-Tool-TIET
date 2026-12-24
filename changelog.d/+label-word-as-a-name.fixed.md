@@ -1,0 +1,1 @@
+A finding whose code gives a variable the name of a placeholder label (`const email = ...` beside a hidden address) is now reviewed; the check for surviving names took the word in `<PII:email:1>` for the variable and sent nothing.

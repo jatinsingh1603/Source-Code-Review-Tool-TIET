@@ -95,6 +95,28 @@ def test_a_client_name_never_equals_a_word_of_the_line_that_stands_for_removed_c
     assert name not in re.findall(r"[a-z]+", text)
 
 
+@pytest.mark.parametrize(
+    ("name", "token"),
+    [
+        ("email", "<PII:email:1>"),
+        ("contact", "<PII:contact:1>"),
+        ("identifier", "<PII:identifier:1>"),
+        ("password", "<SECRET:password:1>"),
+    ],
+)
+def test_a_client_name_equal_to_a_word_of_a_label_is_renamed_and_its_payload_is_sent(
+    name: str, token: str
+) -> None:
+    """``const contact = "<PII:contact:1>"`` failed its own check, and nothing was reviewed."""
+    lines = [f'const {name} = "a@b.example";', f"app.post('/x', (req) => run({name}));"]
+    slice_ = slice_of(segment("app.js", 1, lines), language=Language.JAVASCRIPT)
+    redaction = unredacted(slice_, L3)
+    redaction = redaction.model_copy(update={"text": redaction.text.replace("a@b.example", token)})
+    text = run(slice_, redaction=redaction).payload.text.expose()
+    assert f'"{token}"' in text
+    assert name not in text.replace(token, "")
+
+
 # --- golden payloads and the shape of the result --------------------------------------------
 
 

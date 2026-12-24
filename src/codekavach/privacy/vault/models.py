@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from codekavach.core.models.base import DataClassification
+from codekavach.core.models.enums import PlaceholderKind
 from codekavach.core.models.location import Location
 from codekavach.privacy.pseudonymise.generator import PseudonymKind
 
@@ -25,7 +26,7 @@ class MappingRecord:
 
     pseudonym: str
     original: str
-    kind: PseudonymKind
+    kind: PseudonymKind | PlaceholderKind
     scope: str
     first_location: Location | None = None
 

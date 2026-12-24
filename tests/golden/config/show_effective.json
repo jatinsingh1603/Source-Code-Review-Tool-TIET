@@ -143,6 +143,9 @@
         "external": [],
         "external_required": false
       },
+      "redact": {
+        "label_detail": "auto"
+      },
       "vault": {
         "key_source": "keyring",
         "passphrase": null,
@@ -1594,6 +1597,12 @@
       "contributors": []
     },
     "privacy.public_allowlist_extra": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.redact.label_detail": {
       "layer": "default",
       "source": null,
       "line": null,

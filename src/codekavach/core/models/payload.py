@@ -19,6 +19,7 @@ decided by policy and the egress transport (E12, E25), not by this model.
 
 import re
 from collections import Counter
+from collections.abc import Mapping
 from typing import Annotated, ClassVar, Self
 
 from pydantic import Field, model_validator
@@ -73,12 +74,22 @@ class PlaceholderRef(KavachModel):
     kind: PlaceholderKind
     subtype: str = Field(
         description=(
-            "Detector type from the closed vocabulary owned by E08 (aws_access_key, email, "
-            "domain, ...). Never derived from the matched text."
+            "The label in the token, from the closed vocabulary owned by E08: a detector type "
+            "(aws_access_key, email, domain, ...), or its class (key, contact, ...) where labels "
+            "are coarse. Never derived from the matched text."
         )
     )
     index: int = Field(ge=1, le=999_999)
     occurrences: int = Field(ge=1)
+    detected: Annotated[str, Field(pattern=_SUBTYPE.pattern)] | None = Field(
+        default=None,
+        description="The detector type behind a coarse label. Kept on this machine, never sent.",
+    )
+
+    @property
+    def exact(self) -> str:
+        """The detector type as the client sees it: ``detected``, or else the label."""
+        return self.detected or self.subtype
 
     @model_validator(mode="after")
     def _check_token(self) -> Self:
@@ -190,6 +201,14 @@ class SanitisedPayload(VersionedModel):
             previous_end = entry.payload_end_line
         if previous_end > self.text.line_count:
             raise ValueError("line_map reaches beyond the last line of the text")
+
+    def with_detected(self, detected: Mapping[str, str]) -> Self:
+        """This payload with the detector type of each token that ``detected`` names."""
+        refs = tuple(
+            ref.model_copy(update={"detected": detected.get(ref.token, ref.detected)})
+            for ref in self.placeholders
+        )
+        return self.model_copy(update={"placeholders": refs})
 
     def map_line(self, payload_line: int) -> tuple[int, int] | None:
         """Return ``(segment_index, file_line)`` for a payload line, or None if unmapped."""

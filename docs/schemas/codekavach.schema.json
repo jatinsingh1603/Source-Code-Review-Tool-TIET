@@ -2267,6 +2267,10 @@
           "type": "array",
           "x-ck-restricted": true
         },
+        "redact": {
+          "$ref": "#/$defs/RedactSettings",
+          "description": "What a redaction placeholder says."
+        },
         "slice": {
           "$ref": "#/$defs/SliceSettings",
           "description": "How much code is cut out around a candidate."
@@ -2804,6 +2808,26 @@
       ],
       "title": "ReasoningEffort",
       "type": "string"
+    },
+    "RedactSettings": {
+      "additionalProperties": false,
+      "description": "What a redaction placeholder says about the value it replaces (E08).",
+      "properties": {
+        "label_detail": {
+          "default": "auto",
+          "description": "Type named in a placeholder: 'exact' (razorpay_key_secret, gstin) or 'coarse' (key, identifier), which names no vendor, country or sector. 'auto' is coarse for a provider of the public tier and exact for the others. Reports show the exact type in both.",
+          "enum": [
+            "auto",
+            "exact",
+            "coarse"
+          ],
+          "title": "Label Detail",
+          "type": "string",
+          "x-ck-restricted": true
+        }
+      },
+      "title": "RedactSettings",
+      "type": "object"
     },
     "ReportFormat": {
       "description": "Report output formats (requirement R8).",

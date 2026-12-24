@@ -283,6 +283,9 @@
       "role_hints": false
     },
     "public_allowlist_extra": [],
+    "redact": {
+      "label_detail": "coarse"
+    },
     "slice": {
       "callee_depth": 1,
       "default_strategy": "taint_path",

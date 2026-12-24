@@ -119,6 +119,20 @@
       "additionalProperties": false,
       "description": "One distinct placeholder in a payload: its type is evidence, its value is not kept.",
       "properties": {
+        "detected": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The detector type behind a coarse label. Kept on this machine, never sent.",
+          "title": "Detected"
+        },
         "index": {
           "maximum": 999999,
           "minimum": 1,
@@ -134,7 +148,7 @@
           "type": "integer"
         },
         "subtype": {
-          "description": "Detector type from the closed vocabulary owned by E08 (aws_access_key, email, domain, ...). Never derived from the matched text.",
+          "description": "The label in the token, from the closed vocabulary owned by E08: a detector type (aws_access_key, email, domain, ...), or its class (key, contact, ...) where labels are coarse. Never derived from the matched text.",
           "title": "Subtype",
           "type": "string"
         },

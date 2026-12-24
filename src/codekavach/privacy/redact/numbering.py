@@ -8,7 +8,10 @@ not the occurrence, and lives for a whole scan: the same secret in two files get
 After ``seal`` a new value's index comes from its digest instead of its arrival, for the context
 rounds, whose order depends on the network (see ``PseudonymGenerator.seal``).
 
-The dictionary key is ``hmac_sha256(scan_salt, kind NUL subtype NUL value)`` cut to 16 bytes, not
+A bucket is a kind and the label its tokens carry: the exact subtype, or the class where labels are
+coarse, so that two values never share a token.
+
+The dictionary key is ``hmac_sha256(scan_salt, kind NUL label NUL value)`` cut to 16 bytes, not
 the value, so a memory dump, a ``repr`` or a pickle of this object cannot yield a secret.
 ``repr`` prints bucket counts only. There is no fallback to a plain dictionary: without a
 ``ScanSalt`` the constructor raises.

@@ -435,6 +435,9 @@ class LlmReviewStage:
                 else None,
                 max_retries=llm.max_retries,
                 state_dir=ctx.state_dir,
+                labels="coarse"
+                if ctx.config.privacy.redact.coarse_for(provider_settings.effective_trust_tier)
+                else "exact",
             )
             session = cast("EgressSession", managed)
 

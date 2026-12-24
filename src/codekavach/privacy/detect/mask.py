@@ -13,15 +13,33 @@ clipped. E09 reads the same pattern to treat a token as an opaque atom.
 import re
 from typing import Final
 
+from codekavach.core.models import PlaceholderKind
 from codekavach.core.models.payload import PLACEHOLDER_PATTERN
+from codekavach.privacy.detect.vocabulary import LABELS
 
 PLACEHOLDER_MASK_PATTERN: Final = re.compile(PLACEHOLDER_PATTERN)
+_ANY_CASE: Final = re.compile(PLACEHOLDER_PATTERN, re.IGNORECASE)
 FILLER: Final = " "
 
 
 def mask_placeholders(text: str) -> str:
     """Return ``text`` with every placeholder token replaced by spaces of the same length."""
     return PLACEHOLDER_MASK_PATTERN.sub(lambda match: FILLER * len(match.group(0)), text)
+
+
+def blank_own_placeholders(text: str) -> str:
+    """``text`` with every placeholder that carries one of our labels replaced by spaces.
+
+    For a search in a finished request, which may be case-folded: the words of a label are ours
+    (``bank_account_number``, ``password``) and not the client's. Anything else in the shape of a
+    placeholder is left in place and searched.
+    """
+
+    def blank(match: re.Match[str]) -> str:
+        known = match[2].lower() in LABELS[PlaceholderKind(match[1].upper())]
+        return FILLER * len(match[0]) if known else match[0]
+
+    return _ANY_CASE.sub(blank, text)
 
 
 def placeholder_regions(text: str) -> tuple[tuple[int, int], ...]:

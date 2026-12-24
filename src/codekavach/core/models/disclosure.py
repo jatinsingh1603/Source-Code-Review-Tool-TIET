@@ -60,3 +60,7 @@ class PayloadStub(KavachModel):
     line_map: tuple[LineMapEntry, ...] = ()
     payload_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     facts: PayloadFacts | None = None
+    detected: dict[str, str] = Field(
+        default_factory=dict,
+        description="The exact detector type of each placeholder whose label is coarse.",
+    )

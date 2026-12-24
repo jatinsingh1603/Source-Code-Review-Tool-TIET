@@ -738,6 +738,7 @@ class PrivacyPrepareStage:
                 engine=engine,
                 salt=ctx.scan_salt,
                 scan_id=str(ctx.scan_id),
+                coarse=privacy.redact.coarse_for(tier),
             )
             resolved = []
             for candidate in candidates:

@@ -136,16 +136,19 @@ def test_the_latest_scan_is_one_of_the_directory_asked_for(tmp_path: Path) -> No
     assert run_leakage("latest", target=root)["scan"]["id"] == whole
 
 
+L1_AS_WRITTEN = {"level": "L1", "domain_miner": {"apply": "off"}}
+
+
 def test_l1_names_are_found_in_a_stored_l1_scan(tmp_path: Path) -> None:
     root = tmp_path / "garage"
-    scan = stored(root, "garage", privacy={"level": "L1"})
+    scan = stored(root, "garage", privacy=L1_AS_WRITTEN)
     entry = run_leakage(scan, target=root)["levels"]["L1"]
     assert entry["canary"]["passed"] and entry["identifier"]["exact_rate"] == 1.0
 
 
 def test_a_term_listed_after_the_scan_is_found_in_what_was_sent(tmp_path: Path) -> None:
     root = tmp_path / "garage"
-    scan = stored(root, "garage", privacy={"level": "L1"})
+    scan = stored(root, "garage", privacy=L1_AS_WRITTEN)
     terms = tmp_path / "terms.txt"
     terms.write_text("gearbox_docket\n")
     controls = RunControls(

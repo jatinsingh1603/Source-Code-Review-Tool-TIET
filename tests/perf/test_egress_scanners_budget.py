@@ -1,6 +1,6 @@
 """Performance budgets of the egress leak scanners (E12-02).
 
-All six scanners (vault originals, domain terms, size and rate, aggregation, and the two that run
+All seven scanners (vault originals, domain terms, size and rate, aggregation, and the two that run
 the E08 detectors again) scan a 256 KB body, with a vault automaton of 50 000 originals, in under
 40 ms; building that automaton takes under 2 s and happens once, before the first request.
 
@@ -101,7 +101,7 @@ def run(names: list[str]) -> tuple[float, int]:
 
 
 @pytest.mark.perf
-def test_all_six_scanners_scan_a_256_kb_body_within_budget(names: list[str]) -> None:
+def test_all_seven_scanners_scan_a_256_kb_body_within_budget(names: list[str]) -> None:
     seconds, count = run(names)
-    assert count == 6
-    assert_within_budget(seconds, SCAN_BUDGET_SECONDS, label="six scanners, 50000 originals")
+    assert count == 7
+    assert_within_budget(seconds, SCAN_BUDGET_SECONDS, label="seven scanners, 50000 originals")

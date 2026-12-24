@@ -65,7 +65,7 @@ class StoredPayloadSource:
                 line_map=stub.line_map,
                 facts=stub.facts,
             ).evolve(id=stub.id)
-            rebuilt.append(payload)
+            rebuilt.append(payload.with_detected(stub.detected))
         return rebuilt
 
     def slice_for(self, candidate_id: str) -> CodeSlice | None:

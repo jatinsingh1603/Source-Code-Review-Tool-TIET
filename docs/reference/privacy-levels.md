@@ -22,6 +22,28 @@ Strictness order: L1 < L2 < L3 < L4 < L0. The default is L3. `privacy.level`, `p
 
 At L2 and L3 the egress guard blocks any request that still contains an original identifier, literal or secret of four characters or more that the vault holds (invariant I6, enforced by `tests/privacy/test_i6_ledger.py`). At L1 original names and comments are sent by definition, which is why L1 is opt-in and limited by the provider tier floors.
 
+## What a placeholder says
+
+A detected value is replaced by `<KIND:label:number>`. The kind (`SECRET`, `PII`, `TERM`) is always sent, because it is evidence for hard-coded secrets and for exposed data. The label is the type of the value, and an exact type says more than that: `razorpay_key_secret` names a payment provider, `gstin` a country and `ifsc_code` a sector. `privacy.redact.label_detail` (restricted) decides how much is told:
+
+| Value | Label sent |
+|---|---|
+| `auto` (default) | `coarse` for a provider of the `public` tier, `exact` for `private` and `local` |
+| `exact` | the type the detector found |
+| `coarse` | its class only; `bank-strict` sets this for every provider |
+
+| Kind | Classes |
+|---|---|
+| `SECRET` | `key`, `token`, `password`, `connection`, `private_key` |
+| `PII` | `contact`, `person`, `identifier`, `network`, `date` |
+| `TERM` | `domain` |
+
+The map from type to class is `COARSE_LABELS` in `src/codekavach/privacy/detect/vocabulary.py`. Values are numbered within the class, so two values never share a placeholder and one value keeps its own through a scan. The model no longer learns that a number is a card number or which service a key belongs to; the client still does: `privacy inspect`, the attestation, the report and the text of a finding show the exact type, which is kept with the scan on this machine. The egress guard refuses a request to such a provider that holds an exact label (block code `exact_label`), whatever the payload was prepared for. An answer in the response cache is reused only for the same detail.
+
+The rule that raised a finding is named in the request only when its id is one of CodeKavach's own or a number that a public engine fixed; the id of a client's rule becomes `custom-rule`, and the id of a secret rule names the class.
+
+The words behind a `TERM` placeholder are kept in the vault, so an explanation that mentions one is restored. The value of a secret or of personal data is not kept: the explanation says "the hardcoded AWS access key".
+
 ## Numbers in code
 
 At L2 and L3 every numeric literal in code goes through the same rule as a number inside a SQL string. It is shown as written for one of three reasons:

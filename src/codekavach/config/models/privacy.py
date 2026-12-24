@@ -232,6 +232,27 @@ class DetectSettings(SectionModel):
     )
 
 
+class RedactSettings(SectionModel):
+    """What a redaction placeholder says about the value it replaces (E08)."""
+
+    label_detail: Literal["auto", "exact", "coarse"] = Field(
+        default="auto",
+        description=(
+            "Type named in a placeholder: 'exact' (razorpay_key_secret, gstin) or 'coarse' (key, "
+            "identifier), which names no vendor, country or sector. 'auto' is coarse for a "
+            "provider of the public tier and exact for the others. Reports show the exact type "
+            "in both."
+        ),
+        json_schema_extra=restricted(),
+    )
+
+    def coarse_for(self, tier: TrustTier) -> bool:
+        """Whether a request to a provider of ``tier`` may carry coarse labels only."""
+        if self.label_detail == "auto":
+            return tier is TrustTier.PUBLIC
+        return self.label_detail == "coarse"
+
+
 class EgressSettings(SectionModel):
     """Limits the egress guard applies to every request (E12).
 
@@ -664,6 +685,9 @@ class PrivacySettings(SectionModel):
     )
     detect: DetectSettings = Field(
         default_factory=DetectSettings, description="How the redaction detectors run."
+    )
+    redact: RedactSettings = Field(
+        default_factory=RedactSettings, description="What a redaction placeholder says."
     )
     vault: VaultSettings = Field(
         default_factory=VaultSettings, description="Where the vault key comes from."

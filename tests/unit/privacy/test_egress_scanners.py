@@ -22,6 +22,7 @@ from codekavach.privacy.egress.scanners import (
     AggregationScanner,
     BudgetScanner,
     DomainTermScanner,
+    ExactLabelScanner,
     OriginalMatcher,
     ResidualPiiScanner,
     ResidualSecretScanner,
@@ -507,10 +508,10 @@ def test_the_lifetime_budget_is_optional_and_bounded() -> None:
 # --- registration and determinism --------------------------------------------------------------
 
 
-def test_the_six_scanners_register_with_stable_ids() -> None:
+def test_the_seven_scanners_register_with_stable_ids() -> None:
     registry = register_default_scanners(ScannerRegistry(), ScanDisclosure(repo_lines=1))
     assert registry.ids == tuple(sorted(SCANNER_IDS))
-    assert len(registry) == 6
+    assert len(registry) == 7
     assert all(isinstance(scanner, LeakScanner) for scanner in registry)
 
 
@@ -571,3 +572,66 @@ def test_public_security_vocabulary_is_no_leak_where_it_is_a_whole_literal() -> 
 )
 def test_the_words_of_an_ascii_text_are_split_as_the_pattern_splits_them(text: str) -> None:
     assert scanners._words(text) == scanners._WORD.findall(text)
+
+
+# --- placeholders ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("label", ["PII:gstin:1", "PII:identifier:1", "TERM:domain:2"])
+def test_a_word_of_a_label_is_searched_everywhere_but_in_a_placeholder(label: str) -> None:
+    word = label.split(":")[1]
+    scanner = vault_scanner(word)
+    assert scanner.scan(body_of(f'x = "<{label}>"'), META) == ()
+    assert len(scanner.scan(body_of(f"{word} = 1"), META)) == 1
+
+
+def test_only_a_label_of_ours_hides_a_word_from_the_search() -> None:
+    assert len(vault_scanner("overdraft").scan(body_of("<PII:overdraft:1>"), META)) == 1
+    terms = bound(DomainTermScanner(), config=settings(domain_terms=["bank"]))
+    assert terms.scan(body_of("<PII:bank_account_number:1>"), META) == ()
+    assert len(terms.scan(body_of("<PII:bank_customer:1>"), META)) == 1
+
+
+def label_scan(text: str, tier: str, detail: str = "auto") -> list[tuple[str, int]]:
+    config = Settings.model_validate(
+        {
+            "privacy": {"redact": {"label_detail": detail}},
+            "llm": {
+                "providers": {
+                    "hosted": {
+                        "kind": "openai-compatible",
+                        "base_url": "https://models.example.com/v1",
+                        "model": "m",
+                        "trust_tier": tier,
+                    }
+                }
+            },
+        }
+    )
+    hits = bound(ExactLabelScanner(), config=config).scan(body_of(text), META)
+    return [(hit.block_code, hit.count) for hit in hits]
+
+
+EXACT = 'a = "<SECRET:razorpay_key_secret:1>"; b = "<PII:gstin:1>"'
+COARSE = 'a = "<SECRET:key:1>"; b = "<PII:identifier:1>"; c = "<TERM:domain:1>"'
+
+
+@pytest.mark.parametrize(
+    ("tier", "detail", "refused"),
+    [
+        ("public", "auto", True),
+        ("private", "auto", False),
+        ("local", "auto", False),
+        ("private", "coarse", True),
+        ("public", "exact", False),
+    ],
+)
+def test_an_exact_label_is_refused_where_only_its_class_may_leave(
+    tier: str, detail: str, refused: bool
+) -> None:
+    assert label_scan(EXACT, tier, detail) == ([("exact_label", 2)] if refused else [])
+    assert label_scan(COARSE, tier, detail) == []
+
+
+def test_a_provider_the_settings_do_not_name_counts_as_public() -> None:
+    assert len(bound(ExactLabelScanner()).scan(body_of(EXACT), META)) == 1

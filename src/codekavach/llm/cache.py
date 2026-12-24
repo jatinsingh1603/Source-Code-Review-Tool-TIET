@@ -10,7 +10,8 @@ the sample index, so changing the prompt, the model, a setting or the sample is 
 hash covers what a request says beyond the payload (the review perspective, the earlier answer a
 follow-up task builds on, and the notice that no further context is available), so two requests
 about one payload that ask different things never share an answer. The request settings are those
-that can change an accepted answer: temperature, effort and structured-output mode.
+that can change an accepted answer: temperature, effort and structured-output mode. Exact and coarse
+placeholder labels (``privacy.redact.label_detail``) are kept apart too.
 
 **What is stored** is the provider's response body for a 2xx answer that parsed as a verdict: text
 in pseudonym space, the same class of data as the ledger's completed entries and the replay
@@ -31,7 +32,7 @@ from typing import Final
 CACHE_DIR: Final = "llm-cache"
 _FILE_MODE: Final = 0o600
 _DIR_MODE: Final = 0o700
-_VERSION: Final = 2
+_VERSION: Final = 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,6 +48,7 @@ class CacheKey:
     payload_hash: str
     sample: int = 0
     variant: str = ""
+    labels: str = ""  # how much a placeholder says (``privacy.redact.label_detail``)
     settings: str = ""  # the request settings that can change an answer (``settings_key``)
 
     @property
@@ -65,6 +67,7 @@ class CacheKey:
                 self.sample,
                 self.variant,
                 self.settings,
+                self.labels,
             ],
             separators=(",", ":"),
         )

@@ -87,6 +87,11 @@ def _words(subtype: str) -> str:
     return " ".join(word.upper() if word in _ACRONYMS else word for word in subtype.split("_"))
 
 
+def _exact_types(payload: SanitisedPayload) -> dict[str, str]:
+    """The detector type of each placeholder of ``payload``; its label may name only a class."""
+    return {ref.token: ref.exact for ref in payload.placeholders}
+
+
 def _secret_phrase(subtype: str) -> str:
     """A human phrase for a secret placeholder; the value is never in the payload to restore."""
     return f"the hardcoded {_words(subtype)}"
@@ -161,6 +166,7 @@ class _Scope:
     """The state of one ``restore`` call. It holds the originals it looked up: never shown."""
 
     found: Mapping[str, str]
+    exact: Mapping[str, str] = field(default_factory=dict)
     claims: list[DroppedClaim] = field(default_factory=list)
     unknown: int = 0
     unmappable: int = 0
@@ -221,7 +227,7 @@ class RestoreEngine:
             raise RestoreError("the payload and the slice describe different slices")
         texts = [part for item in discovered for part in (item.title, item.reason)]
         found = self._lookup(_keys_of(verdict, (*preconditions, *texts)))
-        scope = _Scope(found=found)
+        scope = _Scope(found=found, exact=_exact_types(payload))
         reasoning, primary_dropped = self._prose("reasoning", verdict.reasoning, scope)
         impact, _ = self._prose("impact", verdict.impact, scope)
         remediation, _ = self._prose("remediation", verdict.remediation, scope)
@@ -298,7 +304,8 @@ class RestoreEngine:
             raise RestoreError("a discovery answer names a payload this scan never made")
         texts = [part for item in answer.hotspots for part in (item.title, item.reason)]
         found = self._lookup(_keys_in(texts))
-        restored = self._discoveries(answer.hotspots, payload, slice_, _Scope(found=found))
+        scope = _Scope(found=found, exact=_exact_types(payload))
+        restored = self._discoveries(answer.hotspots, payload, slice_, scope)
         seq = answer.provenance.ledger_seq
         return tuple(item.model_copy(update={"ledger_seq": seq}) for item in restored)
 
@@ -377,7 +384,8 @@ class RestoreEngine:
     def _replace(match: "re.Match[str]", scope: _Scope) -> str:
         placeholder = match.group("placeholder")
         if placeholder is not None:
-            kind, subtype, _index = parse_placeholder(placeholder)
+            kind, label, _index = parse_placeholder(placeholder)
+            subtype = scope.exact.get(placeholder, label)
             if kind is PlaceholderKind.TERM:
                 scope.term += 1
                 return scope.found[placeholder]

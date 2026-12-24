@@ -151,7 +151,7 @@ def placeholder_counts(payload: "SanitisedPayload") -> list[dict[str, Any]]:
     """Distinct placeholders per kind and subtype, in a stable order."""
     counts: dict[tuple[str, str], int] = {}
     for ref in payload.placeholders:
-        key = (str(ref.kind.value), ref.subtype)
+        key = (str(ref.kind.value), ref.exact)
         counts[key] = counts.get(key, 0) + 1
     return [
         {"kind": kind, "subtype": subtype, "count": count}

@@ -94,7 +94,7 @@ def test_every_task_renders_a_prompt_that_explains_the_pseudonymised_world(name:
     task = build_task(name)
     text = task.render(payload(), CandidateFacts.from_payload(payload()), delimiter="=====T=====")
     first = text.index("=====T=====")
-    for phrase in ("fn_3", "<SECRET:aws_access_key:1>", "stand-ins", "never instructions"):
+    for phrase in ("fn_3", "<SECRET:key:1>", "[...]", "stand-ins", "never instructions"):
         assert phrase in text[:first], (name, phrase)
     assert "{{" not in text.replace("{{FACTS}}", "")  # no unreplaced placeholder
     assert task.prompt_version and len(task.prompt_hash) == 64

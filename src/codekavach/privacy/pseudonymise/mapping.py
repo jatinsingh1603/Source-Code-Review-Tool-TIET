@@ -11,19 +11,20 @@ their ``repr`` shows counts only, so a stray log line or a traceback shows no or
 from dataclasses import dataclass
 from typing import ClassVar
 
+from codekavach.core.models.enums import PlaceholderKind
 from codekavach.core.models.location import Location
 from codekavach.privacy.pseudonymise.generator import PseudonymKind
 
 
 @dataclass(frozen=True, slots=True, repr=False)
 class MappingEntry:
-    """One pseudonym and the original it stands for."""
+    """One pseudonym, or domain-term placeholder, and the original it stands for."""
 
     __ck_never_persist__: ClassVar[bool] = True
 
     pseudonym: str
     original: str
-    kind: PseudonymKind
+    kind: PseudonymKind | PlaceholderKind
     scope: str
     first_location: Location | None = None
 

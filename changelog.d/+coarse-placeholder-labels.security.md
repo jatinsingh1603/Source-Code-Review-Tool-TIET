@@ -1,0 +1,1 @@
+Privacy: a provider of the public tier is told only the class of a hidden value (`<SECRET:key:1>`, `<PII:identifier:1>`) and no longer its exact type, which could name a payment provider, a country or a sector (`privacy.redact.label_detail`). Reports and `privacy inspect` still show the exact type, and the egress guard refuses an exact label where only the class may leave.

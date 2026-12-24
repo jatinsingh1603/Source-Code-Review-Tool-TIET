@@ -5,6 +5,9 @@ min_level = "L3"
 provider_tier_levels = { local = "L3", private = "L3", public = "L4" }
 never_send = ["**/secrets/**", "**/keys/**", "**/certs/**", "**/*.keystore", "**/*.der", "**/*.crt"]
 
+[privacy.redact]
+label_detail = "coarse"
+
 [llm]
 max_retries = 1
 allow_command_providers = false

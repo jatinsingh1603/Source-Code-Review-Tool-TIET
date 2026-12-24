@@ -328,7 +328,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
                 payload_levels.append(payload.level)
                 pseudonyms += payload.pseudonym_count
                 for ref in payload.placeholders:
-                    placeholders[ref.subtype] += ref.occurrences
+                    placeholders[ref.exact] += ref.occurrences
                     token_owners[ref.token] += 1
                 names, pseudo, share = surface_of(payload.text.expose())
                 clear_names |= names

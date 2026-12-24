@@ -23,14 +23,20 @@ with a multi-line secret failed pseudonymisation and was never reviewed.
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import ClassVar
 
 from pydantic import Field
 
-from codekavach.core.models import DataClassification, KavachModel, PlaceholderRef
+from codekavach.core.models import (
+    DataClassification,
+    KavachModel,
+    PlaceholderKind,
+    PlaceholderRef,
+)
 from codekavach.core.models.payload import find_placeholders, format_placeholder, parse_placeholder
 from codekavach.privacy.detect.base import TypedSpan
+from codekavach.privacy.detect.vocabulary import coarse_label
 from codekavach.privacy.errors import RedactionError
 from codekavach.privacy.redact.numbering import PlaceholderNumbering
 
@@ -50,14 +56,19 @@ class RedactionResult(KavachModel):
     text: str = Field(repr=False)
     placeholders: tuple[PlaceholderRef, ...] = ()
     spans_applied: int = Field(default=0, ge=0)
+    terms: tuple[tuple[str, str], ...] = Field(default=(), repr=False)
+    """Each domain-term token written here and the words it stands for, for the vault."""
 
 
 def _on_boundary(data: bytes, offset: int) -> bool:
     return offset in (0, len(data)) or (data[offset] & _CONTINUATION_MASK) != _CONTINUATION
 
 
-def _declared(text: str) -> tuple[PlaceholderRef, ...]:
-    """One :class:`PlaceholderRef` per distinct token of ``text``, in order of first appearance."""
+def _declared(text: str, detected: Mapping[str, str]) -> tuple[PlaceholderRef, ...]:
+    """One :class:`PlaceholderRef` per distinct token of ``text``, in order of first appearance.
+
+    ``detected`` is the subtype behind each token written here whose label is its class.
+    """
     counts: dict[str, int] = {}
     for token in find_placeholders(text):
         counts[token] = counts.get(token, 0) + 1
@@ -66,7 +77,12 @@ def _declared(text: str) -> tuple[PlaceholderRef, ...]:
         kind, subtype, index = parse_placeholder(token)
         refs.append(
             PlaceholderRef(
-                token=token, kind=kind, subtype=subtype, index=index, occurrences=occurrences
+                token=token,
+                kind=kind,
+                subtype=subtype,
+                index=index,
+                occurrences=occurrences,
+                detected=detected.get(token),
             )
         )
     return tuple(refs)
@@ -79,9 +95,17 @@ class Redactor:
     """Turns text and spans into a :class:`RedactionResult`."""
 
     def redact(
-        self, text: str, spans: Sequence[TypedSpan], *, numbering: PlaceholderNumbering
+        self,
+        text: str,
+        spans: Sequence[TypedSpan],
+        *,
+        numbering: PlaceholderNumbering,
+        coarse: bool = False,
     ) -> RedactionResult:
         """Replace each span of ``text`` with its placeholder.
+
+        With ``coarse`` the token names the class of the subtype (``COARSE_LABELS``) and is
+        numbered within that class, so two values never share a token.
 
         Raises:
             RedactionError: a span is out of range, overlaps another, starts or ends inside a
@@ -96,6 +120,8 @@ class Redactor:
         existing = set(find_placeholders(text))
         chunks: list[bytes] = []
         position = 0
+        detected: dict[str, str] = {}
+        terms: dict[str, str] = {}
         for span in ordered:
             if span.end_byte > len(data):
                 raise RedactionError("a span reaches beyond the text")
@@ -104,10 +130,15 @@ class Redactor:
             if not (_on_boundary(data, span.start_byte) and _on_boundary(data, span.end_byte)):
                 raise RedactionError("a span boundary falls inside a character")
             value = data[span.start_byte : span.end_byte].decode("utf-8")
-            index = numbering.index_for(span.kind, span.subtype, value)
-            token = format_placeholder(span.kind, span.subtype, index)
+            label = coarse_label(span.kind, span.subtype) if coarse else span.subtype
+            index = numbering.index_for(span.kind, label, value)
+            token = format_placeholder(span.kind, label, index)
             if token in existing:
                 raise RedactionError("a placeholder already in the text would be reused")
+            if label != span.subtype:
+                detected.setdefault(token, span.subtype)
+            if span.kind is PlaceholderKind.TERM:
+                terms[token] = value
             chunks.append(data[position : span.start_byte])
             chunks.append(token.encode("ascii"))
             chunks.append("".join(_LINE_BREAK.findall(value)).encode("ascii"))
@@ -115,5 +146,8 @@ class Redactor:
         chunks.append(data[position:])
         result = b"".join(chunks).decode("utf-8")
         return RedactionResult(
-            text=result, placeholders=_declared(result), spans_applied=len(ordered)
+            text=result,
+            placeholders=_declared(result, detected),
+            spans_applied=len(ordered),
+            terms=tuple(terms.items()),
         )

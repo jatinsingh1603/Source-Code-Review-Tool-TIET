@@ -15,6 +15,7 @@ from hypothesis import strategies as st
 
 from codekavach.config import Settings
 from codekavach.config.keys import KeyringUnavailableError
+from codekavach.core.models.enums import PlaceholderKind
 from codekavach.core.models.location import Location
 from codekavach.core.pipeline.salt import ScanSalt
 from codekavach.privacy.pseudonymise.generator import PseudonymGenerator, PseudonymKind
@@ -325,6 +326,24 @@ class TestStore:
     def test_malformed_batches_are_refused(self, vault: Vault, bad: MappingBatch) -> None:
         with pytest.raises(VaultError):
             vault.put(bad)
+
+    def test_the_words_behind_a_term_token_are_restored_and_never_searched_for(
+        self, vault: Vault
+    ) -> None:
+        """The guard searches for the terms of its own scan, not for those of every other one."""
+        token = "<TERM:domain:1>"
+        term = MappingEntry(token, "Festival Bonus", PlaceholderKind.TERM, "")
+        vault.put(MappingBatch(SCAN, (term, entry("fn_1", "alpha_name"))))
+        assert vault.lookup_many([token], scan_id=SCAN) == {token: "Festival Bonus"}
+        record = vault.get_record(token)
+        assert record is not None and record.kind is PlaceholderKind.TERM
+        assert list(vault.iter_originals()) == ["alpha_name"] and vault.original_count() == 1
+        assert vault.reverse("Festival Bonus") is None
+
+    @pytest.mark.parametrize("token", ["<PII:email:1>", "<SECRET:key:1>", "fn_1", "<TERM:x>"])
+    def test_only_a_term_token_is_stored_as_a_term(self, vault: Vault, token: str) -> None:
+        with pytest.raises(VaultError):
+            vault.put(MappingBatch(SCAN, (MappingEntry(token, "words", PlaceholderKind.TERM, ""),)))
 
     def test_an_empty_batch_does_nothing(self, vault: Vault) -> None:
         vault.put(MappingBatch(SCAN))

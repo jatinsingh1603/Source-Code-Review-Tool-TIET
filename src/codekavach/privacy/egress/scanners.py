@@ -1,4 +1,4 @@
-"""The six leak scanners the egress guard runs over the final request body (invariant I6).
+"""The seven leak scanners the egress guard runs over the final request body (invariant I6).
 
 Owning epic: E12 (issue E12-02). They satisfy ``LeakScanner`` from ``guard`` and report hits as a
 count and an offset, never as text.
@@ -12,6 +12,7 @@ scanner id              block code           what it checks
 ``domain_term``         ``domain_term``      ``privacy.domain_terms``, matched as E08-03 matches
 ``budget``              ``size_budget``,     body size, and a token bucket per provider
                         ``rate_budget``
+``exact_label``         ``exact_label``      a placeholder label too exact for the provider
 ``aggregation``         ``aggregation_budget``  the union share of the repository disclosed
 ======================  ===================  ==================================================
 
@@ -24,9 +25,10 @@ why the floor is the one knob and why a block never quotes the value.
 
 **The vault automaton.** One ``AhoCorasick`` (the class of E08-03, not a second one) is built per
 scan from ``vault.iter_originals(min_len=4)``, minus names on the public allowlist, minus tokens
-of the pseudonym grammar, minus the words of the placeholder vocabulary. It is the most sensitive
-structure in the process after the vault: the scanner keeps nothing else (no list of originals),
-nothing serialises it (``__ck_never_persist__``), it has no accessor that returns a pattern, and
+of the pseudonym grammar; a placeholder of ours is blanked before the search. It is the most
+sensitive structure in the process after the vault: the scanner keeps nothing else (no list of
+originals), nothing serialises it (``__ck_never_persist__``), it has no accessor that returns a
+pattern, and
 ``release`` drops it when the scan ends. Matching is a case-insensitive substring match over the
 normalised views of ``textview`` (JSON-unescaped, zero-width characters removed, lookalike
 letters folded), which also finds the case-sensitive form. It is a verbatim check with
@@ -46,7 +48,7 @@ that is exactly one (``"github.com/labstack/echo"``) is not searched for the cli
 
 **Levels.** The vault holds the names that L2 and L3 renamed, in this scan or an earlier scan of
 the same project. An L1 payload keeps names in clear by definition (ADR-0010), so it is not
-compared with the vault; the other five scanners run at every level.
+compared with the vault; the other scanners run at every level.
 
 **Rebuilds.** The automaton is built by ``warm`` before the first request. When the vault holds a
 different number of originals at a later request (a context round added mappings), it is rebuilt,
@@ -62,12 +64,13 @@ from typing import Final
 
 from codekavach.config import Settings
 from codekavach.core.log import get_logger
-from codekavach.core.models import Language, PlaceholderKind, PrivacyLevel, RawCode
+from codekavach.core.models import Language, PlaceholderKind, PrivacyLevel, RawCode, TrustTier
 from codekavach.privacy.detect.base import TypedSpan
 from codekavach.privacy.detect.build import DetectorSet, build_detectors
+from codekavach.privacy.detect.mask import PLACEHOLDER_MASK_PATTERN, blank_own_placeholders
 from codekavach.privacy.detect.runner import detect_with_report
 from codekavach.privacy.detect.terms import MIN_TERM_LENGTH, AhoCorasick, DomainTermDetector, fold
-from codekavach.privacy.detect.vocabulary import VOCABULARY
+from codekavach.privacy.detect.vocabulary import is_coarse
 from codekavach.privacy.egress.guard import (
     BoundScanner,
     LeakScanner,
@@ -96,6 +99,7 @@ SCANNER_IDS: Final = (
     "aggregation",
     "budget",
     "domain_term",
+    "exact_label",
     "residual_pii",
     "residual_secret",
     "vault_original",
@@ -106,22 +110,14 @@ _WORD_CHARS: Final = "".join(chr(n) if _WORD.fullmatch(chr(n)) else " " for n in
 _TOKEN: Final = re.compile(
     "(?:" + "|".join(kind.value for kind in PseudonymKind) + r")_[0-9]+(?:_[a-z]+)?"
 )
-# The words the tool writes into every payload around the client's code (see OriginalMatcher),
-# including the subtypes inside placeholders: the original ``conn`` must not match the
-# ``connection_string`` of ``<SECRET:connection_string:1>``.
-_TOOL_WORDS: Final = (
-    PAYLOAD_VOCABULARY
-    | frozenset().union(*VOCABULARY.values())
-    | frozenset(
-        word
-        for language in sorted(SHAPES)
-        for text in (header_text(language, PrivacyLevel.L3), elision_marker(language))
-        for word in re.findall(r"[a-z_]{3,}", text)
-    )
-)
-_PLACEHOLDER_WORDS: Final = frozenset(
-    {kind.value.casefold() for kind in PlaceholderKind}
-    | {word.casefold() for words in VOCABULARY.values() for word in words}
+# The words the tool writes into every payload around the client's code (see OriginalMatcher).
+# The labels of placeholders are not among them: a whole placeholder is blanked before a search
+# (``blank_own_placeholders``), and ``password`` anywhere else is a word like any other.
+_TOOL_WORDS: Final = PAYLOAD_VOCABULARY | frozenset(
+    word
+    for language in sorted(SHAPES)
+    for text in (header_text(language, PrivacyLevel.L3), elision_marker(language))
+    for word in re.findall(r"[a-z_]{3,}", text)
 )
 
 
@@ -305,10 +301,10 @@ def _public_names(settings: Settings) -> tuple[list[PublicAllowlist], frozenset[
 
 
 def _kept(original: str, lists: list[PublicAllowlist], members: frozenset[str]) -> bool:
-    """Whether ``original`` is checked: not public, not a pseudonym, not a placeholder word."""
+    """Whether ``original`` is checked: neither a public name nor a pseudonym."""
     if len(original) < MIN_ORIGINAL_LENGTH or original in members:
         return False
-    if _TOKEN.fullmatch(original.casefold()) or original.casefold() in _PLACEHOLDER_WORDS:
+    if _TOKEN.fullmatch(original.casefold()):
         return False
     return not any(allowlist.is_public(original) for allowlist in lists)
 
@@ -394,7 +390,7 @@ class VaultOriginalScanner:
             return ()
         count, first = _best(
             matcher.scan(blank_public_specifiers(blank_security_strings(text), self._packages))
-            for text in view_of(body).matching_texts()
+            for text in map(blank_own_placeholders, view_of(body).matching_texts())
         )
         return _hit(self.id, "vault_identifier", count, first) if count else ()
 
@@ -465,7 +461,7 @@ class DomainTermScanner:
         if not self._folded and not self._others:
             return ()
         results: list[tuple[int, int]] = []
-        for text in view_of(body).matching_texts():
+        for text in map(blank_own_placeholders, view_of(body).matching_texts()):
             spans: list[TypedSpan] = []
             for each in (*((detector,) if self._present(text) else ()), *self._others):
                 spans.extend(each.detect(RawCode(text), path=_PATH, language=Language.UNKNOWN))
@@ -473,6 +469,45 @@ class DomainTermScanner:
             results.append((len(spans), min((s.start_byte for s in spans), default=-1)))
         count, first = _best(results)
         return _hit(self.id, "domain_term", count, first) if count else ()
+
+
+# --- placeholder labels -----------------------------------------------------------------------
+
+
+class ExactLabelScanner:
+    """Blocks a placeholder that names the exact type of a value where only its class may leave.
+
+    The label is checked against the tier of the provider the request goes to, not against what
+    the payload was prepared for: one prepared for a private model never reaches a public one.
+    """
+
+    id = "exact_label"
+    __ck_never_persist__ = True
+
+    def __init__(self) -> None:
+        self._settings: Settings | None = None
+
+    def __repr__(self) -> str:
+        return "ExactLabelScanner()"
+
+    def bind(self, vault: VaultOriginals | None, settings: Settings) -> None:
+        """Receive the settings that say how much a label may tell."""
+        self._settings = settings
+
+    def scan(self, body: bytes, meta: EgressMeta) -> Sequence[LeakHit]:
+        """Hits as a count and the first offset in the unescaped view of the body."""
+        if self._settings is None:
+            raise RuntimeError("scanner used before it was bound")
+        provider = self._settings.llm.providers.get(meta.provider)
+        tier = TrustTier.PUBLIC if provider is None else provider.effective_trust_tier
+        if not self._settings.privacy.redact.coarse_for(tier):
+            return ()
+        found = [
+            match.start()
+            for match in PLACEHOLDER_MASK_PATTERN.finditer(view_of(body).strings)
+            if not is_coarse(PlaceholderKind(match[1]), match[2])
+        ]
+        return _hit(self.id, "exact_label", len(found), found[0]) if found else ()
 
 
 # --- size and rate ----------------------------------------------------------------------------
@@ -604,12 +639,13 @@ def default_scanners(
     refused: Collection[str] = (),
     detectors: DetectorSet | None = None,
 ) -> tuple[LeakScanner, ...]:
-    """A fresh set of the six scanners, for one scan; ``detectors`` is what it redacted with."""
+    """A fresh set of the seven scanners, for one scan; ``detectors`` is what it redacted with."""
     return (
         ResidualSecretScanner(detectors),
         VaultOriginalScanner(),
         DomainTermScanner(detectors),
         ResidualPiiScanner(detectors),
+        ExactLabelScanner(),
         BudgetScanner(clock),
         AggregationScanner(disclosure, disclosure_for=disclosure_for, refused=refused),
     )
@@ -624,7 +660,7 @@ def register_default_scanners(
     refused: Collection[str] = (),
     detectors: DetectorSet | None = None,
 ) -> ScannerRegistry:
-    """Add the six scanners to ``registry`` and return it."""
+    """Add the seven scanners to ``registry`` and return it."""
     for scanner in default_scanners(
         disclosure,
         disclosure_for=disclosure_for,

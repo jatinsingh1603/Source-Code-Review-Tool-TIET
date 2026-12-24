@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from codekavach.eval.controls import RunControls
 from codekavach.eval.detection import run_detection
 from codekavach.eval.leakage import CANARIES, run_leakage
 
@@ -39,7 +40,6 @@ def test_leakage_smoke_zero_leak(tmp_path: Path) -> None:
         gate = results["levels"][level]["canary"]
         assert gate["probe_payloads"] > 0, "the canary module must be in a payload to prove a thing"
     l1, l2, l4 = (results["levels"][level] for level in LEVELS)
-    assert l1["identifier"]["subword_rate"] > 0.9
     assert l2["identifier"]["subword_rate"] < 0.4
     assert l1["privacy_score"] < l2["privacy_score"]
     assert l4["payloads_sent"] > 0 and l4["privacy_score"] is None and l4["score_reason"]
@@ -67,3 +67,25 @@ def test_the_blind_arm_says_that_l1_sends_the_names_and_texts_it_was_not_told_ab
     assert results["zero_leak"] is False
     assert gate["rates"]["term"]["count"] > 0
     assert gate["rates"]["secret"]["count"] == gate["rates"]["pii"]["count"] == 0
+
+
+def test_l1_shows_the_names_of_the_project_and_mined_words_hide_some_of_them(
+    tmp_path: Path,
+) -> None:
+    """The attack reads nearly every name at L1 as written, and fewer with the default settings."""
+    rates = []
+    for apply in ("off", "redact"):
+        overrides = {"privacy": {"domain_miner": {"apply": apply}}}
+        results = run_leakage(
+            dataset="kavachbank",
+            levels=["L1"],
+            out=str(tmp_path / apply),
+            ablations=False,
+            dictionary="supplied",
+            seed=11,
+            controls=RunControls(overrides=overrides, use_user_config=False),
+        )
+        rates.append(results["levels"]["L1"]["identifier"]["subword_rate"])
+    as_written, mined = rates
+    assert as_written > 0.9
+    assert mined < as_written

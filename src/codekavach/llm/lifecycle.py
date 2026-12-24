@@ -142,6 +142,7 @@ class ManagedSession:
         budget: ScanBudget,
         cache: ResponseCache | None,
         max_retries: int,
+        labels: str = "",
         sleep: Callable[[float], None] = time.sleep,
         rng: random.Random | None = None,
     ) -> None:
@@ -149,6 +150,7 @@ class ManagedSession:
         self._kind = provider_settings.kind.value
         self._budget = budget
         self._cache = cache
+        self._labels = labels
         self._max_retries = max(0, max_retries)
         self._sleep = sleep
         self._rng = rng if rng is not None else random.Random()  # noqa: S311 - jitter only
@@ -175,6 +177,7 @@ class ManagedSession:
         cache: ResponseCache | None,
         max_retries: int,
         state_dir: Path | None = None,
+        labels: str = "",
     ) -> "ManagedSession":
         """A managed session with a fresh budget over ``limits`` (``llm.budget``)."""
         daily = None if state_dir is None else DailySpend(state_dir)
@@ -185,6 +188,7 @@ class ManagedSession:
             budget=budget,
             cache=cache,
             max_retries=max_retries,
+            labels=labels,
         )
 
     @property
@@ -250,6 +254,7 @@ class ManagedSession:
             sample=sample,
             variant=request.variant_hash,
             settings=request.settings_key,
+            labels=self._labels,
         )
 
     def _backoff(self, attempt: int, result: Dispatch) -> float:

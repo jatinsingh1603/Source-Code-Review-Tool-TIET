@@ -12,7 +12,7 @@ available, never keeping any payload text.
 
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -24,7 +24,7 @@ from codekavach.core.coverage import coverage_notes
 from codekavach.core.log import get_logger
 from codekavach.core.models.access import AccessMap, AskedRoutes
 from codekavach.core.models.candidate import Candidate
-from codekavach.core.models.disclosure import DisclosureRows
+from codekavach.core.models.disclosure import DisclosureRows, PayloadStub
 from codekavach.core.models.discovery import DiscoveryResults
 from codekavach.core.models.enums import EgressOutcome
 from codekavach.core.models.finding import Finding
@@ -168,7 +168,23 @@ def _policy_figures(
     return tuple(sorted(hashes)), tuple(sorted(levels)), comments
 
 
-def _placeholder_counts(reader: Any, records: Sequence[Any]) -> tuple[tuple[str, int], ...] | None:
+def _exact_labels(state_dir: Path, scan_id: str) -> dict[str, dict[str, str]]:
+    """By payload hash, the detector type of each placeholder whose label names a class only."""
+    found: dict[str, dict[str, str]] = {}
+    try:
+        store = OnDiskArtefactStore.open_existing(StateLayout(state_dir), scan_id)
+        for key in (keys.PAYLOAD_INDEX, keys.EXPANDED_INDEX):
+            if store.has(key):
+                for stub in store.get_list(key, PayloadStub):
+                    found.setdefault(stub.payload_hash, {}).update(stub.detected)
+    except Exception:  # noqa: BLE001 - without the index the labels themselves are counted
+        _log.info("report_payload_index_unreadable")
+    return found
+
+
+def _placeholder_counts(
+    reader: Any, records: Sequence[Any], exact: Mapping[str, Mapping[str, str]]
+) -> tuple[tuple[str, int], ...] | None:
     """Placeholder tokens by type across the scan's payloads, or None when unreadable."""
     counts: Counter[str] = Counter()
     seen: set[str] = set()
@@ -182,7 +198,8 @@ def _placeholder_counts(reader: Any, records: Sequence[Any]) -> tuple[tuple[str,
                 continue
             for match in _PLACEHOLDER.finditer(text.expose()):
                 kind = _KIND_NAMES.get(match.group(1), match.group(1).lower())
-                counts[f"{kind}:{match.group(2)}"] += 1
+                types = exact.get(record.payload_hash, {})
+                counts[f"{kind}:{types.get(match.group(), match.group(2))}"] += 1
     except Exception:  # noqa: BLE001 - payloads need the ledger key; counts are optional
         _log.info("report_payload_counts_unavailable")
         return None
@@ -243,7 +260,7 @@ def summarise_ledger(
                 # A response record repeats its request's prompt count; count each request once.
                 prompt += record.token_counts.prompt
             completion += record.token_counts.completion or 0
-        placeholders = _placeholder_counts(reader, records)
+        placeholders = _placeholder_counts(reader, records, _exact_labels(state_dir, scan_id))
         policy = _policy_figures(records)
     except Exception:  # noqa: BLE001 - a scan that sent nothing has no ledger to read
         _log.info("report_ledger_unreadable")

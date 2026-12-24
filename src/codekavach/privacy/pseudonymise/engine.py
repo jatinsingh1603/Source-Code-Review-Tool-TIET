@@ -43,6 +43,7 @@ from codekavach.parsing import REGISTRY, ParsedFile, parse
 from codekavach.parsing.imports import DefaultImportResolver, attach_imports
 from codekavach.parsing.loader import is_jsx_dialect
 from codekavach.parsing.symbols import build_symbol_table
+from codekavach.privacy.detect.mask import blank_own_placeholders
 from codekavach.privacy.egress.textview import mark_invisible
 from codekavach.privacy.errors import PseudonymError
 from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist, blank_public_specifiers
@@ -389,8 +390,10 @@ def _check_survival(
     This repeats a part of the egress guard on purpose (E12-02, the authoritative control): a
     renamer bug then fails here, close to its cause, and does not rely on a later stage. Only a
     name that stays in clear by design is allowed: a public name of the file (which is also the
-    only kind of shorthand key the renamer writes as ``key: token``).
+    only kind of shorthand key the renamer writes as ``key: token``). The label of a placeholder
+    is ours: the client's name ``email`` does not survive in ``<PII:email:1>``.
     """
+    text = blank_own_placeholders(text)
     words = set(_WORD.findall(text))
     for _, original, _token in assignments:
         if len(original) < _MIN_SURVIVOR_LENGTH or original in kept:

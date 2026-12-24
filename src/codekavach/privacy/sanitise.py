@@ -27,7 +27,7 @@ the marker and its text are cut from the slice at every level.
 import re
 from bisect import bisect_right
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
 from codekavach.config import Settings
@@ -48,9 +48,9 @@ from codekavach.privacy.errors import PseudonymError, RedactionError
 from codekavach.privacy.payload_facts import facts_of
 from codekavach.privacy.pseudonymise.engine import Pseudonymiser
 from codekavach.privacy.pseudonymise.generator import PseudonymGenerator
-from codekavach.privacy.pseudonymise.mapping import MappingBatch
+from codekavach.privacy.pseudonymise.mapping import MappingBatch, MappingEntry
 from codekavach.privacy.redact.numbering import PlaceholderNumbering
-from codekavach.privacy.redact.redactor import Redactor
+from codekavach.privacy.redact.redactor import RedactionResult, Redactor
 
 _RENAMED: Final = frozenset({PrivacyLevel.L2, PrivacyLevel.L3})
 _WORD: Final = re.compile(TERM_WORD.encode("ascii"))
@@ -97,6 +97,8 @@ class Sanitiser:
     engine: Pseudonymiser
     salt: ScanSalt
     scan_id: str
+    coarse: bool = False
+    """Placeholders name the class of a value only (``privacy.redact.label_detail``)."""
 
     def __repr__(self) -> str:
         return "Sanitiser(<scan>)"
@@ -141,7 +143,9 @@ class Sanitiser:
                 registry=self.registry,
             )
             spans = self._without_renamed_terms(slice_, level, layout.text, spans)
-            redaction = Redactor().redact(layout.text, spans, numbering=self.numbering)
+            redaction = Redactor().redact(
+                layout.text, spans, numbering=self.numbering, coarse=self.coarse
+            )
         except RedactionError:
             raise SanitiseError(PRIVACY_REDACTION_FAILED) from None
         except PseudonymError:
@@ -159,6 +163,18 @@ class Sanitiser:
             raise SanitiseError(PRIVACY_PSEUDONYMISE_FAILED) from None
         try:
             payload = result.payload.model_copy(update={"facts": facts_of(candidate, slice_)})
+            payload = payload.with_detected(
+                {ref.token: ref.detected for ref in redaction.placeholders if ref.detected}
+            )
         except ValueError:
             raise SanitiseError(PRIVACY_VALIDATION_FAILED) from None
-        return payload, result.batch
+        return payload, self._with_terms(result.batch, redaction)
+
+    @staticmethod
+    def _with_terms(batch: MappingBatch, redaction: RedactionResult) -> MappingBatch:
+        """``batch`` with the words behind each domain-term token, so an answer can be restored."""
+        terms = tuple(
+            MappingEntry(token, original, PlaceholderKind.TERM, scope="")
+            for token, original in redaction.terms
+        )
+        return replace(batch, entries=(*batch.entries, *terms))

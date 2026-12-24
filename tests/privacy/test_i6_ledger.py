@@ -1,6 +1,6 @@
 """Invariant I6 at the egress guard: no original of four or more characters reaches the ledger.
 
-The guard runs the six scanners of E12-02 over the final body. A body that holds an original in a
+The guard runs the seven scanners of E12-02 over the final body. A body that holds an original in a
 plain, JSON-escaped, case-changed or zero-width form is blocked, so it is never sent and never
 stored as a sent payload; a clean body goes through and the ledger holds nothing from the vault.
 """
@@ -107,7 +107,7 @@ def draft_of(payload: str, index: int) -> EgressDraft:
     )
 
 
-def test_a_clean_body_passes_all_six_scanners_and_the_ledger_holds_no_original(
+def test_a_clean_body_passes_all_seven_scanners_and_the_ledger_holds_no_original(
     tmp_path: Path,
 ) -> None:
     guard, vault = guard_and_vault(ORIGINALS)

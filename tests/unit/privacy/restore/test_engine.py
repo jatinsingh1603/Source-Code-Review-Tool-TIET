@@ -247,16 +247,9 @@ def test_a_personal_data_placeholder_becomes_a_subtype_phrase(vault: Vault) -> N
     assert restored.restore_stats.pii_placeholders == 1
 
 
-def test_a_term_placeholder_is_restored_through_the_vault(
-    vault: Vault, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    original_lookup = vault.lookup_many
-
-    def fake(pseudonyms: Any, *, scan_id: str | None = None) -> dict[str, str]:
-        found = original_lookup(pseudonyms, scan_id=scan_id)
-        return {**found, "<TERM:domain:1>": "billing.internal"}
-
-    monkeypatch.setattr(vault, "lookup_many", fake)
+def test_a_term_placeholder_is_restored_through_the_vault(vault: Vault) -> None:
+    term = MappingEntry("<TERM:domain:1>", "billing.internal", PlaceholderKind.TERM, "")
+    vault.put(MappingBatch(SCAN, (term,)))
     restored = restore(vault, verdict(reasoning="It calls <TERM:domain:1> directly."))
     assert restored.reasoning == "It calls billing.internal directly."
     assert restored.restore_stats.term_placeholders == 1

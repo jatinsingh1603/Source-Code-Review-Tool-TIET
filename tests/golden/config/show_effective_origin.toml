@@ -139,6 +139,9 @@ ner = "off"               # default
 external = []             # default
 external_required = false  # default
 
+[privacy.redact]
+label_detail = "auto"     # default
+
 [privacy.vault]
 key_source = "keyring"    # default
 

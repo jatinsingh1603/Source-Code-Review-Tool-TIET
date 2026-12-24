@@ -178,9 +178,9 @@ def test_pinning_v1_renders_v1_even_though_v2_exists() -> None:
     assert build_task("triage").prompt_version == "v5"
     assert build_task("triage", version="v1").prompt_version == "v1"
     assert build_task("explain", version="v3").prompt_version == "v1"
-    # The shared primer follows the pin too: v2 explains the ones that stand in for a number.
+    # The shared primer follows the pin too: v2 explains a stand-in for a number, v3 a coarse label.
     older, newer = build_task("explain", version="v1"), build_task("explain")
-    assert older.prompt_hash != newer.prompt_hash == build_task("explain", version="v2").prompt_hash
+    assert older.prompt_hash != newer.prompt_hash == build_task("explain", version="v3").prompt_hash
 
 
 def test_the_settings_default_to_two_examples_and_check_their_bounds() -> None:

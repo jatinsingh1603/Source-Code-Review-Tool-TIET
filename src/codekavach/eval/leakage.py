@@ -146,6 +146,9 @@ ABLATIONS: Final[dict[str, dict[str, Any]]] = {
     "sink-window-slices": {"privacy": {"slice": {"default_strategy": "sink_window"}}},
     "per-request-pseudonyms": {"privacy": {"pseudonym": {"link_mode": "per_request"}}},
     "role-hints": {"privacy": {"pseudonym": {"role_hints": True}}},
+    # What a placeholder says: one of the two is the default, as the provider is public or not.
+    "exact-labels": {"privacy": {"redact": {"label_detail": "exact"}}},
+    "coarse-labels": {"privacy": {"redact": {"label_detail": "coarse"}}},
     # E26-02: the literal and structure techniques, each against the default.
     "numbers-kept": {"privacy": {"literals": {"numeric_mode": "keep"}}},
     "enums-kept": {"privacy": {"literals": {"enum_mode": "keep"}}},
@@ -263,6 +266,8 @@ class ModelPlan:
     provider: str
     consent: ConsentDecision | None = None
     seeds: tuple[int, ...] = (0,)
+    coarse: bool = False
+    """The attacker's provider may be sent coarse placeholder labels only."""
 
 
 def _refuse_attacker(dataset: Dataset, controls: RunControls, name: str) -> None:
@@ -329,7 +334,8 @@ def _plan_model(  # noqa: PLR0917 - the parts of one decision, made in one place
         [(name, level) for level in levels],
         note=f"as an attacker: up to {most} requests per level that repeat recorded payloads",
     )
-    return ModelPlan(name, consents[name], several)
+    tier = settings.llm.providers[name].effective_trust_tier
+    return ModelPlan(name, consents[name], several, settings.privacy.redact.coarse_for(tier))
 
 
 @contextmanager
@@ -465,6 +471,8 @@ def _dataset_results(
                 consent=consent,
                 dictionary=dictionary,
                 work_dir=place,
+                # An attacker model is shown what its provider would have been sent.
+                extra=ABLATIONS["coarse-labels"] if plan is not None and plan.coarse else None,
             )
             _drop_probe(art)
             scans[level], gates[level] = art, _canary(dataset, art)
@@ -529,6 +537,8 @@ def _not_run(name: str, level: str, reason: str) -> dict[str, Any]:
         "coverage",
         "linkability",
         "largest_component_share",
+        "sector_guess",
+        "sector_evidence",
         "characters",
         "f1",
     )
@@ -589,6 +599,8 @@ def _ablation(  # noqa: PLR0917 - one row of a table, called from one place
         "coverage": entry["stitching"]["coverage"],
         "linkability": entry["stitching"]["linkability"],
         "largest_component_share": graph.get("largest_component_share"),
+        "sector_guess": entry["inference"].get("guess"),
+        "sector_evidence": entry["inference"].get("evidence_share"),
         "characters": entry["characters"],
         "f1": evaluate_arm(dataset, art, arm=name).overall["f1"],
     }
@@ -1040,13 +1052,15 @@ def leakage_markdown(results: Mapping[str, Any]) -> str:
             "## Ablations",
             "",
             "| Variant | Level | Leakage | Canary gate | Identifier recovery | Coverage | "
-            "Linkability | Characters | F1 |",
-            "| --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |",
+            "Linkability | Sector guess | Sector words | Characters | F1 |",
+            "| --- | --- | ---: | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: |",
         ]
         lines += [
             f"| {a['ablation']} | {a['level']} | {_score(a['leakage_score'])} | "
             f"{'pass' if a['canary_passed'] else 'FAIL'} | {_rate(a['identifier_subword_rate'])} | "
-            f"{_rate(a['coverage'])} | {_rate(a['linkability'])} | {a['characters']} | "
+            f"{_rate(a['coverage'])} | {_rate(a['linkability'])} | "
+            f"{a['sector_guess'] or 'not measured'} | {_rate(a['sector_evidence'])} | "
+            f"{a['characters']} | "
             f"{_rate(a['f1'])} |"
             for a in results["ablations"]
             if a["skipped_reason"] is None

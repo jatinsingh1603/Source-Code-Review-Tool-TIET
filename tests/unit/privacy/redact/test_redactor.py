@@ -1,6 +1,7 @@
 """``Redactor``: consistency, byte safety, fail-closed errors, corpus and properties (E08-01)."""
 
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -214,7 +215,9 @@ def test_golden_redaction_result_for_the_corpus(name: str) -> None:
     result = redact(case.text, list(resolve_overlaps(case.detected)))
     document = {
         "text": result.text,
-        "placeholders": [ref.model_dump(mode="json") for ref in result.placeholders],
+        "placeholders": [
+            ref.model_dump(mode="json", exclude_none=True) for ref in result.placeholders
+        ],
         "spans_applied": result.spans_applied,
     }
     assert_matches_golden(
@@ -276,3 +279,61 @@ def test_property_redacting_an_already_redacted_text_changes_nothing(
     twice = redact(once.text, [])
     assert twice.text == once.text
     assert twice.placeholders == once.placeholders
+
+
+# --- coarse labels --------------------------------------------------------------------------------
+
+
+def coarse(text: str, spans: list[TypedSpan]) -> RedactionResult:
+    return Redactor().redact(text, spans, numbering=PlaceholderNumbering(SALT), coarse=True)
+
+
+@given(texts_with_spans())
+@settings(max_examples=150, deadline=None)
+def test_property_both_label_details_restore_to_the_original(
+    case: tuple[str, list[TypedSpan]],
+) -> None:
+    """Coarse labels hide the type and nothing else: putting the values back gives the text."""
+    text, spans = case
+    data = text.encode()
+    values = [data[s.start_byte : s.end_byte].decode() for s in sorted(spans, key=_start)]
+    for result in (redact(text, spans), coarse(text, spans)):
+        tokens = find_placeholders(result.text)
+        assert len(tokens) == len(values)
+        behind = dict(zip(tokens, values, strict=True))
+        assert all(behind[t] == v for t, v in zip(tokens, values, strict=True))  # one value each
+        restored = result.text
+        for token, value in zip(tokens, values, strict=True):
+            breaks = "".join(re.findall(r"\r?\n", value))
+            restored = restored.replace(token + breaks, value, 1)
+        assert restored == text
+
+
+def _start(span: TypedSpan) -> int:
+    return span.start_byte
+
+
+def test_two_types_of_one_class_are_numbered_together_and_keep_their_own_type() -> None:
+    text = "slack github slack"
+    spans = [
+        spanned("slack_token", 0, 5),
+        spanned("github_token", 6, 12),
+        spanned("slack_token", 13, 18),
+    ]
+    result = coarse(text, spans)
+    assert result.text == "<SECRET:token:1> <SECRET:token:2> <SECRET:token:1>"
+    assert [(r.subtype, r.exact, r.occurrences) for r in result.placeholders] == [
+        ("token", "slack_token", 2),
+        ("token", "github_token", 1),
+    ]
+
+
+def spanned(subtype: str, start: int, end: int) -> TypedSpan:
+    return TypedSpan(
+        kind=PlaceholderKind.SECRET,
+        subtype=subtype,
+        start_byte=start,
+        end_byte=end,
+        confidence=Confidence.HIGH,
+        detector="test.a",
+    )

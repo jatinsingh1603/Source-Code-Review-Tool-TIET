@@ -105,7 +105,7 @@ class ScannerRegistry:
     """The scanners the guard runs; ids are unique and iteration is ordered by id.
 
     There is deliberately no way to disable a scanner from configuration: the registry is filled
-    by code (E12-02 registers the six scanners) and no settings key names a scanner.
+    by code (E12-02 registers the seven scanners) and no settings key names a scanner.
     """
 
     def __init__(self, scanners: Iterable[LeakScanner] = ()) -> None:

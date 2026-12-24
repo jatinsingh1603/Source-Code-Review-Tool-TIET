@@ -52,7 +52,6 @@ from codekavach.parsing.subtokens import split_subtokens
 from codekavach.privacy.detect.base import TypedSpan
 from codekavach.privacy.detect.offsets import ByteOffsets
 from codekavach.privacy.detect.registry import DetectorRegistry
-from codekavach.privacy.detect.vocabulary import VOCABULARY
 
 DETECTOR_ID: Final = "term.domain"
 SUBTYPE: Final = "domain"
@@ -223,7 +222,6 @@ def _original(compact_index: int, runs: list[tuple[int, int]], starts: list[int]
 
 MINED_ID: Final = "term.mined"
 _LETTERS: Final = re.compile(r"[^\W\d_]{4,}")
-_LABEL: Final = re.compile(r"<(SECRET|PII|TERM):([a-z0-9_]+):\d+>")
 
 
 class MinedTermDetector:
@@ -231,8 +229,7 @@ class MinedTermDetector:
 
     A listed term matches wherever its letters occur, because a person chose it. A mined word was
     chosen by counting words, so it matches only as a whole word of a name or a text: ``band``
-    matches ``riskBand`` and ``risk_band`` and not ``bandwidth``. The label inside a placeholder is
-    ours and never matches (``bank`` in ``<PII:bank_account_number:1>``).
+    matches ``riskBand`` and ``risk_band`` and not ``bandwidth``.
     """
 
     id = MINED_ID
@@ -253,11 +250,6 @@ class MinedTermDetector:
         if not self._words:
             return []
         raw = text.expose()
-        ours = [
-            match.span()
-            for match in _LABEL.finditer(raw)
-            if match[2] in VOCABULARY[PlaceholderKind(match[1])]
-        ]
         offsets: ByteOffsets | None = None
         spans: list[TypedSpan] = []
         for run in _LETTERS.finditer(raw):
@@ -266,8 +258,6 @@ class MinedTermDetector:
                 begin = raw.index(piece, position)
                 position = begin + len(piece)
                 if piece.lower() not in self._words:
-                    continue
-                if any(start <= begin < end for start, end in ours):
                     continue
                 offsets = offsets or ByteOffsets(raw)
                 spans.append(

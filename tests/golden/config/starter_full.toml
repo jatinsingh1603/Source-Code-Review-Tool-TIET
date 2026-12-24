@@ -210,6 +210,11 @@ level = "L3"
 #~ Send nothing when an engine of privacy.detect.external is missing or fails, instead of warning and going on without it.
 # external_required = false
 
+#~ What a redaction placeholder says.
+[privacy.redact]
+#~ Type named in a placeholder: 'exact' (razorpay_key_secret, gstin) or 'coarse' (key, identifier), which names no vendor, country or sector. 'auto' is coarse for a provider of the public tier and exact for the others. Reports show the exact type in both.
+# label_detail = "auto"
+
 #~ Where the vault key comes from.
 [privacy.vault]
 #~ Source of the vault key: OS keyring, passphrase or key-management service.

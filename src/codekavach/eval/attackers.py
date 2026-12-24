@@ -265,7 +265,9 @@ def _singular(word: str) -> str:
 
 
 def _sector_counts(payloads: Sequence[PayloadView]) -> dict[str, int]:
-    words = {w for token in _visible(payloads) for w in _words(token, minimum=3)}
+    # The label of a placeholder is read too: ``ifsc_code`` says banking as plainly as a name.
+    labels = {m[2] for p in payloads for m in _PLACEHOLDER.finditer(payload_body(p.text))}
+    words = {w for token in (*_visible(payloads), *labels) for w in _words(token, minimum=3)}
     words |= {_singular(word) for word in words}
     return {sector: sum(k in words for k in known) for sector, known in SECTOR_WORDS.items()}
 

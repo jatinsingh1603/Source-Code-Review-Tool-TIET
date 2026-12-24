@@ -192,6 +192,14 @@ def test_a_rule_id_from_a_public_vocabulary_stays(engine: str, rule: str) -> Non
     assert prompt_rule(make_candidate(engine=engine, rule_id=rule)) == rule
 
 
+@pytest.mark.parametrize("suffix", ["", ".history"])
+def test_the_type_of_a_secret_is_named_by_its_class_because_it_may_name_a_vendor(
+    suffix: str,
+) -> None:
+    rule = f"secret.razorpay_key_secret{suffix}"
+    assert prompt_rule(make_candidate(engine="codekavach-secrets", rule_id=rule)) == "secret.key"
+
+
 def test_a_slice_without_stubs_has_no_summaries_and_no_sink_family() -> None:
     facts = facts_of(make_candidate(), make_slice())
     assert facts.stub_summaries == () and facts.sink_family is None
