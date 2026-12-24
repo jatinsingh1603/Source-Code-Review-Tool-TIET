@@ -56,7 +56,7 @@ def subtypes(text: str) -> set[str]:
 
 
 @pytest.mark.parametrize("newline", ["\n", "\r\n", "\n    ", "\\n"])
-@pytest.mark.parametrize("width", [64, 70, 76])
+@pytest.mark.parametrize("width", [40, 48, 60, 64, 70, 72, 76, 80, 100, 128, 512])
 def test_a_middle_piece_leaves_no_line_and_keeps_the_line_count(newline: str, width: int) -> None:
     lines = lines_of(4, width)
     text = f'KEY = """{newline.join(lines)}{newline}"""\nnext_value = 1\n'
@@ -136,6 +136,13 @@ def test_any_long_run_is_redacted_but_only_a_private_key_is_reported(start: str)
         "\n".join(["=" * 64, "-" * 64, "#" * 64]),
         f"{END}\n",  # the marker alone, as in a parser
         f'if line == "{END}":\n    return found\n',
+        "\n".join(hashlib.sha384(bytes([n])).hexdigest() for n in range(6)),
+        # names of one length in a column, with digits and both cases
+        "\n".join(f"AccountStatementReconciliationServiceFactoryBuilder{n:02}" for n in range(9)),
+        "\n".join(
+            f"com/example/payments/Settlement{n:02}ProcessorImplementation" for n in range(9)
+        ),
+        "\n".join(lines_of(1, 48, 0) + lines_of(1, 60, 0)),  # two lines, two widths
         "\n".join(f"import module_{n}_{'long_name' * 6}" for n in range(4)),
     ],
 )

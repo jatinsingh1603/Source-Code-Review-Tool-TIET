@@ -8,9 +8,12 @@ their own match nothing. This detector finds what is left:
 
 * **A tail**: base64 lines that end at an ``END ... PRIVATE KEY`` line. ``MEDIUM``, subtype
   ``private_key_block``.
-* **A middle piece**: two or more consecutive base64 lines of the same full width, which is 64
-  (PEM), 70 (OpenSSH) or 76 (MIME) characters, plus the shorter line that closes them. ``LOW``,
-  subtype ``high_entropy_string``, because nothing says what the bytes are.
+* **A middle piece**: two or more consecutive base64 lines of one width, plus the shorter line that
+  closes them. Any width from 40 to 512 characters counts: 64 (PEM), 70 (OpenSSH) and 76 (MIME) are
+  the usual ones, and a key wrapped by hand or by another tool has 48, 60, 72, 80 or 128. At an
+  unusual width the lines must also mix digits with both letter cases and come close to random
+  text, so that a column of long names of equal length is not taken for a key. ``LOW``, subtype
+  ``high_entropy_string``, because nothing says what the bytes are.
 * **A long run**: one unbroken word of base64 that is longer than ``secret.entropy`` reads (512
   characters), such as an encrypted key or a key store in one literal. ``LOW``, same subtype. An
   RSA key in this form has a known start, which ``patterns.py`` reports.
@@ -38,14 +41,19 @@ from codekavach.privacy.detect.safe_regex import safe_compile
 from codekavach.privacy.detect.secrets.entropy import MAX_LITERAL, shannon_entropy
 
 DETECTOR_ID: Final = "secret.fragment"
-FULL_WIDTHS: Final = frozenset({64, 70, 76})
+USUAL_WIDTHS: Final = frozenset({64, 70, 76})
+MIN_WIDTH: Final = 40  # 30 bytes; a shorter line is too weak to tell from two names in a column
 MIN_BITS: Final = 4.5  # as the base64 alphabet of ``secret.entropy``; hexadecimal stays under 4
+# Two lines of 40 random base64 characters measure about 5.4 bits; joined words stay under 4.8.
+UNUSUAL_MIN_BITS: Final = 5.0
 _TAIL_WINDOW: Final = 16_000  # characters before an END line, as the key patterns allow
 _MIN_TAIL_LINE: Final = 16  # any line but the last, so that a word before the key is not one
 
 # A line of base64: not part of a longer word, except that a written ``\n`` may stand before it.
 _START = r"(?:(?<=\\[nr])|(?<![A-Za-z0-9+/=_\\]))"
-_FULL_LINE: Final = safe_compile(_START + r"[A-Za-z0-9+/]{64,76}(?![A-Za-z0-9+/=_])")
+_FULL_LINE: Final = safe_compile(
+    _START + rf"[A-Za-z0-9+/]{{{MIN_WIDTH},{MAX_LITERAL}}}(?![A-Za-z0-9+/=_])"
+)
 _ANY_LINE: Final = safe_compile(_START + r"=?[A-Za-z0-9+/]++={0,2}")
 _LONG_RUN: Final = safe_compile(_START + rf"[A-Za-z0-9+/_\-]{{{MAX_LITERAL + 1},}}+={{0,2}}")
 _BETWEEN: Final = safe_compile(r"""(?:\\[nr]|[\s"'`+,;.\\#*/]){1,120}""")
@@ -55,6 +63,7 @@ _BETWEEN_LITERALS: Final = safe_compile(
 )
 _BREAK: Final = safe_compile(r"\n|\\n")
 _QUOTE: Final = safe_compile(r"""["'`]""")
+_CHARACTER_KINDS: Final = tuple(safe_compile(kind) for kind in ("[0-9]", "[a-z]", "[A-Z]"))
 _END: Final = safe_compile(r"-----END [A-Z ]{0,24}PRIVATE KEY(?: BLOCK)?-----")
 
 type _Lines = list[tuple[int, int]]
@@ -73,12 +82,10 @@ def _follows(raw: str, before: tuple[int, int], start: int) -> bool:
 
 
 def _runs(raw: str) -> Iterator[_Lines]:
-    """Maximal runs of consecutive lines of one full width."""
+    """Maximal runs of consecutive lines of one width."""
     run: _Lines = []
     for match in _FULL_LINE.finditer(raw):
         line = match.span()
-        if line[1] - line[0] not in FULL_WIDTHS:
-            continue
         if run and line[1] - line[0] == run[0][1] - run[0][0] and _follows(raw, run[-1], line[0]):
             run.append(line)
             continue
@@ -97,11 +104,19 @@ def _with_closing_line(raw: str, run: _Lines) -> _Lines:
     return run if last is None else [*run, last.span()]
 
 
+def _is_random(text: str, width: int) -> bool:
+    """Whether the joined lines of one width read as random bytes and not as names."""
+    if width in USUAL_WIDTHS:
+        return shannon_entropy(text) >= MIN_BITS
+    mixed = all(kind.search(text) for kind in _CHARACTER_KINDS)
+    return mixed and shannon_entropy(text) >= UNUSUAL_MIN_BITS
+
+
 def _middles(raw: str) -> Iterator[_Lines]:
     for run in _runs(raw):
         if len(run) < 2:
             continue
-        if shannon_entropy("".join(raw[start:end] for start, end in run)) >= MIN_BITS:
+        if _is_random("".join(raw[start:end] for start, end in run), run[0][1] - run[0][0]):
             yield _with_closing_line(raw, run)
 
 
@@ -142,9 +157,8 @@ class FragmentDetector:
 
     def may_match(self, facts: TextFacts) -> bool:
         """False when no END line and no unbroken word as long as a full line is in the text."""
-        shortest = min(FULL_WIDTHS)
         return "PRIVATE KEY" in facts.text or any(
-            len(word) >= shortest for word in facts.text.split()
+            len(word) >= MIN_WIDTH for word in facts.text.split()
         )
 
     def detect(self, text: RawCode, *, path: RepoPath, language: Language) -> list[TypedSpan]:
@@ -181,4 +195,4 @@ class FragmentDetector:
         ]
 
 
-__all__ = ["DETECTOR_ID", "FULL_WIDTHS", "FragmentDetector"]
+__all__ = ["DETECTOR_ID", "MIN_WIDTH", "USUAL_WIDTHS", "FragmentDetector"]
