@@ -104,6 +104,7 @@ class Ownership:
             for _, judged in item.guards:
                 for key in judged.functions:
                     self._guard(key, request, identity=not judged.open)
+        item.guards = [(kind, self._asks_for_a_role(j, request)) for kind, j in item.guards]
         if route.handler is not None:
             self._read(route.handler, request)
         if route.view is not None:
@@ -113,6 +114,17 @@ class Ownership:
         role = any(judged.role for _, judged in item.guards) or (inline is not None and inline.role)
         self._decide(item, request, role=role)
         return inline
+
+    def _asks_for_a_role(self, judged: Judgement, request: _Request) -> Judgement:
+        """``judged`` with ``role`` set when it decides by ``req.user.isAdmin`` or the like."""
+        if judged.role or judged.open:
+            return judged
+        for key in (k for own in judged.functions for k in (own, *self._nested.get(own, ()))):
+            for check in self.flows.of(key).checks:
+                tokens = self._tokens(check, key, request)
+                if ROLE in tokens and not _about_record(tokens):
+                    return replace(judged, role=True)
+        return judged
 
     def settle(self, items: Iterable[Assessed]) -> None:
         """Mark the lookups whose record another route does check."""

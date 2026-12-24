@@ -8,12 +8,14 @@ The rules are:
   and this one is not. One that only reads and names no record is a point to look at;
 * ``authz.unguarded_state_change``: a route that changes something is not guarded. Where nothing in
   the project is guarded it is a point to look at, since the check may be in front of the service;
+* ``authz.unguarded_admin_route``: a route that only reads, whose text says that it is for
+  administrators, is not guarded;
 * ``authz.object_without_owner_check``: a record is looked up by an identifier of the request and
   nothing compares it with the caller;
 * ``authz.unverified_guard``: something is named like a guard and cannot be seen to refuse. It is
   reported once, however many routes rely on it.
 
-A route is never reported by two of the first three rules: without a guard there is no caller to
+A route is never reported by two of the first four rules: without a guard there is no caller to
 compare anything with.
 """
 
@@ -29,7 +31,7 @@ from codekavach.analysis.authz.model import Assessed, Judgement
 from codekavach.analysis.authz.ownership import Ownership
 from codekavach.analysis.authz.values import Values
 from codekavach.analysis.rules.pack import Catalogue
-from codekavach.analysis.rules.routes import listed, public_reason
+from codekavach.analysis.rules.routes import for_administrators, listed, public_reason
 from codekavach.analysis.taint.frameworks import EntryPoints
 from codekavach.analysis.taint.load import LoadedProject
 from codekavach.core.models import Confidence, Location, Severity
@@ -38,9 +40,11 @@ from codekavach.core.models.enums import CandidateKind
 
 SIBLING: Final = "authz.unguarded_sibling"
 STATE_CHANGE: Final = "authz.unguarded_state_change"
+ADMIN_ROUTE: Final = "authz.unguarded_admin_route"
 NO_OWNER_CHECK: Final = "authz.object_without_owner_check"
 UNVERIFIED: Final = "authz.unverified_guard"
-RULES: Final = (SIBLING, STATE_CHANGE, NO_OWNER_CHECK, UNVERIFIED)
+RULES: Final = (SIBLING, STATE_CHANGE, ADMIN_ROUTE, NO_OWNER_CHECK, UNVERIFIED)
+UNGUARDED: Final = frozenset({SIBLING, STATE_CHANGE, ADMIN_ROUTE})
 MIN_GROUP: Final = 3
 MAX_ENDPOINTS: Final = 5_000
 MAX_GUARDS: Final = 32
@@ -71,7 +75,10 @@ def assess(
     def is_principal(path: str, symbol: str) -> bool:
         return library.is_principal(index.modules[path].language, symbol)
 
-    flows = Flows(values, bindings.__getitem__, is_principal)
+    def proves_the_caller(path: str, symbol: str) -> bool:
+        return library.type_of(index.modules[path].language, [symbol]) == "identity"
+
+    flows = Flows(values, bindings.__getitem__, is_principal, proves_the_caller)
     guards = Guards(flows, library)
     entries = EntryPoints(catalogues, index, index.packages())
     ownership = Ownership(flows, entries, guards)
@@ -114,7 +121,7 @@ def issues_of(found: Sequence[Assessed]) -> list[Issue]:
     """The findings, at most one for each place and rule, in order of file and line."""
     knows_callers = any(judged for item in found for _, judged in item.guards)
     issues = [*_unguarded(found, knows_callers=knows_callers), *_unverified(found)]
-    without = {issue.location for issue in issues if issue.rule in {SIBLING, STATE_CHANGE}}
+    without = {issue.location for issue in issues if issue.rule in UNGUARDED}
     for item in found:
         if item.route.location not in without:
             issues += _ownerless(item)
@@ -164,6 +171,19 @@ def _unguarded(found: Sequence[Assessed], *, knows_callers: bool) -> list[Issue]
                         else "This route changes something and nothing checks who is calling. No "
                         "route of the project has such a check, so confirm that one is made in "
                         "front of the service.",
+                    )
+                )
+            elif for_administrators(item.route.text):
+                issues.append(
+                    Issue(
+                        ADMIN_ROUTE,
+                        862,
+                        Severity.MEDIUM if knows_callers else Severity.LOW,
+                        Confidence.MEDIUM if knows_callers else Confidence.LOW,
+                        CandidateKind.VULNERABILITY if knows_callers else CandidateKind.HOTSPOT,
+                        item.route.location,
+                        "The address of this route says that it is for administrators, and nothing "
+                        "checks who is calling.",
                     )
                 )
     return issues
@@ -272,6 +292,7 @@ def _files(item: Assessed) -> tuple[str, ...]:
 
 
 __all__ = [
+    "ADMIN_ROUTE",
     "NO_OWNER_CHECK",
     "RULES",
     "SIBLING",

@@ -38,6 +38,11 @@ from codekavach.analysis.taint.project import (
 MAX_HOPS: Final = 12  # most steps from a name to the call that made its value
 MAX_CALLERS: Final = 8  # a parameter with more callers than this has no one origin
 MAX_INNER: Final = 4  # most calls written inside one another
+OPTIONAL: Final = {
+    "optional": True, "auto_error": False, "credentialsRequired": False,
+    "verify": False, "verify_signature": False,
+}  # fmt: skip
+"""Options with which a guard of a library lets a request without valid credentials pass."""
 _NEW: Final = re.compile(r"\bnew\s+(?=[A-Za-z_$])")
 _NAMES: Final = re.compile(r"[A-Za-z_$][\w$.]*")
 
@@ -106,7 +111,9 @@ class Values:
                 self._origins[key] = self._find(parts, path, function, hops - 1)
         return self._origins[key]
 
-    def _find(self, parts: Parts, path: str, function: IRFunction, hops: int) -> Origin | None:
+    def _find(  # noqa: PLR0911 - one return per place a name can get its value
+        self, parts: Parts, path: str, function: IRFunction, hops: int
+    ) -> Origin | None:
         known = self._of(path, function)
         for split in range(len(parts), 0, -1):
             name, rest = ".".join(parts[:split]), parts[split:]
@@ -116,6 +123,8 @@ class Values:
             if name in known.assigned:
                 value = known.assigned[name]
                 found = self._held(value, rest, path, function, hops)
+                if found is None and rest and _lacks(value, rest[0]):
+                    return None  # ``module.exports = { auth }`` has no ``default``
                 return found or Origin(path, function.qualname, name, rest)
         own = receiver_name(function, self.index.modules[path].language)
         if function.method_of is not None and len(parts) > 1 and parts[0] == own:
@@ -269,6 +278,7 @@ class Values:
             inner=tuple(inner),
             exempt=tuple(t for v in call.args for t in _exempted(v)) if text == "unless" else (),
             location=call.location,
+            optional=lets_strangers_pass(call),
         )
 
 
@@ -312,6 +322,11 @@ def _from_ast(node: ast.expr, path: str, function: IRFunction, depth: int) -> li
                 called=True,
                 literals=tuple(str(value) for value in literals if isinstance(value, str)),
                 inner=tuple(inner),
+                optional=any(
+                    isinstance(keyword.value, ast.Constant)
+                    and OPTIONAL.get(keyword.arg or "") is keyword.value.value
+                    for keyword in node.keywords
+                ),
             )
         ]
     name = _dotted(node)
@@ -352,6 +367,12 @@ def member_of(value: Op, name: str) -> Expr | None:
     return None
 
 
+def _lacks(value: Expr, name: str) -> bool:
+    """Whether ``value`` is an object literal without a member ``name``."""
+    literal = isinstance(value, Op) and value.operator in {"object", "dictionary"}
+    return literal and isinstance(value, Op) and member_of(value, name) is None
+
+
 def texts_of(value: Expr | None) -> list[str]:
     """The string literals of a value, those in a list or an object included."""
     if isinstance(value, Const):
@@ -371,6 +392,30 @@ def _exempted(value: Expr) -> list[str]:
 def keyword(call: Call, name: str) -> Expr | None:
     """The value of the keyword argument ``name``."""
     return next((value for key, value in call.kwargs if key == name), None)
+
+
+def lets_strangers_pass(call: Call) -> bool:
+    """``jwt_required(optional=True)``, ``jwt.decode(t, options={"verify_signature": False})``."""
+    given = list(call.kwargs)
+    for value in (*call.args, *(value for _, value in call.kwargs)):
+        if isinstance(value, Op) and value.operator in {"object", "dictionary"}:
+            given += [(name, found) for name in OPTIONAL if (found := member_of(value, name))]
+    return any(
+        isinstance(value, Const)
+        and value.kind == "bool"
+        and name in OPTIONAL
+        and value.shape == str(OPTIONAL[name]).lower()
+        for name, value in given
+    )
+
+
+def is_optional(written: Written, values: Values) -> bool:
+    """Whether ``written``, or the call that made the object it names, says so."""
+    parts = names_in(written.name)
+    if written.optional or parts is None:
+        return written.optional
+    origin = values.origin(parts, written.path, written.function)
+    return origin is not None and origin.call is not None and lets_strangers_pass(origin.call)
 
 
 def symbol_of(written: Written, values: Values) -> list[str]:
@@ -407,9 +452,12 @@ def library_name(symbol: str) -> str:
 
 
 __all__ = [
+    "OPTIONAL",
     "Values",
+    "is_optional",
     "keyword",
     "keyword_text",
+    "lets_strangers_pass",
     "library_name",
     "member_of",
     "symbol_of",

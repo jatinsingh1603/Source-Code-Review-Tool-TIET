@@ -50,6 +50,7 @@ class Written:
     inline: str = ""
     exempt: tuple[str, ...] = ()
     location: Location | None = None
+    optional: bool = False  # told to let a request without credentials pass
 
 
 @dataclass(frozen=True, slots=True)

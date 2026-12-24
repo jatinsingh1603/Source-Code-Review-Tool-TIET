@@ -108,6 +108,9 @@ OPEN_DECORATORS: Final = frozenset({"csrf_exempt"})
 _METHOD_DECORATORS: Final = {
     "require_POST": "POST", "require_GET": "GET", "require_safe": "GET",
 }  # fmt: skip
+_APP_GUARD: Final = re.compile(r"\{[^{}]*\bAPP_GUARD\b[^{}]*\}")
+_PROVIDED: Final = re.compile(r"\buse(?:Class|Existing)\s*:\s*([A-Za-z_$][\w$.]*)")
+_API: Final = re.compile(r"(^|\.)Api$")
 _CONTROLLER: Final = re.compile(r"(?:\w+\.)*(?:Json)?Controller\s*\(")
 
 
@@ -143,6 +146,8 @@ class _Found:
     route: Route
     router: Origin | None
     order: _Order
+    registered: bool = False  # by a call, which gives it a route text, be it an empty one
+    action: str | None = None  # the route text of ``@action`` below that of its viewset
 
 
 class Extractor:
@@ -157,6 +162,10 @@ class Extractor:
         self._defaults: list[Written] = []  # the REST framework's default permission classes
         self._included: dict[str, list[tuple[str, str, list[Written]]]] = {}
         self._classes: set[tuple[FunctionKey, str]] = set()
+        # the application that is given the route a call defines, by the name of its result
+        self._tables: dict[tuple[str, str, str], Origin] = {}
+        # where a viewset of the REST framework is registered: its route text, router and place
+        self._viewsets: dict[FunctionKey, tuple[str, Origin | None, _Order]] = {}
 
     def routes(self) -> list[Route]:
         """Every route, in order of file and line, with all its guard candidates."""
@@ -166,8 +175,9 @@ class Extractor:
             if self.index.modules[site.path].language in LANGUAGES
         ]
         self._read_projects()
-        found = [item for site in sites for item in self._routes_of(site)]
+        found = _registered([item for site in sites for item in self._routes_of(site)])
         for item in found:
+            self._place_action(item)
             item.route.applied += [
                 Applied("application", written)
                 for written in self._application(item.route, item.order.path)
@@ -210,7 +220,8 @@ class Extractor:
         if owner is not None:
             view = (site.path, owner)
             prefix = self._class_prefix(view)
-            applied += self._class_guards(view, function.name)
+            own = keyword_text(text, "permission_classes")  # @action(permission_classes=[...])
+            applied += self._class_guards(view, function.name, own=own)
             group = owner
         else:
             parts = names_in(group) if group else None
@@ -238,7 +249,28 @@ class Extractor:
                 applied=list(applied),
                 changes_state=method not in SAFE_METHODS,
             )
-            yield _Found(route, router, order)
+            yield _Found(route, router, order, action=self._action(name, text, function))
+
+    def _place_action(self, item: _Found) -> None:
+        """``@action(detail=True)`` of a viewset answers below the route of the viewset."""
+        if item.action is None or item.route.view is None:
+            return
+        for view, (text, router, order) in self._viewsets.items():
+            if any((path, own.name) == item.route.view for path, own in self.index.lineage(*view)):
+                item.route.text = joined(text, item.action)
+                item.route.view = view
+                item.router, item.order = router, order
+                return
+        item.route.text = joined(item.action)
+
+    @staticmethod
+    def _action(name: str, text: str, function: IRFunction) -> str | None:
+        """``<pk>/cancel`` for ``@action(detail=True) def cancel``; ``None`` for another one."""
+        if name.rpartition(".")[2] != "action":
+            return None
+        given = (keyword_text(text, "url_path") or "").strip("'\"")
+        last = given or function.name
+        return joined("<pk>", last) if keyword_text(text, "detail") == "True" else last
 
     @staticmethod
     def _decorated_methods(site: RouteSite, name: str) -> list[str]:
@@ -256,6 +288,9 @@ class Extractor:
         made = self.values.made(path, function)
         receiver = call.receiver
         router = None if receiver is None else self.values.object(receiver, path, function)
+        if call.result is not None:  # ``web.post(...)`` in the list an application is given
+            listed = self._tables.get((path, function.qualname, call.result.text))
+            router = listed if listed is not None else router
         django = site.shape.framework == "django"
         if django and receiver is not None and not self._has_routes(router):
             router = None
@@ -285,7 +320,7 @@ class Extractor:
                 applied += _all("dependency", self._written(dependencies, path, function))
             text = site.route or ""
             for item in self._answers(site, handler, expr, methods, applied, text, router):
-                yield _Found(item, router, _order(path, function, call.location))
+                yield _Found(item, router, _order(path, function, call.location), registered=True)
 
     def _registers(
         self, receiver: Place, router: Origin | None, call: Call, handler: FunctionKey | None
@@ -371,7 +406,7 @@ class Extractor:
         group = self._group(router, site.path, call.receiver.text if call.receiver else "")
         known = None if handler is None else self.index.functions.get(handler)
         if handler is not None and known is None:
-            yield from self._class_routes(site, handler, applied, text, group)
+            yield from self._class_routes(site, handler, applied, text, group, router=router)
             return
         name = written.text if isinstance(written, Place) else INLINE_HANDLER
         location = call.location
@@ -413,13 +448,23 @@ class Extractor:
     # --- class views -------------------------------------------------------------------------
 
     def _class_routes(
-        self, site: RouteSite, view: FunctionKey, applied: list[Applied], text: str, group: str
+        self,
+        site: RouteSite,
+        view: FunctionKey,
+        applied: list[Applied],
+        text: str,
+        group: str,
+        *,
+        router: Origin | None,
     ) -> Iterable[Route]:
         """One route for each method of a class that answers a request."""
         lineage = self.index.lineage(*view)
         if not lineage or (view, text) in self._classes:
             return
         self._classes.add((view, text))
+        if "register" in site.verb and site.call is not None:
+            order = _order(site.path, site.function, site.call.location)
+            self._viewsets.setdefault(view, (text, router, order))
         bases = self.index.base_names(*view)
         defined: dict[str, FunctionKey] = {}
         for name in VERBS:
@@ -481,11 +526,20 @@ class Extractor:
         lineage = self.index.lineage(*view)
         return lineage[0][1] if lineage else None
 
-    def _class_guards(self, view: FunctionKey, method: str) -> list[Applied]:
-        """What a class puts in front of its methods, inherited declarations included."""
+    def _class_guards(
+        self, view: FunctionKey, method: str, *, own: str | None = None
+    ) -> list[Applied]:
+        """What a class puts in front of its methods, inherited declarations included.
+
+        ``own`` are the permission classes the method names itself; those of the class are not used.
+        """
         found: list[Written] = []
         settled: set[str] = set()
-        declares = False
+        declares = own is not None
+        around = self.index.functions.get((view[0], MODULE_FUNCTION))
+        if own is not None and around is not None:
+            settled.add("permission_classes")
+            found += written_text(own, view[0], around)
         for path, item in self.index.lineage(*view):
             body = self.index.functions.get((path, MODULE_FUNCTION))
             if body is None:
@@ -558,8 +612,20 @@ class Extractor:
                     self._router_call(path, function, call)
                 for decorator in function.decorators:
                     self._router_decorator(path, function, decorator)
+            for item in module.classes:
+                for decorator in item.decorators:
+                    self._nest_module(path, decorator)
             if module.language == "python":
                 self._django_settings(path)
+
+    def _nest_module(self, path: str, decorator: str) -> None:
+        """``@Module({ providers: [{ provide: APP_GUARD, useClass: AuthGuard }] })`` of NestJS."""
+        body = self.index.functions.get((path, MODULE_FUNCTION))
+        if body is None or "APP_GUARD" not in decorator:
+            return
+        for provider in _APP_GUARD.findall(decorator):
+            for name in _PROVIDED.findall(provider):
+                self._global.append(Written(name, path, body))
 
     def _router(self, origin: Origin) -> _Router:
         known = self._routers.get(origin)
@@ -580,6 +646,8 @@ class Extractor:
             return
         for name in ("prefix", "url_prefix"):
             router.prefix = router.prefix or "".join(texts_of(keyword(call, name))[:1])
+        if _API.search(call.callee.text) and call.args:  # Flask-RESTful: Api(app)
+            self._belongs_to(call.args[0], origin, origin.path, function)
         for name in ("dependencies", "middlewares", "decorators"):
             value = keyword(call, name)
             if value is not None:
@@ -591,11 +659,26 @@ class Extractor:
             given = member_of(options, "prefix") if isinstance(options, Op) else None
             router.prefix = router.prefix or "".join(texts_of(given)[:1])
 
-    def _router_call(self, path: str, function: IRFunction, call: Call) -> None:
+    def _belongs_to(self, app: Expr, api: Origin, path: str, function: IRFunction) -> None:
+        """Resources of an ``Api`` are routes of the application or blueprint it was made for."""
+        if isinstance(app, Place):
+            parent = self.values.object(app, path, function)
+            if parent != api:
+                self._router(api).mounts.append((parent, None, "", []))
+
+    def _router_call(  # noqa: PLR0912 - one branch per call of a framework
+        self, path: str, function: IRFunction, call: Call
+    ) -> None:
         name = call.callee.text.rpartition(".")[2]
         if call.receiver is None or name not in _ROUTER_CALLS:
             return
-        owner = self._router(self.values.object(call.receiver, path, function))
+        origin = self.values.object(call.receiver, path, function)
+        if name == "init_app":
+            made_by = origin.call.callee.text if origin.call is not None else ""
+            if _API.search(made_by) and call.args:
+                self._belongs_to(call.args[0], origin, path, function)
+            return
+        owner = self._router(origin)
         order = _order(path, function, call.location)
         prefix = "".join(texts_of(call.args[0])[:1]) if call.args else ""
         if name == "use":
@@ -618,8 +701,28 @@ class Extractor:
             for value in values:
                 for item in self._written(value, path, function):
                     owner.runs.append((order if name in {"all", "param"} else None, "", item))
+        elif name == "addHook" and prefix in _FASTIFY_HOOKS:
+            owner.runs += [
+                (None, "", item) for v in call.args[1:] for item in self._written(v, path, function)
+            ]
+        elif name == "add_routes":
+            self._add_routes(origin, path, function, call)
         elif name == "useGlobalGuards":
             self._global += [w for value in call.args for w in self._written(value, path, function)]
+
+    def _add_routes(self, app: Origin, path: str, function: IRFunction, call: Call) -> None:
+        """``app.add_routes([web.post('/x', add)])`` and ``app.add_routes(routes)`` of aiohttp."""
+        for value in call.args:
+            listed = isinstance(value, Op) and value.style == "collection"
+            for item in value.operands if isinstance(value, Op) and listed else (value,):
+                if not isinstance(item, Place):
+                    continue
+                if item.base.startswith("$"):
+                    self._tables[(path, function.qualname, item.text)] = app
+                    continue
+                table = self.values.object(item, path, function)
+                if table != app:
+                    self._router(table).mounts.append((app, None, "", []))
 
     def _mount(  # noqa: PLR0917 - the facts of one mount
         self,
@@ -683,6 +786,8 @@ class Extractor:
         parts = names_in(owner) if owner else None
         if parts is None or last not in {"before_request", "before_app_request", "middleware"}:
             return
+        if dict(self.index.modules[path].aliases).get(owner) == "aiohttp.web":
+            return  # ``@web.middleware`` only marks the function; ``middlewares=[...]`` uses it
         around = self._around_function(path, function) or function
         origin = self.values.origin(parts, path, around) or Origin(path, MODULE_FUNCTION, owner)
         item = Written("", path, function, inline=function.qualname)
@@ -798,10 +903,28 @@ class Extractor:
         return f"{router.path}:{router.name}" if router.name else router.path
 
 
+_FASTIFY_HOOKS: Final = frozenset({"onRequest", "preParsing", "preValidation", "preHandler"})
 _ROUTER_CALLS: Final = frozenset(
     {"use", "register_blueprint", "include_router", "mount", "before_request",
-     "before_app_request", "add_middleware", "all", "param", "useGlobalGuards"}
+     "before_app_request", "add_middleware", "all", "param", "useGlobalGuards",
+     "init_app", "addHook", "add_routes"}
 )  # fmt: skip
+
+
+def _registered(found: list[_Found]) -> list[_Found]:
+    """``found`` without the views that say only their methods, when a route text names them.
+
+    ``@api_view(['POST'])`` makes a view and says nothing about its route; ``urls.py`` does.
+    """
+    named = {item.route.handler for item in found if item.route.text.strip("/")}
+    return [
+        item
+        for item in found
+        if item.route.text.strip("/")
+        or item.route.framework != "django"
+        or item.registered
+        or item.route.handler not in named
+    ]
 
 
 def _order(path: str, function: IRFunction, location: Location) -> _Order:

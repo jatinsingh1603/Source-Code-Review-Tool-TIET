@@ -11,6 +11,7 @@ When neither holds and its name says that it is a guard, it is *unverified*. Eve
 as a logger or a body parser, is not a guard and is left out.
 """
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from typing import Final
@@ -18,7 +19,13 @@ from typing import Final
 from codekavach.analysis.authz import words
 from codekavach.analysis.authz.flow import ROLE, Flows, key_of
 from codekavach.analysis.authz.model import Judgement, Written
-from codekavach.analysis.authz.values import MAX_INNER, library_name, symbol_of
+from codekavach.analysis.authz.values import (
+    MAX_INNER,
+    is_optional,
+    lets_strangers_pass,
+    library_name,
+    symbol_of,
+)
 from codekavach.analysis.rules.pack import Catalogue, CatalogueKind
 from codekavach.analysis.taint.catalogue import LANGUAGE_FAMILY
 from codekavach.analysis.taint.ir import (
@@ -128,6 +135,8 @@ class Guards:
             return self._inner(written, depth)
         language = self.index.modules[written.path].language
         kind = self.library.type_of(language, symbol_of(written, self.values))
+        if kind is not None and is_optional(written, self.values):
+            return None  # ``jwt_required(optional=True)`` lets everybody pass
         if kind is not None:
             return Judgement(
                 written.name,
@@ -212,8 +221,9 @@ class Guards:
         for where, item in self.index.lineage(*key):  # class OwnerGuard(IsAuthenticated)
             aliases = dict(self.index.modules[where].aliases)
             for base in item.bases:
-                head, dot, rest = base.partition(".")
-                symbol = library_name(aliases.get(head, head) + dot + rest.partition("(")[0])
+                # ``AuthGuard('jwt')`` and ``Base[T]`` are named by what stands before the bracket
+                head, dot, rest = re.split(r"[(\[<]", base, maxsplit=1)[0].partition(".")
+                symbol = library_name(aliases.get(head, head) + dot + rest)
                 kind = self.library.type_of(self.index.modules[where].language, [symbol])
                 if kind is not None and not found:
                     return Judgement(written.name, "library", kind == "role", open=kind == "open")
@@ -288,6 +298,8 @@ class Guards:
                     symbol = stmt.callee.symbol
                     names = [library_name(symbol)] if symbol else []
                     kind = self.library.type_of(module.language, [*names, library_name(name)])
+                    if kind is not None and lets_strangers_pass(stmt):
+                        kind = None
                     library = library or kind in {"identity", "role"}
                     signature = signature or kind == "signature"
                     last = name.rpartition(".")[2]

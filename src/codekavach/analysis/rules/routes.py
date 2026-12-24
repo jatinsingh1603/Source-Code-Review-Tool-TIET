@@ -42,6 +42,7 @@ HEALTH: Final = frozenset(
     {"health", "healthz", "healthcheck", "livez", "live", "liveness", "readyz", "ready",
      "readiness", "ping", "version", "metrics", "favicon", "robots", "openapi", "swagger", "csrf"}
 )  # fmt: skip
+_ADMIN: Final = frozenset({"admin", "admins", "administrator", "administrators", "administration"})
 
 
 def parameters_of(route: str) -> tuple[str, ...]:
@@ -60,6 +61,13 @@ def _words(segment: str) -> set[str]:
     named = re.sub(r"sign[-_](in|out|up)", r"sign\1", segment)
     named = re.sub(r"log[-_](in|out|on)", r"log\1", named)
     return set(_WORD.findall(named))
+
+
+def for_administrators(route: str) -> bool:
+    """Whether a segment of ``route`` says that administrators use it: ``/admin/users``."""
+    text = PATH_PARAMETER.sub("", route.lower())
+    segments = [part for part in re.split(r"[/^$.]+", text) if part]
+    return any(not _ADMIN.isdisjoint(_words(segment)) for segment in segments)
 
 
 def public_reason(route: str, *, changes_state: bool) -> str | None:

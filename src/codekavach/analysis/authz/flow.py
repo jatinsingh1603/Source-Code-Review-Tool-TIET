@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from typing import Final
 
 from codekavach.analysis.authz import words
-from codekavach.analysis.authz.values import Values, library_name
+from codekavach.analysis.authz.values import Values, lets_strangers_pass, library_name
 from codekavach.analysis.taint.catalogue import Binding
 from codekavach.analysis.taint.ir import (
     ANY_INDEX,
@@ -133,12 +133,18 @@ class Flows:
         values: Values,
         binding: Callable[[str], Binding],
         is_principal: Callable[[str, str], bool],
+        proves_the_caller: Callable[[str, str], bool],
     ) -> None:
-        """``is_principal`` says whether a resolved name of a file is where the caller is kept."""
+        """How the names of a file are read, each given with the path of the file.
+
+        ``is_principal`` says whether a resolved name is where the caller is kept, and
+        ``proves_the_caller`` whether a function such as ``jwt.verify`` answers with who it is.
+        """
         self.values = values
         self.index: ProjectIndex = values.index
         self.binding = binding
         self.is_principal = is_principal
+        self.proves_the_caller = proves_the_caller
         self._known: dict[FunctionKey, FunctionFlow] = {}
         self._depth = 0
 
@@ -426,6 +432,9 @@ class _Reader:
             return member(arguments[0], named)
         callee = call.callee.symbol
         if callee is not None and self.flows.is_principal(self.path, library_name(callee)):
+            return frozenset({CALLER})
+        proves = self.flows.proves_the_caller(self.path, library_name(callee or name))
+        if proves and not lets_strangers_pass(call):
             return frozenset({CALLER})
         source = self.binding.source_for_call(call)
         if source is not None and not given:

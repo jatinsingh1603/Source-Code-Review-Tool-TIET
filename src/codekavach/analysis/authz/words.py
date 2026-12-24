@@ -30,9 +30,9 @@ SUBJECT: Final = frozenset(
 )  # fmt: skip
 """One of ``CHECK`` with one of these says the same: ``requireSession``, ``get_current_user``."""
 OTHER: Final = frozenset(
-    {"csrf", "xsrf", "cors", "rate", "limit", "limiter", "helmet", "service", "client",
-     "repository", "repo", "manager", "provider", "config", "settings", "store", "db", "database",
-     "router", "routes", "context", "controller"}
+    {"csrf", "xsrf", "cors", "rate", "limit", "limiter", "throttle", "throttler", "helmet",
+     "service", "client", "repository", "repo", "manager", "provider", "config", "settings",
+     "store", "db", "database", "router", "routes", "context", "controller"}
 )  # fmt: skip
 """One of these says that it is something else, such as ``auth_service`` or ``csrf_protect``."""
 ROLE: Final = frozenset(
