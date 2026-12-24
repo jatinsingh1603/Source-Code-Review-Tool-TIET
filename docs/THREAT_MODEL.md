@@ -310,7 +310,8 @@ The README section "Known limits" states the privacy side of the same list.
   than hang, which ends the scan without a result for the affected files.
 
 Built for E40-01 (issue #289): this document, the regular-expression audit
-(`tools/dev/audit_regexes.py`) with `tests/security/test_regex_budget.py`, the `security` and
+(`tools/dev/audit_regexes.py`) with `tests/security/test_regex_budget.py` and
+`tests/security/test_linear_patterns.py`, the `security` and
 `fuzz` test tiers, the hostile builders in `tests/support/hostile.py` with
 `tests/security/test_hostile_inputs.py` and `tests/integration/test_hostile_repository.py`, the
 fuzzing targets in `tests/fuzz/`, and the engine isolation checks in

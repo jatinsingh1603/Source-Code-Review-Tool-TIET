@@ -78,7 +78,7 @@ _SENTENCE_END: Final = re.compile(
     r"(?<=[.!?])(?<!\be\.g\.)(?<!\bi\.e\.)\s+(?=[\"'`(\[]*[A-Z0-9_<`=])"
 )
 _CLAUSE_END: Final = re.compile(r"(?<=;)\s+")
-_ASIDE: Final = re.compile(r"\s*\([^()]*\)")
+_ASIDE: Final = re.compile(r"(?<!\s)\s*+\([^()]*\)")
 _SHINGLE_WORDS: Final = 9
 
 

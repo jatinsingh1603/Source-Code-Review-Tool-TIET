@@ -15,7 +15,7 @@ generalised as one assigned to the macro's name would be (``#define MAX_PORT 808
 """
 
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Iterator
 from functools import lru_cache
 
 from tree_sitter import Node, Query, QueryCursor
@@ -40,10 +40,14 @@ from codekavach.privacy.pseudonymise.renamers.base import BaseRenamer, SourceFac
 
 _MACRO_QUERY = "(preproc_arg) @macro"
 _PIECE = re.compile(
-    PLACEHOLDER_MASK_PATTERN.pattern + r"|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'|[A-Za-z_]\w*"
-    r"|\.?\d(?:[eEpP][+-]|'(?=\w)|[\w.])*|\s+|.",
+    PLACEHOLDER_MASK_PATTERN.pattern + r"|[A-Za-z_]\w*|\.?\d(?:[eEpP][+-]|'(?=\w)|[\w.])*+|\s+|.",
     re.DOTALL,
 )
+# A string or character constant, or the text from a quote that no other one closes.
+_QUOTED = {
+    quote: re.compile(rf"{quote}(?:\\.|[^{quote}\\\n])*+(?P<closing>{quote})?", re.DOTALL)
+    for quote in "\"'"
+}
 _WORD = re.compile(r"[A-Za-z_]\w*")
 _DIGIT = re.compile(r"\.?\d")
 
@@ -57,6 +61,31 @@ def _macro_name(argument: Node) -> str | None:
 @lru_cache(maxsize=4)
 def _macro_query(language: Language) -> Query:
     return Query(load_language(language), _MACRO_QUERY)
+
+
+def _pieces(body: str) -> Iterator[tuple[int, str]]:
+    """The words, numbers, constants and other characters of a macro body, with their offsets.
+
+    A quote without its counterpart is a character like any other. Every quote behind it that was
+    read as escaped is without one as well, so it is not looked at again: a long run of escaped
+    quotes is read twice and not once per quote. The offsets count bytes of UTF-8.
+    """
+    at = offset = 0
+    unclosed = dict.fromkeys(_QUOTED, 0)  # quotes before this position have no counterpart
+    while at < len(body):
+        quote, piece = body[at], None
+        if quote in _QUOTED and at >= unclosed[quote]:
+            found = _QUOTED[quote].match(body, at)
+            if found is not None and found["closing"]:
+                piece = found.group()
+            elif found is not None:
+                unclosed[quote] = found.end()
+        if piece is None:
+            other = _PIECE.match(body, at)
+            piece = other.group() if other is not None else quote
+        yield offset, piece
+        at += len(piece)
+        offset += len(piece.encode("utf-8"))
 
 
 def _blank(text: str) -> str:
@@ -86,8 +115,7 @@ def rewrite_macro(
     """
     site = NumberContext(NumberSite.CONSTANT_ASSIGNMENT, name)
     edits: list[RenameEdit] = []
-    for match in _PIECE.finditer(original):
-        piece = match.group(0)
+    for offset, piece in _pieces(original):
         if PLACEHOLDER_MASK_PATTERN.fullmatch(piece):
             continue
         if piece[0] in "\"'" and len(piece) >= 2 and piece[-1] == piece[0]:
@@ -104,8 +132,7 @@ def rewrite_macro(
         else:
             continue
         if new != piece:
-            offset = start + len(original[: match.start()].encode("utf-8"))
-            edits.extend(edits_around_placeholders(offset, piece, new, EditReason.LITERAL))
+            edits.extend(edits_around_placeholders(start + offset, piece, new, EditReason.LITERAL))
     return edits
 
 
@@ -137,11 +164,9 @@ class CRenamer(BaseRenamer):
         ranges: list[tuple[int, int]] = []
         for start, end in ((node.start_byte, node.end_byte) for node in self._macros(parsed)):
             body = data[start:end].decode("utf-8")
-            for match in _PIECE.finditer(body):
-                word = match.group(0)
+            for offset, word in _pieces(body):
                 if _WORD.fullmatch(word) and (word in renamed or word not in self.keep):
-                    at = start + len(body[: match.start()].encode("utf-8"))
-                    ranges.append((at, at + len(word)))
+                    ranges.append((start + offset, start + offset + len(word)))
         return ranges
 
     def literal_edits(

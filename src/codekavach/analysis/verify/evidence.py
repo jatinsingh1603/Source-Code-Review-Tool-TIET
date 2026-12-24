@@ -44,7 +44,7 @@ Shown = Mapping[str, frozenset[int]]
 
 MAX_SPOTS: Final = 50  # places looked at when a dismissal names no line
 _IDENTIFIER: Final = re.compile(r"[^\W\d][\w$]*")
-_CHAIN: Final = re.compile(r"[^\W\d][\w$]*(?:\s*(?:\.|::|->)\s*[^\W\d][\w$]*)*")
+_CHAIN: Final = re.compile(r"[^\W\d][\w$]*(?:\s*(?:\.|::|->)\s*[^\W\d][\w$]*)*+")
 
 _RELATED_CWES: Final[dict[int, str]] = {
     23: "path",

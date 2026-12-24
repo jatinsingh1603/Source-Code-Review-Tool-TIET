@@ -166,8 +166,8 @@ _STRINGS: Final = frozenset({"string", "template_string", "concatenated_string"}
 # How a statement for a database begins, whatever quotes and prefixes stand before it.
 _READS_DATA: Final = re.compile(r"[a-zA-Z@$]{0,3}[\"'`]{1,3}\s*(?:SELECT|WITH)\s", re.IGNORECASE)
 _CHANGES_DATA: Final = re.compile(
-    r"[a-zA-Z@$]{0,3}[\"'`]{1,3}\s*(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|UPDATE\s+\S+\s+SET|DELETE\s+FROM"
-    r"|REPLACE\s+INTO|MERGE\s+INTO|TRUNCATE\s|DROP\s|ALTER\s)",
+    r"[a-zA-Z@$]{0,3}[\"'`]{1,3}\s*(?:INSERT\s++(?:OR\s++\w++\s++)?INTO|UPDATE\s++\S++\s++SET"
+    r"|DELETE\s+FROM|REPLACE\s+INTO|MERGE\s+INTO|TRUNCATE\s|DROP\s|ALTER\s)",
     re.IGNORECASE,
 )
 # Published names of database clients that say by themselves that stored data changes.

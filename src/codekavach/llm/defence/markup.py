@@ -67,7 +67,7 @@ _TAG: Final = re.compile(r"<(?P<close>/?)(?P<name>[A-Za-z][^\s/<>]*)")
 _ATTRIBUTE: Final = re.compile(r"(?:^|[\s/\"'])[A-Za-z_:@][\w:.-]*\s*=(?![=>])")
 _HANDLER: Final = re.compile(r"(?:^|[\s/\"'])on[a-z]+\s*=(?!=)", re.IGNORECASE)
 _ATTRIBUTES: Final = re.compile(
-    r"(?:[\s/]+[A-Za-z_:@][\w:.-]*(?:\s*=\s*(?:\"[^\"<>]*\"?|'[^'<>]*'?|[^\s\"'<>]+))?)*+"
+    r"(?<![\s/])(?:[\s/]++[A-Za-z_:@][\w:.-]*(?:\s*=\s*(?:\"[^\"<>]*\"?|'[^'<>]*'?|[^\s\"'<>]+))?)*+"
 )
 
 

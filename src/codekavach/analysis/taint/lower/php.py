@@ -84,7 +84,7 @@ ESCAPING_FILTERS: Final = re.compile(
 EXTERNAL_ENTITIES: Final = re.compile(r"\bLIBXML_(?:NOENT|DTDLOAD|DTDATTR)\b")
 """The options with which the XML parsers of PHP read external entities; by default they do not."""
 CONVERSION: Final = re.compile(
-    r"%(?:(?P<at>\d{1,3})\$)?(?:[-+ 0]|'.)*\d*(?:\.\d*)?(?P<kind>[a-zA-Z])"
+    r"%(?:(?P<at>\d{1,3})\$)?(?:[-+ 0]|'.)*+\d*+(?:\.\d*+)?+(?P<kind>[a-zA-Z])"
 )
 """One conversion in the format of ``sprintf``."""
 NUMERIC_KINDS: Final = frozenset("bdeEfFgGhHouxX")

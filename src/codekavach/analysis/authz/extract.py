@@ -111,7 +111,7 @@ _METHOD_DECORATORS: Final = {
 _APP_GUARD: Final = re.compile(r"\{[^{}]*\bAPP_GUARD\b[^{}]*\}")
 _PROVIDED: Final = re.compile(r"\buse(?:Class|Existing)\s*:\s*([A-Za-z_$][\w$.]*)")
 _API: Final = re.compile(r"(^|\.)Api$")
-_CONTROLLER: Final = re.compile(r"(?:\w+\.)*(?:Json)?Controller\s*\(")
+_CONTROLLER: Final = re.compile(r"\A(?:\w+\.)*+(?:Json)?Controller\s*\(")
 
 
 @dataclass(frozen=True, slots=True)

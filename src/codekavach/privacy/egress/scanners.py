@@ -138,7 +138,7 @@ _TOOL_WORDS: Final = PAYLOAD_VOCABULARY | frozenset(
     for text in (header_text(language, PrivacyLevel.L3), elision_marker(language))
     for word in re.findall(r"[a-z_]{3,}", text)
 )
-_PATH_PATTERN: Final = re.compile(r"[\w$]+(?:[./\\][\w$]+)+")
+_PATH_PATTERN: Final = re.compile(r"\A[\w$]+(?:[./\\][\w$]+)+")
 _BYTE_WORD: Final = re.compile(rb"[A-Za-z0-9_$]+")
 _OWN_WORDS: Final = frozenset(normalise(word) for word in _TOOL_WORDS)
 _CLOSED_WORDS: Final = ir_render.CLOSED_WORDS | route_map.CLOSED_WORDS

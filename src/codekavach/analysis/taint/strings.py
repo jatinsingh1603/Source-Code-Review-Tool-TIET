@@ -123,7 +123,7 @@ FILE_CONTENT_CLEARS: Final = frozenset(CONTEXTS) - {"xml", "deserialisation"}
 """What the content of a file is harmless for when only its name came from outside. Whoever picks
 the file may pick one a parser runs into trouble with, so those contexts stay."""
 
-CLOSED_PREFIX: Final = re.compile(r"[^.].*[/\\]", re.DOTALL)
+CLOSED_PREFIX: Final = re.compile(r"\A[^.].*[/\\]", re.DOTALL)
 """A directory with the separator behind it: ``/data`` is also how ``/data-old`` begins."""
 
 SEPARATORS: Final = frozenset(
@@ -152,7 +152,7 @@ and the spaces around it: a list that holds the result vouches for what they wer
 ``strip_tags`` is not one, nor is ``TrimPrefix``: the text they take away was not looked at."""
 
 SAME_SITE: Final = re.compile(
-    r"(?:location:\s*)?(?:/[^/\\]|https?://[^/?#]+[/?#]|[\w./-]*\.(?:php|html?)\b|[?#])",
+    r"\A(?:location:\s*)?(?:/[^/\\]|https?://[^/?#]+[/?#]|[\w./-]*\.(?:php|html?)\b|[?#])",
     re.IGNORECASE,
 )
 """How a text begins that names its host, or that is a path on the host it is sent from."""

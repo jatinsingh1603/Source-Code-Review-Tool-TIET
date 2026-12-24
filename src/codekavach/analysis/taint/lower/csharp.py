@@ -1142,9 +1142,13 @@ def literal(text: str) -> str:
     return text.lstrip("@$").strip('"' if '"' in text[:3] else "'")
 
 
+_TAKES_VALUE: Final = re.compile(r"\A(?!\s)[\w\s]*?\b(?:set|init)\b")
+"""``set`` or ``init`` after nothing but words, which are its modifiers."""
+
+
 def accessor(text: str) -> bool:
     """Whether an accessor takes a value (``set`` and ``init``)."""
-    return re.match(r"(?:\w+\s+)*?(?:set|init)\b", text) is not None
+    return _TAKES_VALUE.match(text) is not None
 
 
 def attributes(unit: Unit, node: Node) -> tuple[str, ...]:

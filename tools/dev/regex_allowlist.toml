@@ -4,11 +4,6 @@
 # A pattern that changes drops out of this list and is checked again.
 
 [[pattern]]
-# codekavach.analysis.aggregate.suppress:31
-pattern = "codekavach:ignore(?:\\[(?P<ids>[^\\]]*)\\])?\\s*+(?:(?:--|:|-)\\s*+(?P<why>\\S+?(?:\\s++\\S+?)*?))?\\s*+(?:\\*/|-->)?\\s*$"
-rationale = "The reason is matched one word at a time and every blank run is possessive, so a long comment is read once; the nested repeat is lazy over whole words, not characters."
-
-[[pattern]]
 # codekavach.analysis.sca.internal:36
 pattern = "(?:registry|index-url|extra-index-url|<url>|source key=\\\"[^\\\"]*\\\" value=)[\\s=:\\\"]*\\\"?(https?://[^\\s\\\"'<]+)"
 rationale = "The separator run and the optional quote share only the quote character; a failing match gives back one character per step and each step ends at once, so the cost is linear per keyword."
@@ -37,16 +32,6 @@ rationale = "Anchored at the start of one string literal, so it is tried once pe
 # codekavach.privacy.pseudonymise.literals:335
 pattern = "^(\\.\\./|\\./|~/|/|\\\\)+"
 rationale = "Anchored and used with match on one path; the branches share a first character but each reads a fixed short prefix, so there is a single way to split the run."
-
-[[pattern]]
-# codekavach.privacy.pseudonymise.renamers.c:36
-pattern = "\\\"(?:\\\\.|[^\\\"\\\\\\n])*\\\"|'(?:\\\\.|[^'\\\\\\n])*'|[A-Za-z_]\\w*|\\.?\\d(?:[eEpP][+-]|'(?=\\w)|[\\w.])*|\\s+|."
-rationale = "Splits one macro body into pieces and always finds the single character of the last branch, so no match is ever retried; the number branch stops where it can and nothing after it can fail."
-
-[[pattern]]
-# codekavach.privacy.slicing.defuse:91
-pattern = "\\s*(?:(?:\\*\\*|//|>>>|>>|<<|&&|\\|\\||\\?\\?|[-+*/%&|^@])=|\\+\\+|--)"
-rationale = "Used only with match on the text after an assignment target, so the leading blank run is read once; the slow case needs a scan from every position, which the code never does."
 
 [[pattern]]
 # codekavach.server.results:34

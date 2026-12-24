@@ -82,9 +82,9 @@ Key = tuple[str, int]
 """A binding: ``(name, scope_id)``."""
 
 # ``x += 1`` and ``i++`` read and write ``x``/``i``, whatever the binder says about the target.
-_AUGMENTED: Final = re.compile(r"\s*(?:(?:\*\*|//|>>>|>>|<<|&&|\|\||\?\?|[-+*/%&|^@])=|\+\+|--)")
+_AUGMENTED: Final = re.compile(r"\A\s*(?:(?:\*\*|//|>>>|>>|<<|&&|\|\||\?\?|[-+*/%&|^@])=|\+\+|--)")
 # A plain assignment to a name that the binder records as a use, because it was declared earlier.
-_ASSIGNED: Final = re.compile(r"\s*=(?![=~>])")
+_ASSIGNED: Final = re.compile(r"\A\s*=(?![=~>])")
 
 
 @dataclass(frozen=True, slots=True)

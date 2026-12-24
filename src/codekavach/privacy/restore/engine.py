@@ -72,12 +72,15 @@ _SCAN: Final = re.compile(
     rf"|{_START}{_NAME}{_POSSESSIVE}(?![A-Za-z0-9])"
 )
 # An address up to where any reader or renderer would end it, and the target of a Markdown link.
-# A placeholder in it does not end it, although it holds "<" and ">".
+# A placeholder in it does not end it, although it holds "<" and ">". The group ``scheme``
+# is the whole run of characters a scheme may have, so that a long run is read once; the scheme
+# begins at ``_SCHEME`` in it.
 _ADDRESS: Final = re.compile(
-    r"(?:(?i:\b[a-z][a-z0-9+.-]*:)?//[A-Za-z0-9_\[]|(?i:\b(?:www\.|mailto:)))"
+    r"(?:(?i:(?<![a-z0-9+.-])(?:(?<!\]\()|(?=[a-z]))(?P<scheme>[a-z0-9+.-]++:))?//[A-Za-z0-9_\[]|(?i:\b(?:www\.|mailto:)))"
     rf"(?:{PLACEHOLDER_PATTERN}|[^\s<>\"'`])*"
     r"|(?<=\]\()[^()\n]*(?:\([^()\n]*\)[^()\n]*)*"
 )
+_SCHEME: Final = re.compile(r"\b[a-z]", re.IGNORECASE)
 NAME_IN_ADDRESS: Final = "[name]"
 _NAME_ONLY: Final = re.compile(_NAME)
 _SENTENCE_BREAK: Final = re.compile(r"((?<=[.!?])\s+|\n+)")
@@ -410,11 +413,11 @@ class RestoreEngine:
                 DroppedClaim(section=section, reason="unknown_pseudonym") for _ in unknown
             )
             return None
-        text = _ADDRESS.sub(lambda address: self._address(address.group(0), scope), text)
+        text = _ADDRESS.sub(lambda address: self._address(address, scope), text)
         return _SCAN.sub(lambda match: self._replace(match, scope), text)
 
     @staticmethod
-    def _address(address: str, scope: _Scope) -> str:
+    def _address(address: "re.Match[str]", scope: _Scope) -> str:
         """``address`` with every stand-in for a client's name in it replaced by a fixed word."""
 
         def name(match: "re.Match[str]") -> str:
@@ -423,7 +426,12 @@ class RestoreEngine:
             scope.in_address += 1
             return NAME_IN_ADDRESS
 
-        return _SCAN.sub(name, address)
+        start = address.start()
+        if address["scheme"] is not None:
+            scheme = _SCHEME.search(address.string, *address.span("scheme"))
+            start = scheme.start() if scheme is not None else address.end("scheme")
+        before = address.string[address.start() : start]
+        return before + _SCAN.sub(name, address.string[start : address.end()])
 
     @staticmethod
     def _replace(match: "re.Match[str]", scope: _Scope) -> str:

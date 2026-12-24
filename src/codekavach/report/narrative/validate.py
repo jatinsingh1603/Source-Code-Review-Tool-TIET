@@ -17,7 +17,8 @@ _PATH: Final = re.compile(
     r"[\w.-]/[\w.-]|(?<![\w-])[\w-]++\.(?:py|js|ts|java|go|rb|php|cs|kt|c|cpp|h|tf|ya?ml)\b"
 )
 _URL: Final = re.compile(r"\b(?:https?|ftp|file)://|\bwww\.", re.IGNORECASE)
-_CALL: Final = re.compile(r"\b[A-Za-z_][\w.]*\([^)]{0,80}\)")
+# Read once per run of name characters, from its start: one of its parts begins as a name does.
+_CALL: Final = re.compile(r"(?<![\w.])(?=[\w.]*+\([^)]{0,80}\))(?:[\w.]*\.)?[A-Za-z_]")
 _REPORT_ID: Final = re.compile(r"\bCK-\d{4}-\d{3,}\b")
 _NUMBER: Final = re.compile(r"(?<![\w.-])\d+(?![\w.])")
 

@@ -106,8 +106,10 @@ def check_dockerfile(text: str) -> list[Issue]:
 
 def _env_pairs(body: str) -> list[tuple[str, str]]:
     pairs: list[tuple[str, str]] = []
+    # One group: the pair without the digits before its name, so that a long word is read once.
+    pair = r"""(?<![A-Za-z0-9_])[0-9]*+([A-Za-z_][A-Za-z0-9_]*+=(?:"[^"]*"|'[^']*'|\S*))"""
     if "=" in body.split(None, 1)[0] if body.split() else False:
-        for token in re.findall(r"""[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\S*)""", body):
+        for token in re.findall(pair, body):
             name, _, value = token.partition("=")
             pairs.append((name, value.strip("\"'")))
     elif (m := _ENV_PAIR.match(body)) is not None:

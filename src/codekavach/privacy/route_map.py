@@ -52,7 +52,7 @@ _GUARD: Final = (
 )
 _ROW: Final = re.compile(
     rf'\{{"route":"route_{_COUNT}","method":"(?:{"|".join(METHODS)})",'
-    rf'"handler":"handler_{_COUNT}","guards":\[(?:{_GUARD}(?:,{_GUARD})*)?\],'
+    rf'"handler":"handler_{_COUNT}","guards":\[(?:{_GUARD}(?:,{_GUARD})*+)?\],'
     rf'"resource_param":(?:null|"param_{_COUNT}"),"owner_check":"(?:found|not_found|no_record)",'
     rf'"cited_lines":\[{_COUNT}\]\}}'
 )

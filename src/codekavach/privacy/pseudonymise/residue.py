@@ -64,7 +64,7 @@ SPECIAL_LEAVES: Final = (
 )
 # The leaves whose words are syntax, for ``syntax_ranges``.
 SYNTAX_LEAVES: Final = _NAME_LEAVES | {_HEADER}
-_ENDING: Final = re.compile(r"\.\w{1,3}(?=\s*>?\s*$)")
+_ENDING: Final = re.compile(r"\.\w{1,3}(?=\s*+(?:>\s*+)?$)")
 _BYTE_WORD: Final = re.compile(rb"[0-9A-Za-z_\x80-\xff]+")
 # Words of a grammar that its language specification does not list among the keywords.
 _GRAMMAR_WORDS: Final = frozenset(

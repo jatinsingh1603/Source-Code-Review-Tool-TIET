@@ -14,7 +14,7 @@ below, so each row names the test that backs it.
 | Hostile archives and git repositories | `tests/unit/ingest/`, `tests/integration/ingest/` | `make test-unit` |
 | Text addressed to the model reviewer | `tests/integration/test_hostile_repository.py` | `make hostile` |
 | Regular expressions, every pattern | `tools/dev/audit_regexes.py`, `tests/unit/tools/test_audit_regexes.py` | `python tools/dev/audit_regexes.py` |
-| Regular expressions, rewritten ones | `tests/security/test_regex_budget.py` | `make test-security` |
+| Regular expressions, rewritten ones: speed, and the same matches as before | `tests/security/test_regex_budget.py`, `tests/security/test_linear_patterns.py` | `make test-security` |
 | Fuzzing: SARIF, renamers, restore, placeholders, ledger records, terms file, archive entry names, configuration | `tests/fuzz/` | `make fuzz` |
 | Engine isolation | `tests/privacy/test_engine_isolation.py` | `make test-privacy` |
 | Engine sandbox limits: network, memory, file size, descriptors, CPU, environment | `tests/security/test_engine_sandbox.py` | `make hostile` |

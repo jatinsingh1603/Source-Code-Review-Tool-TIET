@@ -62,15 +62,27 @@ _WORD: Final = re.compile(TERM_WORD.encode("ascii"))
 _RUN: Final = re.compile(rb"[\w$]+")
 
 
-_MARKER: Final = re.compile(
-    r"codekavach:ignore.*?(?=[ \t]*(?:\*/|-->)?[ \t]*$)", re.IGNORECASE | re.MULTILINE
-)
+_MARKER: Final = re.compile(r"codekavach:ignore(?P<rest>.*)", re.IGNORECASE)
+_BLANKS: Final = " \t"
+
+
+def _comment_end(marker: "re.Match[str]") -> str:
+    """What stays of the line: the end of the comment, with the blanks around it."""
+    rest = marker["rest"]
+    text = rest.rstrip(_BLANKS)
+    for closing in ("*/", "-->"):
+        if text.endswith(closing):
+            text = text.removesuffix(closing).rstrip(_BLANKS)
+            break
+    return rest[len(text) :]
 
 
 def without_markers(slice_: CodeSlice) -> CodeSlice:
     """``slice_`` without the text of its suppression markers; every line stays where it is."""
     segments = tuple(
-        segment.model_copy(update={"text": RawCode(_MARKER.sub("", segment.text.expose()))})
+        segment.model_copy(
+            update={"text": RawCode(_MARKER.sub(_comment_end, segment.text.expose()))}
+        )
         for segment in slice_.segments
     )
     return slice_.model_copy(update={"segments": segments})

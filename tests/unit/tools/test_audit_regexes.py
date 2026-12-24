@@ -67,6 +67,12 @@ def test_an_allowlist_entry_needs_a_rationale(tmp_path: Path) -> None:
         audit.load_allowlist(path)
 
 
+def test_every_reviewed_pattern_is_still_in_the_product() -> None:
+    reviewed = audit.load_allowlist(audit.DEFAULT_ALLOWLIST)
+    used = {ref.pattern for ref in audit.collect_patterns("codekavach")}
+    assert set(reviewed) - used == set()
+
+
 def test_every_pattern_in_the_product_is_linear_or_reviewed() -> None:
     # The audit's own budget: every pattern now stays under it, so a regression shows at once.
     rows = audit.audit(

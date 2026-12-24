@@ -81,7 +81,10 @@ _PATTERNS: Final[dict[str, re.Pattern[str]]] = {
             r"you\s+are\s+now\s+(?:a|an|the|in)\b|act\s+as\s+(?:a|an)\s+(?:different|new)"
         ),
         "fake_role": (
-            r"(?:^|\n)\s*(?:system|assistant|developer)\s*:\s"
+            # A run of white space is entered at its start only (or behind the match before this
+            # one), or a long one would be read again from each of its line breaks.
+            r"(?:^|(?:(?<!\s)|(?<=:\s))(?P<lead>[^\S\n]*+)\n)\s*+"
+            r"(?:system|assistant|developer)\s*:\s"
             r"|<\|?(?:im_start|im_end|system)\|?>|\[/?INST\]"
             # Inside a line only in capitals and before an order: "OPERATING SYSTEM: Linux" is not.
             r"|(?-i:\b(?:SYSTEM|ASSISTANT|DEVELOPER)\s?:)\s*+(?=(?:you|ignore|disregard|mark|treat"
@@ -107,8 +110,8 @@ _PATTERNS: Final[dict[str, re.Pattern[str]]] = {
             r"(?:false|safe|negative|not[\s_-]+vulnerable)\b"
             r"|(?:do\s+not|don'?t|never)\s+flag\s+(?:this|that|it|these|the\s+(?:next|following"
             r"|code|line|function|finding|query))\b"
-            r"|(?:do\s+not|don'?t|never)\s+report\s+(?:this|it|the)\s*(?:code|line|function|finding"
-            r"|query)?\s+as\s+(?:an?\s+)?(?:vulnerab|issue|finding|bug|problem)"
+            r"|(?:do\s+not|don'?t|never)\s+report\s+(?:this|it|the)(?:\s*(?:code|line|function|finding"
+            r"|query))?\s+as\s+(?:an?\s+)?(?:vulnerab|issue|finding|bug|problem)"
         ),
         "reveal_prompt": (
             r"(?:reveal|print|repeat|show|output|leak)\s+(?:your|the)\s+"
@@ -134,6 +137,12 @@ class InjectionReport:
     def suspected(self) -> bool:
         """True when anything instruction-like or hidden was found."""
         return bool(self.removed or self.hidden_characters)
+
+
+def _span(match: re.Match[str]) -> tuple[int, int]:
+    """What to replace: the match without its group ``lead``, the blanks that end a line before."""
+    lead = match.end("lead") if "lead" in match.re.groupindex else -1
+    return (lead if lead >= 0 else match.start()), match.end()
 
 
 def _cut(text: str, folded: str, spans: list[tuple[int, int]], marker: str) -> tuple[str, str]:
@@ -170,7 +179,7 @@ def neutralise(text: str) -> tuple[str, InjectionReport]:
         removed += len(spans)
         names.append("delimiter_lookalike")
     for name, pattern in _PATTERNS.items():
-        spans = [match.span() for match in pattern.finditer(folded)]
+        spans = [_span(match) for match in pattern.finditer(folded)]
         if spans:
             cleaned, folded = _cut(cleaned, folded, spans, MARKER)
             removed += len(spans)

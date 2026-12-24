@@ -41,7 +41,7 @@ _LEVEL: Final = {
 _SEVERITY_SCORE: Final = {"critical": 9.5, "high": 8.0, "medium": 5.5, "low": 3.0, "info": 0.0}
 _IMPORTANCE: Final = {"source": "essential", "sink": "essential", "sanitiser": "important"}
 _SUPPRESSED: Final = frozenset({"false_positive", "accepted_risk", "suppressed"})
-_VERSION: Final = re.compile(r"(\d+\.\d+\.\d+)(?:(a|b|rc)(\d+))?(?:\.dev(\d+))?")
+_VERSION: Final = re.compile(r"\A(\d+\.\d+\.\d+)(?:(a|b|rc)(\d+))?(?:\.dev(\d+))?")
 
 
 def semantic_version(version: str) -> str | None:

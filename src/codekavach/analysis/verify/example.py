@@ -88,7 +88,7 @@ _WRAPPERS: Final[dict[Language, tuple[tuple[str, str], ...]]] = {
     Language.TYPESCRIPT: (("class Example {", "}"),),
 }
 """What a fragment needs around it before the grammar of its language accepts it."""
-_CONSTANT: Final = re.compile(r"[A-Z][A-Z0-9_]*\Z")
+_CONSTANT: Final = re.compile(r"\A[A-Z][A-Z0-9_]*\Z")
 _SHELL: Final = re.compile(
     r"""\bshell\s*[=:]\s*(?!False\b|false\b)|["'](?:[\w/]*/)?(?:ba|da|k|z)?sh["']|"""
     r"""["'](?:cmd|powershell|pwsh)(?:\.exe)?["']"""

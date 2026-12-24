@@ -62,7 +62,8 @@ VALUE_DETECTORS: tuple[ValueDetector, ...] = (
         re.compile(r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"),
     ),
     ValueDetector("pem-private-key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
-    ValueDetector("url-credentials", re.compile(r"[a-z][a-z0-9+.-]*://[^/\s:@]+:[^/\s@]+@")),
+    # From the last letter of the scheme: a long run of letters is then read once.
+    ValueDetector("url-credentials", re.compile(r"[a-z][0-9+.-]*+://[^/\s:@]+:[^/\s@]+@")),
 )
 
 

@@ -62,11 +62,11 @@ _DATA_FILES: Final[Mapping[Language, str]] = {
 _PACKAGE_KINDS: Final = frozenset({"stdlib", "third_party", "pseudo", "builtin"})
 _QUOTED_PATH: Final = re.compile(r"""(["'`])([\w@.-]+(?:/[\w@.~-]+)*)(?=\\?["'`])""")
 
-_DOTTED: Final = r"[\w$@-]+(?:(?:\.|/|\\+)[\w$-]+)*"
+_DOTTED: Final = r"[\w$@-]+(?:(?:\.|/|\\+)[\w$-]+)*+"
 _IMPORT: Final = re.compile(
     r"(?:\b|(?<=\\n)|(?<=\\t))(?:import|from|using|use|require)"
     r"(?:\s+(?:static|function|type))?[\s(\\\"'`]+"
-    rf"({_DOTTED}(?:\s*,\s*{_DOTTED})*)"
+    rf"({_DOTTED}(?:\s*,\s*{_DOTTED})*+)"
 )
 _SEPARATOR: Final = re.compile(r"[./\\]+")
 
