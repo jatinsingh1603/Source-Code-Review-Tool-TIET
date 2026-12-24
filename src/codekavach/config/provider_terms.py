@@ -15,7 +15,6 @@ the report all take their sentence from here.
 """
 
 import fnmatch
-import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Final, Literal
@@ -36,11 +35,11 @@ from codekavach.config.models.llm import (
 )
 from codekavach.config.models.root import Settings
 from codekavach.config.models.terms import ProviderTerms, TermsEntry
+from codekavach.config.release_data import PROVIDER_TERMS, data_file, read_data_file
 from codekavach.config.toml_source import read_bounded_text
 from codekavach.core.models import TrustTier
 from codekavach.core.models.egress import RetentionBasis
 
-DATA_DIR_ENV: Final = "CODEKAVACH_DATA_DIR"
 TERMS_FILE_KEY: Final = "llm.provider_terms_file"
 NOT_VERIFIED: Final = "Terms not verified"
 _OFFLINE: Final = frozenset({ProviderKind.MOCK, ProviderKind.REPLAY})
@@ -84,19 +83,6 @@ class TermsDocument(TermsEntry):
         return self
 
 
-def data_file(*parts: str) -> Path:
-    """A file below ``data/``: at ``$CODEKAVACH_DATA_DIR``, or of the checkout, wheel or image."""
-    override = os.environ.get(DATA_DIR_ENV)
-    if override:
-        return Path(override).joinpath(*parts)
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        candidate = parent.joinpath("data", *parts)
-        if candidate.is_file():
-            return candidate
-    return here.parents[3].joinpath("data", *parts)
-
-
 def _parse(text: str, source: str) -> TermsDocument:
     try:
         return TermsDocument.model_validate(yaml.safe_load(text))
@@ -115,13 +101,17 @@ def _parse(text: str, source: str) -> TermsDocument:
 
 
 @lru_cache(maxsize=4)
-def _shipped(path: Path) -> TermsDocument:
-    return _parse(path.read_text(encoding="utf-8"), str(path))
+def _shipped(_path: Path) -> TermsDocument:
+    return _parse(read_data_file(PROVIDER_TERMS), PROVIDER_TERMS)
 
 
 def shipped_terms() -> TermsDocument:
-    """The entries that ship with this release."""
-    return _shipped(data_file("llm", "providers.yaml"))
+    """The entries that ship with this release.
+
+    Raises:
+        ConfigError: CK-CFG-005 when ``CODEKAVACH_DATA_DIR`` names a directory without the file.
+    """
+    return _shipped(data_file(PROVIDER_TERMS))
 
 
 def load_overrides(path: Path) -> TermsDocument:
@@ -279,7 +269,7 @@ def describe_provider(
     """The sentences for people and the facts for programs about ``provider``.
 
     Raises:
-        ConfigError: the operator's terms file cannot be used.
+        ConfigError: the operator's terms file or that of the release cannot be used.
     """
     terms = terms_of(provider_id, provider, overrides_of(settings))
     # a third party receives payloads, whatever trust tier the operator wrote
@@ -339,10 +329,18 @@ def recipient_of(provider_id: str, settings: Settings) -> str | None:
             f"{NOT_VERIFIED}: the provider {provider_id} is not in the configuration any more, so "
             "who received the payloads is not known here."
         )
+    if provider.kind in _OFFLINE:
+        return None
     try:
         text, facts = describe_provider(provider_id, provider, settings)
-    except ConfigError:  # the file was valid when the settings were loaded
-        return f"{NOT_VERIFIED}: the file named by {TERMS_FILE_KEY} cannot be used."
+    except ConfigError as error:  # a named file was valid when the settings were loaded
+        issue = error.issues[0]
+        why = (
+            f"the file named by {TERMS_FILE_KEY} cannot be used"
+            if issue.key == TERMS_FILE_KEY or issue.source is not None
+            else issue.message
+        )
+        return f"{NOT_VERIFIED}: {why}."
     said = provider.is_remote or provider.kind is ProviderKind.CLI_BRIDGE
     return text if said or facts["verified"] is not None else None
 
@@ -350,8 +348,8 @@ def recipient_of(provider_id: str, settings: Settings) -> str | None:
 def retention_basis(provider_id: str, settings: Settings) -> RetentionBasis:
     """What the ledger records about retention by the recipient of a request."""
     provider = recorded_provider(provider_id, settings)
-    if provider is None:
-        return "unverified"
+    if provider is None or provider.kind in _OFFLINE:
+        return "unverified" if provider is None else "local"
     try:
         terms = terms_of(provider_id, provider, overrides_of(settings))
     except ConfigError:  # the file was valid when the settings were loaded

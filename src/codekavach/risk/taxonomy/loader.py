@@ -11,7 +11,6 @@ scan time. ``load_knowledge_base()`` is cached per directory.
 """
 
 import json
-import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, ClassVar, Final, Literal
@@ -19,6 +18,7 @@ from typing import Any, ClassVar, Final, Literal
 import yaml
 from pydantic import Field, model_validator
 
+from codekavach.config.release_data import data_file
 from codekavach.core.log import get_logger
 from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.taxonomy import CweId, Reference
@@ -29,7 +29,6 @@ _log = get_logger(__name__)
 # The C parser of libyaml when PyYAML has it: the same safe subset, several times as fast.
 _LOADER: Final = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
-DATA_DIR_ENV: Final = "CODEKAVACH_DATA_DIR"
 BASELINE_GROUP: Final = "baseline"
 FALLBACK_FAMILY: Final = "unclassified"
 """The neutral family of a weakness we have no advice for: baseline controls only."""
@@ -249,22 +248,14 @@ class KnowledgeBase(_Data):
 
 def default_data_dir() -> Path:
     """``$CODEKAVACH_DATA_DIR`` when set, else ``data/`` of the checkout or image."""
-    override = os.environ.get(DATA_DIR_ENV)
-    if override:
-        return Path(override)
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        candidate = parent / "data" / "cwe" / "catalogue.yaml"
-        if candidate.is_file():
-            return parent / "data"
-    return here.parents[4] / "data"
+    return data_file("cwe/catalogue.yaml").parents[1]
 
 
 def _read(path: Path) -> dict[str, Any]:
     try:
         loaded = yaml.load(path.read_text(encoding="utf-8"), Loader=_LOADER)  # noqa: S506 - safe
     except (OSError, yaml.YAMLError) as error:
-        raise KnowledgeBaseError(f"cannot read {path.name}: {error}") from error
+        raise KnowledgeBaseError(f"cannot read {path.parent.name}/{path.name}: {error}") from error
     if not isinstance(loaded, dict):
         raise KnowledgeBaseError(f"{path.name} must hold a mapping")
     return loaded
@@ -274,7 +265,7 @@ def _read_json(path: Path) -> dict[str, Any]:
     try:
         loaded = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
-        raise KnowledgeBaseError(f"cannot read {path.name}: {error}") from error
+        raise KnowledgeBaseError(f"cannot read {path.parent.name}/{path.name}: {error}") from error
     if not isinstance(loaded, dict):
         raise KnowledgeBaseError(f"{path.name} must hold a mapping")
     return loaded

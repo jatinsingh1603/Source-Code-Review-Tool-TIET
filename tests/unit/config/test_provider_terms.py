@@ -12,13 +12,13 @@ from codekavach.config.endpoints import EndpointProblem, endpoint_hint, endpoint
 from codekavach.config.errors import ConfigError, ConfigIssue
 from codekavach.config.models.llm import AGGREGATOR_KINDS, PRESETS, ProviderKind, ProviderSettings
 from codekavach.config.provider_terms import (
-    data_file,
     describe_provider,
     recipient_of,
     retention_basis,
     shipped_terms,
     terms_of,
 )
+from codekavach.config.release_data import PROVIDER_TERMS, data_file
 from codekavach.config.validate import semantic_checks
 from codekavach.core.models import TrustTier
 
@@ -50,7 +50,7 @@ def test_every_kind_and_every_preset_has_an_entry() -> None:
 
 
 def test_each_fact_has_the_page_it_was_read_from() -> None:
-    raw = yaml.safe_load(data_file("llm", "providers.yaml").read_text(encoding="utf-8"))
+    raw = yaml.safe_load(data_file(PROVIDER_TERMS).read_text(encoding="utf-8"))
     for name, entry in {**raw["kinds"], **raw["presets"]}.items():
         facts = {"retention_days", "training", "zero_retention"} & set(entry)
         if facts:

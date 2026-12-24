@@ -12,7 +12,7 @@ its JSON, the server's scan record and the report, so that all four say the same
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Final
+from typing import Final, Literal
 
 MOCK_FALLBACK: Final = "provider_fallback_mock"
 MODEL_NOT_AVAILABLE: Final = "model_not_available"
@@ -258,6 +258,20 @@ SETTLED: Final = frozenset({BEFORE_CHANGE, SUPPRESSED, KNOWN})
 WITHHELD_BY_POLICY: Final = "withheld_by_policy"
 NOT_SENT: Final = "nothing_sent"
 STEP_FAILED: Final = "step_failed"
+VAULT_CLOSED: Final = "vault_not_open"
+"""Nothing was prepared, because the vault that keeps the pseudonyms did not open."""
+REVIEW_BROKEN: Final = frozenset(
+    {
+        STEP_FAILED,
+        VAULT_CLOSED,
+        "llm_defence_halted",
+        "llm_local_unavailable",
+        "llm_request_failed",
+        "privacy_detector_unavailable",
+        "privacy_protected_unknown",
+    }
+)
+"""Reasons that say the review did not work: neither a setting nor the code asked for them."""
 _UNREVIEWED_REASONS: Final[Mapping[str, str]] = MappingProxyType(
     {
         "llm_review_limit": (
@@ -269,6 +283,7 @@ _UNREVIEWED_REASONS: Final[Mapping[str, str]] = MappingProxyType(
         ),
         NOT_SENT: "nothing was sent, because this was a dry run",
         STEP_FAILED: "a step of the scan that prepares or sends the code failed",
+        VAULT_CLOSED: "the vault that keeps the pseudonyms did not open, so nothing could be sent",
         "privacy_slice_failed": "no code could be cut out for them",
         "privacy_slice_language": "in a kind of file that is not prepared for a model",
         "privacy_slice_unavailable": "no usable piece of code could be cut around them",
@@ -293,8 +308,71 @@ _UNREVIEWED_REASONS: Final[Mapping[str, str]] = MappingProxyType(
 )
 
 
-def code_findings_not_reviewed(total: int, reasons: Mapping[str, int]) -> Notice:
+_CHOOSE: Final = "MY_VAULT_PASSPHRASE='<12 or more characters>'"
+USE_A_PASSPHRASE: Final = (
+    "export CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE=passphrase "
+    f"CODEKAVACH_PRIVACY__VAULT__PASSPHRASE=env:MY_VAULT_PASSPHRASE {_CHOOSE}"
+)
+"""What to run where there is no keyring: the key of the vault then comes from a passphrase."""
+
+
+@dataclass(frozen=True, slots=True)
+class VaultRemedy:
+    """Why the vault did not open, and what to do; both without a full stop."""
+
+    why: str
+    fix: str
+
+
+def vault_remedy(
+    key_source: str,
+    passphrase: str | None = None,
+    *,
+    problem: Literal["no_key", "wrong_key", "unusable"] = "no_key",
+) -> VaultRemedy:
+    """What to tell the user of a vault that did not open.
+
+    ``no_key``: the key source gave no key. ``wrong_key``: the vault refused the key it gave.
+    ``unusable``: the vault is in use, or its file cannot be read. ``passphrase`` is the configured
+    reference, of which only the name of a variable is shown.
+    """
+    if problem != "no_key":
+        why = (
+            "the configured key does not open it"
+            if problem == "wrong_key"
+            else "it is in use or cannot be read"
+        )
+        return VaultRemedy(why, "run codekavach vault status --unlock, follow what it says")
+    if key_source == "keyring":
+        return VaultRemedy(
+            "the keyring of this machine gives no key for it", f"run {USE_A_PASSPHRASE}"
+        )
+    if key_source == "kms":
+        return VaultRemedy(
+            "the key-management service gave no key for it",
+            "correct privacy.vault.kms (endpoint, key_id, token, host_allowlist)",
+        )
+    kind, _, name = (passphrase or "").partition(":")
+    if kind == "env" and name:
+        return VaultRemedy(
+            f"its passphrase is not set ({name})", f"run export {name}='<the vault passphrase>'"
+        )
+    if passphrase is None:
+        return VaultRemedy(
+            "no passphrase is configured for it",
+            f"run export CODEKAVACH_PRIVACY__VAULT__PASSPHRASE=env:MY_VAULT_PASSPHRASE {_CHOOSE}",
+        )
+    return VaultRemedy(
+        "its passphrase cannot be read", "correct the secret that privacy.vault.passphrase names"
+    )
+
+
+def code_findings_not_reviewed(
+    total: int, reasons: Mapping[str, int], *, remedy: VaultRemedy | None = None
+) -> Notice:
     """How many of the ``total`` code findings the model gave no answer about, and why.
+
+    ``remedy`` is for a vault that did not open: the sentence then gives the cause and the fix.
 
     ``reasons`` counts them by failure code. Findings without code to send (a secret, a dependency,
     a configuration setting) are not code findings and are not counted, and neither are those that
@@ -305,10 +383,17 @@ def code_findings_not_reviewed(total: int, reasons: Mapping[str, int]) -> Notice
     words = [(_UNREVIEWED_REASONS.get(code, code.replace("_", " ")), n) for code, n in ordered]
     why = "; ".join(text if len(words) == 1 else f"{text} ({n})" for text, n in words)
     noun = "code finding was" if total == 1 else "code findings were"
+    lead, fix = f"{left} of {total} {noun} not reviewed by the model", ""
+    if remedy is not None and VAULT_CLOSED in reasons:
+        if left == total:
+            lead = f"No code finding was reviewed by the model ({left} of {total} left out)"
+        why = f"{why} ({remedy.why})"
+        fix = f" To have them reviewed, {remedy.fix} and scan again."
     return Notice(
         NOT_REVIEWED,
-        f"{left} of {total} {noun} not reviewed by the model: {why}. "
-        f"{'It keeps its' if left == 1 else 'They keep their'} rating from the analysis alone.",
+        f"{lead}: {why}. "
+        f"{'It keeps its' if left == 1 else 'They keep their'} rating from the analysis alone."
+        f"{fix}",
     )
 
 

@@ -17,10 +17,10 @@ everything therefore still reports every deterministic finding. With no restored
 """
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date
 from pathlib import Path
-from typing import Final
+from typing import Final, Literal
 
 from pydantic import JsonValue
 
@@ -71,9 +71,11 @@ from codekavach.core.notices import (
     NOT_SENT,
     SETTLED,
     STEP_FAILED,
+    VAULT_CLOSED,
     WITHHELD_BY_POLICY,
     changed_not_read_notice,
     code_findings_not_reviewed,
+    vault_remedy,
 )
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
@@ -81,7 +83,7 @@ from codekavach.core.pipeline.items import LLM_OUTPUT_INVALID, guard_extra, guar
 from codekavach.core.pipeline.result import gaps
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.base import ArtefactTypeError
-from codekavach.core.store.usage import replace_notice
+from codekavach.core.store.usage import replace_notice, write_review
 from codekavach.ingest.encoding import read_source_text
 from codekavach.ingest.models import SourceFile
 from codekavach.privacy.egress.ledger import open_reader
@@ -659,6 +661,28 @@ WITHOUT_CODE: Final = frozenset({CandidateKind.SECRET, CandidateKind.DEPENDENCY}
 REVIEW_STEPS: Final = frozenset({"privacy-prepare", "llm-review", "restore"})
 
 
+# The errors of a vault that did not open, by name: this package may not import the vault (I3).
+_VAULT_PROBLEMS: Final[Mapping[str, Literal["no_key", "wrong_key", "unusable"]]] = {
+    "KeySourceUnavailable": "no_key",
+    "VaultKeyError": "wrong_key",
+    "VaultFormatError": "unusable",
+    "VaultBusyError": "unusable",
+    "ChangePendingError": "unusable",
+}
+
+
+def _vault_error(ctx: RunContext) -> str | None:
+    """The error that kept the vault closed for ``privacy-prepare``, by its type name."""
+    return next(
+        (
+            run.error_type
+            for run in ctx.stage_runs()
+            if run.stage == "privacy-prepare" and run.error_type in _VAULT_PROBLEMS
+        ),
+        None,
+    )
+
+
 def unreviewed(
     ctx: RunContext, candidates: Sequence[Candidate], verdicts: dict[str, RestoredVerdict]
 ) -> tuple[int, Counter[str]]:
@@ -678,7 +702,7 @@ def unreviewed(
     left = [key for key in code if key not in answered]
     otherwise = NOT_SENT if ctx.no_send else "no_answer"
     if any(run.stage in REVIEW_STEPS and run.error_code for run in ctx.stage_runs()):
-        otherwise = STEP_FAILED
+        otherwise = STEP_FAILED if _vault_error(ctx) is None else VAULT_CLOSED
     return len(code), Counter(
         LLM_OUTPUT_INVALID
         if key in dropped
@@ -702,11 +726,24 @@ def _tell_unreviewed(
         return
     if ctx.config.privacy.level is PrivacyLevel.L0 and llm.local_review() is None:
         return
-    if ctx.no_send and llm.selected_provider()[1].kind in OFFLINE_KINDS:
+    offline = llm.selected_provider()[1].kind in OFFLINE_KINDS
+    if ctx.no_send and offline:
         return
     total, reasons = unreviewed(ctx, candidates, verdicts)
-    notice = code_findings_not_reviewed(total, reasons) if reasons else None
+    vault, error = ctx.config.privacy.vault, _vault_error(ctx)
+    remedy = (
+        None
+        if error is None
+        else vault_remedy(
+            str(vault.key_source),
+            vault.passphrase,
+            problem=_VAULT_PROBLEMS.get(error, "unusable"),
+        )
+    )
+    notice = code_findings_not_reviewed(total, reasons, remedy=remedy) if reasons else None
     replace_notice(ctx.state_dir, str(ctx.scan_id), NOT_REVIEWED, notice)
+    by_model = not offline or llm.local_review() is not None
+    write_review(ctx.state_dir, str(ctx.scan_id), total, reasons, by_model=by_model)
 
 
 class RateStage:

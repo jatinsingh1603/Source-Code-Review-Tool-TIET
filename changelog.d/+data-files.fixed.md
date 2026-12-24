@@ -1,0 +1,1 @@
+A `CODEKAVACH_DATA_DIR` that lacks some of the release's data files no longer ends a report, a consent question or a server request with a `FileNotFoundError`. `codekavach scan` and the new check `config:data-files` of `codekavach doctor` name each missing file and what to do; the report says that the terms of the provider are not verified.

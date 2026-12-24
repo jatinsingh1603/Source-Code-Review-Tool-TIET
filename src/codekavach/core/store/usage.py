@@ -6,7 +6,7 @@ holds counts, a provider id, reason codes and notices, never a payload or a resp
 
 import json
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, Final
 
@@ -89,6 +89,33 @@ def replace_notice(state_dir: Path, scan_id: str, code: str, notice: Notice | No
     if found != list(known):
         entries = [{"code": item.code, "message": item.message} for item in found]
         write_usage(state_dir, scan_id, {"notices": entries})
+
+
+REVIEW: Final = "review"
+
+
+def write_review(
+    state_dir: Path,
+    scan_id: str,
+    code_findings: int,
+    not_reviewed: Mapping[str, int],
+    *,
+    by_model: bool,
+) -> None:
+    """Record how many code findings the model gave an answer about, and why not for the rest.
+
+    ``by_model`` is false for the mock and replay providers, whose answers no model gave.
+    """
+    left = sum(not_reviewed.values())
+    status = "none" if left == code_findings else "partial" if left else "complete"
+    review = {
+        "status": status if code_findings else "nothing_to_review",
+        "by_model": by_model,
+        "code_findings": code_findings,
+        "not_reviewed": left,
+        "reasons": dict(sorted(not_reviewed.items())),
+    }
+    write_usage(state_dir, scan_id, {REVIEW: review})
 
 
 def _measured(path: Path) -> dict[str, Any]:

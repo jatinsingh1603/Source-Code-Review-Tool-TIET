@@ -3,6 +3,7 @@
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from codekavach.config.errors import ConfigError, ConfigErrorCode
 from codekavach.privacy.egress.ledger import LedgerKeyError
 from codekavach.server.errors import install_handlers
 
@@ -45,3 +46,16 @@ def test_a_missing_back_end_answers_501_backend_unavailable() -> None:
     response = TestClient(app).get("/missing")
     assert response.status_code == 501
     assert response.json()["error"]["code"] == "backend_unavailable"
+
+
+def test_a_configuration_that_cannot_be_used_is_named_without_its_place() -> None:
+    error = ConfigError.single(
+        ConfigErrorCode.CK_CFG_005, "a data file is missing", source="/srv/client/x", hint="copy it"
+    )
+    response = _client(error).get("/boom")
+    assert response.status_code == 500
+    said = response.json()["error"]
+    assert (said["code"], said["message"], said["hint"]) == (
+        "configuration_invalid", "a data file is missing", "copy it",
+    )  # fmt: skip
+    assert "/srv/client" not in response.text

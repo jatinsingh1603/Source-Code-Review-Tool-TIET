@@ -23,5 +23,7 @@ To move to a new CWE release, download its XML archive from
 that no longer agrees with the published list.
 
 The loader is `codekavach.risk.taxonomy.loader`. It looks for this directory at
-`$CODEKAVACH_DATA_DIR`, then next to the source checkout (also the Docker image layout). A finding
+`$CODEKAVACH_DATA_DIR`, then next to the source checkout (also the Docker image layout). A directory
+that the variable names replaces this one as a whole: `codekavach scan` and `codekavach doctor`
+name each file it lacks, and the result then states nothing from it. A finding
 mapped to a framework clause is evidence for an auditor to consider, not a compliance opinion.

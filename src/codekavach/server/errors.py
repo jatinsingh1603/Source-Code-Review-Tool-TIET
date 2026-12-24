@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from codekavach.cli.errors import BackendUnavailableError
+from codekavach.config.errors import ConfigError
 from codekavach.core.log import get_logger
 from codekavach.server.auth.sessions import clear_session_cookies
 
@@ -76,9 +77,18 @@ def install_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(BackendUnavailableError)
     async def _backend(request: Request, error: BackendUnavailableError) -> JSONResponse:
-        # A feature whose back end is not in this build answers 501, never an empty success.
+        # An installation without the code of a feature answers 501, not an empty success.
         return JSONResponse(
             error_body(request, "backend_unavailable", error.message, error.hint), status_code=501
+        )
+
+    @app.exception_handler(ConfigError)
+    async def _config(request: Request, error: ConfigError) -> JSONResponse:
+        # The message names settings and data files of the release, never a value or a path.
+        issue = error.issues[0]
+        _log.error("request_failed_on_configuration", code=issue.code.value, path=request.url.path)
+        return JSONResponse(
+            _body(request, "configuration_invalid", issue.message, issue.hint), status_code=500
         )
 
     @app.exception_handler(StarletteHTTPException)
