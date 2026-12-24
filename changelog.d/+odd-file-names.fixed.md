@@ -1,0 +1,1 @@
+A file whose name holds a line break, bytes that are no UTF-8 or more than 1024 characters no longer stops the whole scan. It is counted as not read, and in the scan of a change it fails the gate like any other source file that could not be read.

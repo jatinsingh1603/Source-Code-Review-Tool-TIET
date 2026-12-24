@@ -39,7 +39,7 @@ from typing import Final
 
 from codekavach.core.log import get_logger
 from codekavach.core.models import ChangeSet, FileChange, RepoPath
-from codekavach.core.models.paths import normalise_repo_path
+from codekavach.core.models.paths import shown_path
 from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.base import ArtefactError
@@ -227,11 +227,8 @@ def _renames(output: bytes) -> tuple[dict[str, str | None], set[str]]:
 
 
 def _named(path: str | None) -> str | None:
-    """``path`` as discovery names it; ``None`` for a name discovery refuses as well."""
-    try:
-        return normalise_repo_path(path) if path else None
-    except ValueError:
-        return None
+    """``path`` as discovery names it, also when it cannot read a file of that name."""
+    return shown_path(path) if path else None
 
 
 def change_set_since_commit(

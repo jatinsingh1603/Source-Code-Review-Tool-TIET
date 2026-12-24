@@ -2,7 +2,7 @@ import pytest
 from hypothesis import assume, given
 from hypothesis import strategies as st
 
-from codekavach.core.models.paths import normalise_repo_path, path_uri
+from codekavach.core.models.paths import normalise_repo_path, path_uri, shown_path
 
 COMBINING_ACUTE = chr(0x301)
 E_ACUTE = chr(0xE9)
@@ -89,3 +89,18 @@ def test_a_path_becomes_a_uri_that_names_the_same_file() -> None:
     assert path_uri(f"a b/c#/caf{E_ACUTE}?100%.cs") == "a%20b/c%23/caf%C3%A9%3F100%25.cs"
     # A colon in the first segment would be read as a scheme.
     assert path_uri("javascript:x.py") == "javascript%3Ax.py"
+
+
+@pytest.mark.parametrize(
+    ("value", "shown"),
+    [
+        ("a/b.py", "a/b.py"),
+        ("a\nb.py", "?a?b.py"),
+        ("a\udcffb.py", "?a?b.py"),
+        ("\\etc.py", "?/etc.py"),
+        ("x" * 2000 + ".py", "?" + "x" * 1020 + ".py"),
+    ],
+)
+def test_every_file_name_has_a_path_to_show(value: str, shown: str) -> None:
+    assert shown_path(value) == shown
+    assert normalise_repo_path(shown) == shown

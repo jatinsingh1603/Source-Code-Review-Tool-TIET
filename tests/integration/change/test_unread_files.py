@@ -6,6 +6,7 @@ The setting is that of the base, the operator or the organisation, never that of
 """
 
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -98,6 +99,24 @@ def test_a_link_with_the_name_of_a_source_file_must_lead_to_one(
     commit_files(repo, {"notes.txt": FLAW, "other.js": "let a = 1;\n", "lib.py": "x = 1\n"}, "c")
     result = scan(repo)
     assert (unread(result)["files"], result.exit_code) == (files, files), result.stderr
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="other systems refuse such names")
+@pytest.mark.parametrize(
+    "name", ["h\nx.py", "d\\x.py", "h\udcff.py", "/".join(["n" * 200] * 6) + ".py"]
+)
+def test_a_file_whose_name_nothing_can_store_is_named_and_stops_no_scan(
+    repo: Path, name: str
+) -> None:
+    set_base(repo, {CONFIG: ON, "d/x.py": "x = 1\n"})
+    commit_files(repo, {"seen.py": FLAW}, "change")
+    path = repo / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(FLAW, encoding="utf-8")
+    result = scan(repo)
+    assert result.exit_code == 1, result.stderr
+    threshold = json.loads(result.stdout)["data"]["threshold"]
+    assert (threshold["counted"], threshold["unread"]["files"]) == (1, 1)
 
 
 SECRET = 'AWS = "AKIAIOSFODNN7EXAMPLE"\n'

@@ -19,6 +19,7 @@ from types import MappingProxyType
 
 from codekavach.config.models.root import Settings
 from codekavach.core.models import Language, split_lines
+from codekavach.core.models.paths import shown_path
 from codekavach.core.store.written import is_written_report
 from codekavach.ingest.classify import is_binary, is_generated, is_minified, is_vendored
 from codekavach.ingest.encoding import UndecodableFileError, decode
@@ -111,6 +112,14 @@ def _is_source(path: str, head: bytes) -> bool:
         detect_language(path, head) is not Language.UNKNOWN
         or unsupported_language(path, head) is not None
     )
+
+
+def _same_file(entry: os.DirEntry[str], path: Path) -> bool:
+    """Whether ``path`` opens ``entry``, as a differently composed accent does on macOS."""
+    try:
+        return path.samefile(entry.path)
+    except (OSError, ValueError):
+        return False
 
 
 def _head(path: Path) -> bytes:
@@ -213,6 +222,9 @@ def _walk(
                     report.closed.add(rel_path)
                     continue
                 stack.append((Path(entry.path), depth + 1))
+                continue
+            if (shown := shown_path(rel_path)) != rel_path and not _same_file(entry, root / shown):
+                report.could_not_read(shown, SkipReason.UNREADABLE)  # no later stage can name it
                 continue
             accepted.append((Path(entry.path), rel_path))
     accepted.sort(key=lambda pair: pair[1].encode("utf-8"))
