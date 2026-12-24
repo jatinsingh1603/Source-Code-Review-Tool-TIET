@@ -37,6 +37,14 @@ def test_password_round_trip() -> None:
     assert needs_rehash("scrypt$1024$8$1$00$00")
 
 
+def test_a_password_hash_costs_what_the_published_guidance_asks_for() -> None:
+    _, n, r, p, _, _ = hash_password("correct horse").split("$")
+    # OWASP lists these as equivalent, for r=8; less than the p of its n is too cheap to guess.
+    least = {2**17: 1, 2**16: 2, 2**15: 3, 2**14: 5, 2**13: 10}
+    assert r == "8"
+    assert int(p) >= least[int(n)]
+
+
 def test_tokens_store_only_a_hash_and_stop_after_revocation(db: Database) -> None:
     with db.transaction() as session:
         user = User(id="usr_1", username="a", role="viewer", password_hash="x")

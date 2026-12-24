@@ -17,9 +17,11 @@ import hmac
 import secrets
 from typing import Final
 
-N: Final = 2**14
+# One of the equivalent settings of the OWASP password storage guidance. It takes 32 MiB for each
+# sign-in where N=2**17 with P=1 takes 128, so sign-ins at the same time do not exhaust the memory.
+N: Final = 2**15
 R: Final = 8
-P: Final = 1
+P: Final = 3
 DKLEN: Final = 32
 SALT_BYTES: Final = 16
 PREFIX: Final = "scrypt"

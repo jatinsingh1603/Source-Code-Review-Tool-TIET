@@ -1,0 +1,1 @@
+The server stores passwords with the scrypt setting that the OWASP guidance asks for (N=2^15, r=8, p=3; 32 MiB for each guess). A password stored by an earlier build is stored again when its owner signs in.

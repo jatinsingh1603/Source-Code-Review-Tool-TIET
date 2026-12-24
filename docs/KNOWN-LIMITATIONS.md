@@ -136,11 +136,13 @@ Not fixed:
   later records then reuse counter values already used in the discarded copy under the same data
   key. It matters only to someone who holds both copies and can make the user write to the
   restored one.
-- **Login passwords use scrypt N=2^14, r=8, p=1 (low).** That is 16 MiB per guess, below the
-  current OWASP recommendation of N=2^17. The parameters are stored with each hash and
-  `needs_rehash` exists, so raising them is a constant change; it was not made because it slows
-  every login. Stored parameters are not capped when a hash is verified
-  (the database is trusted). The vault and ledger passphrase uses N=2^15.
+- **An account that has not signed in since the upgrade keeps its cheaper password hash (low).**
+  Passwords are stored with scrypt N=2^15, r=8, p=3, one of the settings the OWASP password storage
+  guidance lists as equivalent. Earlier builds used N=2^14, p=1; such a hash is replaced when
+  its owner signs in, because the password itself is not stored. Stored parameters are not capped
+  when a hash is verified (the database is trusted). The passphrase of a vault and a ledger is
+  stretched with N=2^15, r=8, p=1, a third of that cost: use a long random one, as the server does
+  when it makes its own.
 - **File modes are POSIX only (low).** Every file in the state directory (vault, ledger, payload,
   header, lock and index) and the server's `server.db` with its `-wal`
   and `-shm` files are 0600 in 0700 directories, and a test checks the state directory after a

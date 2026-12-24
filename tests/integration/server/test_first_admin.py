@@ -1,5 +1,6 @@
 """The first administrator: no built-in password, a forced change, and the recovery command."""
 
+import hashlib
 import sqlite3
 import stat
 import sys
@@ -18,7 +19,13 @@ from sqlalchemy.exc import IntegrityError
 
 from codekavach.server import audit
 from codekavach.server.app import create_app
-from codekavach.server.auth.passwords import FORMER_DEFAULT_PASSWORD, hash_password
+from codekavach.server.auth.passwords import (
+    DUMMY_HASH,
+    FORMER_DEFAULT_PASSWORD,
+    hash_password,
+    needs_rehash,
+    verify_password,
+)
 from codekavach.server.auth.tokens import issue_token
 from codekavach.server.config import (
     ADMIN_PASSWORD_ENV,
@@ -30,6 +37,7 @@ from codekavach.server.config import (
 )
 from codekavach.server.db.engine import Database
 from codekavach.server.db.models import AuditEvent, User
+from codekavach.server.routers import auth
 from codekavach.server.state import ServerState
 from tests.support.cli import run_cli
 from tests.support.server import ADMIN_PASSWORD
@@ -418,3 +426,28 @@ def test_the_development_dashboard_may_send_every_header_it_uses(tmp_path: Path)
         assert client.options(f"{API}/projects", headers=ask).status_code == 200
         ask["Access-Control-Request-Headers"] = "x-something-else"
         assert client.options(f"{API}/projects", headers=ask).status_code == 400
+
+
+def test_a_password_stored_by_an_older_release_is_stored_again_at_the_next_sign_in(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    salt = b"0123456789abcdef"
+    digest = hashlib.scrypt(NEW_PASSWORD.encode(), salt=salt, n=2**14, r=8, p=1, dklen=32)
+    older = f"scrypt$16384$8$1${salt.hex()}${digest.hex()}"
+    with _serve(tmp_path, admin_password=ADMIN_PASSWORD) as (client, state):
+        with state.db.transaction() as session:
+            session.scalars(select(User)).one().password_hash = older
+        checked: list[str] = []
+
+        def counting(password: str, stored: str) -> bool:
+            checked.append(stored)
+            return verify_password(password, stored)
+
+        monkeypatch.setattr(auth, "verify_password", counting)
+        assert _login(client, "not the password").status_code == 401
+        assert checked == [older, DUMMY_HASH], "a cheap old hash would answer sooner"
+        assert _login(client, NEW_PASSWORD).status_code == 200
+        with state.db.transaction() as session:
+            stored = session.scalars(select(User)).one().password_hash
+        assert not needs_rehash(stored)
+        assert _login(client, NEW_PASSWORD).status_code == 200

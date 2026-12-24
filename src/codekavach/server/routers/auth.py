@@ -96,6 +96,9 @@ def login(
                            headers={"Retry-After": str(int(wait))})  # fmt: skip
     user = account_for(session, body.username)
     valid = verify_password(body.password, user.password_hash if user else DUMMY_HASH)
+    if user is not None and not valid and needs_rehash(user.password_hash):
+        # An older, cheaper hash must not answer faster than an unknown name does.
+        verify_password(body.password, DUMMY_HASH)
     if user is None or not valid or not user.active:
         audit.record(state.db, actor=body.username[:64], action="auth.login", outcome="failed",
                      client=client)  # fmt: skip
