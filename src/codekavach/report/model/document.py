@@ -21,6 +21,7 @@ from codekavach.core.models.canonical import sha256_hex
 from codekavach.core.models.finding import Finding
 from codekavach.core.models.scan import Scan
 from codekavach.core.models.summary import ScanSummary
+from codekavach.report.model.access import AccessView
 from codekavach.report.model.control import DocumentControl
 from codekavach.report.model.finding_view import DiscoveryView, FindingView
 from codekavach.report.model.method import Methodology, RatingMethod
@@ -262,6 +263,7 @@ class ReportDocument(KavachModel):
     # Issues the discover task suggested near hotspots: unconfirmed, listed apart (E23-02).
     discoveries: tuple[DiscoveryView, ...] = ()
     discoveries_dropped: int = 0  # those that failed the check of their line
+    access: AccessView = AccessView()
     facts: AggregatedFacts | None = None
     executive: tuple[NarrativeBlock, ...] = ()
     roadmap: tuple[RoadmapItem, ...] = ()

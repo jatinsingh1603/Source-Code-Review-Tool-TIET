@@ -50,7 +50,7 @@ It writes an HTML and PDF report, a side-by-side page of what would have been se
 
     The wizard shows an **egress preview**: the exact payloads that will leave. Read it before you confirm.
 4. **Watch it run.** The live view shows the stages (ingest, parse, analyse, privacy-prepare, llm-review, restore, verify, rate), a progress bar and a log. You can cancel at any time.
-5. **Read the findings.** When the scan completes, open **Findings**.
+5. **Read the findings.** When the scan completes, open **Findings**. For a web application the scan's page also shows the **access-control map**: every route, who may call it and what still needs a look. Put routes that anybody may call in `analysis.authz.public_routes`, for example `["/rates", "GET /catalogue/*"]`, in the user, organisation or command-line settings. A setting inside the scanned project is refused, because a project could use it to hide its own open routes.
 
 ## 4. Dashboard tour
 

@@ -1,6 +1,7 @@
 /** One typed function per REST endpoint of the shared server contract. */
 import { api, ApiError, asSentence, parseErrorEnvelope } from "./client";
 import type {
+  AccessMap,
   Member,
   Role,
   AssignableUser,
@@ -195,6 +196,7 @@ export const endpoints = {
   findingHistory: async (id: string) =>
     unwrapList<FindingHistoryEntry>(await api.get(`/findings/${enc(id)}/history`), "history"),
 
+  accessMap: (scanId: string) => api.get<AccessMap>(`/scans/${enc(scanId)}/access-map`),
   discoveries: (scanId: string) => api.get<Discoveries>(`/scans/${enc(scanId)}/discoveries`),
 
   // privacy

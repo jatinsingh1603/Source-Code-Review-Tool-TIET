@@ -120,6 +120,13 @@ the model answered about, and are `null` when discovery was off. An item has `ti
 `not_confirmed` or `not_checked`), `status` (the same in words) and `finding_id`, the finding whose
 review named it, or `null`. Items are unconfirmed; they are not findings and are not counted as such.
 
+`GET /scans/{id}/access-map` (R): every web route the access-control analysis found, as
+`{analysed, note, omitted, totals[], routes[]}`. `analysed` is false when the analysis was off for the scan or the
+scan is older than the analysis; `note` says what the map covers; `omitted` counts routes beyond the cap of the
+analysis. A route has `method`, `route`, `handler`, `path`, `line`, `protection` (`guarded`, `unverified`, `public`,
+`open` or `unguarded`), `guards[]`, `ownership` (`checked`, `missing`, `role` or `not_applicable`), a label in words for
+both, `changes_state` and `attention`. The routes that need attention come first.
+
 `GET /scans/{id}/ledger` (L): parameters `q` (seq, hashes, candidate, finding, provider, model,
 task, outcome, block code), `outcome` (comma list), `provider`, `finding_id`, `offset`, `limit`,
 `format=jsonl`. Response adds `total`, `offset`, `limit`, `bytes_total`; each entry adds `bytes`,

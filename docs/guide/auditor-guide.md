@@ -13,6 +13,7 @@ The PDF and HTML reports are generated from one document model, so every format 
 | **Risk matrix** | Findings placed by likelihood and impact. |
 | **Findings** | One entry per finding, see section 2. |
 | **Compliance annex** | One table per framework selected in `reporting.annex.frameworks` (else `reporting.compliance`): each clause, its title, what the review contributed, the findings that are evidence against it and a status of evidence provided, no findings or not assessed. See section 1.1. |
+| **Access-control map** | Every web route the analysis found, what stands in front of it and whether the record it names is compared with the caller. See section 1.3. |
 | **Privacy attestation** | What was prepared, what left the machine, and the checks that were run on it, see section 4. |
 | **Appendix** | Tool and rule versions, ledger head hash, integrity manifest (SHA-256 of every report file). |
 
@@ -31,6 +32,21 @@ In the Word report each line of an evidence snippet is a table row that Word wil
 `reporting.docx.template` names a client Word template, filled through the optional `report-docx-template` extra (docxtpl) in a sandboxed template environment that escapes every value. The template sees `report` (id, title, project, classification, prepared_for, prepared_by, version, issue_date, posture), `findings` (id, severity, title, cwe, owasp, location, status, description, impact, fix_now, prevent) and `annex` (the annex rows). Without the extra the Word format fails with `missing_optional_extra`, unless `reporting.docx.template_fallback = true` asks for the built-in document instead. The extra is not yet part of the published package.
 
 `reporting.integrity.sign_pdf` refuses before any PDF is written: without `certificate_ref` the PDF fails with `missing_certificate`, and without the optional `report-signing` extra (pyHanko) with `missing_optional_extra`, so a report you asked to have signed is never delivered unsigned.
+
+### 1.3 The access-control map
+
+An appendix of the HTML, PDF and Word reports, a sheet of the Excel workbook and a card on the scan's page. It lists the routes of applications built with Flask, FastAPI, Django, Django REST framework, Express or NestJS, those that need attention first.
+
+| Column | Meaning |
+|--------|---------|
+| **Who may call it: Guarded** | At least one thing that runs before the handler, or in it, can turn a caller away. The names below say what and where it is: a decorator, a dependency, a router, the application, a class or the handler itself. |
+| **Guard not verified** | Something is named like an access check, but its code never refuses anybody, or its code is not in the project. Read it. |
+| **Public** | A sign-in or health route, or one the operator listed in `analysis.authz.public_routes`. |
+| **Declared open** | The code says that anybody may call it, for example with `AllowAny`. Confirm that this is meant. |
+| **No guard found** | Nothing in the code checks who is calling. A gateway in front of the service is not visible in the code. |
+| **Record it names** | Whether the record that an identifier in the request selects is compared with the caller, or the route is limited to a role. |
+
+Compare the map with what the application is meant to allow: a route that is guarded can still be open to the wrong people. The map holds route texts and names of the code, so it is not in the formats that are made to be passed on (SARIF, JSON, CSV, Markdown), no integration receives it, and no model is shown it.
 
 ## 2. Reading a finding
 

@@ -135,6 +135,7 @@ tenant:
   POST /api/v1/scans/{scan_id}/cancel: {permission: "scan:run"}
   GET /api/v1/scans/{scan_id}/findings: {permission: read}
   GET /api/v1/scans/{scan_id}/discoveries: {permission: read}
+  GET /api/v1/scans/{scan_id}/access-map: {permission: read}
   GET /api/v1/scans/{scan_id}/privacy: {permission: "privacy:read_ledger"}
   GET /api/v1/scans/{scan_id}/ledger: {permission: "privacy:read_ledger"}
   GET /api/v1/scans/{scan_id}/ledger/{seq}: {permission: "privacy:read_original"}

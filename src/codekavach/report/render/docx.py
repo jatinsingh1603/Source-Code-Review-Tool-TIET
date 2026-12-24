@@ -28,6 +28,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, Final
 
+from codekavach.report.model.access import ACCESS_NOTE
 from codekavach.report.model.annex import ComplianceAnnex, build_annex
 from codekavach.report.model.document import ReportDocument
 from codekavach.report.model.finding_view import (
@@ -603,6 +604,25 @@ def _appendix(b: _Builder, doc: ReportDocument, annex: ComplianceAnnex | None) -
             b.doc.add_heading("C. Files reviewed", level=2)
             for path in doc.coverage.files_reviewed:
                 b.para(path, size=8)
+    if doc.access.rows and not doc.brief:
+        b.doc.add_heading("Access-control map", level=2)
+        b.para(ACCESS_NOTE)
+        b.para("; ".join(f"{label}: {count}" for label, count in doc.access.totals))
+        b.table(
+            ["Route", "Handler", "Who may call it", "Record it names"],
+            [
+                [
+                    f"{row.method} {row.route}",
+                    f"{row.handler}\n{row.path}:{row.line}",
+                    "\n".join((row.protection_label, *row.guards)),
+                    row.ownership_label,
+                ]
+                for row in doc.access.printed
+            ],
+            [48, 48, 46, 32],
+        )
+        if doc.access.not_printed:
+            b.para(f"{doc.access.not_printed} more routes are not printed here.")
     b.doc.add_heading("Limitations", level=2)
     for limitation in doc.limitations:
         b.para(f"{limitation.id} ({limitation.kind}): {limitation.statement}", style="List Bullet")

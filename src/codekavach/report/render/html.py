@@ -28,6 +28,7 @@ from markupsafe import Markup, escape
 from codekavach.config.models.reporting import ReportingSettings
 from codekavach.core.models.enums import Severity
 from codekavach.core.models.evidence import Evidence
+from codekavach.report.model.access import ACCESS_NOTE
 from codekavach.report.model.annex import ComplianceAnnex, build_annex
 from codekavach.report.model.document import ReportDocument
 from codekavach.report.model.finding_view import dropped_sentence
@@ -221,6 +222,17 @@ def chart_set(document: ReportDocument, theme: Theme) -> dict[str, Markup]:
     }
 
 
+def _appendix_letters(document: ReportDocument) -> dict[str, str]:
+    """The letter of each appendix after the first two; an appendix without content has none."""
+    present = (
+        ("files", bool(document.coverage.files_reviewed) and not document.brief),
+        ("compliance", not document.brief),
+        ("access", bool(document.access.rows) and not document.brief),
+        ("limitations", True),
+    )
+    return dict(zip((name for name, shown in present if shown), "CDEF", strict=False))
+
+
 # Bidirectional controls (Trojan Source): marks, embeddings, overrides and isolates.
 _BIDI: Final = re.compile(r"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 
@@ -335,6 +347,8 @@ def render_html(
         "compliance": compliance_rows(document),
         "annex": annex if annex is not None else build_annex(document),
         "status_severity": STATUS_SEVERITY,
+        "access_note": ACCESS_NOTE,
+        "letters": _appendix_letters(document),
         "created": created,
     }
     return report_environment().get_template(REPORT_TEMPLATE).render(**context)

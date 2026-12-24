@@ -68,6 +68,7 @@ from codekavach.server.results import (
     ScanResults,
     every_stage_worked,
     load_scan_settings,
+    read_access_map,
     read_discoveries,
     read_findings,
     with_chain_status,
@@ -515,6 +516,15 @@ def scan_discoveries(scan_id: str, state: StateDep, session: SessionDep) -> dict
     paths, core_id = _completed(row)
     settings = _scan_settings(state, row, paths)
     return read_discoveries(paths, core_id, planned=settings.llm.discovers)
+
+
+@router.get("/scans/{scan_id}/access-map", dependencies=[ReadDep])
+def scan_access_map(scan_id: str, state: StateDep, session: SessionDep) -> dict[str, Any]:
+    """Every web route of the project, what guards it and whether its record is checked."""
+    row = get_scan_row(session, scan_id)
+    paths, core_id = _completed(row)
+    native = _scan_settings(state, row, paths).engines.native
+    return read_access_map(paths, core_id, enabled=native.authz)
 
 
 def privacy_extras(state: ServerState, row: ScanRow) -> dict[str, Any]:

@@ -631,6 +631,7 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
       }
       return delay(fs);
     }
+    if (c === "access-map") return delay({ analysed: false, note: "", omitted: 0, totals: [], routes: [] });
     if (c === "discoveries") return delay({ planned: null, reviewed: null, note: "", dropped: 0, items: [] });
     if (c === "privacy") {
       requireRole("admin", "auditor", "developer");

@@ -375,10 +375,20 @@
 </tbody></table>
 {% endif %}
 {% if not doc.brief %}
-<h3 id="appendix-compliance">{{ 'D' if doc.coverage.files_reviewed else 'C' }}. Compliance annex</h3>
+<h3 id="appendix-compliance">{{ letters.compliance }}. Compliance annex</h3>
 {% include "html/annex_section.html.j2" %}
+{% if doc.access.rows %}
+<h3 id="appendix-access">{{ letters.access }}. Access-control map</h3>
+<p>{{ access_note }}</p>
+<p>{% for label, count in doc.access.totals %}{{ label }}: <b>{{ count }}</b>{{ "" if loop.last else " · " }}{% endfor %}</p>
+<table id="access-map"><thead><tr><th scope="col">Route</th><th scope="col">Handler</th><th scope="col">Who may call it</th><th scope="col">Record it names</th></tr></thead><tbody>
+{% for r in doc.access.printed %}<tr><td class="mono small">{{ r.method }} {{ r.route }}</td><td class="mono small">{{ r.handler }}<div class="muted">{{ r.path }}:{{ r.line }}</div></td><td>{% if r.protection in ("unguarded", "unverified") %}<b>{{ r.protection_label }}</b>{% else %}{{ r.protection_label }}{% endif %}{% for g in r.guards %}<div class="small muted">{{ g }}</div>{% endfor %}</td><td>{% if r.ownership == "missing" %}<b>{{ r.ownership_label }}</b>{% else %}{{ r.ownership_label }}{% endif %}</td></tr>
+{% endfor %}
+</tbody></table>
+{% if doc.access.not_printed %}<p class="small muted">{{ doc.access.not_printed }} more routes are not printed here.</p>{% endif %}
 {% endif %}
-<h3 id="appendix-limitations">{{ 'C' if doc.brief else 'E' if doc.coverage.files_reviewed else 'D' }}. Limitations</h3>
+{% endif %}
+<h3 id="appendix-limitations">{{ letters.limitations }}. Limitations</h3>
 <table><thead><tr><th scope="col">ID</th><th scope="col">Kind</th><th scope="col">Statement</th></tr></thead><tbody>
 {% for l in doc.limitations %}<tr><td>{{ l.id }}</td><td>{{ l.kind }}</td><td>{{ l.statement }}</td></tr>{% endfor %}
 </tbody></table>

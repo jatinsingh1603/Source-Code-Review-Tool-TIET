@@ -268,6 +268,30 @@ def read_discoveries(paths: ScanPaths, core_scan_id: str, *, planned: bool) -> d
     }  # fmt: skip
 
 
+def read_access_map(paths: ScanPaths, core_scan_id: str, *, enabled: bool) -> dict[str, Any]:
+    """The access-control map of the scan in the words of the report, and whether there is one.
+
+    ``analysed`` is false for a scan with ``engines.native.authz`` off (``enabled`` is false) and
+    for one made before the analysis existed.
+    """
+    from codekavach.core.models.access import AccessMap  # noqa: PLC0415
+    from codekavach.core.pipeline import keys  # noqa: PLC0415
+    from codekavach.core.store.artefacts import OnDiskArtefactStore  # noqa: PLC0415
+    from codekavach.core.store.layout import StateLayout  # noqa: PLC0415
+    from codekavach.report.model.access import ACCESS_NOTE, AccessView  # noqa: PLC0415
+
+    store = OnDiskArtefactStore.open_existing(StateLayout(paths.state_dir), core_scan_id)
+    analysed = enabled and store.has(keys.AUTHZ_MAP)
+    view = AccessView.of(store.get(keys.AUTHZ_MAP, AccessMap) if analysed else AccessMap())
+    return {
+        "analysed": analysed,
+        "note": ACCESS_NOTE,
+        "omitted": view.omitted,
+        "totals": [{"label": label, "count": count} for label, count in view.totals],
+        "routes": [row.model_dump(mode="json") for row in view.rows],
+    }
+
+
 def every_stage_worked(paths: ScanPaths) -> bool:
     """Whether no stage of the scan failed; false when its record cannot be read."""
     try:

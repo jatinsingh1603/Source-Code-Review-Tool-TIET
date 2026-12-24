@@ -22,6 +22,7 @@ from codekavach.config import Settings
 from codekavach.config.provider_terms import recipient_of, recorded_provider
 from codekavach.core.coverage import coverage_notes
 from codekavach.core.log import get_logger
+from codekavach.core.models.access import AccessMap
 from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.disclosure import DisclosureRows
 from codekavach.core.models.discovery import DiscoveryResults
@@ -40,6 +41,7 @@ from codekavach.privacy.chain import check_chain
 from codekavach.privacy.egress.ledger import open_reader
 from codekavach.privacy.levels import plan_for
 from codekavach.privacy.policy.records import PolicyDecisionRow
+from codekavach.report.model.access import AccessView, access_limit
 from codekavach.report.model.control import (
     Classification,
     DistributionEntry,
@@ -115,6 +117,7 @@ class LedgerSummary:
     level_groups: tuple[tuple[str, str, int], ...] = ()
     never_send: int = 0
     discovery: DiscoveryResults = field(default_factory=DiscoveryResults)
+    access: AccessMap = field(default_factory=AccessMap)
     notices: tuple[Notice, ...] = ()  # what the scan recorded about its model review
 
 
@@ -247,6 +250,7 @@ def summarise_ledger(
     groups: tuple[tuple[str, str, int], ...] = ()
     never_send = 0
     discovery = DiscoveryResults()
+    access = AccessMap()
     try:
         store = OnDiskArtefactStore.open_existing(StateLayout(state_dir), scan_id)
         groups, never_send = _policy_groups(store)
@@ -260,6 +264,8 @@ def summarise_ledger(
         files = _files(store)
         if store.has(keys.DISCOVERY):
             discovery = store.get(keys.DISCOVERY, DiscoveryResults)
+        if store.has(keys.AUTHZ_MAP):
+            access = store.get(keys.AUTHZ_MAP, AccessMap)
     except Exception:  # noqa: BLE001 - the report is still useful without these figures
         _log.info("report_artefacts_unreadable")
     return LedgerSummary(
@@ -286,6 +292,7 @@ def summarise_ledger(
         level_groups=groups,
         never_send=never_send,
         discovery=discovery,
+        access=access,
         notices=read_notices(state_dir, scan_id),
     )
 
@@ -431,6 +438,9 @@ def _limitations(
         )
         for number, notice in enumerate(notices, len(items) + 1)
     )
+    unread = access_limit(scan.languages)
+    if unread is not None and (settings is None or settings.engines.native.authz):
+        items.append(Limitation(id=f"L-{len(items) + 1}", kind="coverage", statement=unread))
     if ledger and ledger.not_reviewed:
         failed = "; ".join(
             f"{not_reviewed_label(code)} ({count})" for code, count in ledger.not_reviewed
@@ -770,6 +780,7 @@ def build_report_document(
         discoveries_dropped=discoveries_dropped(
             ordered, (ledger_summary or LedgerSummary()).discovery
         ),
+        access=AccessView.of((ledger_summary or LedgerSummary()).access),
         facts=facts,
         executive=executive,
         roadmap=roadmap,

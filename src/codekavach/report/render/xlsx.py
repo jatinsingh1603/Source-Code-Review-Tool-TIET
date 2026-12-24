@@ -301,6 +301,27 @@ class XlsxRenderer:
                 ):  # fmt: skip
                     wu.write_string(row, col, safe_cell(value), cell)
 
+        # Access-control map: every route, not only those with a finding
+        if doc.access.rows:
+            wm = book.add_worksheet("Access control")
+            for col, (name, width) in enumerate(
+                (("Method", 10), ("Route", 44), ("Needs attention", 16), ("Who may call it", 30),
+                 ("Guards", 50), ("Record it names", 28), ("Changes something", 18),
+                 ("Handler", 36), ("File", 40), ("Line", 8))
+            ):  # fmt: skip
+                wm.write(0, col, name, head)
+                wm.set_column(col, col, width)
+            wm.freeze_panes(1, 0)
+            for row, route in enumerate(doc.access.rows, start=1):
+                for col, value in enumerate(
+                    (route.method, route.route, "yes" if route.attention else "no",
+                     route.protection_label, "; ".join(route.guards), route.ownership_label,
+                     "yes" if route.changes_state else "no", route.handler, route.path,
+                     str(route.line))
+                ):  # fmt: skip
+                    wm.write_string(row, col, safe_cell(value), cell)
+            wm.autofilter(0, 0, len(doc.access.rows), 9)
+
         # Compliance
         wc = book.add_worksheet("Compliance") if options.include_compliance_sheet else None
         if wc is not None:

@@ -189,6 +189,30 @@ export interface ScanCreate {
   diff_ref?: string;
 }
 
+/** `GET /scans/{id}/access-map`: every web route, what guards it and whether its record is checked. */
+export interface AccessMap {
+  /** False when the analysis was off for the scan, or the scan is older than the analysis. */
+  analysed: boolean;
+  note: string;
+  /** Routes beyond the cap of the analysis. */
+  omitted: number;
+  totals: { label: string; count: number }[];
+  routes: {
+    method: string;
+    route: string;
+    handler: string;
+    path: string;
+    line: number;
+    protection: "guarded" | "unverified" | "public" | "open" | "unguarded";
+    protection_label: string;
+    guards: string[];
+    ownership: "checked" | "missing" | "role" | "not_applicable";
+    ownership_label: string;
+    changes_state: boolean;
+    attention: boolean;
+  }[];
+}
+
 /** `GET /scans/{id}/discoveries`: what the model suggested that no rule reported (unconfirmed). */
 export interface Discoveries {
   /** Functions chosen and answered about; null when discovery was off. */
