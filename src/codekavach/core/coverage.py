@@ -105,7 +105,24 @@ def coverage_notes(summary: ScanSummary | None, settings: Settings | None) -> tu
         if narrowed:
             notes.append(f"Files and directories left out of the scan by choice: {narrowed}.")
         notes.extend(_taint_limits(summary))
+        notes.extend(_discovery_limits(summary))
     return tuple(notes)
+
+
+def _discovery_limits(summary: ScanSummary) -> list[str]:
+    """How far the model looked where no rule fired, when that was asked for."""
+    if summary.discovery_planned is None:
+        return []
+    if summary.discovery_planned == 0:
+        return [
+            "Discovery was on, but no function was chosen for it: none that an entry point "
+            "reaches was left without a finding and free to be sent."
+        ]
+    return [
+        f"Discovery asked the model about {summary.discovery_planned} functions no rule had "
+        f"flagged, and {summary.discovery_reviewed} were answered. The rest of the code was "
+        "examined by rules and data-flow analysis only."
+    ]
 
 
 def _switched_off(settings: Settings | None) -> list[str]:

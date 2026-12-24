@@ -238,9 +238,30 @@
     },
     "discovered_by_model": {
       "default": 0,
-      "description": "Issues the discover task suggested near hotspots; counted apart (E23-02).",
+      "description": "Issues the model suggested that no rule reported; counted apart (E23-02).",
       "minimum": 0,
       "title": "Discovered By Model",
+      "type": "integer"
+    },
+    "discovery_planned": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Functions no rule flagged that discovery chose for the model; null when discovery was off.",
+      "title": "Discovery Planned"
+    },
+    "discovery_reviewed": {
+      "default": 0,
+      "description": "How many of those functions the model answered about.",
+      "minimum": 0,
+      "title": "Discovery Reviewed",
       "type": "integer"
     },
     "duration_seconds": {

@@ -2,6 +2,7 @@
 
 from collections import Counter
 from importlib.metadata import entry_points
+from pathlib import Path
 from typing import Any
 
 from codekavach.config import Settings
@@ -11,7 +12,15 @@ from codekavach.core.pipeline.events import (
     LlmEstimated,
     WarningRaised,
 )
-from codekavach.server.jobs.scan import STAGE_LABELS, _floor_words, _opening_words, _Progress
+from codekavach.server.db.models import ScanRow
+from codekavach.server.jobs.scan import (
+    STAGE_LABELS,
+    _floor_words,
+    _opening_words,
+    _overrides,
+    _Progress,
+    estimate_words,
+)
 
 
 class _Log:
@@ -184,3 +193,18 @@ def test_the_log_shows_the_estimate() -> None:
         "Model review of 8 candidates: up to 9 requests, about 21000 input and 12000 output "
         "tokens, about $0.1620; llm.budget.max_requests may stop it before it is complete"
     )
+
+
+def test_the_estimate_names_the_functions_no_rule_flagged() -> None:
+    data = {"candidates": 8, "functions": 5, "requests": 30, "input_tokens": 1, "output_tokens": 2}
+    assert estimate_words(data).startswith(
+        "Model review of 8 candidates and 5 functions where no rule fired: up to 30 requests"
+    )
+
+
+def test_a_scan_may_choose_discovery_and_only_with_a_model(tmp_path: Path) -> None:
+    (tmp_path / "scan-options.json").write_text('{"discovery_limit": 5}', encoding="utf-8")
+    row = ScanRow(privacy_level="L3", provider="mock", model=None, workspace=str(tmp_path))
+    assert _overrides(row, {})["llm"]["discovery_limit"] == 5
+    row.provider = "none"
+    assert "discovery_limit" not in _overrides(row, {})["llm"]

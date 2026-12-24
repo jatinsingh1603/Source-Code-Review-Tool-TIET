@@ -38,7 +38,7 @@ from codekavach.core.models.paths import RepoPath
 from codekavach.core.models.taint import TaintPath
 from codekavach.core.models.taxonomy import CweId, Reference, TaxonomyRef
 from codekavach.core.models.timeutil import UtcDatetime
-from codekavach.core.models.verdict import ConsensusSummary
+from codekavach.core.models.verdict import ConsensusSummary, Verification
 
 CVSS4_VECTOR_PATTERN = r"^CVSS:4\.0(/[A-Za-z]{1,3}:[A-Za-z]+)+$"
 _CVSS4 = re.compile(CVSS4_VECTOR_PATTERN)
@@ -120,6 +120,16 @@ class ModelDiscovery(KavachModel):
     task: Literal["discover", "authz"] = Field(
         default="discover",
         description="The review task that suggested it: discovery or the authorisation review.",
+    )
+    verification: Verification = Field(
+        default="not_checked",
+        description=(
+            "Whether the model stood by the issue when it was asked about it alone; a confirmed "
+            "suggestion is still not a finding."
+        ),
+    )
+    ledger_seq: int | None = Field(
+        default=None, ge=0, description="The ledger entry of the request that suggested it."
     )
 
 

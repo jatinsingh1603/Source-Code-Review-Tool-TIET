@@ -340,8 +340,9 @@ class PreparedRequest:
     # SHA-256 over the render options that change the prompt but not the payload (the review
     # perspective, the earlier answer, the context notice); part of the response cache key.
     variant_hash: str = field(default="")
-    # A second look (``llm.verify``): a question of its own, never answered by a first recording.
-    second_look: bool = False
+    # A question of its own about the same payload, never answered by the recording of the first:
+    # ``second_look`` (``llm.verify``) or ``suggestion_<cwe>_<line>`` (``llm.discovery_verify``).
+    look: str = ""
     # The adapter's own fixed text in the body (never the client's), for the egress guard.
     static_text: tuple[str, ...] = ()
     # The worst case this request can use: the estimated input and the output limit it carries.

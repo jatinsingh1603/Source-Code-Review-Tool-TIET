@@ -137,9 +137,12 @@ def estimate_line(event: "LlmEstimated") -> str:
         if event.cost_microusd is None
         else f"about ${event.cost_microusd / 1_000_000:.4f}"
     )
+    noun = "function" if event.functions == 1 else "functions"
+    beside = f" and {event.functions} {noun} no rule flagged" if event.functions else ""
     line = (
-        f"LLM estimate for {event.candidates} candidates: up to {event.requests} requests, about "
-        f"{event.input_tokens} input and {event.output_tokens} output tokens, {cost}"
+        f"LLM estimate for {event.candidates} candidates{beside}: up to {event.requests} "
+        f"requests, about {event.input_tokens} input and {event.output_tokens} output tokens, "
+        f"{cost}"
     )
     if event.limit is not None:
         line += f"; llm.budget.{event.limit} may stop the review before it is complete"

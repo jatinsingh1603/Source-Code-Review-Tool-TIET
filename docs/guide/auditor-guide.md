@@ -41,14 +41,14 @@ Each finding carries the same fields:
 - **Location.** File and lines. The code is shown with line numbers, with secrets masked.
 - **Evidence.** For taint findings, the path from the untrusted **source** through each step to the dangerous **sink**. Follow it step by step: a break in the path means a possible sanitiser or a false positive.
 - **Model verdict.** Whether the model judged it vulnerable, its confidence, its reasoning, the impact and the suggested remediation, with the **provider and model** that produced it.
-- **Engine and rule.** Which deterministic engine or rule found the candidate. A finding no engine flagged and only the model raised is marked as model-discovered and deserves more scrutiny.
+- **Engine and rule.** Which deterministic engine or rule found the candidate. What only the model raised is not a finding: it stands in the section *Issues suggested by the model (unconfirmed)*, with a status that says whether the model stood by it when it was asked about it alone.
 - **Status and history.** open, confirmed, false positive, accepted risk or fixed, with who changed it and when.
 
 ### How much to trust a finding
 
 1. A deterministic detection (rule or taint path) **and** a model verdict of vulnerable is the strongest case.
 2. A deterministic detection with a model verdict of *not vulnerable* is a disagreement. Read the reasoning, then read the code. The tool does not hide it.
-3. A model-only finding is a lead, not a conclusion. Reproduce it.
+3. A suggestion of the model without a detection is a lead, not a conclusion, also when it is marked as verified. Reproduce it.
 4. Secrets findings show the kind and location, never the value.
 
 The model's text is advice. The code, the path and the engine are the evidence.

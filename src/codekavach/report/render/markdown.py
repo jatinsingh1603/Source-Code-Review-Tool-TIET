@@ -16,6 +16,7 @@ from typing import Any, Final
 
 from codekavach.config.models.reporting import ReportingSettings
 from codekavach.report.model.document import ReportDocument
+from codekavach.report.model.finding_view import DISCOVERY_NOTE
 from codekavach.report.render.theme import Theme
 
 MARKDOWN_LIMIT: Final = 60_000
@@ -177,13 +178,13 @@ def _discovery_lines(doc: ReportDocument) -> list[str]:
     return [
         "## Issues suggested by the model (unconfirmed)",
         "",
-        "No deterministic evidence supports these; they are not findings and each needs a manual "
-        "check.",
+        DISCOVERY_NOTE,
         "",
-        "| Near | Suggested issue | CWE | Location |",
-        "|---|---|---|---|",
+        "| Near | Suggested issue | Status | CWE | Location |",
+        "|---|---|---|---|---|",
         *(
-            f"| {md(d.near)} | {md(d.title)} | CWE-{d.cwe} | `{md(d.path)}:{d.line}` |"
+            f"| {md(d.near or 'no finding')} | {md(d.title)} | {md(d.status)} | CWE-{d.cwe} | "
+            f"`{md(d.path)}:{d.line}` |"
             for d in doc.discoveries
         ),
         "",

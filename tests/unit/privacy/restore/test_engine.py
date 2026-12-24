@@ -10,6 +10,7 @@ from structlog.testing import capture_logs
 from codekavach.core.models.enums import (
     ContextKind,
     PlaceholderKind,
+    PrivacyLevel,
     SegmentRole,
 )
 from codekavach.core.models.finding import ModelDiscovery
@@ -18,7 +19,13 @@ from codekavach.core.models.location import CodeRegion, Location
 from codekavach.core.models.payload import LineMapEntry, SanitisedPayload
 from codekavach.core.models.slice import CodeSlice, SliceSegment
 from codekavach.core.models.text import RawCode, SanitisedText
-from codekavach.core.models.verdict import ContextRequest, DiscoveredHotspot, LLMVerdict
+from codekavach.core.models.verdict import (
+    ContextRequest,
+    DiscoveredHotspot,
+    DiscoveryAnswer,
+    LLMVerdict,
+    ReviewProvenance,
+)
 from codekavach.privacy.pseudonymise.generator import PseudonymKind
 from codekavach.privacy.pseudonymise.mapping import MappingBatch, MappingEntry
 from codekavach.privacy.restore.engine import RestoreEngine, check_restored_text
@@ -523,3 +530,34 @@ def test_a_discovery_is_restored_to_a_real_line_and_a_hallucinated_one_is_droppe
     assert DroppedClaim(section="discovered", reason="unknown_pseudonym") in (
         restored.dropped_claims
     )
+
+
+def test_what_was_suggested_where_no_rule_fired_gets_real_names_lines_and_its_ledger_entry(
+    vault: Vault,
+) -> None:
+    payload, slice_ = two_segment_pair()
+    source = ReviewProvenance(
+        model="m", provider="mock", prompt_version="v1", prompt_hash="1" * 64,
+        payload_hash=payload.payload_hash,
+        level=PrivacyLevel.L3, ledger_seq=7, task="discover",
+    )  # fmt: skip
+    spots = (
+        DiscoveredHotspot(
+            line=6, cwe=862, title="fn_1 has no guard", reason="", verification="confirmed"
+        ),
+        DiscoveredHotspot(line=9, cwe=89, title="Out of range", reason=""),
+        DiscoveredHotspot(line=2, cwe=89, title="fn_9 is unknown", reason=""),
+    )  # fmt: skip
+    answer = DiscoveryAnswer(candidate_id=payload.candidate_id, provenance=source, hotspots=spots)
+    engine = RestoreEngine(vault, scan_id=SCAN)
+    (issue,) = engine.restore_discovery(answer, payload, slice_)
+    assert issue.title == "accrue_premium_interest has no guard"
+    assert (issue.location.path, issue.location.start_line) == ("b.py", 101)
+    assert (issue.verification, issue.ledger_seq) == ("confirmed", 7)
+
+    other = source.model_copy(update={"payload_hash": "0" * 64})
+    with pytest.raises(RestoreError):
+        engine.restore_discovery(answer.model_copy(update={"provenance": other}), payload, slice_)
+    stranger = answer.model_copy(update={"candidate_id": "cand_" + "9" * 16})
+    with pytest.raises(RestoreError):
+        engine.restore_discovery(stranger, payload, slice_)

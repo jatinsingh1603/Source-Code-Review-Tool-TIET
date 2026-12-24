@@ -33,6 +33,7 @@ from codekavach.core.log import get_logger
 from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.canonical import sha256_hex
 from codekavach.core.models.disclosure import DisclosureRows
+from codekavach.core.models.discovery import DiscoveryResults
 from codekavach.core.models.enums import (
     CandidateKind,
     Confidence,
@@ -139,6 +140,13 @@ def _review_ref(usable: RestoredVerdict) -> LLMReviewRef | None:
         ),
         discovered=usable.discovered[:5],
     )
+
+
+def _discovery(ctx: RunContext) -> DiscoveryResults | None:
+    """What discovery came to, or ``None`` when it was off or the model stage did not run."""
+    if not ctx.config.llm.discovers or not ctx.artefacts.has(keys.DISCOVERY):
+        return None
+    return ctx.artefacts.get(keys.DISCOVERY, DiscoveryResults)
 
 
 def _context_figures(ctx: RunContext) -> tuple[int, int]:
@@ -513,6 +521,7 @@ class RateStage:
             keys.VERDICTS_RESTORED,
             keys.FILES,
             keys.DISCLOSED,
+            keys.DISCOVERY,
             keys.TAINT_COVERAGE,
             keys.RULES_COVERAGE,
             keys.INGEST_COVERAGE,
@@ -555,6 +564,7 @@ class RateStage:
             candidates_reviewed_by_llm=sum(1 for v in verdicts.values() if not v.verdict_dropped),
             egress=_totals(ctx),
             duration_seconds=0.0,
+            discovery=_discovery(ctx),
             context_rounds=rounds,
             context_expansions=expansions,
             taint_calls_blocked=taint.calls_blocked,

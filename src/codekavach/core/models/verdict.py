@@ -197,6 +197,9 @@ def _close_objects(node: Any) -> None:
 
 
 MAX_DISCOVERED = 5
+# What a second question about a suggested issue came to. ``not_checked``: it was not asked, or
+# got no answer; ``not_confirmed``: the model, asked about that issue alone, did not stand by it.
+Verification = Literal["confirmed", "not_confirmed", "not_checked"]
 
 
 class DiscoveredHotspot(KavachModel):
@@ -213,6 +216,7 @@ class DiscoveredHotspot(KavachModel):
     title: Annotated[UntrustedText, Field(max_length=120)]
     reason: Annotated[UntrustedText, Field(max_length=300)]
     task: Literal["discover", "authz"] = "discover"
+    verification: Verification = "not_checked"
 
 
 class ReviewProvenance(KavachModel):
@@ -369,5 +373,24 @@ class CandidateVerdict(KavachModel):
 
     def __repr__(self) -> str:
         return f"CandidateVerdict({self.candidate_id})"
+
+    __str__ = __repr__
+
+
+class DiscoveryAnswer(KavachModel):
+    """What the model suggested about one function no rule flagged (``discovery.raw``).
+
+    Pseudonym space until restored. It carries no verdict, because there is no finding to judge:
+    an answer without hotspots says that the function was looked at and nothing stood out.
+    """
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.UNTRUSTED
+
+    candidate_id: CandidateIdField
+    provenance: ReviewProvenance
+    hotspots: tuple[DiscoveredHotspot, ...] = Field(default=(), max_length=MAX_DISCOVERED)
+
+    def __repr__(self) -> str:
+        return f"DiscoveryAnswer({self.candidate_id}, {len(self.hotspots)} hotspots)"
 
     __str__ = __repr__

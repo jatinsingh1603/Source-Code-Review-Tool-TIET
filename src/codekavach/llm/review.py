@@ -27,6 +27,10 @@ one more request asks the same question about the same payload from the other si
 (``consensus.needs_second_look``). The payload does not change, so no further code is disclosed; the
 request passes the guard, the ledger and the budget and takes its share of ``llm.verify_share``.
 
+Discovery (issue 247): ``Reviewer.discover`` asks the ``discover`` task about a function no rule
+flagged, and one triage question about each issue it names. It returns suggestions, never a
+verdict, and shares nothing with the review of a finding but the session and its limits.
+
 Context loop (E23-03): when a verdict asks for more code and is not a high-confidence decision, the
 request goes to the privacy layer through the opaque ``ContextExpander`` the stage passed in. The
 expander answers with a new ``SanitisedPayload`` that holds the first slice and the added code, was
@@ -130,6 +134,8 @@ MAX_IMPACT: Final = 2000
 MAX_REMEDIATION: Final = 4000
 TRIAGE_TASK: Final = "triage"
 COMBINED_TASK: Final = "review"
+DISCOVER_TASK: Final = "discover"
+SECOND_LOOK_FILE: Final = "second_look"
 
 
 class _Bound:
@@ -143,6 +149,7 @@ class _Bound:
         prior: str = "",
         closing: bool = False,
         challenge: Challenge | None = None,
+        suggestion: tuple[int, int] | None = None,
         canary: str = "",
         mark: Callable[[str], str] = str,
     ) -> None:
@@ -152,13 +159,17 @@ class _Bound:
             "prior": mark(prior),
             "closing": closing,
             "challenge": challenge,
+            "suggestion": suggestion,
             "canary": canary,
         }
         # What this request says beyond the payload; the canary and the datamark delimiters are
         # random per scan and per request, so they are left out.
-        said: list[object] = [perspective, prior, closing, *([challenge] if challenge else [])]
+        said: list[object] = [perspective, prior, closing]
+        said.extend(item for item in (challenge, suggestion) if item)
         material = json.dumps(said, separators=(",", ":"))
-        self.is_second_look = challenge is not None
+        self.look = SECOND_LOOK_FILE if challenge is not None else ""
+        if suggestion is not None:
+            self.look = f"suggestion_{suggestion[0]}_{suggestion[1]}"
         self.variant_hash = hashlib.sha256(material.encode("utf-8")).hexdigest()
         self.name = task.name
         self.prompt_version = task.prompt_version
@@ -189,6 +200,7 @@ MAX_DISCOVERED: Final = 5  # the length limit of CandidateVerdict.discovered
 AUTHZ_CWES: Final = frozenset({284, 285, 425, 566, 639, 862, 863, 1220})
 _UNPARSABLE: Final = "unparsable"  # internal: the answer did not parse; may be asked again
 SECOND_LOOK: Final = "verify"  # the quota name of the second look (llm.verify_share)
+CHECKS: Final = "discovery_checks"  # the quota name of the checks of suggested issues
 _REASONING: Final = "\nreasoning: "  # between the verdict and the words of an earlier answer
 
 
@@ -201,12 +213,19 @@ def task_shares(llm: LLMSettings) -> dict[str, float]:
 class TaskQuota:
     """How many follow-up calls each task may still make in this scan; shared by all workers.
 
-    A task's limit is ``ceil(share * candidates)``; a task without a share is unlimited, and
-    triage is never counted, so a large discovery or classification run cannot starve it.
+    A task's limit is ``ceil(share * candidates)``, or the number ``fixed`` gives it; a task
+    without either is unlimited, and triage is never counted, so a large discovery or
+    classification run cannot starve it.
     """
 
-    def __init__(self, shares: Mapping[str, float], candidates: int) -> None:
+    def __init__(
+        self,
+        shares: Mapping[str, float],
+        candidates: int,
+        fixed: Mapping[str, int] | None = None,
+    ) -> None:
         self._left = {name: math.ceil(share * candidates) for name, share in shares.items()}
+        self._left.update(fixed or {})
         self._lock = threading.Lock()
 
     def take(self, name: str) -> bool:
@@ -236,6 +255,10 @@ class ReviewCounts:
     injection_suspected: int = 0
     calls: int = 0
     over_budget: int = 0  # candidates left without a verdict because a limit was reached
+    # functions no rule flagged (issue 247): looked at, and the checks of what was suggested there
+    functions_discovered: int = 0
+    suggestions_checked: int = 0
+    suggestions_confirmed: int = 0
     # optional requests the budget refused; the verdict they would have refined was kept
     follow_ups_over_budget: int = 0
     truncated: int = 0
@@ -285,6 +308,15 @@ class Outcome:
         if self.consensus is not None:
             return self.consensus.decision
         return None if self.verdict is None else self.verdict.is_vulnerable
+
+
+@dataclass(frozen=True, slots=True)
+class Discovery:
+    """What one look at a function no rule flagged came to: the issues, or the failure code."""
+
+    provenance: ReviewProvenance | None = None
+    hotspots: tuple[DiscoveredHotspot, ...] = ()
+    failure: str | None = None
 
 
 def wants_context(verdict: LLMVerdict) -> bool:
@@ -425,9 +457,7 @@ class Reviewer:
     ) -> tuple[PreparedRequest, Dispatch]:
         provider = self._provider
         prepared: PreparedRequest = provider.prepare(bound, payload)
-        request = replace(
-            prepared, variant_hash=bound.variant_hash, second_look=bound.is_second_look
-        )
+        request = replace(prepared, variant_hash=bound.variant_hash, look=bound.look)
         respond = (
             (lambda r=request: provider.respond(r))
             if isinstance(provider, OfflineProvider)
@@ -462,6 +492,7 @@ class Reviewer:
         closing: bool = False,
         rounds: int = 0,
         challenge: Challenge | None = None,
+        suggestion: tuple[int, int] | None = None,
     ) -> tuple[_Sample | None, str | None]:
         """One triage call: ``(sample, failure_code)``; both None for a dry run.
 
@@ -479,6 +510,7 @@ class Reviewer:
                 closing=closing,
                 rounds=rounds,
                 challenge=challenge,
+                suggestion=suggestion,
             )
             if failure != _UNPARSABLE:
                 return sample, failure
@@ -497,6 +529,7 @@ class Reviewer:
         closing: bool = False,
         rounds: int = 0,
         challenge: Challenge | None = None,
+        suggestion: tuple[int, int] | None = None,
     ) -> tuple[_Sample | None, str | None]:
         if self._defence.halted:
             return None, HALTED
@@ -507,6 +540,7 @@ class Reviewer:
             perspective=perspective,
             closing=closing,
             challenge=challenge,
+            suggestion=suggestion,
             canary=self._canary,
         )
         try:
@@ -577,7 +611,21 @@ class Reviewer:
                 _log.warning("llm_defence_halt", code=CANARY_LEAK)
             return None, "invalid"
         self._accept(result)
-        provenance = ReviewProvenance(
+        provenance = self._provenance(name, request, result, payload, rounds=rounds)
+        return _Sample(cleaned, payload, provenance, self._preconditions(raw, name)), None
+
+    def _provenance(
+        self,
+        name: str,
+        request: PreparedRequest,
+        result: Dispatch,
+        payload: SanitisedPayload,
+        *,
+        rounds: int = 0,
+    ) -> ReviewProvenance:
+        """Which request an accepted answer came from."""
+        task = self._task(name)
+        return ReviewProvenance(
             provider=self._provider.id,
             model=request.model,
             task=name,
@@ -589,7 +637,6 @@ class Reviewer:
             from_cache=result.from_cache,
             context_rounds=rounds,
         )
-        return _Sample(cleaned, payload, provenance, self._preconditions(raw, name)), None
 
     def _preconditions(self, raw: RawResponse, name: str) -> tuple[str, ...]:
         """The triage answer's exploit preconditions, each through the output checks.
@@ -695,22 +742,25 @@ class Reviewer:
             if result.error_kind == BUDGET_EXHAUSTED:
                 self.counts.follow_ups_over_budget += 1
             return None
-        answer: BaseModel | None = None
+        answer = self._read(name, model, result)
+        if answer is not None:
+            self._accept(result)
+        return answer
+
+    def _read[A: BaseModel](self, name: str, model: type[A], result: Dispatch) -> A | None:
+        """The answer in ``result``, or ``None`` when it is not usable or not safe to keep."""
         try:
             text = answer_text(self._provider, RawResponse(result.status or 0, result.body))
-            answer = task.parse_text(text)
+            answer = self._task(name).parse_text(text)
             for piece in strings_of(answer):
                 check_text(piece, canaries=(self._canary,), shingles=self._shingles[name])
         except OutputRejected as rejected:
             if rejected.reason == CANARY_LEAK and self._defence.halt_on_canary():
                 _log.warning("llm_defence_halt", code=CANARY_LEAK)
-            answer = None
-        except (ProviderError, ValueError):
-            answer = None
-        if not isinstance(answer, model):
             return None
-        self._accept(result)
-        return answer
+        except (ProviderError, ValueError):
+            return None
+        return answer if isinstance(answer, model) else None
 
     # -- the flow --------------------------------------------------------------------------
 
@@ -808,6 +858,86 @@ class Reviewer:
         self.counts.second_looks_unanswered += answer is None
         return answer
 
+    # -- discovery -------------------------------------------------------------------------
+
+    def discover(self, payload: SanitisedPayload, *, check: bool = False) -> Discovery:
+        """Ask what stands out in a function no rule flagged (issue 247).
+
+        The discover task is asked directly: there is no finding, so there is nothing to triage.
+        With ``check`` every issue it names is then judged on its own, over the same payload,
+        within the quota of the scan. Nothing here can change a finding, whatever the answers say.
+        """
+        if self._defence.too_long(payload):
+            return Discovery(failure=TOO_LONG)
+        for _ in range(self._repairs + 1):
+            sent = self._look(payload)
+            if isinstance(sent, str):
+                return Discovery(failure=sent)
+            request, result = sent
+            answer = self._read(DISCOVER_TASK, DiscoverAnswer, result)
+            if answer is not None:
+                self._accept(result)
+                self.counts.functions_discovered += 1
+                found = self._hotspots(answer, payload)
+                if check:
+                    found = tuple(self._checked(payload, item) for item in found)
+                provenance = self._provenance(DISCOVER_TASK, request, result, payload)
+                return Discovery(provenance=provenance, hotspots=found)
+        return Discovery(failure="invalid")
+
+    def _look(self, payload: SanitisedPayload) -> tuple[PreparedRequest, Dispatch] | str:
+        """One discover request and its answer, or the failure code."""
+        if self._defence.halted:
+            return HALTED
+        bound = _Bound(self._task(DISCOVER_TASK), canary=self._canary)
+        try:
+            request, result = self._dispatch(bound, payload)
+        except (PromptBoundaryError, BoundaryForgery):
+            self.counts.rejected += 1
+            return "invalid"
+        except PromptTooLarge:
+            self.counts.prompt_too_large += 1
+            return PROMPT_TOO_LARGE
+        if result.kind != "answered":
+            return OVER_BUDGET if result.error_kind == BUDGET_EXHAUSTED else result.kind
+        return request, result
+
+    def _checked(self, payload: SanitisedPayload, item: DiscoveredHotspot) -> DiscoveredHotspot:
+        """``item`` with the outcome of a question about it alone."""
+        if not self._quota.take(CHECKS):
+            return item
+        facts = replace(CandidateFacts.from_payload(payload), cwe=(int(item.cwe),))
+        sample, failure = self._triage_once(
+            payload, facts, PERSPECTIVES[0], TRIAGE_TASK, suggestion=(int(item.cwe), item.line)
+        )
+        if sample is None:
+            self.counts.follow_ups_over_budget += failure == OVER_BUDGET
+            return item
+        confirmed = sample.verdict.is_vulnerable is True
+        self.counts.suggestions_checked += 1
+        self.counts.suggestions_confirmed += confirmed
+        return item.model_copy(
+            update={"verification": "confirmed" if confirmed else "not_confirmed"}
+        )
+
+    def _hotspots(
+        self, answer: DiscoverAnswer, payload: SanitisedPayload
+    ) -> tuple[DiscoveredHotspot, ...]:
+        """The issues of ``answer`` that name a weakness and a line the payload has."""
+        lines = payload.text.line_count
+        found = tuple(
+            DiscoveredHotspot(
+                line=item.line,
+                cwe=item.cwe,
+                title=scrub_text(item.title),
+                reason=scrub_text(item.reason)[:300],
+            )
+            for item in answer.hotspots
+            if item.cwe > 0 and item.line <= lines
+        )[:MAX_DISCOVERED]
+        self.counts.discovered += len(found)
+        return found
+
     def _authz(
         self, payload: SanitisedPayload, facts: CandidateFacts, verdict: LLMVerdict
     ) -> tuple[DiscoveredHotspot, ...]:
@@ -864,18 +994,7 @@ class Reviewer:
         answer = self._enrich_call("discover", DiscoverAnswer, payload, facts, prior)
         if answer is None:
             return ()
-        found = tuple(
-            DiscoveredHotspot(
-                line=item.line,
-                cwe=item.cwe,
-                title=scrub_text(item.title),
-                reason=scrub_text(item.reason)[:300],
-            )
-            for item in answer.hotspots
-            if item.cwe > 0
-        )[:MAX_DISCOVERED]
-        self.counts.discovered += len(found)
-        return found
+        return self._hotspots(answer, payload)
 
     def _carry_enrichment(self, merged: LLMVerdict, verdicts: list[LLMVerdict]) -> LLMVerdict:
         """Combined mode: keep the impact and remediation one vulnerable sample already wrote."""

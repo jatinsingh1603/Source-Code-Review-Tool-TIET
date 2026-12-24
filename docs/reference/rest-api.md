@@ -123,13 +123,14 @@ All paths are below `/api/v1`. Errors have the body
 | `GET /projects`, `POST /projects` | List and create. Source `{type: sample\|path\|git\|upload, path?, url?, ref?}`. |
 | `GET/PATCH/DELETE /projects/{id}` | Read, rename or re-point, delete with its scans. |
 | `POST /projects/{id}/upload` | Multipart `file`: a zip or tar archive, checked before it is kept. |
-| `POST /projects/{id}/scans` | `{privacy_level, provider, model?, send, rules?, review_limit?}`; returns the queued scan. `review_limit` reviews only the N most severe candidates with the model (0 = all; unset = the provider's default, 8 for `agentrouter`). |
+| `POST /projects/{id}/scans` | `{privacy_level, provider, model?, send, rules?, review_limit?, discovery_limit?}`; returns the queued scan. `review_limit` reviews only the N most severe candidates with the model (0 = all; unset = the provider's default, 8 for `agentrouter`). `discovery_limit` lets the model also look at up to N functions where no rule fired (0 = off; unset = as configured). |
 | `GET /scans?project_id=`, `GET /scans/{id}`, `DELETE /scans/{id}` | Scan status: `queued`, `running`, `completed`, `failed`, `cancelled`; `stage`, `progress`, counts by severity. |
 | `GET /scans/{id}/events` | Server-sent events `stage`, `progress`, `log`, `finding`, `done`; resumes after `Last-Event-ID`. `GET /scans/{id}/log` returns the same events as JSON. |
 | `POST /scans/{id}/cancel` | Cancel a queued or running scan. |
 | `GET /scans/{id}/findings?severity=&status=&cwe=&q=&engine=&path=` | Findings, most severe first. |
 | `GET /findings/{id}`, `PATCH /findings/{id}`, `GET /findings/{id}/history` | Detail (code with line numbers, taint path, LLM verdict, CVSS, compliance), triage (`status`, `assignee`, `comment`), history. |
 | `POST /findings/{id}/review` | Ask the model about this one finding now; returns the updated finding (see below). |
+| `GET /scans/{id}/discoveries` | What the model suggested where no rule fired: unconfirmed, apart from the findings. |
 | `GET /scans/{id}/privacy` | Level, payloads, blocked, placeholders by type, pseudonyms, tokens sent, chain state, zero-leak check, attestation text. |
 | `GET /scans/{id}/ledger`, `GET /scans/{id}/ledger/{seq}`, `POST /scans/{id}/ledger/verify` | Egress ledger entries; one entry with `payload_text`, `original_text` and change `markup`; chain and payload verification. |
 | `GET /scans/{id}/reports`, `GET /scans/{id}/reports/{fmt}` | Formats of the installed renderers; download (`?inline=1` to view an HTML report in the dashboard). Reports are rendered again after triage changes. |

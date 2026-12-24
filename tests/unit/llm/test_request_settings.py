@@ -202,6 +202,7 @@ def test_the_connection_test_sends_what_a_scan_would_send(monkeypatch: pytest.Mo
 # Read through a property or a method of the settings model, which has to be read in turn.
 READ_THROUGH = {
     ("LLMSettings", "review_mode"): "combined_review",
+    ("LLMSettings", "review_limit"): "effective_review_limit",
     ("LLMSettings", "default_provider"): "selected_provider",
     ("ProviderSettings", "zero_retention"): "retains_nothing",
     ("ProviderSettings", "trust_tier"): "effective_trust_tier",

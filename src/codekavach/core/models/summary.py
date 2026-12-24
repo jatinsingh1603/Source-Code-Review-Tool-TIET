@@ -18,6 +18,7 @@ from typing import ClassVar, Literal, Self
 from pydantic import Field, model_validator
 
 from codekavach.core.models.base import DataClassification, KavachModel
+from codekavach.core.models.discovery import DiscoveryResults
 from codekavach.core.models.egress import EgressRecord
 from codekavach.core.models.enums import (
     EgressOutcome,
@@ -143,7 +144,16 @@ class ScanSummary(KavachModel):
     discovered_by_model: int = Field(
         default=0,
         ge=0,
-        description="Issues the discover task suggested near hotspots; counted apart (E23-02).",
+        description="Issues the model suggested that no rule reported; counted apart (E23-02).",
+    )
+    discovery_planned: int | None = Field(
+        default=None,
+        ge=0,
+        description="Functions no rule flagged that discovery chose for the model; null when "
+        "discovery was off.",
+    )
+    discovery_reviewed: int = Field(
+        default=0, ge=0, description="How many of those functions the model answered about."
     )
     context_rounds: int = Field(
         default=0,
@@ -225,6 +235,7 @@ class ScanSummary(KavachModel):
         candidates_reviewed_by_llm: int,
         egress: EgressTotals,
         duration_seconds: float,
+        discovery: DiscoveryResults | None = None,
         context_rounds: int = 0,
         context_expansions: int = 0,
         taint_calls_blocked: int | None = None,
@@ -269,7 +280,10 @@ class ScanSummary(KavachModel):
             abstained_fact_kinds=tuple(sorted(kinds.items())),
             discovered_by_model=sum(
                 len(review.discovered) for f in items for review in f.provenance.llm_reviews
-            ),
+            )
+            + (len(discovery.issues) if discovery is not None else 0),
+            discovery_planned=None if discovery is None else discovery.planned,
+            discovery_reviewed=0 if discovery is None else discovery.reviewed,
             context_rounds=context_rounds,
             context_expansions=context_expansions,
             taint_calls_blocked=taint_calls_blocked,

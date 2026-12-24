@@ -63,6 +63,9 @@ class ScanCreate(_Body):
     # Quick review: the model reviews only the N most severe candidates (0 = all; unset = the
     # provider's default, 8 for agentrouter). The rest keep their deterministic evidence.
     review_limit: int | None = Field(default=None, ge=0, le=100_000)
+    # Discovery: the model also looks at up to N functions where no rule fired, and says what it
+    # sees there (0 = off; unset = as configured in llm.tasks). It discloses more code.
+    discovery_limit: int | None = Field(default=None, ge=0, le=500)
 
 
 class FindingPatch(_Body):

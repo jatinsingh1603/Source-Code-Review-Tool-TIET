@@ -43,7 +43,7 @@ def test_the_prepare_stage_declares_the_documented_keys_and_category() -> None:
     info = describe_stage(PrivacyPrepareStage())
     assert info.name == "privacy-prepare"
     assert {keys.CANDIDATES, keys.FILES, keys.SYMBOLS} <= set(info.requires)
-    assert set(info.optional_requires) == {keys.CALL_GRAPH}
+    assert set(info.optional_requires) == {keys.CALL_GRAPH, keys.REACHABLE}
     assert set(info.provides) == {
         keys.PAYLOADS_SANITISED,
         keys.SLICES,
@@ -53,9 +53,16 @@ def test_the_prepare_stage_declares_the_documented_keys_and_category() -> None:
         keys.POLICY_DECISIONS,
         keys.FACT_RECORDS,
         keys.CONTEXT_SERVICE,
+        keys.DISCOVERY_PLAN,
+        keys.DISCOVERY_PAYLOADS,
     }
     assert info.category is StageCategory.PRIVACY
-    assert set(info.transient_provides) == {keys.PAYLOADS_SANITISED, keys.CONTEXT_SERVICE}
+    assert set(info.transient_provides) == {
+        keys.PAYLOADS_SANITISED,
+        keys.CONTEXT_SERVICE,
+        keys.DISCOVERY_PAYLOADS,
+    }
+    assert keys.DISCOVERY_PLAN in keys.RAW_CODE_KEYS
     assert keys.CONTEXT_SERVICE in keys.RAW_CODE_KEYS  # so no LLM stage may read it
 
 
@@ -64,7 +71,7 @@ def test_the_review_stage_reads_sanitised_payloads_and_no_raw_code() -> None:
     assert info.name == "llm-review"
     assert set(info.requires) == {keys.PAYLOADS_SANITISED}
     assert not (set(info.requires) | set(info.optional_requires)) & keys.RAW_CODE_KEYS
-    assert set(info.provides) == {keys.VERDICTS_RAW}
+    assert set(info.provides) == {keys.VERDICTS_RAW, keys.DISCOVERY_RAW}
     assert info.category is StageCategory.LLM
 
 

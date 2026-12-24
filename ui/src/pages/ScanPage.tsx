@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { qk, useCancelScan, usePrivacy, useProject, useProviders, useScan } from "@/api/queries";
 import type { PrivacySummary, Scan, ScanEvent } from "@/api/types";
+import { ScanDiscoveries } from "@/components/ScanDiscoveries";
 import { useSession } from "@/app/session";
 import { useShell } from "@/app/shell-context";
 import { useCurrentProject } from "@/app/project-context";
@@ -408,6 +409,8 @@ export default function ScanPage() {
               </div>
             )}
           </div>
+
+          {finished && scan.privacy_level !== "L0" && <ScanDiscoveries scanId={scan.id} />}
 
           <div className="card">
             <div className="card-h">

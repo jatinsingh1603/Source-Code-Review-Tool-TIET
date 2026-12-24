@@ -284,6 +284,23 @@ class XlsxRenderer:
             ):  # fmt: skip
                 wr.write_string(row, col, safe_cell(value), cell)
 
+        # Suggestions of the model: apart from the findings, and only when there are any
+        if doc.discoveries:
+            wu = book.add_worksheet("Suggestions")
+            for col, (name, width) in enumerate(
+                (("Near", 18), ("Suggested issue", 44), ("Reason", 60), ("Status", 40),
+                 ("CWE", 10), ("File", 40), ("Line", 8))
+            ):  # fmt: skip
+                wu.write(0, col, name, head)
+                wu.set_column(col, col, width)
+            wu.freeze_panes(1, 0)
+            for row, each in enumerate(doc.discoveries, start=1):
+                for col, value in enumerate(
+                    (each.near or "no finding", each.title, each.reason, each.status,
+                     f"CWE-{each.cwe}", each.path, str(each.line))
+                ):  # fmt: skip
+                    wu.write_string(row, col, safe_cell(value), cell)
+
         # Compliance
         wc = book.add_worksheet("Compliance") if options.include_compliance_sheet else None
         if wc is not None:

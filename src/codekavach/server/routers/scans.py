@@ -60,6 +60,7 @@ from codekavach.server.results import (
     ScanResults,
     every_stage_worked,
     load_scan_settings,
+    read_discoveries,
     read_findings,
     with_chain_status,
 )
@@ -231,9 +232,10 @@ def start_scan(
         created_by=principal.user_id,
     )  # fmt: skip
     Path(str(row.workspace)).mkdir(parents=True, exist_ok=True)
-    if body.review_limit is not None:  # read by the job (jobs.scan._options)
+    options = body.model_dump(include={"review_limit", "discovery_limit"}, exclude_none=True)
+    if options:  # read by the job (jobs.scan._options)
         (Path(str(row.workspace)) / "scan-options.json").write_text(
-            json.dumps({"review_limit": body.review_limit}), encoding="utf-8"
+            json.dumps(options), encoding="utf-8"
         )
     session.add(row)
     session.commit()
@@ -455,6 +457,15 @@ def scan_findings(
     response.headers["X-Limit"] = str(page["limit"])
     items: list[dict[str, Any]] = page["items"]
     return items
+
+
+@router.get("/scans/{scan_id}/discoveries", dependencies=[ReadDep])
+def scan_discoveries(scan_id: str, state: StateDep, session: SessionDep) -> dict[str, Any]:
+    """What the model suggested where no rule fired: unconfirmed, and never a finding."""
+    row = get_scan_row(session, scan_id)
+    paths, core_id = _completed(row)
+    settings = _scan_settings(state, row, paths)
+    return read_discoveries(paths, core_id, planned=settings.llm.discovers)
 
 
 def privacy_extras(state: ServerState, row: ScanRow) -> dict[str, Any]:

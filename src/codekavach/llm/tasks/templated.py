@@ -13,7 +13,7 @@ earlier answer for explain and remediate). All values are substituted in one pas
 client text are never re-read. With ``closing=True`` the rubric ends with ``CLOSING_NOTICE``, the
 last request of a context loop: no further code will be shown, so decide or abstain. With
 ``challenge`` it ends with one of the two fixed texts of ``CHALLENGES``, the second look at an
-answer.
+answer, and with ``suggestion`` (a CWE number and a line) with the question about that one issue.
 
 ``render`` returns the whole prompt; ``render_parts`` returns ``(instructions, material)`` for a
 provider whose API has a separate system or instructions channel. Both put exactly the same text
@@ -94,6 +94,14 @@ CHALLENGES: Final[dict[Challenge, str]] = {
         "nothing does.\n\n"
     ),
 }
+# The second question about an issue the discover task suggested: that issue alone, by number and
+# line. The model's own title is not repeated, so an answer cannot lean on its wording.
+SUGGESTION: Final = (
+    "This is a check of one suspected issue. An earlier look at this code suggested CWE-{cwe} at "
+    "line {line}. Judge that issue only, and do not take it for granted: `is_vulnerable` is true "
+    "only when the code shown really has it and outside data or an outside caller can reach it. "
+    "Cite the lines that show it, or the lines that prevent it.\n\n"
+)
 
 
 class PromptBoundaryError(ValueError):
@@ -236,6 +244,7 @@ class TemplatedTask:
         prior: str = "",
         closing: bool = False,
         challenge: Challenge | None = None,
+        suggestion: tuple[int, int] | None = None,
         canary: str = "",
     ) -> tuple[str, str]:
         """``(instructions, material)``: the public rubric and the delimited client material.
@@ -293,6 +302,8 @@ class TemplatedTask:
             rubric += CLOSING_NOTICE
         if challenge is not None:
             rubric += CHALLENGES[challenge]
+        if suggestion is not None:
+            rubric += SUGGESTION.format(cwe=suggestion[0], line=suggestion[1])
         return rubric, fill(sep + tail)
 
     def render(
@@ -305,6 +316,7 @@ class TemplatedTask:
         prior: str = "",
         closing: bool = False,
         challenge: Challenge | None = None,
+        suggestion: tuple[int, int] | None = None,
         canary: str = "",
     ) -> str:
         """The whole prompt for ``payload``; the delimiter is random per call unless given."""
@@ -316,6 +328,7 @@ class TemplatedTask:
             prior=prior,
             closing=closing,
             challenge=challenge,
+            suggestion=suggestion,
             canary=canary,
         )
         return head + tail
@@ -350,6 +363,7 @@ class TemplatedTask:
             json.dumps(self.output_schema(limits=limits), sort_keys=True, separators=(",", ":"))
             for limits in (False, True)
         )
+        pieces.extend(text.strip() for text in re.split(r"\{\w+\}", SUGGESTION))
         if not self.material_is_facts:
             candidate_facts = CandidateFacts.from_payload(payload)
             head = facts_header(candidate_facts)

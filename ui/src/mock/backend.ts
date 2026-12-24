@@ -605,6 +605,7 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
       }
       return delay(fs);
     }
+    if (c === "discoveries") return delay({ planned: null, reviewed: null, note: "", items: [] });
     if (c === "privacy") {
       requireRole("admin", "auditor", "developer");
       return delay(privacy(scan.id));

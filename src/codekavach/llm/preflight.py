@@ -5,10 +5,11 @@ Owning epic: E22.
 The estimate is made from the payloads the privacy stage prepared, before the first request goes,
 and contacts nothing. It counts what the settings can ask for: one combined review or one triage
 request per candidate, one more for each consensus sample, the second look and the follow-up tasks
-for every candidate they may run for (a second look runs only for an answer that needs one and a
-follow-up only for a finding the model confirms, so this is an upper figure), and the executive
-summary when the report asks a model for it. Not counted are retries, context rounds, answers
-served from the cache and the hidden reasoning of a model, which is billed as output.
+for every candidate they may run for, the functions discovery looks at and the checks of what is
+suggested there (a second look runs only for an answer that needs one, a follow-up only for a
+finding the model confirms and a check only for an issue it names, so this is an upper figure), and
+the executive summary when the report asks a model for it. Not counted are retries, context rounds,
+answers served from the cache and the hidden reasoning of a model, which is billed as output.
 """
 
 from collections.abc import Sequence
@@ -24,7 +25,9 @@ from codekavach.llm.providers.request import RequestSettings
 from codekavach.llm.review import (
     AUTHZ_CWES,
     COMBINED_TASK,
+    DISCOVER_TASK,
     DISCOVERY_STRATEGY,
+    MAX_DISCOVERED,
     SECOND_LOOK,
     TRIAGE_TASK,
     TaskQuota,
@@ -62,9 +65,16 @@ def _first_limit(estimate: Estimate, limits: BudgetSettings) -> str | None:
 
 
 def preflight(
-    payloads: Sequence[SanitisedPayload], settings: Settings, provider: ProviderSettings
+    payloads: Sequence[SanitisedPayload],
+    settings: Settings,
+    provider: ProviderSettings,
+    discovery: Sequence[SanitisedPayload] = (),
 ) -> Preflight:
-    """The estimate for reviewing ``payloads`` with ``provider`` under ``settings``."""
+    """The estimate for reviewing ``payloads`` with ``provider`` under ``settings``.
+
+    ``discovery`` are the functions no rule flagged: one request each, and with
+    ``llm.discovery_verify`` as many checks of what the model suggests as the setting allows.
+    """
     llm = settings.llm
     room = RequestSettings.resolve(provider, llm).max_output_tokens
     enabled = {task.value for task in llm.tasks}
@@ -109,6 +119,13 @@ def preflight(
     for name, wanted in follow_ups.items():
         if name in enabled and (chosen := [each for each in wanted if quota.take(name)]):
             planned.append(calls(name, chosen, PRIOR_ANSWER_BYTES))
+    if discovery:
+        planned.append(calls(DISCOVER_TASK, discovery))
+        if llm.discovery_verify:
+            most = min(llm.discovery_limit, MAX_DISCOVERED * len(discovery))
+            largest = sorted(discovery, key=lambda each: len(each.text), reverse=True)
+            checks = [largest[number % len(largest)] for number in range(most)]
+            planned.append(calls(TRIAGE_TASK, checks))
     if settings.reporting.narrative.mode == "llm_assisted":
         summarise = task_of("summarise")
         size = len(summarise.rubric_text()) + SUMMARY_FACTS_BYTES

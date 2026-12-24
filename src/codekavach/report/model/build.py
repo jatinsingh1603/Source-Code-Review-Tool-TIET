@@ -24,6 +24,7 @@ from codekavach.core.coverage import coverage_notes
 from codekavach.core.log import get_logger
 from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.disclosure import DisclosureRows
+from codekavach.core.models.discovery import DiscoveryResults
 from codekavach.core.models.enums import EgressOutcome
 from codekavach.core.models.finding import Finding
 from codekavach.core.models.payload import PLACEHOLDER_PATTERN
@@ -109,6 +110,7 @@ class LedgerSummary:
     comments_retained: bool = False
     level_groups: tuple[tuple[str, str, int], ...] = ()
     never_send: int = 0
+    discovery: DiscoveryResults = field(default_factory=DiscoveryResults)
     notices: tuple[Notice, ...] = ()  # what the scan recorded about its model review
 
 
@@ -126,10 +128,11 @@ def _policy_groups(store: OnDiskArtefactStore) -> tuple[tuple[tuple[str, str, in
     """
     if not store.has(keys.POLICY_DECISIONS) or not store.has(keys.CANDIDATES):
         return (), 0
+    asked = list(store.get_list(keys.CANDIDATES, Candidate))
+    if store.has(keys.DISCOVERY_PLAN):  # functions no rule flagged, sent under the same policy
+        asked += store.get_list(keys.DISCOVERY_PLAN, Candidate)
     paths = {
-        str(candidate.id): candidate.locations[0].path
-        for candidate in store.get_list(keys.CANDIDATES, Candidate)
-        if candidate.locations
+        str(candidate.id): candidate.locations[0].path for candidate in asked if candidate.locations
     }
     groups: Counter[tuple[str, str]] = Counter()
     never_send = 0
@@ -239,6 +242,7 @@ def summarise_ledger(
     files: tuple[tuple[str, str, int], ...] = ()
     groups: tuple[tuple[str, str, int], ...] = ()
     never_send = 0
+    discovery = DiscoveryResults()
     try:
         store = OnDiskArtefactStore.open_existing(StateLayout(state_dir), scan_id)
         groups, never_send = _policy_groups(store)
@@ -250,6 +254,8 @@ def summarise_ledger(
                     str(item.get("error_code", "unknown")) for item in raw if isinstance(item, dict)
                 )
         files = _files(store)
+        if store.has(keys.DISCOVERY):
+            discovery = store.get(keys.DISCOVERY, DiscoveryResults)
     except Exception:  # noqa: BLE001 - the report is still useful without these figures
         _log.info("report_artefacts_unreadable")
     return LedgerSummary(
@@ -275,6 +281,7 @@ def summarise_ledger(
         comments_retained=policy[2],
         level_groups=groups,
         never_send=never_send,
+        discovery=discovery,
         notices=read_notices(state_dir, scan_id),
     )
 
@@ -748,6 +755,9 @@ def build_report_document(
             for item in DiscoveryView.all_of(
                 finding, ids.get(str(finding.id)) or ids[finding.fingerprint]
             )
+        )
+        + tuple(
+            DiscoveryView.of(item) for item in (ledger_summary or LedgerSummary()).discovery.issues
         ),
         facts=facts,
         executive=executive,

@@ -41,6 +41,7 @@ _OWN_ENGINES: Final = frozenset(
         "codekavach-sca",
         "codekavach-secrets",
         "codekavach-iac",
+        "codekavach-discovery",
     }
 )
 # The engine of rule packs: shipped packs and a project's own packs (``engines.rule_paths``).

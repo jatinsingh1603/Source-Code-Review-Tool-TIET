@@ -292,9 +292,9 @@
 </div>
 {% if doc.discoveries %}
 <h3 id="discoveries">Issues suggested by the model (unconfirmed)</h3>
-<p>The language model suggested these issues while reviewing security-relevant code (discovery) or authorisation-relevant code (authorisation review). They have no deterministic evidence, are not counted as findings and are expected to be less precise; each needs a manual check.</p>
+<p>The language model suggested these issues while looking at security-relevant code (discovery) or authorisation-relevant code (authorisation review). "Verified" means that the model stood by the issue when it was asked about it alone, not that a person or a rule confirmed it. They have no deterministic evidence, are not counted as findings and are expected to be less precise; each needs a manual check.</p>
 <table id="discoveries-table"><thead><tr><th scope="col">Near</th><th scope="col">Suggested issue</th><th scope="col">CWE</th><th scope="col">Location</th></tr></thead><tbody>
-{% for d in doc.discoveries %}<tr><td class="mono small">{{ d.near }}</td><td>{{ d.title }}{% if d.reason %}<div class="small muted">{{ d.reason }}</div>{% endif %}<div class="small muted">Suggested by the {{ d.source }}</div></td><td>CWE-{{ d.cwe }}</td><td class="mono small">{{ d.path }}:{{ d.line }}</td></tr>{% endfor %}
+{% for d in doc.discoveries %}<tr><td class="mono small">{{ d.near or "no finding" }}</td><td>{{ d.title }}{% if d.reason %}<div class="small muted">{{ d.reason }}</div>{% endif %}<div class="small muted">Suggested by the {{ d.source }}; {{ d.status }}</div></td><td>CWE-{{ d.cwe }}</td><td class="mono small">{{ d.path }}:{{ d.line }}</td></tr>{% endfor %}
 </tbody></table>
 {% endif %}
 </section>

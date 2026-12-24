@@ -63,6 +63,7 @@ If the title matches a `Reserved` row, the helper uses that number and changes t
 | [0018](0018-vault-key-custody-per-organisation.md) | An organisation can hold the key of its own vaults | Proposed | 2026-12-24 | | #273 (E33-03) |
 | [0019](0019-command-line-providers-are-off-by-default.md) | Command line providers are off by default | Proposed | 2026-12-24 | | |
 | [0020](0020-fingerprints-start-at-the-project-root.md) | The path in a fingerprint starts at the project root | Proposed | 2026-12-24 | | #240 |
+| [0021](0021-discovery-is-asked-for-and-kept-apart.md) | Discovery is asked for, budgeted and kept apart from the findings | Proposed | 2026-12-24 | | |
 
 ### Amendment records
 

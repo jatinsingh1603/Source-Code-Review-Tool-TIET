@@ -1309,6 +1309,20 @@
           "description": "The prompt-injection defence; restricted.",
           "x-ck-restricted": true
         },
+        "discovery_limit": {
+          "default": 20,
+          "description": "With the discover task on, how many functions that no rule flagged the model may look at in one scan: reachable from an entry point, the most exposed first; 0 for none. Each is code that a scan without the task does not send.",
+          "maximum": 500,
+          "minimum": 0,
+          "title": "Discovery Limit",
+          "type": "integer"
+        },
+        "discovery_verify": {
+          "default": true,
+          "description": "Ask once more about each issue the discover task suggests in those functions, and say in the report whether it was confirmed; at most discovery_limit further requests, with the same payload.",
+          "title": "Discovery Verify",
+          "type": "boolean"
+        },
         "enabled": {
           "default": true,
           "description": "False runs deterministic engines only; nothing leaves.",
@@ -1457,7 +1471,7 @@
           "additionalProperties": {
             "type": "number"
           },
-          "description": "Largest share of the reviewed candidates for which each follow-up task may run (0 to 1; a task not listed may run for all). Triage is never limited, so a large discovery run cannot starve it.",
+          "description": "Largest share of the reviewed candidates for which each follow-up task may run (0 to 1; a task not listed may run for all). Triage is never limited, so a large discovery run cannot starve it. For functions no rule flagged, the share of discover is of llm.defence.max_candidates_per_scan.",
           "propertyNames": {
             "$ref": "#/$defs/TaskName"
           },
@@ -1465,7 +1479,7 @@
           "type": "object"
         },
         "tasks": {
-          "description": "LLM tasks to run. discover, classify and authz are opt-in: adding them changes the cost and what is sent.",
+          "description": "LLM tasks to run. discover, classify and authz are opt-in: adding them changes the cost and what is sent. discover also shows the model functions no rule flagged (discovery_limit).",
           "items": {
             "$ref": "#/$defs/TaskName"
           },

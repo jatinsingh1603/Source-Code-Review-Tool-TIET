@@ -228,6 +228,41 @@ def read_findings(paths: ScanPaths, core_scan_id: str) -> "list[Finding]":
     return list(store.get_list(keys.FINDINGS, Finding)) if store.has(keys.FINDINGS) else []
 
 
+def read_discoveries(paths: ScanPaths, core_scan_id: str, *, planned: bool) -> dict[str, Any]:
+    """The issues the model suggested that no rule reported, and how much was looked at.
+
+    The issues beside a finding (its review named more than it was asked about) and those of the
+    functions no rule flagged, as the reports list them. ``planned`` and ``reviewed`` count only
+    the latter, and are null when discovery was off for the scan.
+    """
+    from codekavach.core.models.discovery import DiscoveryResults  # noqa: PLC0415
+    from codekavach.core.pipeline import keys  # noqa: PLC0415
+    from codekavach.core.store.artefacts import OnDiskArtefactStore  # noqa: PLC0415
+    from codekavach.core.store.layout import StateLayout  # noqa: PLC0415
+    from codekavach.report.model.finding_view import DISCOVERY_NOTE, DiscoveryView  # noqa: PLC0415
+
+    store = OnDiskArtefactStore.open_existing(StateLayout(paths.state_dir), core_scan_id)
+    results = DiscoveryResults()
+    if store.has(keys.DISCOVERY):
+        results = store.get(keys.DISCOVERY, DiscoveryResults)
+    views = [
+        view
+        for finding in read_findings(paths, core_scan_id)
+        for view in DiscoveryView.all_of(finding, str(finding.id))
+    ]
+    views += [DiscoveryView.of(item) for item in results.issues]
+    return {
+        "planned": results.planned if planned else None,
+        "reviewed": results.reviewed if planned else None,
+        "note": DISCOVERY_NOTE,
+        "items": [
+            {**view.model_dump(mode="json", exclude={"near"}), "finding_id": view.near or None,
+             "status": view.status, "source": view.source}
+            for view in views
+        ],
+    }  # fmt: skip
+
+
 def every_stage_worked(paths: ScanPaths) -> bool:
     """Whether no stage of the scan failed; false when its record cannot be read."""
     try:

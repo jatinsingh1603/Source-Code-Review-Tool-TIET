@@ -33,6 +33,8 @@ export default function ScanLaunchPage() {
   // candidate for a local model. The rest keep their deterministic evidence and can be reviewed
   // one by one from the finding page.
   const [reviewLimit, setReviewLimit] = useState<number | null>(null);
+  // Off unless chosen: discovery shows the model code that no finding asked for.
+  const [lookFurther, setLookFurther] = useState(0);
   const [testResult, setTestResult] = useState<ProviderTestResult | null>(null);
   const [ready, setReady] = useState(false);
   const list = useMemo(() => providers.data ?? [], [providers.data]);
@@ -77,7 +79,7 @@ export default function ScanLaunchPage() {
           provider: level === "L0" ? "none" : providerId,
           model: level === "L0" ? undefined : model || undefined,
           send: level === "L0" ? false : !dryRun,
-          ...(level === "L0" ? {} : { review_limit: limit }),
+          ...(level === "L0" ? {} : { review_limit: limit, discovery_limit: lookFurther }),
         },
       });
       toast.success("Scan started", "Opening the live view.");
@@ -202,6 +204,20 @@ export default function ScanLaunchPage() {
               {level === "L0"
                 ? "No model at L0."
                 : "Candidates not sent keep their engine evidence; review any of them later from the finding page."}
+            </span>
+          </div>
+          <div className="fld">
+            <label htmlFor="sc-d">{t("scanLaunchPage.look_for_issues")}</label>
+            <select id="sc-d" className="inp" value={level === "L0" ? 0 : lookFurther} disabled={level === "L0"} aria-describedby="sc-d-n" onChange={(e) => setLookFurther(Number(e.target.value))}>
+              <option value={0}>{t("scanLaunchPage.look_off")}</option>
+              <option value={5}>{t("scanLaunchPage.look_5")}</option>
+              <option value={10}>{t("scanLaunchPage.look_10")}</option>
+              <option value={20}>{t("scanLaunchPage.look_20")}</option>
+            </select>
+            <span className="xs faint" id="sc-d-n">
+              {lookFurther && level !== "L0"
+                ? t("scanLaunchPage.look_discloses", { count: lookFurther, level })
+                : t("scanLaunchPage.look_off_means")}
             </span>
           </div>
           {floorBlocked && (

@@ -160,6 +160,28 @@ export interface ScanCreate {
   rules?: string[];
   /** Quick review: the model reviews only the N most severe candidates (0 = every candidate). */
   review_limit?: number;
+  /** Discovery: the model also looks at up to N functions where no rule fired (0 = off). */
+  discovery_limit?: number;
+}
+
+/** `GET /scans/{id}/discoveries`: what the model suggested that no rule reported (unconfirmed). */
+export interface Discoveries {
+  /** Functions chosen and answered about; null when discovery was off. */
+  planned: number | null;
+  reviewed: number | null;
+  note: string;
+  items: {
+    /** The finding whose review named the issue; null for a function no rule flagged. */
+    finding_id: string | null;
+    title: string;
+    reason: string;
+    cwe: number;
+    path: string;
+    line: number;
+    source: string;
+    status: string;
+    verification: "confirmed" | "not_confirmed" | "not_checked";
+  }[];
 }
 
 export interface Scan {

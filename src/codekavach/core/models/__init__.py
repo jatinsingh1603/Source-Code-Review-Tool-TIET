@@ -20,6 +20,7 @@ from codekavach.core.models.canonical import (
     canonical_json,
     sha256_hex,
 )
+from codekavach.core.models.discovery import DiscoveryResults, ReachableFunction
 from codekavach.core.models.egress import (
     EgressRecord,
     EgressRecordV1,
@@ -173,6 +174,7 @@ from codekavach.core.models.verdict import (
     ConsensusSummary,
     ContextRequest,
     DiscoveredHotspot,
+    DiscoveryAnswer,
     LLMVerdict,
     ReviewHint,
     ReviewProvenance,
@@ -196,6 +198,8 @@ __all__ = [
     "DataClassification",
     "DetectionOrigin",
     "DiscoveredHotspot",
+    "DiscoveryAnswer",
+    "DiscoveryResults",
     "EgressOutcome",
     "EgressRecord",
     "EgressRecordV1",
@@ -235,6 +239,7 @@ __all__ = [
     "ProjectIdField",
     "Provenance",
     "RawCode",
+    "ReachableFunction",
     "Reference",
     "RepoPath",
     "ReviewContextRequest",

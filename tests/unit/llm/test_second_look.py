@@ -1,6 +1,7 @@
 """The second look at a dismissal or an unsure answer: when it is asked and what it settles."""
 
 import json
+import re
 from typing import Any
 
 import pytest
@@ -191,3 +192,16 @@ def test_the_severity_never_reaches_a_prompt() -> None:
         prompts = [json.loads(body)["messages"][-1]["content"] for body in session.bodies]
         bodies.append([text.split("=====CK-")[0] for text in prompts])
     assert all(each == bodies[0] for each in bodies)
+
+
+def test_the_engine_severity_and_the_path_never_reach_the_prompt() -> None:
+    bodies = {
+        re.sub(
+            r"[0-9a-f]{16,}",
+            "RANDOM",
+            review([answer(True)], severity=severity, path=path)[1].bodies[0],
+        )
+        for severity in (Severity.CRITICAL, Severity.LOW, None)
+        for path in (True, False)
+    }
+    assert len(bodies) == 1

@@ -144,6 +144,11 @@ DISCLOSURE_LABELS: Final = {
     "repository_fraction_pct": "Share of the repository disclosed (%)",
     "call_edges": "Call edges summarised",
     "context_expansions": "Context expansions",
+    "discovery_planned": "Functions chosen for discovery",
+    "discovery_not_prepared": "Functions discovery left out (budget or preparation)",
+    "discovery_slices": "Of the slices, for discovery",
+    "discovery_lines": "Of the lines, disclosed for discovery only",
+    "discovery_tokens": "Of the tokens, for discovery (estimated)",
     "strategy_enclosing_function": "Slices by enclosing function",
     "strategy_hotspot": "Slices by hotspot window",
 }

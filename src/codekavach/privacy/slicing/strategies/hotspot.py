@@ -7,12 +7,12 @@ to look there too, on regions marked security-relevant (docs/research/INSIGHTS.m
 2), and to be budgeted and reported apart from triage because its precision is lower.
 
 ``HotspotSource.hotspots(parsed, symbols)`` is the input protocol: any rule engine can implement it.
-``SyntacticHotspots`` is the minimal implementation of this issue, so the strategy is testable
-before the rule engine exists. It marks calls by the names of *published* interfaces (the standard
-library and the well-known packages, never a client name), in seven families: authorisation check,
-cryptographic operation, deserialisation, filesystem access, database query, process execution and
-template rendering. A name table is a starting point, not a rule set; the rule engine (E16)
-replaces it.
+``SyntacticHotspots`` is what the discovery plan uses (``privacy.slicing.discovery``). It marks
+calls by the names of *published* interfaces (the standard library and the well-known packages,
+never a client name), in seven families: authorisation check, cryptographic operation,
+deserialisation, filesystem access, database query, process execution and template rendering. The
+table only says where to look; what a rule can decide is a finding of the rule engine (E16) and is
+not looked at again.
 
 ``HotspotStrategy`` cuts the enclosing function of a hotspot candidate with its callees' stubs, as
 the enclosing-function strategy does, and tags the slice ``purpose = "discover"`` and

@@ -22,9 +22,9 @@ from pydantic import Field
 
 from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.enums import ContextKind, Severity
-from codekavach.core.models.finding import Finding, LLMReviewRef
+from codekavach.core.models.finding import Finding, LLMReviewRef, ModelDiscovery
 from codekavach.core.models.taxonomy import TaxonomyRef
-from codekavach.core.models.verdict import ConsensusSummary
+from codekavach.core.models.verdict import ConsensusSummary, Verification
 from codekavach.report.model.compliance import compliance_refs, shown_clauses
 from codekavach.report.model.library import (
     OWASP_2021,
@@ -246,18 +246,35 @@ class FlowStep(KavachModel):
     note: str | None = None
 
 
+DISCOVERY_NOTE: Final = (
+    "No deterministic evidence supports these; they are not findings and each needs a manual "
+    "check. Verified means that the model stood by the issue when it was asked about it alone."
+)
+_VERIFICATION_WORDS: Final[dict[Verification, str]] = {
+    "confirmed": "model-suggested, verified by a second question to the model",
+    "not_confirmed": "model-suggested, unverified: a second question did not confirm it",
+    "not_checked": "model-suggested, unverified",
+}
+
+
 class DiscoveryView(KavachModel):
-    """An issue the discover task suggested near a hotspot: unconfirmed and reported apart."""
+    """An issue the model suggested that no rule reported: unconfirmed and reported apart."""
 
     DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.RAW
 
-    near: str  # the report id of the hotspot finding whose slice it came from
+    near: str  # the report id of the finding whose slice it came from; empty when there was none
     title: str
     reason: str = ""
     cwe: int
     path: str
     line: int
     task: str = "discover"
+    verification: Verification = "not_checked"
+
+    @property
+    def status(self) -> str:
+        """Whether the model stood by the issue when asked about it alone, in words."""
+        return _VERIFICATION_WORDS[self.verification]
 
     @property
     def source(self) -> str:
@@ -266,19 +283,25 @@ class DiscoveryView(KavachModel):
 
     @classmethod
     def all_of(cls, finding: Finding, report_id: str) -> tuple["DiscoveryView", ...]:
-        """The discoveries recorded on ``finding``'s reviews, masked like other model text."""
+        """The discoveries recorded on ``finding``'s reviews."""
         return tuple(
-            cls(
-                near=report_id,
-                title=mask_text(item.title),
-                reason=mask_text(item.reason),
-                cwe=item.cwe,
-                path=str(item.location.path),
-                line=item.location.start_line,
-                task=item.task,
-            )
+            cls.of(item, report_id)
             for review in finding.provenance.llm_reviews
             for item in review.discovered
+        )
+
+    @classmethod
+    def of(cls, item: ModelDiscovery, near: str = "") -> "DiscoveryView":
+        """``item`` as the report shows it, masked like other model text."""
+        return cls(
+            near=near,
+            title=mask_text(item.title),
+            reason=mask_text(item.reason),
+            cwe=item.cwe,
+            path=str(item.location.path),
+            line=item.location.start_line,
+            task=item.task,
+            verification=item.verification,
         )
 
 

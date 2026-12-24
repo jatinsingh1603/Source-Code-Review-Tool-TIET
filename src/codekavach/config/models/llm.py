@@ -1135,7 +1135,8 @@ class LLMSettings(SectionModel):
         ],
         description=(
             "LLM tasks to run. discover, classify and authz are opt-in: adding them changes "
-            "the cost and what is sent."
+            "the cost and what is sent. discover also shows the model functions no rule flagged "
+            "(discovery_limit)."
         ),
     )
     task_shares: dict[TaskName, float] = Field(
@@ -1143,7 +1144,25 @@ class LLMSettings(SectionModel):
         description=(
             "Largest share of the reviewed candidates for which each follow-up task may run "
             "(0 to 1; a task not listed may run for all). Triage is never limited, so a large "
-            "discovery run cannot starve it."
+            "discovery run cannot starve it. For functions no rule flagged, the share of "
+            "discover is of llm.defence.max_candidates_per_scan."
+        ),
+    )
+    discovery_limit: Annotated[int, in_range(0, 500, "llm.discovery_limit")] = Field(
+        default=20,
+        description=(
+            "With the discover task on, how many functions that no rule flagged the model may "
+            "look at in one scan: reachable from an entry point, the most exposed first; 0 for "
+            "none. Each is code that a scan without the task does not send."
+        ),
+        json_schema_extra=bounds(0, 500),
+    )
+    discovery_verify: bool = Field(
+        default=True,
+        description=(
+            "Ask once more about each issue the discover task suggests in those functions, and "
+            "say in the report whether it was confirmed; at most discovery_limit further "
+            "requests, with the same payload."
         ),
     )
     temperature: float | None = Field(
@@ -1365,6 +1384,25 @@ class LLMSettings(SectionModel):
         if candidates is not None and (limit or candidates) > cap:
             return cap
         return limit
+
+    @property
+    def discovers(self) -> bool:
+        """Whether a scan looks at functions that no rule flagged (issue 247).
+
+        Never for the on-demand review of chosen findings, which asks about nothing else.
+        """
+        on = self.enabled and TaskName.DISCOVER in self.tasks and not self.review_only
+        return on and self.discovery_limit > 0
+
+    def discovery_room(self, reviewed: int) -> int:
+        """How many functions discovery may show the model beside ``reviewed`` candidates.
+
+        ``llm.discovery_limit``, within the share of the discover task and within what the cap on
+        candidates per scan leaves: findings always go first.
+        """
+        cap = self.defence.max_candidates_per_scan
+        share = self.task_shares.get(TaskName.DISCOVER, 1.0)
+        return max(0, min(self.discovery_limit, int(share * cap), cap - reviewed))
 
     def selected_provider(self) -> tuple[str, ProviderSettings]:
         """The provider this scan uses: the named default, or the first usable one for ``auto``.

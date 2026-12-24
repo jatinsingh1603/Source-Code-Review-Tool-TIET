@@ -33,7 +33,7 @@ from codekavach.core.models.payload import (
     parse_placeholder,
 )
 from codekavach.core.models.slice import CodeSlice
-from codekavach.core.models.verdict import DiscoveredHotspot, LLMVerdict
+from codekavach.core.models.verdict import DiscoveredHotspot, DiscoveryAnswer, LLMVerdict
 from codekavach.privacy.restore.errors import RestoreError
 from codekavach.privacy.restore.models import (
     DroppedClaim,
@@ -275,6 +275,27 @@ class RestoreEngine:
             restore_stats=stats,
         )
 
+    def restore_discovery(
+        self, answer: DiscoveryAnswer, payload: SanitisedPayload, slice_: CodeSlice
+    ) -> tuple[ModelDiscovery, ...]:
+        """The issues suggested about a function no rule flagged, with real names and lines.
+
+        An issue that names an unknown pseudonym or no line of the file is dropped.
+
+        Raises:
+            RestoreError: the answer, the payload and the slice do not belong together, or restored
+                text fails the leftover check.
+        """
+        if not answer.candidate_id == payload.candidate_id == slice_.candidate_id:
+            raise RestoreError("a discovery answer, its payload and its slice do not match")
+        if answer.provenance.payload_hash != payload.payload_hash:
+            raise RestoreError("a discovery answer names a payload this scan never made")
+        texts = [part for item in answer.hotspots for part in (item.title, item.reason)]
+        found = self._lookup(_keys_in(texts))
+        restored = self._discoveries(answer.hotspots, payload, slice_, _Scope(found=found))
+        seq = answer.provenance.ledger_seq
+        return tuple(item.model_copy(update={"ledger_seq": seq}) for item in restored)
+
     def _lookup(self, keys: Iterable[str]) -> dict[str, str]:
         """One vault query for the distinct keys; no query at all when there are none."""
         distinct = list(dict.fromkeys(keys))
@@ -368,6 +389,7 @@ class RestoreEngine:
                     cwe=item.cwe,
                     location=places[0],
                     task=item.task,
+                    verification=item.verification,
                 )
             )
         return tuple(out)
@@ -406,6 +428,11 @@ def _keys_of(verdict: LLMVerdict, extra: Sequence[str] = ()) -> list[str]:
         *extra,
         *(part for item in verdict.needs_context for part in (item.symbol, item.reason)),
     ]
+    return _keys_in(texts)
+
+
+def _keys_in(texts: Iterable[str]) -> list[str]:
+    """Every distinct lookup key of ``texts``, in first-seen order."""
     keys: list[str] = []
     for text in texts:
         for match in _SCAN.finditer(text):

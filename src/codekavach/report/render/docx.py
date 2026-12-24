@@ -30,7 +30,7 @@ from typing import Any, Final
 
 from codekavach.report.model.annex import ComplianceAnnex, build_annex
 from codekavach.report.model.document import ReportDocument
-from codekavach.report.model.finding_view import EvidenceView, FindingView
+from codekavach.report.model.finding_view import DISCOVERY_NOTE, EvidenceView, FindingView
 from codekavach.report.model.scope import Target
 from codekavach.report.render.annex import add_annex_docx, annex_data, annex_for
 from codekavach.report.render.base import RenderError
@@ -561,6 +561,23 @@ def build_docx(  # noqa: PLR0912, PLR0915
     b.doc.add_heading("6 Detailed findings", level=1)
     for v in doc.views:
         _finding(b, v)
+    if doc.discoveries:
+        b.doc.add_heading("Issues suggested by the model (unconfirmed)", level=2)
+        b.para(DISCOVERY_NOTE)
+        b.table(
+            ["Near", "Suggested issue", "Status", "CWE", "Location"],
+            [
+                [
+                    d.near or "no finding",
+                    f"{d.title}. {d.reason}" if d.reason else d.title,
+                    d.status,
+                    f"CWE-{d.cwe}",
+                    f"{d.path}:{d.line}",
+                ]
+                for d in doc.discoveries
+            ],
+            [24, 58, 40, 18, 34],
+        )
 
     b.doc.add_heading("7 Remediation roadmap", level=1)
     b.table(

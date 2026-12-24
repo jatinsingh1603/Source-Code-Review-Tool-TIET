@@ -110,6 +110,13 @@ is not in the scan answers `404 finding_not_in_scan`.
 | `privacy_score` | 0 to 100, or `null` when the ledger has no entry to verify. |
 | `score_parts[]` | `{label, value, kind}` from the privacy score components (`kind` is `measured`, `indicative` or `not_computed`). |
 
+`GET /scans/{id}/discoveries` (R): what the model suggested that no rule reported, as
+`{planned, reviewed, note, items[]}`. `planned` and `reviewed` count the functions discovery chose and
+the model answered about, and are `null` when discovery was off. An item has `title`, `reason`, `cwe`,
+`path`, `line`, `source` (discovery or authorisation review), `verification` (`confirmed`,
+`not_confirmed` or `not_checked`), `status` (the same in words) and `finding_id`, the finding whose
+review named it, or `null`. Items are unconfirmed; they are not findings and are not counted as such.
+
 `GET /scans/{id}/ledger` (L): parameters `q` (seq, hashes, candidate, finding, provider, model,
 task, outcome, block code), `outcome` (comma list), `provider`, `finding_id`, `offset`, `limit`,
 `format=jsonl`. Response adds `total`, `offset`, `limit`, `bytes_total`; each entry adds `bytes`,

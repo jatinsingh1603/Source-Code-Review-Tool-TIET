@@ -89,7 +89,8 @@ _CHAIN_LABELS: Final = {
     "not_checked": "No ledger entries to verify",
 }
 TERMS_FILE: Final = Path("ground-truth") / "terms.txt"
-OPTIONS_FILE: Final = "scan-options.json"  # per-scan request options (review_limit)
+# Per-scan request options: review_limit and discovery_limit.
+OPTIONS_FILE: Final = "scan-options.json"
 # Item failures that are expected on most code bases, worded for the scan log (reason, level).
 ITEM_FAILURE_WORDS: Final = {
     "privacy_slice_failed": (
@@ -157,10 +158,13 @@ def estimate_words(data: dict[str, Any]) -> str:
     """What the model review is expected to use, for the scan log (counts only)."""
     cost = data.get("cost_microusd")
     priced = f"about ${cost / 1_000_000:.4f}" if isinstance(cost, int) else "cost unknown"
+    functions = data.get("functions")
+    noun = "function" if functions == 1 else "functions"
+    beside = f" and {functions} {noun} where no rule fired" if functions else ""
     words = (
-        f"Model review of {data.get('candidates')} candidates: up to {data.get('requests')} "
-        f"requests, about {data.get('input_tokens')} input and {data.get('output_tokens')} output "
-        f"tokens, {priced}"
+        f"Model review of {data.get('candidates')} candidates{beside}: up to "
+        f"{data.get('requests')} requests, about {data.get('input_tokens')} input and "
+        f"{data.get('output_tokens')} output tokens, {priced}"
     )
     if data.get("limit"):
         words += f"; llm.budget.{data['limit']} may stop it before it is complete"
@@ -414,10 +418,21 @@ def _overrides(row: ScanRow, base: dict[str, Any]) -> dict[str, Any]:
     options = _options(row)
     if llm["enabled"] and isinstance(options.get("review_limit"), int):
         llm["review_limit"] = options["review_limit"]
+    if llm["enabled"] and isinstance(options.get("discovery_limit"), int):
+        llm["discovery_limit"] = options["discovery_limit"]
     overrides: dict[str, Any] = {"privacy": {"level": row.privacy_level}, "llm": llm}
     if row.rules:
         overrides["rules"] = {"paths": [str(item) for item in row.rules]}
     return overrides
+
+
+def _with_discovery(overrides: dict[str, Any], paths: ScanPaths, tasks: list[str]) -> Any:
+    """``overrides`` with the discover task beside the configured ``tasks``, also when read back."""
+    asked = [*tasks, "discover"]
+    stored = json.loads(paths.settings_json.read_text(encoding="utf-8"))
+    stored["llm"] = {**(stored.get("llm") or {}), "tasks": asked}
+    paths.settings_json.write_text(json.dumps(stored), encoding="utf-8")
+    return {**overrides, "llm": {**overrides["llm"], "tasks": asked}}
 
 
 def _options(row: ScanRow) -> dict[str, Any]:
@@ -693,6 +708,10 @@ def _run_pipeline(  # noqa: PLR0917 - the parts of one run
     # The copy is a project of its own, even when the data directory lies in a repository.
     loaded = replace(loaded, project_root=paths.source)
     llm = loaded.settings.llm
+    if (overrides.get("llm") or {}).get("discovery_limit") and "discover" not in llm.tasks:
+        overrides = _with_discovery(overrides, paths, list(llm.tasks))
+        loaded = load_settings(target=paths.source, env=env, cli_overrides=overrides)
+        llm = loaded.settings.llm
     consent = None
     remote = False
     if llm.enabled:

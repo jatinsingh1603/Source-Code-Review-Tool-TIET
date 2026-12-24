@@ -18,10 +18,13 @@ Key                    Constant                Produced by                 Notes
 ``callgraph``          ``CALL_GRAPH``          parse (E07)                 raw code
 ``rules.coverage``     ``RULES_COVERAGE``      analyse-rules (E16)         language names
 ``taint.coverage``     ``TAINT_COVERAGE``      analyse-taint (E17-03)      counts only
+``taint.reachable``    ``REACHABLE``           analyse-taint (issue 247)   raw code
 ``candidates.raw``     ``CANDIDATES_RAW``      analyse-* (E14 to E20)      multi-provider
 ``candidates``         ``CANDIDATES``          aggregate (E21)             raw code
 ``slices``             ``SLICES``              privacy-prepare (E13-02)    raw code
 ``payloads.sanitised`` ``PAYLOADS_SANITISED``  privacy-prepare (E25)       sanitised
+``discovery.plan``     ``DISCOVERY_PLAN``      privacy-prepare (247)       raw code
+``discovery.payloads``  ``DISCOVERY_PAYLOADS``  privacy-prepare (247)       sanitised
 ``privacy.facts``      ``FACT_RECORDS``        privacy-prepare (E27-02)    raw, L4 fact index
 ``privacy.disclosure``  ``DISCLOSURE``           privacy-prepare (E13-03)    metadata
 ``payloads.index``      ``PAYLOAD_INDEX``       privacy-prepare (E13-03)    metadata
@@ -29,6 +32,8 @@ Key                    Constant                Produced by                 Notes
 ``privacy.policy``      ``POLICY_DECISIONS``    privacy-prepare (E25-03)    metadata, path-free
 ``privacy.context``    ``CONTEXT_SERVICE``     privacy-prepare (E23-03)    transient, raw code
 ``verdicts.raw``       ``VERDICTS_RAW``        llm-review (E23)            pseudonym space
+``discovery.raw``      ``DISCOVERY_RAW``       llm-review (247)            pseudonym space
+``discovery``          ``DISCOVERY``           restore (247)               raw code
 ``verdicts.restored``  ``VERDICTS_RESTORED``   restore (E10)
 ``slices.expanded``    ``EXPANDED_SLICES``     restore (E23-03)            raw code
 ``payloads.expanded``  ``EXPANDED_INDEX``      restore (E23-03)            metadata
@@ -63,6 +68,14 @@ SYMBOLS: Final = "symbols"
 CALL_GRAPH: Final = "callgraph"
 RULES_COVERAGE: Final = "rules.coverage"
 TAINT_COVERAGE: Final = "taint.coverage"
+# Discovery (issue 247): the functions an entry point reaches, those of them the privacy layer chose
+# to show the model where no rule fired, and what the model suggested about them. Kept apart from
+# the candidates and the verdicts, so a suggestion can never be read as a finding.
+REACHABLE: Final = "taint.reachable"
+DISCOVERY_PLAN: Final = "discovery.plan"
+DISCOVERY_PAYLOADS: Final = "discovery.payloads"
+DISCOVERY_RAW: Final = "discovery.raw"
+DISCOVERY: Final = "discovery"
 CANDIDATES_RAW: Final = "candidates.raw"
 CANDIDATES: Final = "candidates"
 SLICES: Final = "slices"
@@ -104,6 +117,8 @@ RAW_CODE_KEYS: Final = frozenset(
         AST,
         SYMBOLS,
         CALL_GRAPH,
+        REACHABLE,
+        DISCOVERY_PLAN,
         CANDIDATES_RAW,
         CANDIDATES,
         SLICES,
@@ -112,7 +127,9 @@ RAW_CODE_KEYS: Final = frozenset(
         CONTEXT_SERVICE,
     }
 )
-SANITISED_KEYS: Final = frozenset({PAYLOADS_SANITISED, VERDICTS_RAW})
+SANITISED_KEYS: Final = frozenset(
+    {PAYLOADS_SANITISED, VERDICTS_RAW, DISCOVERY_PAYLOADS, DISCOVERY_RAW}
+)
 
 DEFAULT_STAGE_ORDER: Final[tuple[str, ...]] = (
     "ingest",

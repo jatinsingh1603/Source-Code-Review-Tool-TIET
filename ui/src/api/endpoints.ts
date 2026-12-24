@@ -1,6 +1,7 @@
 /** One typed function per REST endpoint of the shared server contract. */
 import { api, ApiError, asSentence, parseErrorEnvelope } from "./client";
 import type {
+  Discoveries,
   Finding,
   FindingFilters,
   FindingHistoryEntry,
@@ -181,6 +182,8 @@ export const endpoints = {
     api.post<Finding>(`/findings/${enc(id)}/review`, body),
   findingHistory: async (id: string) =>
     unwrapList<FindingHistoryEntry>(await api.get(`/findings/${enc(id)}/history`), "history"),
+
+  discoveries: (scanId: string) => api.get<Discoveries>(`/scans/${enc(scanId)}/discoveries`),
 
   // privacy
   privacy: (scanId: string) => api.get<PrivacySummary>(`/scans/${enc(scanId)}/privacy`),

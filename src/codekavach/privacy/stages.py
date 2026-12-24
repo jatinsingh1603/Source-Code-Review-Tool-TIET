@@ -49,7 +49,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final
 from weakref import WeakValueDictionary
@@ -58,7 +58,14 @@ from codekavach.config import Settings
 from codekavach.core.log import get_logger
 from codekavach.core.models import Candidate, ContextRequest
 from codekavach.core.models.disclosure import DisclosureRows
-from codekavach.core.models.enums import CandidateKind, Confidence, PrivacyLevel, Severity
+from codekavach.core.models.discovery import ReachableFunction
+from codekavach.core.models.enums import (
+    CandidateKind,
+    Confidence,
+    PrivacyLevel,
+    Severity,
+    TrustTier,
+)
 from codekavach.core.models.payload import (
     SanitisedPayload,
 )
@@ -70,6 +77,7 @@ from codekavach.core.pipeline.events import ItemQueued
 from codekavach.core.pipeline.items import (
     ITEM_EXCEPTION,
     PRIVACY_VALIDATION_FAILED,
+    guard_extra,
     guard_item,
 )
 from codekavach.core.pipeline.stage import StageCategory
@@ -114,6 +122,7 @@ from codekavach.privacy.restore.engine import RestoreEngine
 from codekavach.privacy.sanitise import SanitiseError, Sanitiser
 from codekavach.privacy.slicing.base import SlicingError
 from codekavach.privacy.slicing.budget import SliceBudget
+from codekavach.privacy.slicing.discovery import DISCOVERY_ENGINE, plan_discovery
 from codekavach.privacy.slicing.index import ParseIndex
 from codekavach.privacy.slicing.metrics import ScanDisclosure, function_keys
 from codekavach.privacy.slicing.select import StrategySelector
@@ -158,6 +167,38 @@ class _Outcome:
     payload: SanitisedPayload
     slice_: CodeSlice
     record: FactRecord | None = None  # set at L4 only
+
+
+@dataclass(slots=True)
+class _Discovery:
+    """The functions no rule flagged that a scan shows the model, and what that discloses."""
+
+    planned: list[tuple[Candidate, PolicyDecision]]
+    payloads: list[SanitisedPayload] = field(default_factory=list)
+    slices: list[CodeSlice] = field(default_factory=list)
+    lines: int = 0  # disclosed for discovery and for nothing else
+
+    def prepare(
+        self, ctx: RunContext, one: Callable[[Candidate, PolicyDecision], _Outcome | None]
+    ) -> None:
+        """Prepare each planned function with ``one``; a failure leaves that function out (I4)."""
+        for candidate, decision in self.planned:
+            ctx.check_cancelled()
+            with guard_extra(lambda: _log.info("discovery_function_not_prepared")):
+                outcome = one(candidate, decision)
+                if outcome is not None:
+                    self.payloads.append(outcome.payload)
+                    self.slices.append(outcome.slice_)
+
+    def rows(self) -> tuple[tuple[str, str], ...]:
+        """The disclosure figures of discovery, apart from those of the findings."""
+        return (
+            ("discovery_planned", str(len(self.planned))),
+            ("discovery_not_prepared", str(len(self.planned) - len(self.payloads))),
+            ("discovery_slices", str(len(self.slices))),
+            ("discovery_lines", str(self.lines)),
+            ("discovery_tokens", str(sum(each.token_estimate for each in self.slices))),
+        )
 
 
 def _cwe_rank(cwes: tuple[int, ...]) -> int:
@@ -364,10 +405,12 @@ class PrivacyPrepareStage:
     name = "privacy-prepare"
     version = "1"
     requires = frozenset({keys.CANDIDATES, keys.FILES, keys.SYMBOLS, keys.AST})
-    optional_requires = frozenset({keys.CALL_GRAPH})
+    optional_requires = frozenset({keys.CALL_GRAPH, keys.REACHABLE})
     provides = frozenset(
         {
             keys.PAYLOADS_SANITISED,
+            keys.DISCOVERY_PLAN,
+            keys.DISCOVERY_PAYLOADS,
             keys.SLICES,
             keys.DISCLOSURE,
             keys.PAYLOAD_INDEX,
@@ -380,7 +423,9 @@ class PrivacyPrepareStage:
     # Sanitised text is held by the ledger only and never reloaded from an artefact, so the store
     # keeps the payloads in memory; the slices, the index and the figures are written to disk. The
     # context service refers to the parsed repository and the pseudonym generator: memory only.
-    transient_provides = frozenset({keys.PAYLOADS_SANITISED, keys.CONTEXT_SERVICE})
+    transient_provides = frozenset(
+        {keys.PAYLOADS_SANITISED, keys.DISCOVERY_PAYLOADS, keys.CONTEXT_SERVICE}
+    )
     category = StageCategory.PRIVACY
 
     def run(self, ctx: RunContext) -> None:  # noqa: PLR0915 - one linear sequence of steps
@@ -576,6 +621,41 @@ class PrivacyPrepareStage:
                     slices.append(outcome.slice_)
                 if done % 25 == 0:
                     ctx.emit_progress(done, len(candidates), "candidates")
+            # Discovery (issue 247) comes last: findings are prepared first, and what they would
+            # have sent is the same with and without it.
+            extra = _Discovery(
+                self._plan(ctx, candidates, index, policy, tier, reviewed=len(payloads))
+            )
+            before = disclosure.union_lines
+
+            def discover(candidate: Candidate, decision: PolicyDecision) -> _Outcome | None:
+                """The outcome for one planned function; ``None`` when a budget has no room."""
+                nonlocal previous
+                request = (str(ctx.scan_id), str(candidate.id))
+                previous = _names(generator, previous, request, per_request=per_request)
+                outcome = self._one(
+                    ctx,
+                    candidate,
+                    decision,
+                    index=policy_view(index, policy, tier, candidate, decision.level),
+                    extractor=extractor,
+                    budget=budget,
+                    sanitiser=sanitiser,
+                    generator=previous,
+                    vault=vault,
+                )
+                shown = function_keys(outcome.slice_, index)
+                if account.would_exceed(
+                    budget_limit, ctx.scan_id, provider_id, outcome.slice_, shown
+                ):
+                    return None  # no finding needs it: no request is made and nothing leaves
+                account.record(ctx.scan_id, provider_id, outcome.slice_, shown)
+                disclosure.record(outcome.slice_, index)
+                return outcome
+
+            extra.prepare(ctx, discover)
+            extra.lines = disclosure.union_lines - before
+            decisions += [PolicyDecisionRow.of(c.id, d, withheld=False) for c, d in extra.planned]
         ctx.emit_progress(len(candidates), len(candidates), "candidates")
         account.save()
         by_id = {str(c.id): c for c in candidates}
@@ -612,7 +692,7 @@ class PrivacyPrepareStage:
             str(row.candidate_id): (row.policy_hash, row.rule_key) for row in decisions
         }
         exposure = account.attestation_rows(provider_id, ctx.scan_id)
-        linkability = measure_linkability(payloads)
+        linkability = measure_linkability([*payloads, *extra.payloads])
         exposure = (
             *exposure,
             ("link_mode", link_mode.value),
@@ -625,6 +705,7 @@ class PrivacyPrepareStage:
             *exposure,
             ("budget_blocked", str(len(over_budget))),
         )
+        rows = (*rows, *(extra.rows() if ctx.config.llm.discovers else ()))
         # A context round may meet names and secrets no payload has yet, in an order that depends on
         # which review asks first: they are numbered by what they are (invariant I5).
         generator.seal()
@@ -649,13 +730,64 @@ class PrivacyPrepareStage:
         ctx.artefacts.put(keys.CONTEXT_SERVICE, service, persist=False)
         ctx.artefacts.put(keys.DISCLOSURE, DisclosureRows(rows=rows))
         ctx.artefacts.put(keys.POLICY_DECISIONS, decisions)
-        ctx.artefacts.put(keys.SLICES, slices)
+        ctx.artefacts.put(keys.SLICES, [*slices, *extra.slices])
         ctx.artefacts.put(keys.FACT_RECORDS, records)
-        ctx.artefacts.put(keys.PAYLOAD_INDEX, [stub_of(payload) for payload in payloads])
+        # every payload that may leave, so that the ledger can be checked against it
+        ctx.artefacts.put(
+            keys.PAYLOAD_INDEX,
+            [stub_of(payload) for payload in (*payloads, *extra.payloads)],
+        )
+        ctx.artefacts.put(keys.DISCOVERY_PLAN, [candidate for candidate, _ in extra.planned])
+        ctx.artefacts.put(keys.DISCOVERY_PAYLOADS, extra.payloads, persist=False)
         ctx.artefacts.put(
             keys.REVIEW_HINTS, [_hint(by_id[str(each.candidate_id)]) for each in payloads]
         )
         ctx.artefacts.put(keys.PAYLOADS_SANITISED, payloads, persist=False)
+
+    @staticmethod
+    def _plan(
+        ctx: RunContext,
+        candidates: list[Candidate],
+        index: ParseIndex,
+        policy: PolicyEngine,
+        tier: TrustTier,
+        *,
+        reviewed: int,
+    ) -> list[tuple[Candidate, PolicyDecision]]:
+        """The functions discovery shows the model, each with its policy decision (issue 247).
+
+        Empty unless the discover task is on. A file at L0 or L4 is left out: no code of it may be
+        sent, and there is no fact to state about a weakness nobody has suggested yet.
+        """
+        if not ctx.config.llm.discovers:
+            return []
+        if not ctx.artefacts.has(keys.REACHABLE):
+            _log.warning("discovery_not_planned", reason="no_reachability")
+            return []
+        decided: dict[tuple[str, str], PolicyDecision] = {}
+
+        def decide(path: str, rule_id: str = DISCOVERY_ENGINE) -> PolicyDecision:
+            key = (path, rule_id)
+            if key not in decided:
+                decided[key] = policy.resolve_candidate(
+                    [path], tier, language=index.language_of(path).value, rule_id=rule_id, cwes=()
+                )
+            return decided[key]
+
+        def sendable(decision: PolicyDecision) -> bool:
+            level = decision.level
+            withheld = decision.never_send or level in {PrivacyLevel.L0, PrivacyLevel.L4}
+            return not withheld and level_available(level)
+
+        found = plan_discovery(
+            index,
+            ctx.artefacts.get_list(keys.REACHABLE, ReachableFunction),
+            candidates,
+            limit=ctx.config.llm.discovery_room(reviewed),
+            allowed=lambda path: sendable(decide(path)),
+        )
+        chosen = [(each, decide(each.locations[0].path, each.rule_id)) for each in found]
+        return [(each, decision) for each, decision in chosen if sendable(decision)]
 
     @staticmethod
     def _slice(

@@ -20,6 +20,10 @@ and how many were too large or too slow to analyse. The counts go through the sc
 limitations of the report, because a blocked call or a function left out produces no candidate
 that could say so.
 
+When discovery is on (``llm.tasks`` names ``discover``) the stage also publishes
+``taint.reachable``, the functions an entry point of the project reaches (``reach.py``); the list is
+empty otherwise.
+
 ``engines.native.taint = false`` makes the stage publish an empty part and analyse nothing.
 ``taint.explain`` writes the explain dump under the scan state directory only (``explain.py``).
 """
@@ -52,6 +56,7 @@ from codekavach.analysis.taint.propagate import (
     SummaryLookup,
     propagate_bound,
 )
+from codekavach.analysis.taint.reach import reachable_functions
 from codekavach.core.log import get_logger
 from codekavach.core.models import (
     Candidate,
@@ -59,6 +64,7 @@ from codekavach.core.models import (
     Language,
     Location,
 )
+from codekavach.core.models.discovery import ReachableFunction
 from codekavach.core.models.enums import CandidateKind
 from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_fields, snippet_hash
 from codekavach.core.models.summary import TaintCoverage
@@ -252,7 +258,7 @@ class AnalyseTaintStage:
     version = "7"
     requires = frozenset({keys.FILES, keys.SYMBOLS})
     optional_requires = frozenset({keys.AST, keys.CALL_GRAPH})
-    provides = frozenset({keys.CANDIDATES_RAW, keys.TAINT_COVERAGE})
+    provides = frozenset({keys.CANDIDATES_RAW, keys.TAINT_COVERAGE, keys.REACHABLE})
     category = StageCategory.ANALYSE
 
     def __init__(self, packs: tuple[RulePack, ...] | list[RulePack] | None = None) -> None:
@@ -264,6 +270,7 @@ class AnalyseTaintStage:
             _log.info("native_taint_disabled")
             ctx.artefacts.put_part(keys.CANDIDATES_RAW, self.name, [])
             ctx.artefacts.put(keys.TAINT_COVERAGE, TaintCoverage())
+            ctx.artefacts.put(keys.REACHABLE, [])
             return
         catalogues = self._catalogues(ctx)
         files = sorted(
@@ -373,6 +380,7 @@ class AnalyseTaintStage:
         if settings.explain and ctx.state_dir is not None:
             write_summary_dump(ctx.state_dir, call_graph(index), summaries)
         entries = EntryPoints(catalogues, index, packages, summaries)
+        ctx.artefacts.put(keys.REACHABLE, self._reachable(ctx, index, entries))
         lines_by_path = {item.module.path: item.lines for item in loaded}
         found: list[tuple[_Loaded, IRFunction, int, FlowWitness]] = []
         calls_blocked = 0
@@ -417,6 +425,19 @@ class AnalyseTaintStage:
             functions_unsummarised=unsummarised,
             functions_skipped=skipped,
         )
+
+    @staticmethod
+    def _reachable(
+        ctx: RunContext, index: ProjectIndex, entries: EntryPoints
+    ) -> list[ReachableFunction]:
+        """What discovery may look at; nothing when it is off or the graph cannot be built."""
+        if not ctx.config.llm.discovers:
+            return []
+        try:
+            return reachable_functions(index, entries)
+        except Exception:  # noqa: BLE001 - discovery is extra; the analysis must not fail for it
+            _log.warning("taint_reachability_failed")
+            return []
 
     @staticmethod
     def _cap(

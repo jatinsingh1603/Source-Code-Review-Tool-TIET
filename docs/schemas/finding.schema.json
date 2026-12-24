@@ -567,6 +567,20 @@
           "title": "Cwe",
           "type": "integer"
         },
+        "ledger_seq": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The ledger entry of the request that suggested it.",
+          "title": "Ledger Seq"
+        },
         "location": {
           "$ref": "#/$defs/Location"
         },
@@ -590,6 +604,17 @@
           "maxLength": 120,
           "minLength": 1,
           "title": "Title",
+          "type": "string"
+        },
+        "verification": {
+          "default": "not_checked",
+          "description": "Whether the model stood by the issue when it was asked about it alone; a confirmed suggestion is still not a finding.",
+          "enum": [
+            "confirmed",
+            "not_confirmed",
+            "not_checked"
+          ],
+          "title": "Verification",
           "type": "string"
         }
       },

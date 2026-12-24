@@ -12,13 +12,17 @@ one uniform, code-only form: it is published as ``ItemFailed``, returned in
 and ``error_code`` is a machine code. Both are validated, and a rejected value is not echoed, so
 exception text, paths and identifiers from client code cannot reach the record.
 
+``guard_extra`` does the same for work that no candidate depends on (the functions discovery looks
+at): a failure is counted by the caller and is not an item failure, because nothing that was
+reported has less evidence for it.
+
 ``guard_item`` wraps the work on one item: an ordinary exception fails that item and is dropped on
 purpose; cancellation, budget overruns and a revoked store are control flow and propagate.
 """
 
 import re
 import threading
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -117,6 +121,17 @@ class ItemFailureLog:
     def to_json(self) -> list[dict[str, str]]:
         """The sorted failures as the JSON list stored under ``scan.item_failures``."""
         return [failure.to_json() for failure in self.snapshot()]
+
+
+@contextmanager
+def guard_extra(failed: Callable[[], None]) -> Iterator[None]:
+    """Call ``failed`` if the block raises an ordinary exception; control flow propagates."""
+    try:
+        yield
+    except _CONTROL_FLOW:
+        raise
+    except Exception:  # noqa: BLE001 - the exception is dropped on purpose (no free text)
+        failed()
 
 
 @contextmanager

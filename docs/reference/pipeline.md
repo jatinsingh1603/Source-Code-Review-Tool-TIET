@@ -125,10 +125,10 @@ Stages are wired together by key. A key matches `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9
 | `callgraph` | `parse` | Raw code. |
 | `candidates.raw` | `analyse-*` | Multi-provider; raw code. |
 | `candidates` | `aggregate` | Raw code. |
-| `payloads.sanitised` | `privacy-prepare` | The only input of an LLM stage. |
+| `payloads.sanitised` | `privacy-prepare` | The payloads of the findings, for `llm-review`. |
 | `slices` | `privacy-prepare` | Raw code: the original slice of each payload. |
 | `payloads.index` | `privacy-prepare` | Each payload without its text. |
-| `payloads.hints` | `privacy-prepare` | The engine severity of each payload and whether its taint path is complete. `llm-review` reads it to decide how many requests to make; it never reaches a prompt. |
+| `payloads.hints` | `privacy-prepare` | The engine severity of each payload and whether its taint path is complete. `llm-review` reads it to decide how many requests to make; it is read for that decision only and is not part of a prompt (`tests/unit/llm/test_second_look.py`). |
 | `privacy.disclosure` | `privacy-prepare` | What the first payloads disclose; counts only. |
 | `privacy.context` | `privacy-prepare` | Transient; raw code. The service that answers context requests. An LLM stage may not read it. |
 | `verdicts.raw` | `llm-review` | In pseudonym space. |
@@ -137,6 +137,11 @@ Stages are wired together by key. A key matches `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9
 | `payloads.expanded` | `restore` | Each payload of a context round, without its text. |
 | `rules.coverage` | `analyse-rules` | The languages of the scan at least one pattern rule looked at. |
 | `taint.coverage` | `analyse-taint` | Counts of the calls `taint.unknown_callee = "block"` made clean and of the functions left out of the analysis across calls; `rate` copies them into the scan summary and the report states them. |
+| `taint.reachable` | `analyse-taint` | Raw code: the project functions an entry point reaches; empty unless discovery is on. |
+| `discovery.plan` | `privacy-prepare` | Raw code: the functions no rule flagged that discovery chose for the model. |
+| `discovery.payloads` | `privacy-prepare` | Transient; the sanitised slices of the plan. Beside `payloads.sanitised`, the other key an LLM stage may read. |
+| `discovery.raw` | `llm-review` | What the model suggested there, in pseudonym space. |
+| `discovery` | `restore` | The suggestions with real names and lines. They are not findings: `rate` counts them apart and no gate reads them. |
 | `privacy.disclosed` | `restore` | `privacy.disclosure` with the context rounds counted; consumers prefer it. |
 | `findings` | `rate` | |
 | `scan.summary` | `rate` | |
@@ -222,7 +227,7 @@ Every event has `scan_id`, `at` and `seq`; the bus numbers events 1, 2, 3, ... i
 | `ItemQueued` | `item.queued` | `stage`, `item_id`, `rank`, `total`, `severity`, `cwe` |
 | `ItemContext` | `item.context` | `stage`, `item_id`, `round`, `outcome`, `delivered`, `refused` |
 | `ItemReviewed` | `item.reviewed` | `stage`, `item_id`, `verdict`, `confidence`, `current`, `total` |
-| `LlmEstimated` | `llm.estimated` | `stage`, `candidates`, `requests`, `input_tokens`, `output_tokens`, `cost_microusd`, `limit` |
+| `LlmEstimated` | `llm.estimated` | `stage`, `candidates`, `requests`, `input_tokens`, `output_tokens`, `cost_microusd`, `limit`, `functions` |
 | `WarningRaised` | `warning` | `stage`, `code` |
 | `ScanCancelled` | `scan.cancelled` | `stages_completed` |
 | `ScanFinished` | `scan.finished` | `status`, `duration_ms`, `findings_total` |

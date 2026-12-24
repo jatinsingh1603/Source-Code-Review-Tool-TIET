@@ -24,14 +24,17 @@ slice and the stub of every further payload, and the disclosure figures with the
 from pydantic import BaseModel
 
 from codekavach.core.log import get_logger
+from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.disclosure import DisclosureRows
+from codekavach.core.models.discovery import DiscoveryResults
 from codekavach.core.models.enums import PrivacyLevel
+from codekavach.core.models.finding import ModelDiscovery
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.slice import CodeSlice
-from codekavach.core.models.verdict import CandidateVerdict
+from codekavach.core.models.verdict import CandidateVerdict, DiscoveryAnswer
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
-from codekavach.core.pipeline.items import RESTORE_FAILED, guard_item
+from codekavach.core.pipeline.items import RESTORE_FAILED, guard_extra, guard_item
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.base import ArtefactTypeError
 from codekavach.privacy.context import ContextService, Expansion
@@ -97,14 +100,88 @@ def _read[Model: BaseModel](ctx: RunContext, key: str, model: type[Model]) -> li
         raise RestoreError(f"artefact {key!r} does not hold the expected records") from None
 
 
+def _discovery(ctx: RunContext) -> DiscoveryResults:
+    """What the model suggested about the functions no rule flagged, in real names (issue 247).
+
+    An answer that cannot be restored is dropped whole; no finding depends on it.
+    """
+    planned = (
+        len(ctx.artefacts.get_list(keys.DISCOVERY_PLAN, Candidate))
+        if ctx.artefacts.has(keys.DISCOVERY_PLAN)
+        else 0
+    )
+    answers = (
+        _read(ctx, keys.DISCOVERY_RAW, DiscoveryAnswer)
+        if ctx.artefacts.has(keys.DISCOVERY_RAW)
+        else []
+    )
+    if not answers:
+        return DiscoveryResults(planned=planned)
+    if ctx.state_dir is None:
+        raise RestoreError("restoration needs the state directory of the vault")
+    payloads = {
+        str(payload.candidate_id): payload
+        for payload in _read(ctx, keys.DISCOVERY_PAYLOADS, SanitisedPayload)
+    }
+    slices = {str(slice_.candidate_id): slice_ for slice_ in _read(ctx, keys.SLICES, CodeSlice)}
+    issues: list[ModelDiscovery] = []
+    unrestored = 0
+
+    def failed() -> None:
+        nonlocal unrestored
+        unrestored += 1
+
+    with Vault(
+        vault_path(ctx.state_dir),
+        KeySource(ctx.config.privacy.vault.key_source),
+        settings=ctx.config,
+        create=False,
+    ) as vault:
+        engine = RestoreEngine(vault, scan_id=ctx.scan_id)
+        for answer in answers:
+            with guard_extra(failed):
+                key = str(answer.candidate_id)
+                issues.extend(engine.restore_discovery(answer, payloads[key], slices[key]))
+    suggested = sum(len(answer.hotspots) for answer in answers)
+    issues.sort(key=_discovery_order)
+    _log.info("discoveries_restored", issues=len(issues), suggested=suggested, failed=unrestored)
+    return DiscoveryResults(
+        planned=planned,
+        reviewed=len(answers) - unrestored,
+        dropped=suggested - len(issues),
+        issues=tuple(issues),
+    )
+
+
+def _discovery_order(item: ModelDiscovery) -> tuple[int, str, int, int, str]:
+    """What the model stood by first, then by place."""
+    order = ("confirmed", "not_checked", "not_confirmed").index(item.verification)
+    return order, item.location.path, item.location.start_line, item.cwe, item.title
+
+
 class RestoreStage:
     """Restores every raw verdict of the scan against its payload and slice."""
 
     name = "restore"
     requires = frozenset({keys.VERDICTS_RAW, keys.PAYLOADS_SANITISED, keys.SLICES, keys.CANDIDATES})
-    optional_requires = frozenset({keys.FACT_RECORDS, keys.CONTEXT_SERVICE, keys.DISCLOSURE})
+    optional_requires = frozenset(
+        {
+            keys.FACT_RECORDS,
+            keys.CONTEXT_SERVICE,
+            keys.DISCLOSURE,
+            keys.DISCOVERY_RAW,
+            keys.DISCOVERY_PLAN,
+            keys.DISCOVERY_PAYLOADS,
+        }
+    )
     provides = frozenset(
-        {keys.VERDICTS_RESTORED, keys.EXPANDED_SLICES, keys.EXPANDED_INDEX, keys.DISCLOSED}
+        {
+            keys.VERDICTS_RESTORED,
+            keys.EXPANDED_SLICES,
+            keys.EXPANDED_INDEX,
+            keys.DISCLOSED,
+            keys.DISCOVERY,
+        }
     )
     category = StageCategory.RESTORE
     version = "1"
@@ -113,6 +190,7 @@ class RestoreStage:
         """Restore each verdict, isolate failures per candidate and publish the restored list."""
         verdicts = _read(ctx, keys.VERDICTS_RAW, CandidateVerdict)
         expanded = _expansions(ctx)
+        ctx.artefacts.put(keys.DISCOVERY, _discovery(ctx))
         if not verdicts:
             ctx.artefacts.put(keys.VERDICTS_RESTORED, [])
             return

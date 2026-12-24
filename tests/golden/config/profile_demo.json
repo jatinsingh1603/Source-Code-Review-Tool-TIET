@@ -117,6 +117,8 @@
       "max_candidates_per_scan": 500,
       "max_payload_lines": 400
     },
+    "discovery_limit": 20,
+    "discovery_verify": true,
     "enabled": true,
     "few_shot": true,
     "few_shot_examples": 2,

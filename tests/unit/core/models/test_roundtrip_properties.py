@@ -15,6 +15,8 @@ from codekavach.core.models import (
     ConsensusSummary,
     ContextRequest,
     DiscoveredHotspot,
+    DiscoveryAnswer,
+    DiscoveryResults,
     EngineRef,
     FingerprintBasis,
     FingerprintParts,
@@ -27,6 +29,7 @@ from codekavach.core.models import (
     PayloadFacts,
     PlaceholderRef,
     Provenance,
+    ReachableFunction,
     Reference,
     ReviewContextRequest,
     ReviewHint,
@@ -80,6 +83,19 @@ VOTES = st.builds(
     role=st.sampled_from(["sample", "second_look"]),
     ledger_seq=st.none() | st.integers(0, 10_000),
     from_cache=st.booleans(),
+)
+PROVENANCE = st.builds(
+    ReviewProvenance,
+    provider=st.just("mock"),
+    model=st.just("mock-1"),
+    task=st.sampled_from(["triage", "review", "abstract_triage"]),
+    prompt_version=st.sampled_from(["v1", "v2"]),
+    prompt_hash=st.just("ab" * 32),
+    level=st.sampled_from(PrivacyLevel),
+    payload_hash=st.just("cd" * 32),
+    ledger_seq=st.none() | st.integers(0, 10_000),
+    from_cache=st.booleans(),
+    context_rounds=st.integers(0, 5),
 )
 CONSENSUS = st.builds(
     ConsensusSummary,
@@ -165,19 +181,7 @@ MODEL_STRATEGIES: dict[type[KavachModel], SearchStrategy[Any]] = {
         symbol=st.text(alphabet="abc xyz_", min_size=1, max_size=40),
         reason=st.text(alphabet="abc xyz.", max_size=60),
     ),
-    ReviewProvenance: st.builds(
-        ReviewProvenance,
-        provider=st.just("mock"),
-        model=st.just("mock-1"),
-        task=st.sampled_from(["triage", "review", "abstract_triage"]),
-        prompt_version=st.sampled_from(["v1", "v2"]),
-        prompt_hash=st.just("ab" * 32),
-        level=st.sampled_from(PrivacyLevel),
-        payload_hash=st.just("cd" * 32),
-        ledger_seq=st.none() | st.integers(0, 10_000),
-        from_cache=st.booleans(),
-        context_rounds=st.integers(0, 5),
-    ),
+    ReviewProvenance: PROVENANCE,
     TaxonomyRef: s.findings()
     .filter(lambda finding: finding.owasp)
     .map(lambda finding: finding.owasp[0]),
@@ -201,6 +205,45 @@ MODEL_STRATEGIES: dict[type[KavachModel], SearchStrategy[Any]] = {
             lambda line: Location(path="app/views.py", start_line=line, end_line=line)
         ),
         task=st.sampled_from(["discover", "authz"]),
+    ),
+    DiscoveryAnswer: st.builds(
+        DiscoveryAnswer,
+        candidate_id=st.just(f.CANDIDATE_ID),
+        provenance=PROVENANCE,
+        hotspots=st.lists(
+            st.builds(
+                DiscoveredHotspot,
+                line=st.integers(1, 100_000),
+                cwe=st.integers(1, 1400),
+                title=st.just("No lower bound"),
+                reason=st.just(""),
+                verification=st.sampled_from(["confirmed", "not_confirmed", "not_checked"]),
+            ),
+            max_size=3,
+        ).map(tuple),
+    ),
+    ReachableFunction: st.builds(
+        ReachableFunction,
+        function=st.text(alphabet="abc_.", min_size=1, max_size=40),
+        location=st.just(Location(path="app/views.py", start_line=3, end_line=9)),
+        entry=st.sampled_from(["http_handler", "message_consumer", "scheduled_task", "cli_entry"]),
+        calls=st.integers(0, 50),
+    ),
+    DiscoveryResults: st.builds(
+        DiscoveryResults,
+        planned=st.integers(0, 500),
+        reviewed=st.integers(0, 500),
+        dropped=st.integers(0, 500),
+        issues=st.lists(
+            st.builds(
+                ModelDiscovery,
+                title=st.just("No lower bound"),
+                cwe=st.integers(1, 1400),
+                location=st.just(Location(path="app/views.py", start_line=3, end_line=3)),
+                ledger_seq=st.none() | st.integers(0, 500),
+            ),
+            max_size=3,
+        ).map(tuple),
     ),
     RiskRating: st.builds(
         RiskRating,

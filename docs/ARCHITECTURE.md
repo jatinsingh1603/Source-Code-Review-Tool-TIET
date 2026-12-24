@@ -211,7 +211,7 @@ class LLMProvider(Protocol):
 
 Sending is done by the egress transport, not by the provider. An adapter is built from the effective request settings (the provider's options, then `llm`), refuses a prompt that does not fit the context window, and can rebuild a request once after the provider refused a setting or cut the answer off; the rebuilt request passes the guard and the ledger like any other. Adapters: LiteLLM, Anthropic, OpenAI, Google Gemini, xAI, AWS Bedrock, Azure OpenAI, Ollama, generic OpenAI-compatible (vLLM, SGLang, LM Studio), `mock` (deterministic, for tests and demos), `replay` (recorded cassettes, for CI), and a command line bridge (`cli-bridge`), which runs a program of the operator, off by default ([ADR-0019](adr/0019-command-line-providers-are-off-by-default.md)).
 
-Review tasks: `triage` (true or false positive with reasoning), `discover` (find issues in a hotspot slice), `explain` (impact narrative), `remediate` (guidance and a secure example in pseudonym space), `classify` (CWE), `summarise` (executive summary from aggregated, non-code facts). A task may answer `needs_context`; the privacy layer then builds a wider payload, which goes through the same guard (section 7.1).
+Review tasks: `triage` (true or false positive with reasoning), `discover` (find issues in a function no rule flagged, section 7.3), `explain` (impact narrative), `remediate` (guidance and a secure example in pseudonym space), `classify` (CWE), `summarise` (executive summary from aggregated, non-code facts). A task may answer `needs_context`; the privacy layer then builds a wider payload, which goes through the same guard (section 7.1).
 
 ### 7.1 Context rounds
 
@@ -234,6 +234,12 @@ Deterministic findings are never discarded because a model disagrees. The model'
 `llm.verify = "auto"` then asks once more when the outcome is a dismissal of a finding of medium or higher severity, a dismissal of a complete taint path, or any answer with low confidence. The request carries the same sanitised payload and one fixed extra paragraph that argues the other side, so nothing further is disclosed; it passes the guard, the ledger and `llm.budget`, and `llm.verify_share` caps how many findings get one. A dismissal stands only when the second answer repeats it and cites a line. Otherwise the finding is undecided, keeps its deterministic rating and asks for a person. When the second look could not be made, the first answer stands and the finding says that it was left out.
 
 The engine's severity decides whether to ask and is never part of a prompt, because it would anchor the model. Every answer is recorded on the finding (`provenance.llm_reviews[].consensus`) with its own ledger entry. No vote and no second look can remove a finding.
+
+### 7.3 Discovery
+
+With `discover` in `llm.tasks` the model also looks where no rule fired ([ADR-0021](adr/0021-discovery-is-asked-for-and-kept-apart.md)). `analyse-taint` publishes the functions an entry point reaches (`taint.reachable`). `privacy-prepare` plans the most exposed of them that no code finding covers (`privacy/slicing/discovery.py`), up to `llm.discovery_limit`, and prepares each like any other slice, after all findings and within the same exposure budgets. `llm-review` asks about them last, then asks one question about each issue the model names, over the same payload (`llm.discovery_verify`). `restore` turns the pseudonyms and line numbers back.
+
+The result is the artefact `discovery`. It has its own section in the reports, says whether the model stood by each issue, and is never a finding: no gate, score or baseline reads it. Discovery is off by default because it discloses code that no finding asked for, and a scanned project's own configuration cannot switch it on.
 
 ## 8. Risk rating and reporting
 

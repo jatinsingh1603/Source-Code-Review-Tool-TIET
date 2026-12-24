@@ -49,6 +49,7 @@ It writes an HTML and PDF report, a side-by-side page of what would have been se
 3. **Start a scan.** Open the project and choose **New scan**. Set:
     - **Privacy level**: L0 to L4 (see section 5). L3 is the default.
     - **Provider and model**: `mock` and `replay` run offline. `agentrouter`, `openai`, `anthropic` and others send data to a hosted model and need a key (see the [Provider guide](providers.md)).
+    - **Look for issues no rule found**: off unless you choose a number of functions. The model is then also shown that many functions which a request, a message, a scheduled task or a command reaches and no finding covers. This sends more code and costs more requests. Its suggestions are listed on the scan's page and in the report as unconfirmed, apart from the findings. On the command line, put `discover` in `llm.tasks` and set `llm.discovery_limit`.
     - **Send**: when off, the scan prepares everything and records what *would* be sent, but sends nothing. Use this first on a real project.
 
     The wizard shows an **egress preview**: the exact payloads that will leave. Read it before you confirm.

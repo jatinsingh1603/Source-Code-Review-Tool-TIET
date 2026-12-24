@@ -14,6 +14,9 @@ the session is the one object that sees payload text. ``payloads.hints`` beside 
 review a candidate is worth (the engine's severity, whether a taint path is complete); it decides
 the number of requests and never reaches a prompt.
 
+``discovery.payloads`` holds the functions no rule flagged (issue 247). They are asked about after
+every candidate, and what the model suggests goes to ``discovery.raw``, never to ``verdicts.raw``.
+
 **Fail closed (I4).** A request the guard blocks, a transport failure and an answer that is not a
 schema-valid verdict each fail that candidate (``fail_item``) and publish no verdict for it; the
 other candidates go on. ``llm.enabled = false`` publishes an empty list and opens nothing. With
@@ -23,6 +26,7 @@ other candidates go on. ``llm.enabled = false`` publishes an empty list and open
 import importlib
 import os
 import queue
+from collections import Counter
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager
@@ -36,7 +40,7 @@ from codekavach.config import Settings
 from codekavach.config.models.llm import ProviderSettings, VerifyMode
 from codekavach.core.log import get_logger
 from codekavach.core.models.payload import SanitisedPayload
-from codekavach.core.models.verdict import CandidateVerdict, ReviewHint
+from codekavach.core.models.verdict import CandidateVerdict, DiscoveryAnswer, ReviewHint
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import ConsentDecision, RunContext
 from codekavach.core.pipeline.events import ItemReviewed, LlmEstimated
@@ -44,6 +48,7 @@ from codekavach.core.pipeline.items import (
     EGRESS_BLOCKED,
     ITEM_EXCEPTION,
     LLM_OUTPUT_INVALID,
+    guard_extra,
     guard_item,
 )
 from codekavach.core.pipeline.stage import StageCategory
@@ -63,10 +68,12 @@ from codekavach.llm.providers.base import (
 )
 from codekavach.llm.providers.factory import build_provider
 from codekavach.llm.review import (
+    CHECKS,
     OVER_BUDGET,
     PROMPT_TOO_LARGE,
     TRUNCATED,
     ContextExpander,
+    Discovery,
     Outcome,
     ReviewCounts,
     ReviewDefence,
@@ -175,10 +182,13 @@ def _write_usage(
 
 
 def _announce_estimate(
-    ctx: RunContext, provider: ProviderSettings, payloads: Sequence[SanitisedPayload]
+    ctx: RunContext,
+    provider: ProviderSettings,
+    payloads: Sequence[SanitisedPayload],
+    discovery: Sequence[SanitisedPayload] = (),
 ) -> dict[str, object]:
     """Log and publish what the review is expected to use, before anything is sent."""
-    planned = preflight(payloads, ctx.config, provider)
+    planned = preflight(payloads, ctx.config, provider, discovery)
     estimate = planned.estimate
     cost = estimate.cost_usd
     figures: dict[str, object] = {
@@ -195,6 +205,7 @@ def _announce_estimate(
                 scan_id=ctx.scan_id,
                 stage=ctx.stage,
                 candidates=len(payloads),
+                functions=len(discovery),
                 requests=estimate.requests,
                 input_tokens=estimate.input_tokens,
                 output_tokens=estimate.output_tokens,
@@ -266,21 +277,85 @@ def concurrency(provider: ProviderSettings, *, offline: bool) -> int:
     return max(1, min(MAX_CONCURRENCY, value))
 
 
+def _discover(
+    ctx: RunContext,
+    payloads: Sequence[SanitisedPayload],
+    pool: Sequence[Reviewer],
+    *,
+    workers: int,
+    check: bool,
+) -> list[DiscoveryAnswer]:
+    """What the model suggests about the functions no rule flagged, in plan order.
+
+    A look that fails is counted and logged, never recorded as a failed item: every finding keeps
+    the evidence it had, and the report says how many functions were looked at.
+    """
+    if not payloads:
+        return []
+    reviewers: queue.SimpleQueue[Reviewer] = queue.SimpleQueue()
+    for each in pool:
+        reviewers.put(each)
+
+    def look(payload: SanitisedPayload) -> Discovery:
+        ctx.check_cancelled()
+        reviewer = reviewers.get()
+        try:
+            return reviewer.discover(payload, check=check)
+        finally:
+            reviewers.put(reviewer)
+
+    answers: list[DiscoveryAnswer] = []
+    failures: Counter[str] = Counter()
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="llm-discover") as executor:
+        futures = [executor.submit(look, payload) for payload in payloads]
+        try:
+            for payload, future in zip(payloads, futures, strict=True):
+                with guard_extra(lambda: failures.update([ITEM_EXCEPTION])):
+                    found = future.result()
+                    if found.provenance is None:
+                        failures[found.failure or "unknown"] += 1
+                        continue
+                    answers.append(
+                        DiscoveryAnswer(
+                            candidate_id=payload.candidate_id,
+                            provenance=found.provenance,
+                            hotspots=found.hotspots,
+                        )
+                    )
+        finally:
+            for future in futures:
+                future.cancel()
+    _log.info(
+        "llm_discovery_done",
+        functions=len(payloads),
+        answered=len(answers),
+        issues=sum(len(each.hotspots) for each in answers),
+        failures=dict(failures),
+    )
+    return answers
+
+
 class LlmReviewStage:
     """Asks the selected provider for a triage verdict on every payload."""
 
     name = "llm-review"
     version = "1"
     requires = frozenset({keys.PAYLOADS_SANITISED})
-    optional_requires = frozenset({keys.REVIEW_HINTS})
-    provides = frozenset({keys.VERDICTS_RAW})
+    optional_requires = frozenset({keys.REVIEW_HINTS, keys.DISCOVERY_PAYLOADS})
+    provides = frozenset({keys.VERDICTS_RAW, keys.DISCOVERY_RAW})
     category = StageCategory.LLM
 
     def run(self, ctx: RunContext) -> None:  # noqa: PLR0915 - one linear sequence of steps
         """Publish one raw verdict per candidate that was sent, answered and parsed."""
         payloads = _read(ctx, keys.PAYLOADS_SANITISED, SanitisedPayload)
-        if not ctx.config.llm.enabled or not payloads:
+        discovery = (
+            _read(ctx, keys.DISCOVERY_PAYLOADS, SanitisedPayload)
+            if ctx.artefacts.has(keys.DISCOVERY_PAYLOADS)
+            else []
+        )
+        if not ctx.config.llm.enabled or not (payloads or discovery):
             ctx.artefacts.put(keys.VERDICTS_RAW, [])
+            ctx.artefacts.put(keys.DISCOVERY_RAW, [])
             return
         if ctx.state_dir is None:
             raise RuntimeError("llm-review needs the state directory of the ledger")
@@ -291,7 +366,7 @@ class LlmReviewStage:
         estimate = (
             None
             if isinstance(provider, OfflineProvider)
-            else _announce_estimate(ctx, provider_settings, payloads)
+            else _announce_estimate(ctx, provider_settings, payloads, discovery)
         )
         verdicts: list[CandidateVerdict] = []
         with _open_session(ctx, request_timeout(ctx.config, provider_settings)) as opened:
@@ -328,7 +403,7 @@ class LlmReviewStage:
             )
 
             # E23-02: follow-up tasks share a per-scan quota, so one cannot starve triage
-            quota = TaskQuota(task_shares(llm), len(payloads))
+            quota = TaskQuota(task_shares(llm), len(payloads), {CHECKS: llm.discovery_limit})
             hints = _hints(ctx)
 
             def make_reviewer() -> Reviewer:
@@ -396,6 +471,8 @@ class LlmReviewStage:
                 finally:
                     for future in futures:
                         future.cancel()
+            # Last, so that a limit of the budget is met by discovery before it is met by a finding
+            suggested = _discover(ctx, discovery, pool, workers=workers, check=llm.discovery_verify)
             counts = ReviewCounts()
             for each in pool:
                 for name, value in each.counts.as_dict().items():
@@ -429,6 +506,7 @@ class LlmReviewStage:
             managed,
         )
         ctx.artefacts.put(keys.VERDICTS_RAW, verdicts)
+        ctx.artefacts.put(keys.DISCOVERY_RAW, suggested)
 
 
 SUMMARY_NOT_SENT = "summary_not_sent"  # dry run, or the request was never answered
