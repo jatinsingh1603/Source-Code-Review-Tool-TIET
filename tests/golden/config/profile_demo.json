@@ -34,6 +34,9 @@
   },
   "eval": {
     "allow_download": false,
+    "allow_remote_attacker": false,
+    "attacker_max_calls": 200,
+    "attacker_max_tokens": 2000000,
     "cache_dir": null,
     "download_hosts": [],
     "offline_only": true

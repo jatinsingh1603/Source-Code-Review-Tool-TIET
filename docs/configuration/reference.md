@@ -392,6 +392,9 @@ Where evaluation corpora are cached and whether any may be fetched.
 | `eval.allow_download` | bool | `false` | `CODEKAVACH_EVAL__ALLOW_DOWNLOAD` | restricted | Allow fetching a registered corpus; off refuses every download. |
 | `eval.download_hosts` | list[str] | `[]` | `CODEKAVACH_EVAL__DOWNLOAD_HOSTS` | restricted | Hosts a corpus may be fetched from; empty refuses every host. |
 | `eval.offline_only` | bool | `true` | `CODEKAVACH_EVAL__OFFLINE_ONLY` | restricted | Use only corpora already on disk, even when downloads are allowed. |
+| `eval.allow_remote_attacker` | bool | `false` | `CODEKAVACH_EVAL__ALLOW_REMOTE_ATTACKER` | restricted | Allow a remote provider as the attacker of `eval leakage`, on synthetic or registered public code only. |
+| `eval.attacker_max_calls` | int | `200` | `CODEKAVACH_EVAL__ATTACKER_MAX_CALLS` |  | Requests one model attack may make at one level; the rest goes unasked. |
+| `eval.attacker_max_tokens` | int | `2000000` | `CODEKAVACH_EVAL__ATTACKER_MAX_TOKENS` |  | Estimated tokens one model attack may use at one level. |
 
 ## `[integrations]`
 

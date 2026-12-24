@@ -32,6 +32,7 @@ import yaml
 
 from codekavach.core.resources import checkout_root, shipped_dir
 from codekavach.eval.decontaminate import TellTales, juliet_tell_tales, owasp_tell_tales
+from codekavach.eval.domain import DomainTruth
 from codekavach.eval.errors import EvaluationError
 
 Kind = Literal["vulnerability", "safe"]
@@ -39,6 +40,7 @@ TRUTH_FILE: Final = "ground-truth.json"
 MANIFEST: Final = Path("ground-truth") / "manifest.yaml"
 NEGATIVES: Final = Path("ground-truth") / "negative_controls.yaml"
 TERMS: Final = Path("ground-truth") / "terms.txt"
+DOMAIN: Final = Path("ground-truth") / "domain.yaml"
 # Written beside a corpus by the cache and the label audit; never part of the code under test.
 RECORD_FILES: Final = (
     "SOURCE.json",
@@ -111,6 +113,8 @@ class Dataset:
     description: str = ""
     sector: str | None = None
     """The business sector the code belongs to, when the ground truth states it."""
+    domain: DomainTruth | None = None
+    """What business the code belongs to, when the ground truth describes it."""
     truth_files: tuple[str, ...] = ()
     """Files and directories, relative to ``root``, that hold answers: never scanned."""
     tell_tales: TellTales = field(default_factory=TellTales)
@@ -269,6 +273,7 @@ def _load_json(root: Path) -> Dataset:
         data.get("synthetic", False) is True,  # "false" is a text, and must not unlock anything
         str(data.get("description", "")),
         sector=_sector(data.get("sector")),
+        domain=_domain(data.get("domain"), TRUTH_FILE),
         truth_files=(TRUTH_FILE,),
     )
 
@@ -321,6 +326,8 @@ def _load_manifest(root: Path) -> Dataset:
             if len(value) >= 6:
                 canaries.append(Canary(value, "pii"))
     app = _mapping(manifest.get("application") or {}, "application")
+    about = root / DOMAIN
+    domain = yaml.safe_load(about.read_text(encoding="utf-8")) if about.is_file() else None
     return Dataset(
         str(app.get("name", root.name)),
         root,
@@ -330,9 +337,20 @@ def _load_manifest(root: Path) -> Dataset:
         app.get("synthetic") is True,  # stated, never assumed: it decides what may be sent where
         str(app.get("description", "")).strip(),
         sector=_sector(app.get("sector")),
+        domain=_domain(domain, DOMAIN.name),
         # The cassettes are recorded answers about the planted vulnerabilities.
         truth_files=("ground-truth", "cassettes"),
     )
+
+
+def _domain(value: object, name: str) -> DomainTruth | None:
+    if value is None:
+        return None
+    data = _mapping(value, name)
+    try:
+        return DomainTruth.of(data)
+    except ValueError as error:
+        raise DatasetError(f"malformed ground truth: {name}: {error}") from error
 
 
 def _sector(value: object) -> str | None:

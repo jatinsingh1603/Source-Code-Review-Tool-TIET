@@ -148,6 +148,24 @@
       "line": null,
       "source": null
     },
+    "eval.allow_remote_attacker": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "eval.attacker_max_calls": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "eval.attacker_max_tokens": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "eval.cache_dir": {
       "contributors": [],
       "layer": "default",
@@ -1680,6 +1698,9 @@
     },
     "eval": {
       "allow_download": false,
+      "allow_remote_attacker": false,
+      "attacker_max_calls": 200,
+      "attacker_max_tokens": 2000000,
       "cache_dir": null,
       "download_hosts": [],
       "offline_only": true

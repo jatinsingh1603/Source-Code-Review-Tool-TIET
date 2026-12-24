@@ -807,6 +807,27 @@
           "type": "boolean",
           "x-ck-restricted": true
         },
+        "allow_remote_attacker": {
+          "default": false,
+          "description": "Allow a remote provider as the attacker of `eval leakage`, on synthetic or registered public code only.",
+          "title": "Allow Remote Attacker",
+          "type": "boolean",
+          "x-ck-restricted": true
+        },
+        "attacker_max_calls": {
+          "default": 200,
+          "description": "Requests one model attack may make at one level; the rest goes unasked.",
+          "minimum": 1,
+          "title": "Attacker Max Calls",
+          "type": "integer"
+        },
+        "attacker_max_tokens": {
+          "default": 2000000,
+          "description": "Estimated tokens one model attack may use at one level.",
+          "minimum": 1,
+          "title": "Attacker Max Tokens",
+          "type": "integer"
+        },
         "cache_dir": {
           "anyOf": [
             {

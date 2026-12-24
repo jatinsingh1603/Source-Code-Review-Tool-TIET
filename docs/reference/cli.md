@@ -716,6 +716,8 @@ Attacks the payloads of a stored scan of TARGET, read from its egress ledger, or
 
 A dataset is measured blind: the privacy layer is told none of the business terms planted in it, and values made up for this run are planted as well. --dictionary supplied measures the other arm, where the terms are listed.
 
+The model attacks ask --attacker-provider for the original names, for the business behind the code and for the code itself, over the same guarded way out as a review. A remote attacker needs eval.allow_remote_attacker and consent, and reads synthetic or registered public code only.
+
 Exits with code 3 when a secret, personal datum, business term or, from L2 up, an original identifier is found in a payload.
 
 ```text
@@ -736,7 +738,9 @@ Usage: codekavach eval leakage [OPTIONS] [TARGET]
 | `--dataset` | NAME_OR_PATH |  | A dataset to prepare and attack. |
 | `--level` | Lx (repeatable) |  | Privacy level to evaluate; repeat for several (L0 to L4). Only with --dataset. |
 | `--provider` | ID |  | Provider of the scans of a dataset. |
-| `--attacker` | NAME (repeatable) |  | Attack to run: canary, identifier, inference or stitching; repeat for several. |
+| `--attacker` | NAME (repeatable) |  | Attack to run: canary, identifier, inference, stitching, reidentification, model-identifier, model-domain or model-reconstruction; repeat for several. |
+| `--attacker-provider` | ID |  | Who carries out the model attacks: a provider, or offline for a baseline without a model. Only with --dataset. |
+| `--attacker-seeds` | INTEGER 1..20 |  | Repetitions of each model attack (3 when not given). |
 | `--ablations / --no-ablations` | flag | on | Also scan the dataset with one privacy setting changed at a time. |
 | `--dictionary` | ARM |  | What the privacy layer is told of the planted business terms: none (blind, the default) or supplied. Only with --dataset. |
 | `--seed` | INTEGER >= 0 |  | Seed of the held-out planted values; drawn and recorded when not given. Only with --dataset. |

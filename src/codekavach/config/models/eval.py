@@ -5,7 +5,8 @@ Owning epic: E36 (section conventions: E03); consumed by ``codekavach.eval.datas
 Every key is inert by default: no cache directory is created until one is named, nothing is ever
 downloaded, and a corpus that is not already on disk is refused with a message naming the
 setting. The download keys are restricted, so an untrusted project configuration cannot turn a
-scan of that project into a fetch from a host it chose.
+scan of that project into a fetch from a host it chose. ``allow_remote_attacker`` is restricted as
+well: a model attack sends the payloads of a scan a second time, to be read by an adversary.
 """
 
 from pathlib import Path
@@ -36,4 +37,20 @@ class EvalSettings(SectionModel):
         default=True,
         description="Use only corpora already on disk, even when downloads are allowed.",
         json_schema_extra=restricted(),
+    )
+    allow_remote_attacker: bool = Field(
+        default=False,
+        description="Allow a remote provider as the attacker of `eval leakage`, on synthetic or "
+        "registered public code only.",
+        json_schema_extra=restricted(),
+    )
+    attacker_max_calls: int = Field(
+        default=200,
+        ge=1,
+        description="Requests one model attack may make at one level; the rest goes unasked.",
+    )
+    attacker_max_tokens: int = Field(
+        default=2_000_000,
+        ge=1,
+        description="Estimated tokens one model attack may use at one level.",
     )

@@ -153,6 +153,7 @@ nav:
       - Privacy whitepaper: guide/whitepaper.md
       - Evaluation guide: guide/evaluation.md
       - Evaluation datasets: eval/DATASETS.md
+      - Leakage attackers: eval/ATTACKERS.md
       - Evaluation data hygiene: eval/DATA_HYGIENE.md
       - Deployment: guide/deploy.md
       - Hosted mode: deployment/hosted-mode.md

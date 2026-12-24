@@ -674,6 +674,12 @@ level = "L3"
 # download_hosts = []
 #~ Use only corpora already on disk, even when downloads are allowed.
 # offline_only = true
+#~ Allow a remote provider as the attacker of `eval leakage`, on synthetic or registered public code only.
+# allow_remote_attacker = false
+#~ Requests one model attack may make at one level; the rest goes unasked.
+# attacker_max_calls = 200
+#~ Estimated tokens one model attack may use at one level.
+# attacker_max_tokens = 2000000
 
 #~ External systems that receive findings; all are off by default.
 #~ External systems that receive findings.

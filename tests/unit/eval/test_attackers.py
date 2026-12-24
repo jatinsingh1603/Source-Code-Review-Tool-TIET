@@ -4,8 +4,8 @@ import pytest
 
 from codekavach.core.models import Language
 from codekavach.eval.attackers import (
-    ATTACKERS,
     RATES,
+    SCORED,
     AttackInput,
     identifier_recovery,
     sector_inference,
@@ -163,9 +163,9 @@ def report(**changes: object) -> dict[str, dict[str, object]]:
 
 def test_the_score_exists_only_when_every_component_was_measured() -> None:
     assert leakage_score(report()) == (0.0, None)
-    full = {name: {"status": "measured", **dict.fromkeys(RATES[name], 1.0)} for name in ATTACKERS}
+    full = {name: {"status": "measured", **dict.fromkeys(RATES[name], 1.0)} for name in SCORED}
     assert leakage_score(report(**full)) == (100.0, None)
-    for name in ATTACKERS:
+    for name in SCORED:
         missing = {"status": "not_requested", "reason": "not requested"}
         score, reason = leakage_score(report(**{name: missing}))
         assert score is None and reason == f"{name}: not requested"

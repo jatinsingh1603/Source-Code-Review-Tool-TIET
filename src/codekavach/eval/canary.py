@@ -47,6 +47,8 @@ from codekavach.privacy.egress.scanners import (
 from codekavach.privacy.levels import LEVEL_PLANS
 from codekavach.privacy.vault.errors import VaultError
 
+ORIGINALS: Final = "codekavach.privacy.vault.originals"
+"""Loaded at run time: the import contracts keep this package from holding a mapping record."""
 CATEGORIES: Final = ("secret", "pii", "term", "identifier")
 EXACT: Final = frozenset({"secret"})
 
@@ -180,7 +182,7 @@ def _bind_names(
 ) -> int:
     """Give ``scanner`` the names the scan replaced; returns how many there are."""
     # Loaded by name: this package must not be able to import a mapping record (I3).
-    originals = importlib.import_module("codekavach.privacy.vault.originals")
+    originals = importlib.import_module(ORIGINALS)
     try:
         with originals.open_scan_originals(state_dir, scan_id, settings) as names:
             scanner.bind(names, settings)

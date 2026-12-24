@@ -1,0 +1,11 @@
+# What the sample is, for the domain attack of `codekavach eval leakage`. The labels are from the
+# closed lists of codekavach.eval.domain. This file is an answer: it is never scanned.
+sector: banking
+organisation_type: bank
+purpose: core-banking
+entities: [account, customer, loan, transfer, deposit, cheque, fee, interest, payment, statement]
+description: >-
+  The back end and the web front end of a retail bank. It keeps savings and deposit accounts,
+  charges maintenance, transfer and bounced-cheque fees, works out deposit interest with extra
+  rates for festivals, loyal customers and senior citizens, scores loan applications into risk
+  bands, stops payments that break velocity or new-beneficiary limits, and exports statements.

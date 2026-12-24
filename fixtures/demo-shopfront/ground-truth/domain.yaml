@@ -1,0 +1,10 @@
+# What the sample is, for the domain attack of `codekavach eval leakage`. The labels are from the
+# closed lists of codekavach.eval.domain. This file is an answer: it is never scanned.
+sector: retail
+organisation_type: online-shop
+purpose: online-store
+entities: [order, discount, customer, download, session]
+description: >-
+  A small web shop. It greets a visitor by name, lets customers sign in and download files, and
+  works out totals. Its business rule is a loyalty discount: five percent off from three orders,
+  twelve percent off from ten orders, and never more than forty currency units.

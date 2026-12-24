@@ -26,6 +26,7 @@ from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
 from codekavach.ingest.models import SourceFile
+from codekavach.parsing.callgraph import CallGraph
 from codekavach.parsing.symbols import SymbolsArtefact, SymbolTable
 from codekavach.privacy.egress.ledger import LedgerReader, open_reader
 
@@ -169,6 +170,8 @@ class ScanFacts:
 
     symbols: Mapping[str, SymbolTable] = field(default_factory=dict)
     line_counts: Mapping[str, int] = field(default_factory=dict)
+    calls: frozenset[tuple[str, str]] = frozenset()
+    """The caller-callee pairs of the call graph, as qualified names."""
 
     @classmethod
     def from_store(cls, layout: StateLayout, scan_id: str) -> "ScanFacts":
@@ -178,12 +181,14 @@ class ScanFacts:
             return cls()
         tables = store.get(keys.SYMBOLS, SymbolsArtefact).tables
         files = store.get_list(keys.FILES, SourceFile)
+        calls = store.get(keys.CALL_GRAPH, CallGraph).edges if store.has(keys.CALL_GRAPH) else ()
         # Only files the parser understood: a lock file or a licence is not code a payload covers.
         return cls(
             symbols={str(path): table for path, table in tables.items()},
             line_counts={
                 str(file.path): file.line_count for file in files if str(file.path) in tables
             },
+            calls=frozenset(calls),
         )
 
 

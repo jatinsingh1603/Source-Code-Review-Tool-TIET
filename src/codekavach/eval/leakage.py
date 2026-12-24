@@ -34,8 +34,10 @@ The gate
     privacy-block code. With a remote provider no further level is sent either.
 
 The attackers
-    ``codekavach.eval.attackers``: ``identifier``, ``inference`` and ``stitching``. ``canary`` is
-    accepted as a name and always runs.
+    ``codekavach.eval.attackers``. Four need no model and run by default; the ``model-`` ones run
+    when an attacker is named: a provider, or ``offline``, which is a baseline and no model. A
+    remote attacker needs ``eval.allow_remote_attacker``, synthetic or registered public code, and
+    egress consent of its own. ``canary`` is accepted as a name and always runs.
 
 The score
     0 (nothing observable) to 100 (everything), a weighted sum of the attackers' rates
@@ -43,44 +45,64 @@ The score
     a reason, never 0 or 100.
 """
 
+import importlib
 import json
 import secrets
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import replace
+import tempfile
+from collections.abc import Callable, Iterator, Mapping, Sequence, Set
+from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Final
 
 from codekavach.config import Settings
+from codekavach.config.models.llm import ProviderKind
 from codekavach.config.paths import resolve_state_dir, subdirectory_of
+from codekavach.core.models import PrivacyLevel
 from codekavach.core.pipeline.context import ConsentDecision
 from codekavach.core.store.artefacts import list_scan_ids
 from codekavach.core.store.base import ArtefactError
 from codekavach.core.store.layout import StateLayout
 from codekavach.core.store.repositories import open_scan_lookup
-from codekavach.eval.attackers import ATTACKERS, RATES, AttackInput, not_measured
-from codekavach.eval.canary import CanaryCheck, recheck
+from codekavach.eval.attack_model import OFFLINE, Attacker, Budgeted, provider_attacker
+from codekavach.eval.attackers import (
+    ATTACKERS,
+    MODEL_ATTACKERS,
+    RATES,
+    SCORED,
+    AttackInput,
+    keyword_sectors,
+    not_measured,
+    require_truth,
+)
+from codekavach.eval.canary import ORIGINALS, CanaryCheck, recheck
 from codekavach.eval.controls import RunControls
 from codekavach.eval.corpus import PayloadCorpus, PayloadView, ScanFacts, distinct
 from codekavach.eval.datasets.layouts import Canary, Dataset, resolve_dataset
+from codekavach.eval.datasets.registry import DATASETS
 from codekavach.eval.detection import evaluate_arm
-from codekavach.eval.errors import EvaluationError
+from codekavach.eval.errors import EvaluationError, PrivacyRefusal
 from codekavach.eval.export import bar_chart_svg
 from codekavach.eval.exposure import Disclosed, exposure, exposure_lines
 from codekavach.eval.heldout import HELD_OUT_FILES, HeldOut, held_out
 from codekavach.eval.intervals import rate_text
+from codekavach.eval.model_attacks import Judge, OfflineAttacker
 from codekavach.eval.provenance import command_line, provenance, provenance_line
 from codekavach.eval.scanrun import (
     DICTIONARIES,
     Dictionary,
     ScanArtifacts,
+    arm_settings,
     authorise,
     check_provider,
     levels_for,
     project_settings,
     scan_dataset,
+    unlocked,
     variant_refusal,
 )
 from codekavach.privacy.egress.ledger import LedgerError
+from codekavach.privacy.levels import LEVEL_PLANS
 
 SCHEMA_VERSION: Final = 4
 CANARY: Final = "canary"
@@ -141,6 +163,7 @@ ARM_LABELS: Final[Mapping[str, str]] = {
     "configured": "configured: the terms that the project itself lists, as in the stored scan",
 }
 SEED_RANGE: Final = 2**31
+ATTACKER_SEEDS: Final = 3
 CATEGORY_NAMES: Final[Mapping[str, str]] = {
     "secret": "Secrets",
     "pii": "Personal data",
@@ -173,7 +196,7 @@ def leakage_score(report: Mapping[str, Any]) -> tuple[float | None, str | None]:
         return None, GATE_FAILED
     missing = [
         f"{name}: {report[name]['reason']}"
-        for name in ATTACKERS
+        for name in SCORED
         if report[name]["status"] != "measured"
     ]
     if missing:
@@ -202,8 +225,12 @@ def attack_level(
     *,
     attackers: frozenset[str],
     run: bool = True,
+    explicit: bool = False,
 ) -> dict[str, Any]:
-    """One level's report. With ``run`` false (a gate failed somewhere) no attacker is called."""
+    """One level's report. With ``run`` false (a gate failed somewhere) no attacker is called.
+
+    ``explicit`` says that the attackers were named: one without its truth is then an error.
+    """
     report: dict[str, Any] = {**_counts(payloads), CANARY: canary}
     for name, attacker in ATTACKERS.items():
         if not run:
@@ -211,7 +238,10 @@ def attack_level(
         elif name not in attackers:
             report[name] = not_measured("not_requested", "not requested", *RATES[name])
         else:
-            report[name] = attacker(attack)
+            if explicit:
+                require_truth(name, attack)
+            model = attack.model
+            report[name] = attacker(replace(attack, model=model.fresh() if model else None))
     score, reason = leakage_score(report) if run else (None, GATE_FAILED)
     report["leakage_score"] = score
     report["privacy_score"] = None if score is None else round(100 - score, 1)
@@ -226,7 +256,115 @@ def _drop_probe(art: ScanArtifacts) -> None:
     ]
 
 
-def _attack_input(dataset: Dataset, art: ScanArtifacts) -> AttackInput:
+@dataclass(frozen=True)
+class ModelPlan:
+    """Which attacker answers the questions of the model attacks, and how often it is asked."""
+
+    provider: str
+    consent: ConsentDecision | None = None
+    seeds: tuple[int, ...] = (0,)
+
+
+def _refuse_attacker(dataset: Dataset, controls: RunControls, name: str) -> None:
+    """Refuse a remote attacker unless it was allowed and the code may be shown to one."""
+    settings = arm_settings(dataset.root, controls, level=None, provider=name).settings
+    if settings.llm.providers[name].kind is ProviderKind.MOCK:
+        raise EvaluationError(
+            "the mock provider gives canned review verdicts and cannot attack anything",
+            code="attacker_cannot_answer",
+            hint=f"use --attacker-provider {OFFLINE} for a run without a model",
+        )
+    if not settings.llm.providers[name].is_remote:
+        return
+    if not settings.eval.allow_remote_attacker:
+        raise PrivacyRefusal(
+            f"provider '{name}' is remote and remote attackers are not allowed",
+            code="remote_attacker_not_allowed",
+            hint="set eval.allow_remote_attacker = true in your user configuration, or attack "
+            f"with a local model or --attacker-provider {OFFLINE}",
+        )
+    public = any(
+        spec.public_code and spec.in_repo_path and dataset.root == _shipped(spec.id)
+        for spec in DATASETS.values()
+    )
+    if not (dataset.synthetic or public):
+        raise PrivacyRefusal(
+            "a remote attacker reads synthetic or registered public code only",
+            code="remote_attacker_on_private_code",
+            hint="attack private code with a local model",
+        )
+
+
+def _shipped(name: str) -> Path | None:
+    try:
+        return resolve_dataset(name).root
+    except EvaluationError:
+        return None
+
+
+def _plan_model(  # noqa: PLR0917 - the parts of one decision, made in one place
+    dataset: Dataset,
+    controls: RunControls,
+    name: str | None,
+    levels: Sequence[str],
+    seeds: int,
+    chosen: Set[str],
+) -> ModelPlan | None:
+    """Decide before the first scan who attacks; a refusal comes before anything is sent."""
+    asked = [each for each in MODEL_ATTACKERS if each in chosen]
+    if name is None or not asked:
+        return None
+    if seeds < 1:
+        raise EvaluationError("an attack needs at least one seed", code="no_attacker_seed")
+    several = tuple(range(seeds))
+    if name == OFFLINE:
+        return ModelPlan(OFFLINE, seeds=several)
+    check_provider(dataset, controls, name)
+    _refuse_attacker(dataset, controls, name)
+    settings = arm_settings(dataset.root, controls, level=None, provider=name).settings
+    most = len(asked) * settings.eval.attacker_max_calls
+    consents = authorise(
+        dataset,
+        controls,
+        [(name, level) for level in levels],
+        note=f"as an attacker: up to {most} requests per level that repeat recorded payloads",
+    )
+    return ModelPlan(name, consents[name], several)
+
+
+@contextmanager
+def _attack_tools(
+    art: ScanArtifacts, plan: ModelPlan | None
+) -> Iterator[tuple[Judge | None, Budgeted | None]]:
+    """The judge of names and the attacker of one scan, while its state directory exists."""
+    live = art.live
+    if live is None:
+        yield None, None
+        return
+    limits = live.settings.eval
+    with unlocked(art.passphrase), ExitStack() as stack:
+        judge = None
+        if not LEVEL_PLANS[PrivacyLevel(art.level)].names_retained and art.payloads:
+            opened = importlib.import_module(ORIGINALS).open_name_judge
+            judge = stack.enter_context(opened(live.state_dir, live.scan_id, live.settings))
+        if plan is None:
+            yield judge, None
+            return
+        attacker: Attacker = (
+            OfflineAttacker(keyword_sectors)
+            if plan.provider == OFFLINE
+            else stack.enter_context(provider_attacker(plan.provider, live, plan.consent))
+        )
+        yield judge, Budgeted(attacker, limits.attacker_max_calls, limits.attacker_max_tokens)
+
+
+def _attack_input(
+    dataset: Dataset,
+    art: ScanArtifacts,
+    judge: Judge | None = None,
+    model: Budgeted | None = None,
+    seeds: tuple[int, ...] = (0,),
+) -> AttackInput:
     ours = [p for p in art.payloads if not {path for path, _, _ in p.basis} & HARNESS_FILES]
     return AttackInput(
         level=art.level,
@@ -235,6 +373,12 @@ def _attack_input(dataset: Dataset, art: ScanArtifacts) -> AttackInput:
         settings=art.settings or Settings(),
         sector=dataset.sector,
         excluded=HARNESS_FILES,
+        sources=art.sources,
+        domain=dataset.domain,
+        judge=judge,
+        root=dataset.root,
+        model=model,
+        seeds=seeds,
     )
 
 
@@ -276,6 +420,8 @@ def _dataset_results(
     dictionary: Dictionary,
     held: HeldOut,
     controls: RunControls,
+    plan: ModelPlan | None,
+    explicit: bool,
     say: Callable[[str], None],
 ) -> dict[str, Any]:
     # With the held-out values: the supplied arm lists their terms as well, the blind arm none.
@@ -302,35 +448,46 @@ def _dataset_results(
     inject = _inject(held)
     scans: dict[str, ScanArtifacts] = {}
     gates: dict[str, dict[str, Any]] = {}
-    for level in levels:
-        say(f"level {level}")
-        art = scan_dataset(
-            dataset,
-            level=level,
-            provider=provider,
-            inject=inject,
-            controls=controls,
-            consent=consent,
-            dictionary=dictionary,
-        )
-        _drop_probe(art)
-        scans[level], gates[level] = art, _canary(dataset, art)
-        if consent is not None and not gates[level]["passed"]:
-            break  # the provider is remote: nothing more is sent after a leak
-    passed = all(gate["passed"] for gate in gates.values())
     per_level: dict[str, Any] = {}
-    for level, art in scans.items():
-        entry = attack_level(
-            _attack_input(dataset, art),
-            art.payloads,
-            gates[level],
-            attackers=attackers,
-            run=passed,
-        )
-        overall = evaluate_arm(dataset, art, arm=f"{provider}@{level}").overall
-        entry["exposure"] = exposure(art.payloads, art.disclosed)
-        entry["detection_f1"], entry["detection_recall"] = overall["f1"], overall["recall"]
-        per_level[level] = entry
+    # The state of every scan is kept until all gates are known: an attack reads its vault and
+    # ledger, and none may run after a leak.
+    with tempfile.TemporaryDirectory(prefix="kavach-eval-") as room:
+        for level in levels:
+            say(f"level {level}")
+            place = Path(room) / level
+            place.mkdir(exist_ok=True)
+            art = scan_dataset(
+                dataset,
+                level=level,
+                provider=provider,
+                inject=inject,
+                controls=controls,
+                consent=consent,
+                dictionary=dictionary,
+                work_dir=place,
+            )
+            _drop_probe(art)
+            scans[level], gates[level] = art, _canary(dataset, art)
+            if consent is not None and not gates[level]["passed"]:
+                break  # the provider is remote: nothing more is sent after a leak
+        passed = all(gate["passed"] for gate in gates.values())
+        for level, art in scans.items():
+            if passed and plan is not None:
+                say(f"attack {level} with {plan.provider}")
+            with _attack_tools(art, plan if passed else None) as (judge, model):
+                seeds = plan.seeds if plan else (0,)
+                entry = attack_level(
+                    _attack_input(dataset, art, judge, model, seeds),
+                    art.payloads,
+                    gates[level],
+                    attackers=attackers,
+                    run=passed,
+                    explicit=explicit,
+                )
+            overall = evaluate_arm(dataset, art, arm=f"{provider}@{level}").overall
+            entry["exposure"] = exposure(art.payloads, art.disclosed)
+            entry["detection_f1"], entry["detection_recall"] = overall["f1"], overall["recall"]
+            per_level[level] = entry
     rows: list[dict[str, Any]] = []
     if passed:
         for name, reason in refused.items():
@@ -371,6 +528,7 @@ def _not_run(name: str, level: str, reason: str) -> dict[str, Any]:
         "identifier_subword_rate",
         "coverage",
         "linkability",
+        "largest_component_share",
         "characters",
         "f1",
     )
@@ -396,25 +554,30 @@ def _ablation(  # noqa: PLR0917 - one row of a table, called from one place
     say: Callable[[str], None],
 ) -> dict[str, Any]:
     say(f"ablation {name}")
-    art = scan_dataset(
-        dataset,
-        level=level,
-        provider=provider,
-        inject=_inject(held),
-        extra=ABLATIONS[name],
-        controls=controls,
-        consent=consent,
-        dictionary=dictionary,
-    )
-    _drop_probe(art)
-    gate = _canary(dataset, art)
-    entry = attack_level(
-        _attack_input(dataset, art),
-        art.payloads,
-        gate,
-        attackers=attackers,
-        run=gate["passed"],
-    )
+    with tempfile.TemporaryDirectory(prefix="kavach-eval-") as room:
+        art = scan_dataset(
+            dataset,
+            level=level,
+            provider=provider,
+            inject=_inject(held),
+            extra=ABLATIONS[name],
+            controls=controls,
+            consent=consent,
+            dictionary=dictionary,
+            work_dir=Path(room),
+        )
+        _drop_probe(art)
+        gate = _canary(dataset, art)
+        with _attack_tools(art, None) as (judge, _):
+            entry = attack_level(
+                _attack_input(dataset, art, judge),
+                art.payloads,
+                gate,
+                # What the row shows; a model attack is run at the levels only.
+                attackers=attackers & frozenset(SCORED),
+                run=gate["passed"],
+            )
+    graph = entry["stitching"].get("graph") or {}
     return {
         "ablation": name,
         "level": level,
@@ -425,6 +588,7 @@ def _ablation(  # noqa: PLR0917 - one row of a table, called from one place
         "identifier_subword_rate": entry["identifier"]["subword_rate"],
         "coverage": entry["stitching"]["coverage"],
         "linkability": entry["stitching"]["linkability"],
+        "largest_component_share": graph.get("largest_component_share"),
         "characters": entry["characters"],
         "f1": evaluate_arm(dataset, art, arm=name).overall["f1"],
     }
@@ -517,6 +681,8 @@ def run_leakage(
     ablations: bool = True,
     dictionary: str = "none",
     seed: int | None = None,
+    attacker_provider: str | None = None,
+    attacker_seeds: int = ATTACKER_SEEDS,
     controls: RunControls | None = None,
     progress: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
@@ -525,6 +691,7 @@ def run_leakage(
     ``scan`` is a scan id or ``latest``, looked up in the state directory of ``target``. A dataset
     is scanned at each of ``levels`` with ``provider``. ``dictionary`` is the arm: ``none`` (blind)
     or ``supplied``. ``seed`` makes the held-out values; without one it is drawn and recorded.
+    ``attacker_provider`` answers the model attacks: a provider id or ``offline``.
 
     Raises:
         EvaluationError: not exactly one of ``scan`` and ``dataset``, an unknown attacker, an
@@ -552,6 +719,14 @@ def run_leakage(
     if dictionary == "supplied":
         arm = "supplied"
     chosen = check_attackers(attackers)
+    named = set(attackers) & set(MODEL_ATTACKERS)
+    if named and (attacker_provider is None or scan is not None):
+        raise EvaluationError(
+            f"{', '.join(sorted(named))} needs a dataset and an attacker",
+            code="attacker_provider_required",
+            hint=f"pass --dataset and --attacker-provider ID, or {OFFLINE} for a baseline "
+            "without a model",
+        )
     options: list[tuple[str, str | None]] = []
     if scan is not None:
         if levels:
@@ -569,6 +744,7 @@ def run_leakage(
         picked = levels_for(ds, controls, used, levels)
         used_seed = secrets.randbelow(SEED_RANGE) if seed is None else seed
         used_arm = arm
+        plan = _plan_model(ds, controls, attacker_provider, picked, attacker_seeds, chosen)
         found = _dataset_results(
             ds,
             levels=picked,
@@ -578,12 +754,18 @@ def run_leakage(
             dictionary=arm,
             held=held_out(used_seed),
             controls=controls,
+            plan=plan,
+            explicit=bool(attackers),
             say=progress or (lambda _m: None),
         )
         options += [("--dataset", str(dataset)), ("--provider", used)]
         options += [("--level", level) for level in picked]
         options += [("--dictionary", arm), ("--seed", str(used_seed))]
-        seeds = {"scan_salt": "fixed evaluation salt", "held_out": used_seed}
+        seeds: dict[str, Any] = {"scan_salt": "fixed evaluation salt", "held_out": used_seed}
+        if plan is not None:
+            options += [("--attacker-provider", plan.provider)]
+            options += [("--attacker-seeds", str(len(plan.seeds)))]
+            seeds["attacker"] = list(plan.seeds)
         block = provenance("", dataset=ds, seeds=seeds)
     options += [("--attacker", name) for name in attackers]
     if scan is None and not ablations:
@@ -719,6 +901,104 @@ def _rate_lines(results: Mapping[str, Any]) -> list[str]:
     return lines
 
 
+def _figure(value: float | None, block: Mapping[str, Any], name: str = "") -> str:
+    if value is None:
+        return "not measured"
+    ci = block.get(f"{name}_ci95")
+    return f"{100 * value:.1f}%" + (f" ({100 * ci[0]:.1f}% to {100 * ci[1]:.1f}%)" if ci else "")
+
+
+def _attack_lines(levels: Mapping[str, Mapping[str, Any]]) -> list[str]:
+    """The attacks beside the score: re-identification, the call graph and those of a model."""
+    lines: list[str] = []
+    graphs = {lv: g for lv, e in levels.items() if (g := e["stitching"].get("graph"))}
+    if graphs:
+        lines += [
+            "",
+            "## Call graph and files rebuilt from the payloads",
+            "",
+            "| Level | Calls right of said | Calls found of all | File pairs right of said | "
+            "File pairs found of all | Largest piece of the project |",
+            "| --- | ---: | ---: | ---: | ---: | ---: |",
+        ]
+        lines += [
+            f"| {level} | "
+            + " | ".join(
+                f"{g[part]['right']} of {g[part][whole]}"
+                for part in ("call_edges", "file_groups")
+                for whole in ("said", "true")
+            )
+            + f" | {100 * g['largest_component_share']:.1f}% of the functions |"
+            for level, g in graphs.items()
+        ]
+    found = {
+        lv: e["reidentification"]
+        for lv, e in levels.items()
+        if e["reidentification"]["status"] == "measured"
+    }
+    if found:
+        lines += [
+            "",
+            "## Recognising the project",
+            "",
+            f"Among {next(iter(found.values()))['projects']} projects "
+            f"({next(iter(found.values()))['corpus']}), from one payload, by a reader who has the "
+            "code of all of them.",
+            "",
+            "| Level | First | Among the first ten | Median rank | Smallest k |",
+            "| --- | --- | --- | ---: | ---: |",
+        ]
+        lines += [
+            f"| {level} | {rate_text(r['top1'])} | {rate_text(r['top10'])} | "
+            f"{r['median_rank']:g} | {r['smallest_k']} |"
+            for level, r in found.items()
+        ]
+    ran = {lv: e for lv, e in levels.items() if any("run" in e[name] for name in MODEL_ATTACKERS)}
+    if not ran:
+        return lines
+    runs = [e[name]["run"] for e in ran.values() for name in MODEL_ATTACKERS if "run" in e[name]]
+    lines += [
+        "",
+        "## Attacks by a model",
+        "",
+        f"Attacker `{runs[0]['provider']}`, model `{runs[0]['model']}`, "
+        f"{len(runs[0]['seeds'])} seeds."
+        + (
+            " **This attacker is a baseline and not a model.** Its figures say what a reader "
+            "guesses without thinking, not what a language model recovers."
+            if runs[0]["provider"] == OFFLINE
+            else ""
+        ),
+        "",
+        "| Level | Names recovered (95% interval) | Blind guess | Advantage | Words F1 | "
+        "Character error | Sector first | Objects named | Rewrite n-gram | As sent |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for level, entry in ran.items():
+        names, domain, code = (entry[name] for name in MODEL_ATTACKERS)
+        lines.append(
+            f"| {level} | {_figure(names['exact'], names, 'exact')} | "
+            f"{_rate((names.get('floor') or {}).get('exact'))} | "
+            f"{_rate(names.get('one_guess_advantage'))} | {_rate(names['subtoken_f1'])} | "
+            f"{_rate(names.get('character_error_rate'))} | {_rate(domain['sector_top1'])} | "
+            f"{_rate(domain['entities_recall'])} | {_rate(code['ngram'])} | "
+            f"{_rate((code.get('as_sent') or {}).get('ngram'))} |"
+        )
+    notes = [
+        f"* {level}, {name}: {entry[name]['reason']}."
+        for level, entry in ran.items()
+        for name in MODEL_ATTACKERS
+        if entry[name].get("reason")
+    ]
+    notes += [
+        f"* {level}, {name}: the budget ran out, so the figures are a lower bound."
+        for level, entry in ran.items()
+        for name in MODEL_ATTACKERS
+        if entry[name].get("lower_bound")
+    ]
+    return [*lines, *(["", *notes] if notes else [])]
+
+
 def leakage_markdown(results: Mapping[str, Any]) -> str:
     """``summary.md``: the same figures as ``results.json``, as tables."""
     lines = [
@@ -752,6 +1032,7 @@ def leakage_markdown(results: Mapping[str, Any]) -> str:
     ]
     if reasons:
         lines += ["", "No score, and why:", "", *reasons]
+    lines += _attack_lines(results["levels"])
     lines += exposure_lines(results["levels"])
     if results["ablations"]:
         lines += [
@@ -802,6 +1083,11 @@ def run_leakage_eval(*args: Any, **kwargs: Any) -> dict[str, Any]:
                 "coverage": entry["stitching"]["coverage"],
                 "linkability": entry["stitching"]["linkability"],
                 "privacy_score": entry["privacy_score"],
+                "attacks": {
+                    name: {rate: entry[name].get(rate) for rate in RATES[name]}
+                    for name in ATTACKERS
+                    if name not in SCORED and entry[name]["status"] == "measured"
+                },
                 "exposure": {
                     unit: figure["share"]
                     for unit, figure in (entry["exposure"]["shares"] or {}).items()

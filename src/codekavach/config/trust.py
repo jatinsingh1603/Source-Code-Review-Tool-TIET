@@ -88,6 +88,7 @@ RESTRICTED_PATTERNS: tuple[str, ...] = (
     "risk.exploit.snapshot_dir",
     "risk.posture.weights",
     "eval.allow_download",
+    "eval.allow_remote_attacker",
     "eval.download_hosts",
     "eval.offline_only",
     "sca.public_registries",

@@ -242,6 +242,19 @@ def _show_leakage(console: Console, report: dict[str, Any], out: str | None) -> 
                 "identifier": "Names",
             },
         )
+    attacks = [
+        {"level": row["level"], "attack": name, "measure": rate, "value": value}
+        for row in levels
+        for name, rates in (row.get("attacks") or {}).items()
+        for rate, value in rates.items()
+    ]
+    if attacks:
+        console.print("attacks beside the score:", markup=False)
+        _table(
+            console,
+            attacks,
+            {"level": "Level", "attack": "Attack", "measure": "Measure", "value": "Value"},
+        )
     volume = [
         {
             "level": row["level"],
@@ -314,7 +327,26 @@ def leakage_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         typer.Option(
             "--attacker",
             metavar="NAME",
-            help="Attack to run: canary, identifier, inference or stitching; repeat for several.",
+            help="Attack to run: canary, identifier, inference, stitching, reidentification, "
+            "model-identifier, model-domain or model-reconstruction; repeat for several.",
+        ),
+    ] = None,
+    attacker_provider: Annotated[
+        str | None,
+        typer.Option(
+            "--attacker-provider",
+            metavar="ID",
+            help="Who carries out the model attacks: a provider, or offline for a baseline "
+            "without a model. Only with --dataset.",
+        ),
+    ] = None,
+    attacker_seeds: Annotated[
+        int | None,
+        typer.Option(
+            "--attacker-seeds",
+            min=1,
+            max=20,
+            help="Repetitions of each model attack (3 when not given).",
         ),
     ] = None,
     ablations: Annotated[
@@ -356,6 +388,11 @@ def leakage_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     it, and values made up for this run are planted as well. --dictionary supplied measures the
     other arm, where the terms are listed.
 
+    The model attacks ask --attacker-provider for the original names, for the business behind the
+    code and for the code itself, over the same guarded way out as a review. A remote attacker
+    needs eval.allow_remote_attacker and consent, and reads synthetic or registered public code
+    only.
+
     Exits with code 3 when a secret, personal datum, business term or, from L2 up, an original
     identifier is found in a payload.
     """
@@ -368,11 +405,11 @@ def leakage_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         check_dataset(dataset)
     else:
         scan = check_scan(scan or "latest")
-        given = (levels, provider is not None, not ablations, dictionary, seed is not None)
-        if any(given):
+        given = (levels, provider, not ablations, dictionary, attacker_provider, attacker_seeds)
+        if any(given) or seed is not None:
             raise UsageError(
-                "--level, --provider, --no-ablations, --dictionary and --seed apply to --dataset "
-                "only",
+                "--level, --provider, --no-ablations, --dictionary, --seed, --attacker-provider "
+                "and --attacker-seeds apply to --dataset only",
                 code="level_with_scan",
             )
         if not Path(target).is_dir():
@@ -381,6 +418,8 @@ def leakage_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         raise UsageError("--dictionary is none or supplied", code="unknown_dictionary")
     if provider is not None:
         check_names([provider], option="--provider")
+    if attacker_provider is not None:
+        check_names([attacker_provider], option="--attacker-provider")
     report = _run(
         ctx,
         attribute="run_leakage_eval",
@@ -397,6 +436,8 @@ def leakage_command(  # noqa: PLR0917 - Typer maps each parameter to one option
             "ablations": ablations,
             "dictionary": dictionary or "none",
             "seed": seed,
+            "attacker_provider": attacker_provider,
+            "attacker_seeds": attacker_seeds or 3,
             "controls": _controls(ctx, accept=accept_egress),
             "progress": get_output(ctx).info,
         },

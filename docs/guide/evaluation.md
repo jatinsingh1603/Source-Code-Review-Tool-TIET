@@ -86,7 +86,11 @@ A stored scan has the arm `configured`: the terms the project itself lists. The 
 |----------|--------------|
 | `identifier` | Of the names the project defines (functions, classes, parameters, variables, fields, constants, from the symbol table) that occur in the lines that were sent, the share visible verbatim, or by one of their words. `public_overlap` counts the visible names that a public library also uses (`connect`, `close`): they are visible for that reason, so the rate is an upper bound. |
 | `inference` | A keyword classifier guesses the business sector from whole words; reported as the share of the true sector's evidence words that is visible. |
-| `stitching` | The share of code lines the payloads cover, and the share of payload pairs that share a pseudonym or placeholder and so can be linked. At L1 a shared project function, class or constant name links two payloads. |
+| `stitching` | The share of code lines the payloads cover, and the share of payload pairs that share a pseudonym or placeholder and so can be linked. At L1 a shared project function, class or constant name links two payloads. On a dataset it also rebuilds the call graph and the files from the payloads. |
+| `reidentification` | Whether one payload points to its project among some sixty public ones, for a reader who has the code of all of them. |
+| `model-identifier`, `model-domain`, `model-reconstruction` | A model guesses the original names, the business behind the code, and the code. They run when `--attacker-provider` names a provider, or `offline` for a baseline that is no model. |
+
+[Leakage attackers](../eval/ATTACKERS.md) explains each of them, what it needs and what its figure does not show.
 
 A gate that had no payload to check is `incomplete`, not passed.
 
@@ -96,7 +100,14 @@ An attack with nothing to measure says why and gives no rate. At L4 a payload ho
 
 **Score.** `leakage_score` is 0 to 100, higher is worse: 0.40 identifier recovery (by word), 0.20 sector evidence, 0.30 code coverage, 0.10 linkability. `privacy_score` is 100 minus that. It exists only when all four were measured; otherwise both are `null` with the reason in `score_reason`, and tables show "not measured". Business terms have no weight because one listed term fails the gate. It is a summary of *these* attackers: a good score means they recovered little.
 
-There is no attack by a model. Asking one to guess the original names would send payloads to another provider and needs its own design.
+The other attackers stand beside the score and do not change it.
+
+**Attacks by a model.** They send recorded payloads a second time, to be read by an adversary, over the same guard, ledger and transport as a review. A local provider needs nothing more. A remote one is refused unless `eval.allow_remote_attacker` is set in your own configuration (a project file cannot set it), the dataset is synthetic or registered public code, and you consent to it. `--attacker-seeds` repeats each attack (3 times by default); `eval.attacker_max_calls` and `eval.attacker_max_tokens` limit it, and a run that hits a limit is reported as a lower bound.
+
+```bash
+codekavach eval leakage --dataset kavachbank --attacker-provider offline --out out/   # no model, no network
+codekavach eval leakage --dataset kavachbank --attacker-provider my-local-model --out out/
+```
 
 **Frontier and ablations.** Each level is reported with the detection F1 of the same scan, so the cost of privacy in utility is visible. Ablations run at L3, one setting changed at a time: sink-window slices, per-request pseudonyms, role hints, the literal settings and the five structure perturbations. That is one more scan of the dataset each; `--no-ablations` leaves them out. A setting that an organisation policy locks is listed as not run.
 
@@ -110,4 +121,4 @@ Every `results.json` has a `provenance` block: tool version, git commit of the C
 
 ## Adding an attacker or a dataset
 
-Attackers are plain functions over an `AttackInput` in `codekavach/eval/attackers.py`; add one, and register its name in `ATTACKERS` and its rates in `RATES`. A dataset needs a loader in `codekavach/eval/datasets/layouts.py` that returns a `Dataset`, with its `truth_files` (never scanned) and, when names give the answer away, its `tell_tales`. Both have unit tests under `tests/unit/eval/` to copy from. A smoke evaluation on KavachBank with the mock provider runs in the test suite and fails if recall drops below 0.8 or the canary gate fails at any level.
+Attackers are plain functions over an `AttackInput` in `codekavach/eval/attackers.py`; add one, and register its name in `ATTACKERS`, its rates in `RATES` and the truth it is scored against in `NEEDS`. A dataset needs a loader in `codekavach/eval/datasets/layouts.py` that returns a `Dataset`, with its `truth_files` (never scanned) and, when names give the answer away, its `tell_tales`. Both have unit tests under `tests/unit/eval/` to copy from. A smoke evaluation on KavachBank with the mock provider runs in the test suite and fails if recall drops below 0.8 or the canary gate fails at any level.

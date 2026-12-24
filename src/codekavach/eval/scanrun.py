@@ -26,7 +26,8 @@ import secrets
 import shutil
 import tempfile
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final, Literal, get_args
@@ -44,6 +45,7 @@ from codekavach.core.pipeline.salt import ScanSalt
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
+from codekavach.eval.attack_model import LiveScan
 from codekavach.eval.controls import EgressRequest, RunControls
 from codekavach.eval.corpus import PayloadCorpus, PayloadView, ScanFacts
 from codekavach.eval.datasets.layouts import Dataset
@@ -107,12 +109,12 @@ class ScanArtifacts:
     level: str
     provider: str
     scan_id: str
-    findings: list[Finding] = field(default_factory=list)
+    findings: list[Finding] = field(default_factory=list, repr=False)
     payloads: list[PayloadView] = field(default_factory=list)
     llm_enabled: bool = True
     duration_s: float = 0.0
     settings: Settings | None = None
-    facts: ScanFacts = field(default_factory=ScanFacts)
+    facts: ScanFacts = field(default_factory=ScanFacts, repr=False)
     original_path: Callable[[str], str] = field(default=lambda path: path, repr=False)
     tell_tales_removed: int = 0
     prepared: int = 0
@@ -121,7 +123,11 @@ class ScanArtifacts:
     dictionary: Dictionary = "none"
     """What the privacy layer was told of the planted business terms."""
     sources: dict[str, str] = field(default_factory=dict, repr=False)
-    """The text of each scanned file a payload was made from. Client code: memory only."""
+    """The text of each scanned source file. Client code: memory only."""
+    live: LiveScan | None = field(default=None, repr=False)
+    """The state of the scan, while the ``work_dir`` that the caller gave still exists."""
+    passphrase: str = field(default="", repr=False)
+    """Opens the vault and the ledger of ``live``; random, and worth nothing without them."""
 
     def code(self) -> list[str]:
         """The lines the payloads were made from, one text per run of lines."""
@@ -420,14 +426,29 @@ def _check_blind(settings: Settings, dataset: Dataset) -> None:
         )
 
 
-def _read(root: Path, payloads: Iterable[PayloadView]) -> dict[str, str]:
-    """The files of the scanned copy that ``payloads`` were made from."""
-    paths = {path for payload in payloads for path, _, _ in payload.basis}
+def _read(root: Path, found: "ScanArtifacts") -> dict[str, str]:
+    """The source files of the scanned copy, and every file a payload was made from."""
+    paths = {path for payload in found.payloads for path, _, _ in payload.basis}
+    paths |= set(found.facts.line_counts)
     return {
         path: (root / path).read_text(encoding="utf-8", errors="replace")
         for path in sorted(paths)
         if (root / path).is_file()
     }
+
+
+@contextmanager
+def unlocked(passphrase: str) -> Iterator[None]:
+    """Within the block, the vault and the ledger of the scan with ``passphrase`` can be opened."""
+    previous = os.environ.get(PASSPHRASE_VARIABLE)
+    os.environ[PASSPHRASE_VARIABLE] = passphrase
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop(PASSPHRASE_VARIABLE, None)
+        else:
+            os.environ[PASSPHRASE_VARIABLE] = previous
 
 
 def scan_dataset(
@@ -459,9 +480,8 @@ def scan_dataset(
             target = root / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text, encoding="utf-8")
-        previous = os.environ.get(PASSPHRASE_VARIABLE)
-        os.environ[PASSPHRASE_VARIABLE] = secrets.token_hex(24)
-        try:
+        passphrase = secrets.token_hex(24)
+        with unlocked(passphrase):
             loaded = arm_settings(
                 root,
                 controls,
@@ -519,15 +539,13 @@ def scan_dataset(
                 )
                 found.payloads = list(corpus)
                 found.facts = ScanFacts.from_store(layout, scan_id)
-                found.sources = _read(root, found.payloads)
+                found.sources = _read(root, found)
                 asked = next((payload.provider for payload in found.payloads), None)
                 found.disclosed = Disclosed.from_store(layout, scan_id, asked)
+            if not own:
+                found.live = LiveScan(layout.root, scan_id, loaded.settings)
+                found.passphrase = passphrase
             return found
-        finally:
-            if previous is None:
-                os.environ.pop(PASSPHRASE_VARIABLE, None)
-            else:
-                os.environ[PASSPHRASE_VARIABLE] = previous
     finally:
         if own:
             shutil.rmtree(work, ignore_errors=True)
