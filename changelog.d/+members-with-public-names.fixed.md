@@ -1,0 +1,1 @@
+A class member whose name is also a public library name is now written the same way where it is declared and where it is used. The code sent to the model could declare `IsValid` and use a pseudonym for it.

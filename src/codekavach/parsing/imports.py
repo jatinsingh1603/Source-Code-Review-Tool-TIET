@@ -1036,6 +1036,9 @@ _KOTLIN_ROOTS: Final = (
     "app/src/main/java",
 )
 _PHP_NAME: Final = re.compile(r"\\?[^\W\d]\w*(\\[^\W\d]\w*)*")
+_PHP_NAMESPACE: Final = re.compile(
+    r"\bnamespace\s{1,20}([^\W\d]\w{0,200}(?:\\[^\W\d]\w{0,200}){0,20})\s{0,20}[;{]", re.IGNORECASE
+)
 _RUBY_PATH: Final = re.compile(r"[\w.~+-]+(/[\w.~+-]+)*")
 _HEADER_PATH: Final = re.compile(r"[\w.~+-]+(/[\w.~+-]+)*")
 _CPP_NAME: Final = re.compile(r"(::)?[^\W\d]\w*(::[^\W\d]\w*)*")
@@ -1158,13 +1161,23 @@ def _read_go_module(root: Path) -> str | None:
     return match.group(1).strip('"')
 
 
+def php_namespaces(text: str) -> frozenset[str]:
+    """The namespaces that PHP source declares, as written.
+
+    Read from the text, because it is asked for every file of a scan. A declaration inside a
+    comment counts too: a namespace wrongly taken for the project's own is only renamed.
+    """
+    return frozenset(_PHP_NAMESPACE.findall(text))
+
+
 class DefaultImportResolver:
     """Classifies module strings for one language by the rules in the E07-04 issue.
 
     ``internal_names`` adds top-level names the caller already knows are the project's own (the
     stage passes the top-level directories and modules of the scanned files), which keeps a
     monorepo package that is not directly under ``project_root`` from being treated as a
-    dependency.
+    dependency. For PHP a name may be a whole namespace (see
+    :func:`php_namespaces`); it covers itself and everything below it.
     """
 
     def __init__(self, language: Language, *, internal_names: Iterable[str] = ()) -> None:
@@ -1172,6 +1185,7 @@ class DefaultImportResolver:
             raise UnsupportedLanguage(language)
         self.language = language
         self._internal_names = frozenset(internal_names)
+        self._namespaces = frozenset(n.lower() for n in self._internal_names if "\\" in n)
         self._config: dict[Path, _JsConfig] = {}
         self._on_disk: dict[tuple[Path, str], bool] = {}
         self._go_modules: dict[Path, str | None] = {}
@@ -1284,6 +1298,9 @@ class DefaultImportResolver:
         if _PHP_NAME.fullmatch(text) is None:
             return Classification("internal", True)
         name = text.lstrip("\\")
+        parts = name.lower().split("\\")  # PHP compares namespaces without regard to case
+        if any("\\".join(parts[:n]) in self._namespaces for n in range(2, len(parts) + 1)):
+            return Classification("internal", False)
         if root not in self._composer:
             self._composer[root] = _read_composer(root)
         facts = self._composer[root]
@@ -1474,6 +1491,7 @@ __all__ = [
     "load_path_aliases",
     "node_builtin_names",
     "php_builtin_names",
+    "php_namespaces",
     "python_stdlib_names",
     "ruby_stdlib_names",
 ]

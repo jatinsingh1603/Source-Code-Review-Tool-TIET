@@ -685,7 +685,9 @@ class _Run:
         is_receiver_name = symbol.name in _RECEIVER_NAMES
         if scope >= 0 and is_receiver_name and self._receiver_of(scope) == symbol.name:
             return _RECEIVER_VERDICT
-        in_class = symbol.is_definition and scope >= 0 and self._table.scopes[scope].kind == "class"
+        # A bare reference to a member (``IsValid`` for ``this.IsValid``) is bound to the class too,
+        # and is decided like its definition: renaming one of them alone would break the code.
+        in_class = scope >= 0 and self._table.scopes[scope].kind == "class"
         if in_class and symbol.kind == "method" and self._language in _CALL_BOUND_METHODS:
             # A Java or Go method is called by its bare name too; deciding the definition by a
             # package listing and the call without one would rename only the call.
@@ -695,7 +697,7 @@ class _Run:
             return named
         if scope == UNRESOLVED:
             self._tally.unresolved_name += 1
-        if in_class:
+        if in_class and symbol.is_definition:
             notes = self._serialised(index, symbol)
             if notes:
                 return _Verdict(IdentifierClass.INTERNAL, Rule.DEFAULT_INTERNAL, (), notes)
@@ -705,8 +707,9 @@ class _Run:
         """Whether the import is the client's, or may be.
 
         A PHP ``use`` that no Composer file explains is a guess. The guess is dropped for a listed
-        vendor namespace: ``Illuminate`` is Laravel's, and a project that defines a namespace of
-        that name itself is recognised by its PSR-4 roots and directories, which is no guess.
+        vendor namespace: ``Illuminate`` is Laravel's. A namespace below it that the project
+        defines is recognised by its PSR-4 roots and by the ``namespace`` lines of its files,
+        which is no guess.
         """
         if ref.conservative and self._language is Language.PHP:
             return not self._allowlist.is_public_module(top)

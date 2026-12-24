@@ -1,0 +1,1 @@
+A PHP namespace that the project declares below a public vendor's name, such as its own `Firebase\...` package without a Composer file, is renamed before code is sent. It was sent as written because the vendor's name is public.

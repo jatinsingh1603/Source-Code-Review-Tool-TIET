@@ -91,8 +91,10 @@ from codekavach.core.pipeline.items import (
     guard_item,
 )
 from codekavach.core.pipeline.stage import StageCategory
+from codekavach.ingest.encoding import read_source_text
 from codekavach.ingest.models import SourceFile
 from codekavach.parsing.callgraph import CallGraph
+from codekavach.parsing.imports import php_namespaces
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolsArtefact
 from codekavach.privacy.context import ContextService, Publish, policy_view
@@ -248,6 +250,19 @@ def review_rank(candidate: Candidate) -> tuple[int, int, int, str]:
         -(confidence.rank if confidence is not None else Confidence.MEDIUM.rank),
         candidate.fingerprint,
     )
+
+
+def _declared_namespaces(root: Path, files: Iterable[SourceFile]) -> frozenset[str]:
+    """The namespaces the PHP files of the project declare.
+
+    A ``use`` below a public vendor's name stays readable, so the client's own namespaces
+    of that shape must be known before a payload is made.
+    """
+    found: set[str] = set()
+    for file in files:
+        if file.language is Language.PHP:
+            found |= php_namespaces(read_source_text(root / file.path))
+    return frozenset(found)
 
 
 def _mined_words(
@@ -568,6 +583,7 @@ class PrivacyPrepareStage:
             _log.warning("security_vocabulary_keeplist_enabled", disclosure="generic_role_words")
         engine = Pseudonymiser(
             project_root=ctx.source_root,
+            internal_names=_declared_namespaces(ctx.source_root, files.values()),
             literals=LiteralPolicy.from_settings(privacy.literals),
             perturbations=enabled_perturbations(privacy.perturb),
         )

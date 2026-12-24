@@ -110,13 +110,18 @@ class PseudonymisationResult:
 
 
 class Pseudonymiser:
-    """Builds the payload of one candidate; it holds settings, never a salt or a text."""
+    """Builds the payload of one candidate; it holds settings, never a salt or a text.
+
+    ``internal_names`` are the namespaces the project declares. An import below one of them is the
+    client's, even when its first segment is the name of a public vendor.
+    """
 
     def __init__(
         self,
         *,
         allowlist_extra: Collection[str] = (),
         project_root: Path | None = None,
+        internal_names: Collection[str] = (),
         registry: RenamerRegistry | None = None,
         literals: LiteralPolicy = DEFAULT_POLICY,
         perturbations: Sequence[str] = (),
@@ -125,6 +130,7 @@ class Pseudonymiser:
         self._perturbations = tuple(perturbations)
         self._extra = tuple(allowlist_extra)
         self._root = project_root if project_root is not None else Path()
+        self._internal = frozenset(internal_names)
         self._registry = registry if registry is not None else default_registry()
 
     @staticmethod
@@ -229,7 +235,7 @@ class Pseudonymiser:
         table = attach_imports(
             build_symbol_table(parsed, REGISTRY.get(language)),
             parsed,
-            DefaultImportResolver(language),
+            DefaultImportResolver(language, internal_names=self._internal),
             project_root=self._root,
         )
         allowlist = PublicAllowlist.bundled(language, extra=self._extra)
