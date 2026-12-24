@@ -25,7 +25,7 @@ jobs:
           # A pull request is compared with its base, which needs the history.
           fetch-depth: 0
           persist-credentials: false
-      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@8779940c68e06922cf70f0189db98f04ccc9d2db # main, 2026-12-24
+      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@9cca0d82919b29152940e9e9a5b10a7287fdc43a # main, 2026-12-25
         id: ck
         with:
           privacy-level: L3
@@ -36,7 +36,7 @@ jobs:
 
 const PRECOMMIT = `repos:
   - repo: https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET
-    rev: 8779940c68e06922cf70f0189db98f04ccc9d2db # main, 2026-12-24
+    rev: 9cca0d82919b29152940e9e9a5b10a7287fdc43a # main, 2026-12-25
     hooks:
       - id: codekavach
         args: ["--fail-on", "high"]`;
