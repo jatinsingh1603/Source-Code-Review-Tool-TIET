@@ -80,7 +80,8 @@ def project(project_dir: Path) -> Path:
 
 @pytest.fixture
 def probe(monkeypatch: pytest.MonkeyPatch) -> FakeProbe:
-    kinds = {kind: SimpleNamespace(capabilities=None) for kind in ("mock", "anthropic", "ollama")}
+    known = ("mock", "anthropic", "ollama", "openai-compatible")
+    kinds = {kind: SimpleNamespace(capabilities=None) for kind in known}
     fake_backend(monkeypatch, REGISTRY, lambda *_settings: SimpleNamespace(providers=lambda: kinds))
     fake = FakeProbe()
     fake_backend(monkeypatch, PROBE, fake)
