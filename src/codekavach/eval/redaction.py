@@ -41,6 +41,7 @@ from codekavach.core.models.fingerprint import (
 )
 from codekavach.core.models.payload import PLACEHOLDER_PATTERN
 from codekavach.core.models.text import split_lines
+from codekavach.core.notices import reason_words
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.runner import run_scan
@@ -250,11 +251,13 @@ def score(samples: Sequence[Sample], outcomes: Sequence[Outcome]) -> dict[str, A
     by_kind: dict[str, list[str | None]] = defaultdict(list)
     by_form: dict[str, Counter[str]] = defaultdict(Counter)
     reasons: Counter[str] = Counter()
+    by_reason: dict[str, Counter[str]] = defaultdict(Counter)
     for sample, outcome in zip(samples, outcomes, strict=True):
         form = sample.file_name.rpartition(".")[2].rpartition("/")[2]
         by_form[form]["samples"] += 1
         if outcome.blocked is not None:
             reasons[outcome.blocked] += 1
+            by_reason[outcome.blocked][form] += 1
             by_form[form]["blocked"] += 1
             continue
         outside = _outside(sample)
@@ -275,6 +278,9 @@ def score(samples: Sequence[Sample], outcomes: Sequence[Outcome]) -> dict[str, A
         "samples": len(samples),
         "blocked": proportion(sum(reasons.values()), len(samples)),
         "blocked_reasons": dict(sorted(reasons.items())),
+        "blocked_forms": {
+            reason: dict(sorted(forms.items())) for reason, forms in sorted(by_reason.items())
+        },
         "marks_in_blocked_samples": sum(len(sample.marks) for sample in samples) - len(leaks),
         **_rates(leaks),
         "in_payload": _rates(sent),
@@ -353,6 +359,25 @@ def run_redaction(
     return results
 
 
+def _why_blocked(levels: Mapping[str, Any]) -> list[str]:
+    """The table of the reasons for which a sample sent nothing, with the forms of its files.
+
+    Empty for results written before the forms were counted.
+    """
+    rows = [
+        f"| {level} | {reason_words(reason)} | `{reason}` | {count} | "
+        + ", ".join(f"{form} {n}" for form, n in entry["blocked_forms"][reason].items())
+        + " |"
+        for level, entry in levels.items()
+        for reason, count in entry["blocked_reasons"].items()
+        if "blocked_forms" in entry
+    ]
+    if not rows:
+        return []
+    head = ["| Level | Reason | Code | Samples | Forms |", "| --- | --- | --- | ---: | --- |"]
+    return ["## Why samples were blocked", "", *head, *rows, ""]
+
+
 def redaction_markdown(results: Mapping[str, Any]) -> str:
     """The results as a page that says what was counted."""
     data = results["dataset"]
@@ -381,6 +406,7 @@ def redaction_markdown(results: Mapping[str, Any]) -> str:
         "A blocked sample sent nothing. That is safe and it is no success: the sample was not "
         "reviewed either, and its marks are in none of the rates.",
         "",
+        *_why_blocked(results["levels"]),
         "## By kind of name (exact or partial)",
         "",
         "| Kind | " + " | ".join(results["levels"]) + " |",

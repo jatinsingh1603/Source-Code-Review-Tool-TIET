@@ -10,6 +10,10 @@ ROOT = Path(__file__).resolve().parents[3]
 # Needs a hosted model, so it is a record that no offline command repeats.
 KEPT = {"README.md", "taint-precision-recall-kavachbank.json"}
 
+# The first needs a hosted model; the second scans other people's projects and has its own command,
+# tools/research/review_reach.py.
+OTHERS = {"kavachbank-agentrouter-L3", "public-projects"}
+
 
 def _write(made: Path) -> None:
     for name, run in RUNS.items():
@@ -28,9 +32,7 @@ def test_every_published_file_and_every_copy_of_the_dashboard_is_replaced(tmp_pa
         return {
             path.relative_to(base).as_posix()
             for path in (base / RESULTS).rglob("*")
-            if path.is_file()
-            and path.name not in KEPT
-            and "kavachbank-agentrouter-L3" not in path.parts
+            if path.is_file() and path.name not in KEPT and OTHERS.isdisjoint(path.parts)
         }
 
     assert files(root) == files(ROOT)

@@ -109,6 +109,12 @@ def test_blocked_samples_are_their_own_figure_and_no_success() -> None:
     assert (found["partial"]["count"], found["combined"]["count"]) == (1, 2)
     assert (found["blocked"]["count"], found["blocked"]["of"]) == (1, 3)
     assert found["blocked_reasons"] == {"privacy_slice_language": 1}
+    assert found["blocked_forms"] == {"privacy_slice_language": {"md": 1}}
+    page = "\n".join(redaction._why_blocked({"L1": found}))
+    assert (
+        "| L1 | in a kind of file that is not prepared for a model | `privacy_slice_language` | 1 "
+        "| md 1 |"
+    ) in page
     assert found["marks_in_blocked_samples"] == 1
     # Of the marks in the lines that were sent, line 2 of the first sample is not one.
     assert (found["in_payload"]["combined"]["count"], found["in_payload"]["combined"]["of"]) == (

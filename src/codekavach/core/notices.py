@@ -378,6 +378,11 @@ def vault_remedy(
     )
 
 
+def reason_words(code: str) -> str:
+    """Why a finding got no review, in words; ``code`` itself when it is none of the known ones."""
+    return _UNREVIEWED_REASONS.get(code, code.replace("_", " "))
+
+
 def code_findings_not_reviewed(
     total: int, reasons: Mapping[str, int], *, remedy: VaultRemedy | None = None
 ) -> Notice:
@@ -391,7 +396,7 @@ def code_findings_not_reviewed(
     """
     left = sum(reasons.values())
     ordered = sorted(reasons.items(), key=lambda pair: (-pair[1], pair[0]))
-    words = [(_UNREVIEWED_REASONS.get(code, code.replace("_", " ")), n) for code, n in ordered]
+    words = [(reason_words(code), n) for code, n in ordered]
     why = "; ".join(text if len(words) == 1 else f"{text} ({n})" for text, n in words)
     noun = "code finding was" if total == 1 else "code findings were"
     lead, fix = f"{left} of {total} {noun} not reviewed by the model", ""
