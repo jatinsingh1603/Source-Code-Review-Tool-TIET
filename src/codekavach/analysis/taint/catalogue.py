@@ -198,6 +198,7 @@ class Binding:
         ``entries`` are the catalogues already indexed for this language and these packages.
         """
         self.typed = language in TYPED
+        self.language = language
         self.own_classes = own_classes
         self.narrowed = narrowed
         self.words = vocabulary_of(language)

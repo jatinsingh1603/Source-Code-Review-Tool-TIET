@@ -31,6 +31,7 @@ from codekavach.analysis.rules.pack import Catalogue, CatalogueEntry
 from codekavach.analysis.taint.catalogue import QUERY_KINDS, UNKNOWN_SOURCE, Binding, SinkMatch
 from codekavach.analysis.taint.cfg import build_cfg
 from codekavach.analysis.taint.defuse import places_in
+from codekavach.analysis.taint.escapes import escaped
 from codekavach.analysis.taint.ir import (
     ANY_INDEX,
     Assign,
@@ -38,6 +39,8 @@ from codekavach.analysis.taint.ir import (
     Call,
     Const,
     Expr,
+    Goto,
+    IRBlock,
     IRFunction,
     Op,
     Place,
@@ -209,6 +212,12 @@ class _Run:
     """The text each parsed address was made of."""
     begins: dict[str, tuple[Place, bool]] = field(default_factory=dict)
     """What each test of a directory looks at, and whether it needs no path without ``..``."""
+    relatives: dict[str, Place] = field(default_factory=dict)
+    """The path whose way from a directory each value holds."""
+    leaves: dict[str, Place] = field(default_factory=dict)
+    """The path each test finds outside of a directory."""
+    common: dict[str, tuple[Place, tuple[Expr, ...]]] = field(default_factory=dict)
+    """The path in what several paths have in common, and the directories next to it."""
     files: dict[str, Place] = field(default_factory=dict)
     """The value each path is another form of."""
     inside: dict[int, tuple[tuple[Place, bool], ...]] = field(default_factory=dict)
@@ -460,7 +469,7 @@ def _guard(run: _Run, stmt: Branch, state: TaintState) -> None:
         origins.update(state.read(place))
     if origins:
         state.guard(origins, line)
-        _note_inside(run, stmt)
+        _note_inside(run, stmt, state)
         decided = _note_vouched(run, stmt)
         if not decided and _bails_out(run, stmt):  # a form of test whose outcome is not read
             _accept(run, _listed(run, stmt.condition), state)
@@ -488,23 +497,84 @@ def _vouch(run: _Run, block_id: int, before: tuple[int, ...], state: TaintState)
         _accept_path(run, place, state, always=always)
 
 
-def _note_inside(run: _Run, stmt: Branch) -> None:
+def _note_inside(run: _Run, stmt: Branch, state: TaintState) -> None:
     """``if p.startsWith(root)`` says where a path leads in the arm that runs when it does."""
     for target, holds in ((stmt.then_block, True), (stmt.else_block, False)):
-        found = []
-        for test in _holding(stmt.condition, holds=holds):
-            place = test
-            if isinstance(test, Op):  # ``strpos($path, $root) === 0``
-                numbers = [o for o in test.operands if isinstance(o, Const) and o.kind == "int"]
-                places = [o for o in test.operands if isinstance(o, Place)]
-                if test.operator not in {"===", "!=="} or not numbers or not places:
-                    continue
-                place = places[0]
-            looked = run.begins.get(place.text) if isinstance(place, Place) else None
-            if looked is not None:
-                found.append(looked)
+        found = _inside(run, stmt.condition, state, holds=holds)
         if found:
-            run.inside[target] = tuple(found)
+            run.inside[target] = tuple(found.values())
+
+
+def _inside(  # noqa: PLR0911 - one return per form of condition
+    run: _Run, condition: Expr, state: TaintState, *, holds: bool
+) -> dict[str, tuple[Place, bool]]:
+    """The paths that are in a directory when ``condition`` is true, or false for not ``holds``.
+
+    With each goes whether it is, too, when a ``..`` may be left in it. ``a and b`` says when it is
+    true what either says, and when it is false what both say.
+    """
+    if isinstance(condition, Op):
+        if condition.operator in {"not", "!"} and condition.operands:
+            return _inside(run, condition.operands[0], state, holds=not holds)
+        if condition.operator in {"and", "&&", "or", "||"} and condition.operands:
+            parts = [_inside(run, part, state, holds=holds) for part in condition.operands]
+            if (condition.operator in {"and", "&&"}) == holds:
+                return {name: looked for part in parts for name, looked in part.items()}
+            first, *others = parts
+            return {
+                name: (place, always and all(other[name][1] for other in others))
+                for name, (place, always) in first.items()
+                if all(name in other for other in others)
+            }
+        looked = _compared(run, condition, state, holds=holds)
+        return {} if looked is None else {looked[0].text: looked}
+    if not isinstance(condition, Place):
+        return {}
+    if holds:
+        started = run.begins.get(condition.text)
+        return {} if started is None else {started[0].text: started}
+    outside = run.leaves.get(condition.text)
+    return {} if outside is None else {outside.text: (outside, True)}
+
+
+def _compared(  # noqa: PLR0911 - one return per form of comparison
+    run: _Run, test: Op, state: TaintState, *, holds: bool
+) -> tuple[Place, bool] | None:
+    """What a comparison that succeeds, or fails for not ``holds``, says about a path."""
+    wanted = {"in", "==", "===", "is"} if holds else {"not in", "!=", "!==", "is not"}
+    if test.operator not in wanted or len(test.operands) != 2:
+        return None
+    left, right = test.operands
+    if test.operator in {"in", "not in"}:  # ``root in path.parents``
+        held = right.steps[-1][1:] if isinstance(right, Place) and right.steps else ""
+        if held not in run.binding.words.parents or not isinstance(right, Place):
+            return None
+        if isinstance(left, Place) and state.read(left):
+            return None
+        return Place(base=right.base, steps=right.steps[:-1]), False
+    for one, other in ((left, right), (right, left)):
+        if not isinstance(one, Place):
+            continue
+        if one.text in run.common and other in run.common[one.text][1]:
+            return run.common[one.text][0], False  # ``commonpath([root, path]) == root``
+        exact = len(test.operator) == 3 or not run.binding.typed
+        if exact and isinstance(other, Const) and other.kind == "int":
+            return run.begins.get(one.text)  # ``strpos($path, $root) === 0``
+        if isinstance(other, Place) and state.read(one) and not state.read(other):
+            return one, True  # the directory itself, next to ``startsWith(root + sep)``
+    return None
+
+
+def _checked(run: _Run, call: Call, method: str, args: list[Facts], state: TaintState) -> None:
+    """``path.relative_to(root)`` raises for a path outside, so what follows it is inside."""
+    if method not in run.binding.words.raising or call.receiver is None:
+        return
+    blocks = {block.id: block for block in run.function.blocks}
+    block = blocks.get(call.handler) if call.handler is not None else None
+    while block is not None and len(block.stmts) == 1 and isinstance(block.stmts[0], Goto):
+        block = blocks.get(block.stmts[0].target)  # the only ``except`` clause
+    if len(args) == 1 and not args[0] and (block is None or _rejects(block)):
+        _accept_path(run, call.receiver, state, always=False)
 
 
 def _accept_path(run: _Run, place: Place, state: TaintState, *, always: bool) -> None:
@@ -600,16 +670,18 @@ def _compares(expr: Expr) -> list[Op]:
 def _bails_out(run: _Run, stmt: Branch) -> bool:
     """Whether one arm of the branch only raises or returns a constant (a rejection)."""
     blocks = {block.id: block for block in run.function.blocks}
-    for target in (stmt.then_block, stmt.else_block):
-        block = blocks.get(target)
-        if block is None or not block.stmts or len(block.stmts) > 4:
-            continue
-        last = block.stmts[-1]
-        if isinstance(last, Raise):
-            return True
-        if isinstance(last, Return) and (last.value is None or _constant(last.value)):
-            return True
-    return False
+    arms = (blocks.get(target) for target in (stmt.then_block, stmt.else_block))
+    return any(arm is not None and _rejects(arm) for arm in arms)
+
+
+def _rejects(block: IRBlock) -> bool:
+    """Whether a block only raises or returns a constant."""
+    if not block.stmts or len(block.stmts) > 4:
+        return False
+    last = block.stmts[-1]
+    return isinstance(last, Raise) or (
+        isinstance(last, Return) and (last.value is None or _constant(last.value))
+    )
 
 
 def _constant(expr: Expr) -> bool:
@@ -742,7 +814,8 @@ def _call(run: _Run, call: Call, state: TaintState, *, record: bool) -> None:
     receiver = _read(run, call.receiver, call.location, state) if call.receiver is not None else {}
     _note_validator(run, call, method, args)
     _note_text(run, call, method)
-    _note_path(run, call, method, args)
+    _note_path(run, call, method, args, state)
+    _checked(run, call, method, args, state)
     summary = run.lookup(call, run.function) if run.lookup is not None and source is None else None
     if source is None and summary is None and not _any(receiver, args, kwargs):
         if call.result is not None:
@@ -849,13 +922,15 @@ def _resolves(run: _Run, call: Call, method: str) -> bool:
     return run.binding.names_one_of(call, words.resolvers)
 
 
-def _note_path(run: _Run, call: Call, method: str, args: list[Facts]) -> None:
+def _note_path(run: _Run, call: Call, method: str, args: list[Facts], state: TaintState) -> None:
     """Remember which path a test of a directory looks at, and which form of a path this is."""
     if call.result is None:
         return
     words = run.binding.words
-    run.begins.pop(call.result.text, None)
-    run.files.pop(call.result.text, None)
+    for known in (run.begins, run.files, run.relatives, run.leaves, run.common):
+        known.pop(call.result.text, None)
+    if _note_way(run, call, method, args, state):
+        return
     if call.args and run.binding.names_one_of(call, words.local_paths):
         if isinstance(call.args[0], Place):
             run.begins[call.result.text] = (call.args[0], True)
@@ -864,7 +939,7 @@ def _note_path(run: _Run, call: Call, method: str, args: list[Facts]) -> None:
     if whole or method in words.prefixes or method in words.positions:
         given = [*call.args[:2], *([None] * 2)]
         facts = [*args[:2], {}, {}]
-        if method not in words.positions and call.receiver is not None and not _package(call):
+        if call.receiver is not None and not _package(call):
             given, facts = [call.receiver, *given], [{}, *facts]
         tested, start = given[0], given[1]
         if not isinstance(tested, Place) or start is None or facts[1]:
@@ -877,6 +952,48 @@ def _note_path(run: _Run, call: Call, method: str, args: list[Facts]) -> None:
         return
     if _resolves(run, call, method) or (not call.args and method in words.same_file):
         run.files[call.result.text] = origin
+
+
+def _note_way(run: _Run, call: Call, method: str, args: list[Facts], state: TaintState) -> bool:
+    """Remember the way from a directory to a path, and a test whether it leads out of it."""
+    if call.result is None or not call.args:
+        return False
+    words = run.binding.words
+    names = [name for name in words.relatives if run.binding.names_one_of(call, {name})]
+    if names and len(call.args) == 2:
+        at = words.relatives[names[0]]
+        path = call.args[at]
+        if isinstance(path, Place) and not args[1 - at]:
+            run.relatives[call.result.text] = path
+        return True
+    if words.common and run.binding.names_one_of(call, words.common):
+        listed = call.args[0].operands if isinstance(call.args[0], Op) else ()
+        tested = [o for o in listed if isinstance(o, Place) and state.read(o)]
+        if len(tested) == 1:
+            others = tuple(o for o in listed if o is not tested[0])
+            run.common[call.result.text] = (tested[0], others)
+        return True
+    if method in words.prefixes or method in words.substrings:
+        looked, start = call.args[0], call.args[-1]
+        if call.receiver is not None and not _package(call):
+            looked = call.receiver
+        way = _way(run, looked)
+        first = start.operands[0] if isinstance(start, Op) and start.operands else start
+        if way is not None and isinstance(first, Const) and (first.shape or "").startswith(".."):
+            run.leaves[call.result.text] = way
+            return True
+    return False
+
+
+def _way(run: _Run, place: Expr) -> Place | None:
+    """The path ``place`` holds the way to, through the names it was given since."""
+    seen: set[str] = set()
+    while isinstance(place, Place) and place.text not in seen:
+        if place.text in run.relatives:
+            return run.relatives[place.text]
+        seen.add(place.text)
+        place = run.same.get(place.text, place)
+    return None
 
 
 def _package(call: Call) -> bool:
@@ -978,6 +1095,8 @@ def _result(run: _Run, call: Call, method: str, inputs: Facts) -> Facts:
         inputs = {o: replace(f, cleared=f.cleared - TEXT_CLEARS) for o, f in inputs.items()}
     if operation in TEXT_OPERATIONS:
         inputs = with_cleared(inputs, TEXT_CLEARS)
+    if operation == "replace":
+        inputs = escaped(inputs, call, run.binding.language)
     if operation is not None:
         return with_step(inputs, Step(TaintRole.PROPAGATOR, where, f"{operation} {method}"[:120]))
     if run.block_unknown:  # taint.unknown_callee = block: an unmodelled callee returns clean data

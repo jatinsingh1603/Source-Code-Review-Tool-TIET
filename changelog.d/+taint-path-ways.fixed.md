@@ -1,0 +1,1 @@
+A file path that is checked with `path.relative`, `filepath.Rel`, `os.path.relpath`, `os.path.commonpath`, `Path.parents`, `Path.relative_to` or `Path.GetRelativePath` no longer raises a path finding once it was resolved, as one checked with `startsWith` already did not.

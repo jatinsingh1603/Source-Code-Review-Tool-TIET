@@ -1,0 +1,1 @@
+Text that goes through an HTML escape the project wrote itself, such as `value.replace(/[&<>"']/g, ...)`, is no longer reported as cross-site scripting; an escape that changes the first occurrence only, or leaves `<` or `"` in place, still is.

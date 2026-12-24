@@ -76,6 +76,17 @@ class Vocabulary:
     """Qualified functions that say that a path does not lead out of where it is used."""
     positions: frozenset[str] = frozenset()
     """Functions that say where a text is found in another: at ``0`` it begins with it."""
+    relatives: Mapping[str, int] = field(default_factory=dict)
+    """Qualified functions that say how to get from a directory to a path, with the argument the
+    path is: the answer starts with ``..`` when the path is outside."""
+    common: frozenset[str] = frozenset()
+    """Qualified functions that return the directory several paths have in common."""
+    parents: frozenset[str] = frozenset()
+    """Members of a path that hold every directory it is in."""
+    raising: frozenset[str] = frozenset()
+    """Methods of a path that raise when it is not in the directory they are given."""
+    substrings: frozenset[str] = frozenset()
+    """Tests whether a text holds another."""
     measures: frozenset[str] = frozenset()
     """Library methods that say something about a value and return nothing of its text."""
 
@@ -121,6 +132,8 @@ def _typed(
     directories: str = "",
     local_paths: str = "",
     positions: str = "",
+    relatives: Mapping[str, int] | None = None,
+    substrings: str = "",
 ) -> Vocabulary:
     return Vocabulary(
         strings=MappingProxyType(strings),
@@ -148,6 +161,8 @@ def _typed(
         directories=_words(directories),
         local_paths=_words(local_paths),
         positions=_words(positions),
+        relatives=MappingProxyType(dict(relatives or {})),
+        substrings=_words(substrings),
     )
 
 
@@ -172,6 +187,14 @@ DYNAMIC: Final = Vocabulary(
     same_file=_words("as_posix"),
     prefixes=_words("startswith startsWith"),
     directories=_words("is_relative_to"),
+    positions=_words("indexOf"),
+    relatives=MappingProxyType(
+        {"path.relative": 1, "node:path.relative": 1, "os.path.relpath": 0, "posixpath.relpath": 0}
+    ),
+    common=_words("os.path.commonpath posixpath.commonpath"),
+    parents=_words("parents"),
+    raising=_words("relative_to"),
+    substrings=_words("includes"),
 )
 """Python, JavaScript and TypeScript."""
 
@@ -273,6 +296,8 @@ GO: Final = _typed(
         "path.Join path.Clean"
     ),
     prefixes="HasPrefix",
+    relatives={"path.filepath.Rel": 1},
+    substrings="Contains",
     local_paths="path.filepath.IsLocal io.fs.ValidPath",
 )
 
@@ -387,6 +412,8 @@ CSHARP: Final = _typed(
     hosts="Host DnsSafeHost IdnHost Authority",
     resolvers="System.IO.Path.GetFullPath Path.GetFullPath",
     prefixes="StartsWith",
+    relatives={"System.IO.Path.GetRelativePath": 1, "Path.GetRelativePath": 1},
+    substrings="Contains",
     mutators="Add AddRange Append Push Enqueue Insert Write WriteLine WriteAsync TryAdd",
     numbers=(
         "int long short byte sbyte uint ulong ushort float double decimal bool Int32 Int64 Int16 "
