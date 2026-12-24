@@ -60,8 +60,24 @@ CASES: list[tuple[str, str, str, ExampleStatus, ExampleReason | None]] = [
         "still_present",
         None,
     ),
+    (
+        "new SqlCommand",
+        "csharp",
+        """var command = new SqlCommand("SELECT * FROM notes WHERE name = '" + name + "'", _db);""",
+        "still_present",
+        None,
+    ),
+    (
+        "new SqlCommand",
+        "csharp",
+        'var command = new SqlCommand("SELECT * FROM notes WHERE name = @name", _db);\n'
+        'command.Parameters.AddWithValue("@name", name);',
+        "no_longer_fires",
+        None,
+    ),
     ("system(", "php", "system('ls ' . $name);", "still_present", None),
-    ("system(", "php", "system('ls ' . escapeshellarg($name));", "not_checked", "own_check"),
+    ("system(", "php", "system('ls ' . escapeshellarg($name));", "no_longer_fires", None),
+    ("system(", "php", "system('ls ' . cleaned($name));", "not_checked", "own_check"),
 ]
 
 

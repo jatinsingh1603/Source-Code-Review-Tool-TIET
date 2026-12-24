@@ -186,6 +186,7 @@ CONVERTERS: Final[dict[str, Narrowing]] = {
     "int": _NUMERIC,
     "float": _NUMERIC,
     "uuid": _NUMERIC,
+    **dict.fromkeys(("long", "decimal", "double", "bool", "guid", "datetime"), _NUMERIC),  # C#
     "slug": Narrowing(_NUMERIC.clears, "only letters, digits, hyphens and underscores"),
     "any": CLOSED,  # Flask's <any(new, sale):kind>
 }

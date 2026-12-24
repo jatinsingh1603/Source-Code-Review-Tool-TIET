@@ -66,12 +66,14 @@ class EntrySeeds(_RuleModel):
     ``params``: ``none``; ``path``, those the route text names; ``first``, the request object;
     ``after_first``, those after the request object; ``all``, every one the framework does not
     fill itself. ``skip_types`` and ``skip_defaults`` name the annotations and default calls that
-    mark a parameter the framework fills. ``converts`` says that the framework converts a value to
-    its annotated type before the call, so an ``int`` parameter holds a number. ``decorators`` are
-    the decorators under which a parameter still holds outside data, such as ``Valid``: when any are
-    listed, a parameter with another one (``@AuthenticationPrincipal user``) is the framework's.
-    With ``scalars`` a parameter whose type is a class is the framework's too: it injects services
-    and database records, and only text, numbers and arrays come from the route.
+    mark a parameter the framework fills. A type in ``skip_types`` may hold ``*`` for any text, and
+    one that starts with ``!`` is an exception (``I[A-Z]*`` and ``!IFormFile``). ``converts`` says
+    that the framework converts a value to its annotated type before the call, so an ``int``
+    parameter holds a number. ``decorators`` are the decorators under which a parameter still holds
+    outside data, such as ``Valid``: when any are listed, a parameter with another one
+    (``@AuthenticationPrincipal user``) is the framework's. With ``scalars`` a parameter whose type
+    is a class is the framework's too: it injects services and database records, and only text,
+    numbers and arrays come from the route.
 
     ``object`` is the name the source entries use for the request object (``request``, ``req``,
     ``ctx``), so that a handler may call it something else. It is the first parameter, or the one

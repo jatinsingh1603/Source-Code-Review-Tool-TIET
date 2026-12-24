@@ -67,7 +67,10 @@ A flow through one of these is missed, so the absence of a taint finding is not 
   not), and the text of a query that an annotation or an XML mapping holds;
 * the request message of a gRPC method, which no source or entry point of the catalogues names;
 * in PHP, a variable that one file sets and another uses after `include`, variable variables,
-  `extract`, `$GLOBALS`, a method whose name is computed, and what a Blade or Twig template prints.
+  `extract`, `$GLOBALS`, a method whose name is computed, and what a Blade or Twig template prints;
+* in C#, what a Razor view (`.cshtml`) prints, `ViewBag` and `dynamic` objects, a request object that
+  a mediator hands to its handler (`mediator.Send(new FindOrder(id))`), and the code in the `get` and
+  `set` of a property at the place where it is read or written: a property counts as a field.
 
 A call on an object of which only an interface, an abstract class or a base class is declared is
 followed into every class of the project that implements or extends it, and into those that fit a
@@ -80,7 +83,18 @@ An array of PHP is followed by its keys when they are written out (`$row['name']
 computed stands for all of them. What a query builder, a Laravel model or a Doctrine repository
 returns counts as rows of the database, not as the values that selected them, so stored attacks are
 not reported. `json_encode` is taken to make text harmless in a page, which holds for its default
-flags. A redirect to text that begins with a path or with a full host name is taken to stay there.
+flags.
+
+In C#, `XmlDocument`, `XmlReader` and `JsonConvert` count as dangerous only in a class that also has
+the setting that makes them so (an `XmlUrlResolver`, `DtdProcessing.Parse`, a `TypeNameHandling` other
+than `None`), because their defaults are safe since .NET Framework 4.5.2; `Content(...)` counts as a
+page only when its type is `text/html`. An interpolated string given to `FromSql`, `SqlQuery` or
+`ExecuteSql` of Entity Framework Core is a query with parameters; in a file with
+`using System.Data.Entity` it is finished text.
+
+A value tested against a list (`ALLOWED.contains(x)`, `in_array($x, $allowed)`,
+`Url.IsLocalUrl(x)`) is harmless in the branch that runs when the test succeeds, and after the test
+when the other branch leaves the function. A redirect to text that begins with a path or with a full host name is taken to stay there.
 
 The other way round, these give a candidate that a reviewer has to dismiss: a value checked by its
 `typeof`, a value formatted by `pg-format`, a click option with a numeric type, and one entry of a

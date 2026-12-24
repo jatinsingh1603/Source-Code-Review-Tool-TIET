@@ -265,7 +265,7 @@ class GoLowerer(TypedLowerer):
             rhs = self.value(node.child_by_field_name("right"))
             return self.binary(self.ctx.text(node.child_by_field_name("operator")), lhs, rhs)
         if kind == "unary_expression":
-            return Op(operator=kind, style="unary", operands=tuple(map(self.expr, children(node))))
+            return self.unary(node)
         if kind == "func_literal":
             return self.lambda_value(node)
         if kind == "call_expression":  # a literal or another computed function that is called

@@ -994,11 +994,41 @@ class ProjectIndex:
             (name, self._library_type_of(written, path) or written)
             for name, written in function.library_types
         )
+        held += self._fields_from_elsewhere(path, function)
         found |= {f"{name}:{written}" for name, written in set(held) - set(function.library_types)}
         if not found:
             return function
         self._settled_names[(path, function.qualname)] = frozenset(found)
         return function.model_copy(update={"blocks": tuple(blocks), "library_types": held})
+
+    def _fields_from_elsewhere(
+        self, path: str, function: IRFunction
+    ) -> tuple[tuple[str, str], ...]:
+        """The library types of ``this.x`` when a base class or another part of the class has them.
+
+        A Web Forms page declares its controls in a ``.designer.cs`` file.
+        """
+        if function.method_of is None or self.modules[path].language == "go":
+            return ()
+        declared: dict[str, str] = {}
+        for where, item in self.lineage(path, function.method_of):
+            for name, written in item.library_fields if where != path else ():
+                declared.setdefault(f".{name}", written)
+        if not declared:
+            return ()
+        known = {name for name, _ in function.library_types}
+        used = {
+            place.steps[0]
+            for block in function.blocks
+            for stmt in block.stmts
+            for place in reads_of(stmt)
+            if place.base == "this" and place.steps
+        }
+        return tuple(
+            (f"this{step}", declared[step])
+            for step in sorted(used & declared.keys())
+            if f"this{step}" not in known
+        )
 
     def _with_symbol(self, call: Call, path: str, function: IRFunction) -> Call | None:
         """``call`` with the library method it runs, if only other files say which."""

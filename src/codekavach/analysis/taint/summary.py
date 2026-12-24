@@ -37,12 +37,12 @@ from codekavach.analysis.taint.propagate import (
     SummaryLookup,
     analyse,
 )
-from codekavach.analysis.taint.state import Step
+from codekavach.analysis.taint.state import Step, harmless_in_both
 from codekavach.analysis.taint.strings import callee_label
 from codekavach.config.models.taint import TaintSettings
 from codekavach.core.models import Location
 
-SUMMARY_VERSION: Final = "9"
+SUMMARY_VERSION: Final = "10"
 MAX_REACHES: Final = 32
 MAX_WIDENED_REACHES: Final = 256
 """Most parameter-to-sink relations of a widened summary: a guess names more than a measurement."""
@@ -332,7 +332,7 @@ def _returned(analysis: Analysis) -> dict[str, Any]:
                 known = sources.get(label, SourceReturn(label, tuple(sorted(fact.cleared)), False))
                 sources[label] = SourceReturn(
                     label,
-                    tuple(sorted(fact.cleared.intersection(known.cleared))),
+                    tuple(sorted(harmless_in_both(fact.cleared, frozenset(known.cleared)))),
                     known.certain or not fact.uncertain,
                 )
     return {

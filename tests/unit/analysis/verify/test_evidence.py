@@ -93,12 +93,18 @@ def test_an_undecided_answer_rests_on_nothing(project: Analysed) -> None:
 
 
 def test_a_language_without_data_flow_is_checked_as_far_as_possible(project: Analysed) -> None:
-    candidate = project.candidate("cleaned(")
-    there = project.line("page.php", "cleaned(")
+    candidate = project.candidate("cleaned(name)")
+    there = project.line("page.rb", "cleaned(")
     known = project.check(candidate, sanitiser=("cleaned", there))
     assert (known.rationale, known.dismissal_set_aside) == ("not_checked", False)
     unknown = project.check(candidate, sanitiser=("escapeshellarg", there))
     assert unknown.problem == "sanitiser_not_found" and unknown.dismissal_set_aside
+
+
+def test_a_function_of_a_php_page_is_looked_up_in_the_flow(project: Analysed) -> None:
+    there = project.line("page.php", "cleaned(")
+    check = project.check(project.candidate("cleaned($name)"), sanitiser=("cleaned", there))
+    assert check.problem == "sanitiser_unproven" and check.dismissal_set_aside
 
 
 def test_a_function_that_nothing_describes_is_not_taken_for_a_sanitiser(project: Analysed) -> None:

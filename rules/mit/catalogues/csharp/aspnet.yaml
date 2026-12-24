@@ -1,0 +1,146 @@
+id: csharp.aspnet
+language: csharp
+framework: aspnet
+entry_points:
+  - {id: csharp.aspnet.action, type: http_handler, pattern: "@$VERB(...)\n$M(...) { ... }", names: {VERB: [HttpGet, HttpPost, HttpPut, HttpPatch, HttpDelete, HttpHead, HttpOptions, Route, AcceptVerbs, WebMethod, OperationContract, WebGet, WebInvoke]}, seeds: {params: all, converts: true, decorators: [FromQuery, FromRoute, FromBody, FromForm, FromHeader, FromUri, AsParameters, Bind, BindRequired, ModelBinder, Required, MaxLength, MinLength, StringLength, Length, Range, RegularExpression, EmailAddress, Url, Phone, Compare, DisplayFormat, DataType, DefaultValue, Optional, SwaggerParameter, Description, NotNull, CanBeNull, AllowNull, MaybeNull], skip_types: [CancellationToken, HttpContext, HttpRequest, HttpResponse, HttpContextBase, HttpRequestBase, ClaimsPrincipal, IPrincipal, Stream, PipeReader, LinkGenerator, '*Context', '*DbContext', '*Service', '*Repository', '*Manager', '*Factory', '*Client', '*Provider', '*Handler', '*Mediator', '*Dispatcher', '*Mapper', '*Store', '*Cache', '*Logger', '*Validator', 'I[A-Z]*', '!IFormFileCollection', '!IFormCollection', '!IEnumerable', '!ICollection', '!IList', '!ISet', '!IDictionary', '!IReadOnly*', '!IAsyncEnumerable']}}
+  - {id: csharp.aspnet.controller-action, type: http_handler, pattern: "class $C extends $BASE { $ACTION(...) { ... } }", names: {BASE: [Controller, ControllerBase, ApiController, AsyncController]}, seeds: {params: all, converts: true, decorators: [FromQuery, FromRoute, FromBody, FromForm, FromHeader, FromUri, AsParameters, Bind, BindRequired, ModelBinder, Required, MaxLength, MinLength, StringLength, Length, Range, RegularExpression, EmailAddress, Url, Phone, Compare, DisplayFormat, DataType, DefaultValue, Optional, SwaggerParameter, Description, NotNull, CanBeNull, AllowNull, MaybeNull], skip_types: [CancellationToken, HttpContext, HttpRequest, HttpResponse, HttpContextBase, HttpRequestBase, ClaimsPrincipal, IPrincipal, Stream, PipeReader, LinkGenerator, '*Context', '*DbContext', '*Service', '*Repository', '*Manager', '*Factory', '*Client', '*Provider', '*Handler', '*Mediator', '*Dispatcher', '*Mapper', '*Store', '*Cache', '*Logger', '*Validator', 'I[A-Z]*', '!IFormFileCollection', '!IFormCollection', '!IEnumerable', '!ICollection', '!IList', '!ISet', '!IDictionary', '!IReadOnly*', '!IAsyncEnumerable']}}
+  - {id: csharp.aspnet.page-handler, type: http_handler, pattern: "class $C extends $BASE { $HANDLER(...) { ... } }", names: {BASE: [PageModel], HANDLER: ["OnGet*", "OnPost*", "OnPut*", "OnDelete*", "OnPatch*", "OnHead*"]}, seeds: {params: all, converts: true, decorators: [FromQuery, FromRoute, FromBody, FromForm, FromHeader, FromUri, AsParameters, Bind, BindRequired, ModelBinder, Required, MaxLength, MinLength, StringLength, Length, Range, RegularExpression, EmailAddress, Url, Phone, Compare, DisplayFormat, DataType, DefaultValue, Optional, SwaggerParameter, Description, NotNull, CanBeNull, AllowNull, MaybeNull], skip_types: [CancellationToken, HttpContext, HttpRequest, HttpResponse, HttpContextBase, HttpRequestBase, ClaimsPrincipal, IPrincipal, Stream, PipeReader, LinkGenerator, '*Context', '*DbContext', '*Service', '*Repository', '*Manager', '*Factory', '*Client', '*Provider', '*Handler', '*Mediator', '*Dispatcher', '*Mapper', '*Store', '*Cache', '*Logger', '*Validator', 'I[A-Z]*', '!IFormFileCollection', '!IFormCollection', '!IEnumerable', '!ICollection', '!IList', '!ISet', '!IDictionary', '!IReadOnly*', '!IAsyncEnumerable']}}
+  - {id: csharp.aspnet.hub-method, type: message_consumer, pattern: "class $C extends $BASE { $METHOD(...) { ... } }", names: {BASE: [Hub]}, seeds: {params: all, type: message, converts: true, decorators: [FromQuery, FromRoute, FromBody, FromForm, FromHeader, FromUri, AsParameters, Bind, BindRequired, ModelBinder, Required, MaxLength, MinLength, StringLength, Length, Range, RegularExpression, EmailAddress, Url, Phone, Compare, DisplayFormat, DataType, DefaultValue, Optional, SwaggerParameter, Description, NotNull, CanBeNull, AllowNull, MaybeNull], skip_types: [CancellationToken, HttpContext, HttpRequest, HttpResponse, HttpContextBase, HttpRequestBase, ClaimsPrincipal, IPrincipal, Stream, PipeReader, LinkGenerator, '*Context', '*DbContext', '*Service', '*Repository', '*Manager', '*Factory', '*Client', '*Provider', '*Handler', '*Mediator', '*Dispatcher', '*Mapper', '*Store', '*Cache', '*Logger', '*Validator', 'I[A-Z]*', '!IFormFileCollection', '!IFormCollection', '!IEnumerable', '!ICollection', '!IList', '!ISet', '!IDictionary', '!IReadOnly*', '!IAsyncEnumerable']}}
+  - {id: csharp.aspnet.consumer, type: message_consumer, pattern: "class $C extends $BASE { $METHOD(...) { ... } }", names: {BASE: [IConsumer, IHandleMessages], METHOD: [Consume, Handle]}, seeds: {params: first, type: message}}
+  - {id: csharp.aspnet.map-get, type: http_handler, pattern: "$APP.MapGet($P, $H)", seeds: {params: all, converts: true, decorators: [FromQuery, FromRoute, FromBody, FromForm, FromHeader, FromUri, AsParameters, Bind, BindRequired, ModelBinder, Required, MaxLength, MinLength, StringLength, Length, Range, RegularExpression, EmailAddress, Url, Phone, Compare, DisplayFormat, DataType, DefaultValue, Optional, SwaggerParameter, Description, NotNull, CanBeNull, AllowNull, MaybeNull], skip_types: [CancellationToken, HttpContext, HttpRequest, HttpResponse, HttpContextBase, HttpRequestBase, ClaimsPrincipal, IPrincipal, Stream, PipeReader, LinkGenerator, '*Context', '*DbContext', '*Service', '*Repository', '*Manager', '*Factory', '*Client', '*Provider', '*Handler', '*Mediator', '*Dispatcher', '*Mapper', '*Store', '*Cache', '*Logger', '*Validator', 'I[A-Z]*', '!IFormFileCollection', '!IFormCollection', '!IEnumerable', '!ICollection', '!IList', '!ISet', '!IDictionary', '!IReadOnly*', '!IAsyncEnumerable']}}
+  - {id: csharp.aspnet.map-post, type: http_handler, pattern: "$APP.MapPost($P, $H)", seeds: {params: all, converts: true, decorators: [FromQuery, FromRoute, FromBody, FromForm, FromHeader, FromUri, AsParameters, Bind, BindRequired, ModelBinder, Required, MaxLength, MinLength, StringLength, Length, Range, RegularExpression, EmailAddress, Url, Phone, Compare, DisplayFormat, DataType, DefaultValue, Optional, SwaggerParameter, Description, NotNull, CanBeNull, AllowNull, MaybeNull], skip_types: [CancellationToken, HttpContext, HttpRequest, HttpResponse, HttpContextBase, HttpRequestBase, ClaimsPrincipal, IPrincipal, Stream, PipeReader, LinkGenerator, '*Context', '*DbContext', '*Service', '*Repository', '*Manager', '*Factory', '*Client', '*Provider', '*Handler', '*Mediator', '*Dispatcher', '*Mapper', '*Store', '*Cache', '*Logger', '*Validator', 'I[A-Z]*', '!IFormFileCollection', '!IFormCollection', '!IEnumerable', '!ICollection', '!IList', '!ISet', '!IDictionary', '!IReadOnly*', '!IAsyncEnumerable']}}
+  - {id: csharp.aspnet.map-put, type: http_handler, pattern: "$APP.MapPut($P, $H)", seeds: {params: all, converts: true, decorators: [FromQuery, FromRoute, FromBody, FromForm, FromHeader, FromUri, AsParameters, Bind, BindRequired, ModelBinder, Required, MaxLength, MinLength, StringLength, Length, Range, RegularExpression, EmailAddress, Url, Phone, Compare, DisplayFormat, DataType, DefaultValue, Optional, SwaggerParameter, Description, NotNull, CanBeNull, AllowNull, MaybeNull], skip_types: [CancellationToken, HttpContext, HttpRequest, HttpResponse, HttpContextBase, HttpRequestBase, ClaimsPrincipal, IPrincipal, Stream, PipeReader, LinkGenerator, '*Context', '*DbContext', '*Service', '*Repository', '*Manager', '*Factory', '*Client', '*Provider', '*Handler', '*Mediator', '*Dispatcher', '*Mapper', '*Store', '*Cache', '*Logger', '*Validator', 'I[A-Z]*', '!IFormFileCollection', '!IFormCollection', '!IEnumerable', '!ICollection', '!IList', '!ISet', '!IDictionary', '!IReadOnly*', '!IAsyncEnumerable']}}
+  - {id: csharp.aspnet.map-patch, type: http_handler, pattern: "$APP.MapPatch($P, $H)", seeds: {params: all, converts: true, decorators: [FromQuery, FromRoute, FromBody, FromForm, FromHeader, FromUri, AsParameters, Bind, BindRequired, ModelBinder, Required, MaxLength, MinLength, StringLength, Length, Range, RegularExpression, EmailAddress, Url, Phone, Compare, DisplayFormat, DataType, DefaultValue, Optional, SwaggerParameter, Description, NotNull, CanBeNull, AllowNull, MaybeNull], skip_types: [CancellationToken, HttpContext, HttpRequest, HttpResponse, HttpContextBase, HttpRequestBase, ClaimsPrincipal, IPrincipal, Stream, PipeReader, LinkGenerator, '*Context', '*DbContext', '*Service', '*Repository', '*Manager', '*Factory', '*Client', '*Provider', '*Handler', '*Mediator', '*Dispatcher', '*Mapper', '*Store', '*Cache', '*Logger', '*Validator', 'I[A-Z]*', '!IFormFileCollection', '!IFormCollection', '!IEnumerable', '!ICollection', '!IList', '!ISet', '!IDictionary', '!IReadOnly*', '!IAsyncEnumerable']}}
+  - {id: csharp.aspnet.map-delete, type: http_handler, pattern: "$APP.MapDelete($P, $H)", seeds: {params: all, converts: true, decorators: [FromQuery, FromRoute, FromBody, FromForm, FromHeader, FromUri, AsParameters, Bind, BindRequired, ModelBinder, Required, MaxLength, MinLength, StringLength, Length, Range, RegularExpression, EmailAddress, Url, Phone, Compare, DisplayFormat, DataType, DefaultValue, Optional, SwaggerParameter, Description, NotNull, CanBeNull, AllowNull, MaybeNull], skip_types: [CancellationToken, HttpContext, HttpRequest, HttpResponse, HttpContextBase, HttpRequestBase, ClaimsPrincipal, IPrincipal, Stream, PipeReader, LinkGenerator, '*Context', '*DbContext', '*Service', '*Repository', '*Manager', '*Factory', '*Client', '*Provider', '*Handler', '*Mediator', '*Dispatcher', '*Mapper', '*Store', '*Cache', '*Logger', '*Validator', 'I[A-Z]*', '!IFormFileCollection', '!IFormCollection', '!IEnumerable', '!ICollection', '!IList', '!ISet', '!IDictionary', '!IReadOnly*', '!IAsyncEnumerable']}}
+  - {id: csharp.aspnet.map-methods, type: http_handler, pattern: "$APP.MapMethods($P, $VERBS, $H)", seeds: {params: all, converts: true, decorators: [FromQuery, FromRoute, FromBody, FromForm, FromHeader, FromUri, AsParameters, Bind, BindRequired, ModelBinder, Required, MaxLength, MinLength, StringLength, Length, Range, RegularExpression, EmailAddress, Url, Phone, Compare, DisplayFormat, DataType, DefaultValue, Optional, SwaggerParameter, Description, NotNull, CanBeNull, AllowNull, MaybeNull], skip_types: [CancellationToken, HttpContext, HttpRequest, HttpResponse, HttpContextBase, HttpRequestBase, ClaimsPrincipal, IPrincipal, Stream, PipeReader, LinkGenerator, '*Context', '*DbContext', '*Service', '*Repository', '*Manager', '*Factory', '*Client', '*Provider', '*Handler', '*Mediator', '*Dispatcher', '*Mapper', '*Store', '*Cache', '*Logger', '*Validator', 'I[A-Z]*', '!IFormFileCollection', '!IFormCollection', '!IEnumerable', '!ICollection', '!IList', '!ISet', '!IDictionary', '!IReadOnly*', '!IAsyncEnumerable']}}
+sources:
+  - {id: csharp.source.query, type: http_param, symbol: Microsoft.AspNetCore.Http.HttpRequest.Query}
+  - {id: csharp.source.query-string, type: http_param, symbol: Microsoft.AspNetCore.Http.HttpRequest.QueryString}
+  - {id: csharp.source.form, type: http_param, symbol: Microsoft.AspNetCore.Http.HttpRequest.Form}
+  - {id: csharp.source.path, type: http_param, symbol: Microsoft.AspNetCore.Http.HttpRequest.Path}
+  - {id: csharp.source.route-values, type: http_param, symbol: Microsoft.AspNetCore.Http.HttpRequest.RouteValues}
+  - {id: csharp.source.read-form-async, type: http_param, symbol: Microsoft.AspNetCore.Http.HttpRequest.ReadFormAsync}
+  - {id: csharp.source.get-display-url, type: http_param, symbol: Microsoft.AspNetCore.Http.HttpRequest.GetDisplayUrl}
+  - {id: csharp.source.get-encoded-url, type: http_param, symbol: Microsoft.AspNetCore.Http.HttpRequest.GetEncodedUrl}
+  - {id: csharp.source.headers, type: http_header, symbol: Microsoft.AspNetCore.Http.HttpRequest.Headers}
+  - {id: csharp.source.host, type: http_header, symbol: Microsoft.AspNetCore.Http.HttpRequest.Host}
+  - {id: csharp.source.cookies, type: http_cookie, symbol: Microsoft.AspNetCore.Http.HttpRequest.Cookies}
+  - {id: csharp.source.request-body, type: http_body, symbol: Microsoft.AspNetCore.Http.HttpRequest.Body}
+  - {id: csharp.source.body-reader, type: http_body, symbol: Microsoft.AspNetCore.Http.HttpRequest.BodyReader}
+  - {id: csharp.source.read-from-json-async, type: http_body, symbol: Microsoft.AspNetCore.Http.HttpRequest.ReadFromJsonAsync}
+  - {id: csharp.source.form-file-file-name, type: http_upload, symbol: Microsoft.AspNetCore.Http.IFormFile.FileName}
+  - {id: csharp.source.form-file-name, type: http_upload, symbol: Microsoft.AspNetCore.Http.IFormFile.Name}
+  - {id: csharp.source.form-file-content-type, type: http_upload, symbol: Microsoft.AspNetCore.Http.IFormFile.ContentType}
+  - {id: csharp.source.form-file-open-read-stream, type: http_upload, symbol: Microsoft.AspNetCore.Http.IFormFile.OpenReadStream}
+  - {id: csharp.source.form-file-copy-to, type: http_upload, symbol: Microsoft.AspNetCore.Http.IFormFile.CopyTo}
+  - {id: csharp.source.form-file-copy-to-async, type: http_upload, symbol: Microsoft.AspNetCore.Http.IFormFile.CopyToAsync}
+  - {id: csharp.source.route-data-values, type: http_param, symbol: Microsoft.AspNetCore.Routing.RouteData.Values}
+  - {id: csharp.source.web-query-string, type: http_param, symbol: System.Web.HttpRequest.QueryString}
+  - {id: csharp.source.web-form, type: http_param, symbol: System.Web.HttpRequest.Form}
+  - {id: csharp.source.web-params, type: http_param, symbol: System.Web.HttpRequest.Params}
+  - {id: csharp.source.web-unvalidated, type: http_param, symbol: System.Web.HttpRequest.Unvalidated}
+  - {id: csharp.source.web-item, type: http_param, symbol: System.Web.HttpRequest.Item}
+  - {id: csharp.source.web-raw-url, type: http_param, symbol: System.Web.HttpRequest.RawUrl}
+  - {id: csharp.source.web-url, type: http_param, symbol: System.Web.HttpRequest.Url}
+  - {id: csharp.source.web-path, type: http_param, symbol: System.Web.HttpRequest.Path}
+  - {id: csharp.source.web-path-info, type: http_param, symbol: System.Web.HttpRequest.PathInfo}
+  - {id: csharp.source.web-headers, type: http_header, symbol: System.Web.HttpRequest.Headers}
+  - {id: csharp.source.web-user-agent, type: http_header, symbol: System.Web.HttpRequest.UserAgent}
+  - {id: csharp.source.web-url-referrer, type: http_header, symbol: System.Web.HttpRequest.UrlReferrer}
+  - {id: csharp.source.web-server-variables, type: http_header, symbol: System.Web.HttpRequest.ServerVariables}
+  - {id: csharp.source.web-cookies, type: http_cookie, symbol: System.Web.HttpRequest.Cookies}
+  - {id: csharp.source.web-files, type: http_upload, symbol: System.Web.HttpRequest.Files}
+  - {id: csharp.source.web-input-stream, type: http_body, symbol: System.Web.HttpRequest.InputStream}
+  - {id: csharp.source.web-base-query-string, type: http_param, symbol: System.Web.HttpRequestBase.QueryString}
+  - {id: csharp.source.web-base-form, type: http_param, symbol: System.Web.HttpRequestBase.Form}
+  - {id: csharp.source.web-base-params, type: http_param, symbol: System.Web.HttpRequestBase.Params}
+  - {id: csharp.source.web-base-unvalidated, type: http_param, symbol: System.Web.HttpRequestBase.Unvalidated}
+  - {id: csharp.source.web-base-item, type: http_param, symbol: System.Web.HttpRequestBase.Item}
+  - {id: csharp.source.web-base-raw-url, type: http_param, symbol: System.Web.HttpRequestBase.RawUrl}
+  - {id: csharp.source.web-base-url, type: http_param, symbol: System.Web.HttpRequestBase.Url}
+  - {id: csharp.source.web-base-path, type: http_param, symbol: System.Web.HttpRequestBase.Path}
+  - {id: csharp.source.web-base-path-info, type: http_param, symbol: System.Web.HttpRequestBase.PathInfo}
+  - {id: csharp.source.web-base-headers, type: http_header, symbol: System.Web.HttpRequestBase.Headers}
+  - {id: csharp.source.web-base-user-agent, type: http_header, symbol: System.Web.HttpRequestBase.UserAgent}
+  - {id: csharp.source.web-base-url-referrer, type: http_header, symbol: System.Web.HttpRequestBase.UrlReferrer}
+  - {id: csharp.source.web-base-server-variables, type: http_header, symbol: System.Web.HttpRequestBase.ServerVariables}
+  - {id: csharp.source.web-base-cookies, type: http_cookie, symbol: System.Web.HttpRequestBase.Cookies}
+  - {id: csharp.source.web-base-files, type: http_upload, symbol: System.Web.HttpRequestBase.Files}
+  - {id: csharp.source.web-base-input-stream, type: http_body, symbol: System.Web.HttpRequestBase.InputStream}
+  - {id: csharp.source.posted-file-file-name, type: http_upload, symbol: System.Web.HttpPostedFile.FileName}
+  - {id: csharp.source.posted-file-input-stream, type: http_upload, symbol: System.Web.HttpPostedFile.InputStream}
+  - {id: csharp.source.posted-file-base-file-name, type: http_upload, symbol: System.Web.HttpPostedFileBase.FileName}
+  - {id: csharp.source.posted-file-base-input-stream, type: http_upload, symbol: System.Web.HttpPostedFileBase.InputStream}
+  - {id: csharp.source.web-control-text-box-text, type: http_param, symbol: System.Web.UI.WebControls.TextBox.Text}
+  - {id: csharp.source.web-control-hidden-field-value, type: http_param, symbol: System.Web.UI.WebControls.HiddenField.Value}
+  - {id: csharp.source.web-control-file-upload-file-name, type: http_param, symbol: System.Web.UI.WebControls.FileUpload.FileName}
+  - {id: csharp.source.azure-query, type: http_param, symbol: Microsoft.Azure.Functions.Worker.Http.HttpRequestData.Query}
+  - {id: csharp.source.azure-url, type: http_param, symbol: Microsoft.Azure.Functions.Worker.Http.HttpRequestData.Url}
+  - {id: csharp.source.azure-headers, type: http_header, symbol: Microsoft.Azure.Functions.Worker.Http.HttpRequestData.Headers}
+  - {id: csharp.source.azure-body, type: http_body, symbol: Microsoft.Azure.Functions.Worker.Http.HttpRequestData.Body}
+  - {id: csharp.source.azure-read-as-string, type: http_body, symbol: Microsoft.Azure.Functions.Worker.Http.HttpRequestData.ReadAsString}
+  - {id: csharp.source.azure-read-as-string-async, type: http_body, symbol: Microsoft.Azure.Functions.Worker.Http.HttpRequestData.ReadAsStringAsync}
+  - {id: csharp.source.rabbitmq-body, type: message, symbol: RabbitMQ.Client.Events.BasicDeliverEventArgs.Body}
+  - {id: csharp.source.kafka-message, type: message, symbol: Confluent.Kafka.ConsumeResult.Message}
+  - {id: csharp.source.service-bus-body, type: message, symbol: Azure.Messaging.ServiceBus.ServiceBusReceivedMessage.Body}
+  - {id: csharp.source.parameter-from-query, type: http_param, pattern: "@FromQuery(...) $X"}
+  - {id: csharp.source.parameter-from-route, type: http_param, pattern: "@FromRoute(...) $X"}
+  - {id: csharp.source.parameter-from-body, type: http_body, pattern: "@FromBody(...) $X"}
+  - {id: csharp.source.parameter-from-form, type: http_param, pattern: "@FromForm(...) $X"}
+  - {id: csharp.source.parameter-from-header, type: http_header, pattern: "@FromHeader(...) $X"}
+  - {id: csharp.source.parameter-from-uri, type: http_param, pattern: "@FromUri(...) $X"}
+sinks:
+  - {id: csharp.sink.redirect.controller-redirect, symbol: Microsoft.AspNetCore.Mvc.ControllerBase.Redirect, arg: 0, kwargs: [url], context: url, needs_type: true}
+  - {id: csharp.sink.redirect.controller-redirect-permanent, symbol: Microsoft.AspNetCore.Mvc.ControllerBase.RedirectPermanent, arg: 0, kwargs: [url], context: url, needs_type: true}
+  - {id: csharp.sink.redirect.controller-redirect-preserve-method, symbol: Microsoft.AspNetCore.Mvc.ControllerBase.RedirectPreserveMethod, arg: 0, kwargs: [url], context: url, needs_type: true}
+  - {id: csharp.sink.redirect.controller-redirect-permanent-preserve-method, symbol: Microsoft.AspNetCore.Mvc.ControllerBase.RedirectPermanentPreserveMethod, arg: 0, kwargs: [url], context: url, needs_type: true}
+  - {id: csharp.sink.html.controller-content, symbol: Microsoft.AspNetCore.Mvc.ControllerBase.Content, arg: 0, kwargs: [content], context: html, needs_type: true}
+  - {id: csharp.sink.path.controller-physical-file, symbol: Microsoft.AspNetCore.Mvc.ControllerBase.PhysicalFile, arg: 0, kwargs: [physicalPath, fileName], context: path}
+  - {id: csharp.sink.redirect.page-redirect, symbol: Microsoft.AspNetCore.Mvc.RazorPages.PageModel.Redirect, arg: 0, kwargs: [url], context: url, needs_type: true}
+  - {id: csharp.sink.redirect.page-redirect-permanent, symbol: Microsoft.AspNetCore.Mvc.RazorPages.PageModel.RedirectPermanent, arg: 0, kwargs: [url], context: url, needs_type: true}
+  - {id: csharp.sink.redirect.page-redirect-preserve-method, symbol: Microsoft.AspNetCore.Mvc.RazorPages.PageModel.RedirectPreserveMethod, arg: 0, kwargs: [url], context: url, needs_type: true}
+  - {id: csharp.sink.redirect.page-redirect-permanent-preserve-method, symbol: Microsoft.AspNetCore.Mvc.RazorPages.PageModel.RedirectPermanentPreserveMethod, arg: 0, kwargs: [url], context: url, needs_type: true}
+  - {id: csharp.sink.html.page-content, symbol: Microsoft.AspNetCore.Mvc.RazorPages.PageModel.Content, arg: 0, kwargs: [content], context: html, needs_type: true}
+  - {id: csharp.sink.path.page-physical-file, symbol: Microsoft.AspNetCore.Mvc.RazorPages.PageModel.PhysicalFile, arg: 0, kwargs: [physicalPath, fileName], context: path}
+  - {id: csharp.sink.redirect.web-controller-redirect, symbol: System.Web.Mvc.Controller.Redirect, arg: 0, kwargs: [url], context: url, needs_type: true}
+  - {id: csharp.sink.redirect.web-controller-redirect-permanent, symbol: System.Web.Mvc.Controller.RedirectPermanent, arg: 0, kwargs: [url], context: url, needs_type: true}
+  - {id: csharp.sink.html.web-controller-content, symbol: System.Web.Mvc.Controller.Content, arg: 0, kwargs: [content], context: html, needs_type: true}
+  - {id: csharp.sink.redirect.api-controller-redirect, symbol: System.Web.Http.ApiController.Redirect, arg: 0, kwargs: [url], context: url, needs_type: true}
+  - {id: csharp.sink.redirect.redirect-result, symbol: Microsoft.AspNetCore.Mvc.RedirectResult, arg: 0, kwargs: [url], context: url}
+  - {id: csharp.sink.redirect.web-redirect-result, symbol: System.Web.Mvc.RedirectResult, arg: 0, kwargs: [url], context: url}
+  - {id: csharp.sink.redirect.response, symbol: Microsoft.AspNetCore.Http.HttpResponse.Redirect, arg: 0, kwargs: [url], context: url, needs_type: true}
+  - {id: csharp.sink.redirect.web-response, symbol: System.Web.HttpResponse.Redirect, arg: 0, kwargs: [url], context: url, needs_type: true}
+  - {id: csharp.sink.redirect.web-base-response, symbol: System.Web.HttpResponseBase.Redirect, arg: 0, kwargs: [url], context: url, needs_type: true}
+  - {id: csharp.sink.redirect.results, symbol: Microsoft.AspNetCore.Http.Results.Redirect, arg: 0, kwargs: [url], context: url, needs_type: true}
+  - {id: csharp.sink.redirect.typed-results, symbol: Microsoft.AspNetCore.Http.TypedResults.Redirect, arg: 0, kwargs: [url], context: url, needs_type: true}
+  - {id: csharp.sink.html.response-write-async, symbol: Microsoft.AspNetCore.Http.HttpResponseWritingExtensions.WriteAsync, arg: 0, kwargs: [text], context: html, needs_type: true}
+  - {id: csharp.sink.html.web-response-write, symbol: System.Web.HttpResponse.Write, arg: 0, context: html, needs_type: true}
+  - {id: csharp.sink.html.web-base-response-write, symbol: System.Web.HttpResponseBase.Write, arg: 0, context: html, needs_type: true}
+  - {id: csharp.sink.html.html-string, symbol: Microsoft.AspNetCore.Html.HtmlString, arg: 0, kwargs: [value], context: html}
+  - {id: csharp.sink.html.web-html-string, symbol: System.Web.HtmlString, arg: 0, kwargs: [value], context: html}
+  - {id: csharp.sink.html.mvc-html-string, symbol: System.Web.Mvc.MvcHtmlString, arg: 0, context: html}
+  - {id: csharp.sink.html.mvc-html-string-create, symbol: System.Web.Mvc.MvcHtmlString.Create, arg: 0, kwargs: [value], context: html}
+  - {id: csharp.sink.html.markup-string, symbol: Microsoft.AspNetCore.Components.MarkupString, arg: 0, kwargs: [value], context: html}
+  - {id: csharp.sink.html.html-helper-raw, symbol: Microsoft.AspNetCore.Mvc.Rendering.IHtmlHelper.Raw, arg: 0, context: html, needs_type: true}
+  - {id: csharp.sink.html.web-html-helper-raw, symbol: System.Web.Mvc.HtmlHelper.Raw, arg: 0, context: html, needs_type: true}
+  - {id: csharp.sink.html.append-html, symbol: Microsoft.AspNetCore.Html.IHtmlContentBuilder.AppendHtml, arg: 0, context: html}
+  - {id: csharp.sink.html.results-content, symbol: Microsoft.AspNetCore.Http.Results.Content, arg: 0, kwargs: [content], context: html, needs_type: true}
+  - {id: csharp.sink.html.typed-results-content, symbol: Microsoft.AspNetCore.Http.TypedResults.Content, arg: 0, kwargs: [content], context: html, needs_type: true}
+  - {id: csharp.sink.html.content-result, symbol: Microsoft.AspNetCore.Mvc.ContentResult.set_Content, arg: 0, context: html, needs_type: true}
+  - {id: csharp.sink.html.web-content-result, symbol: System.Web.Mvc.ContentResult.set_Content, arg: 0, context: html, needs_type: true}
+  - {id: csharp.sink.html.label-text, symbol: System.Web.UI.WebControls.Label.set_Text, arg: 0, context: html, needs_type: true}
+  - {id: csharp.sink.html.literal-text, symbol: System.Web.UI.WebControls.Literal.set_Text, arg: 0, context: html, needs_type: true}
+  - {id: csharp.sink.html.inner-html, symbol: System.Web.UI.HtmlControls.HtmlGenericControl.set_InnerHtml, arg: 0, context: html}
+  - {id: csharp.sink.path.physical-file-result, symbol: Microsoft.AspNetCore.Mvc.PhysicalFileResult, arg: 0, kwargs: [physicalPath, fileName], context: path}
+  - {id: csharp.sink.path.file-path-result, symbol: System.Web.Mvc.FilePathResult, arg: 0, context: path}
+  - {id: csharp.sink.path.send-file-async, symbol: Microsoft.AspNetCore.Http.SendFileResponseExtensions.SendFileAsync, arg: 0, context: path}
+  - {id: csharp.sink.path.web-transmit-file, symbol: System.Web.HttpResponse.TransmitFile, arg: 0, context: path}
+  - {id: csharp.sink.path.web-write-file, symbol: System.Web.HttpResponse.WriteFile, arg: 0, context: path}
+  - {id: csharp.sink.path.web-file-upload-save-as, symbol: System.Web.UI.WebControls.FileUpload.SaveAs, arg: 0, context: path}
+  - {id: csharp.sink.path.web-posted-file-save-as, symbol: System.Web.HttpPostedFile.SaveAs, arg: 0, context: path, needs_type: true}
+  - {id: csharp.sink.path.web-posted-file-base-save-as, symbol: System.Web.HttpPostedFileBase.SaveAs, arg: 0, context: path, needs_type: true}
+  - {id: csharp.sink.path.web-base-transmit-file, symbol: System.Web.HttpResponseBase.TransmitFile, arg: 0, context: path, needs_type: true}
+sanitisers:
+  - {id: csharp.sanitiser.web-server-html-encode, symbol: System.Web.HttpServerUtility.HtmlEncode, covers: [html, html_attr]}
+  - {id: csharp.sanitiser.web-server-url-encode, symbol: System.Web.HttpServerUtility.UrlEncode, covers: [url, html, html_attr, path]}
+  - {id: csharp.sanitiser.url-action, symbol: Microsoft.AspNetCore.Mvc.IUrlHelper.Action, covers: [url]}

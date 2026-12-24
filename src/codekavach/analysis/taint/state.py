@@ -19,6 +19,7 @@ from dataclasses import dataclass, field, replace
 from typing import Final
 
 from codekavach.analysis.taint.ir import Place
+from codekavach.analysis.taint.strings import ANY_CONTEXT
 from codekavach.core.models import Location, TaintRole
 
 MAX_ORIGINS: Final = 8
@@ -97,6 +98,13 @@ class Fact:
 Facts = dict[str, Fact]
 
 
+def harmless_in_both(left: frozenset[str], right: frozenset[str]) -> frozenset[str]:
+    """The contexts two values are both harmless in; ``ANY_CONTEXT`` stands for all of them."""
+    if ANY_CONTEXT in left:
+        return right
+    return left if ANY_CONTEXT in right else left & right
+
+
 def _prefer(left: Fact, right: Fact) -> Fact:
     """Merge two facts of one origin: shorter chain, weaker clearing, union of guards."""
     if left is right:  # the usual case where two branches meet that did not touch the value
@@ -106,7 +114,7 @@ def _prefer(left: Fact, right: Fact) -> Fact:
     return Fact(
         value=join(first.value, second.value),  # type: ignore[arg-type]
         chain=first.chain,
-        cleared=first.cleared & second.cleared,
+        cleared=harmless_in_both(first.cleared, second.cleared),
         guards=guards,
     )
 

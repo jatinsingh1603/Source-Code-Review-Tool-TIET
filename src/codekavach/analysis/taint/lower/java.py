@@ -286,7 +286,7 @@ class JavaLowerer(TypedLowerer):
             rhs = self.value(node.child_by_field_name("right"))
             return self.binary(self.ctx.text(node.child_by_field_name("operator")), lhs, rhs)
         if kind in {"unary_expression", "update_expression"}:
-            return Op(operator=kind, style="unary", operands=tuple(map(self.expr, children(node))))
+            return self.unary(node)
         if kind == "ternary_expression":
             self.value(node.child_by_field_name("condition"))
             return self.choice(

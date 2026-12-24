@@ -59,7 +59,7 @@ from codekavach.core.models import Language
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolTable
 
-VERSION: Final = "8"
+VERSION: Final = "9"
 IDENTIFIERS: Final = frozenset({"identifier", "shorthand_property_identifier"})
 FUNCTION_TYPES: Final = frozenset(
     {
@@ -1035,8 +1035,9 @@ class _Lowerer:
             inner = node.named_children
             return self.expr(inner[0], dest, discard) if inner else const_of("other")
         if kind in {"ternary_expression", "unary_expression", "update_expression"}:
+            negates = kind == "unary_expression" and node.children[0].type == "!"
             return Op(
-                operator=kind,
+                operator="!" if negates else kind,
                 style="bool" if kind == "ternary_expression" else "unary",
                 operands=tuple(self.expr(c) for c in node.named_children),
             )

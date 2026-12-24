@@ -53,3 +53,12 @@ def test_a_number_of_a_typed_language_is_harmless_in_a_path_too() -> None:
     )
     assert flows_of(code % "int", Language.JAVA) == []
     assert len(flows_of(code % "String", Language.JAVA)) == 1
+
+
+def test_a_measure_of_a_value_holds_none_of_its_text() -> None:
+    code = (
+        "class HomeController : Controller {{ void H() {{\n"
+        '  var q = Request.Query["q"];\n  System.IO.File.Delete("/srv/" + rows.{}(q));\n}} }}\n'
+    )
+    assert flows_of(code.format("LastIndexOf"), Language.CSHARP) == []
+    assert _flow(code.format("Describe"), Language.CSHARP).uncertain

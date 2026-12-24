@@ -41,6 +41,7 @@ LANGUAGES: Final = frozenset(
         Language.JAVA,
         Language.GO,
         Language.PHP,
+        Language.CSHARP,
     }
 )
 _log = get_logger("codekavach.analysis.taint.load")

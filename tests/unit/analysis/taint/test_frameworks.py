@@ -104,3 +104,47 @@ def test_a_php_controller_is_known_by_its_base_class_its_attribute_or_a_route() 
     }
     seeds = found["Page.show"].seeds  # a class comes from the container or the database
     assert {"a", "d", "e"} <= set(seeds) <= {"a", "b", "d", "e"}
+
+
+def test_the_ways_aspnet_finds_a_handler_and_fills_its_parameters() -> None:
+    code = (
+        "using Microsoft.AspNetCore.Mvc;\n"
+        "class PageController : Controller {\n"
+        "  public object Show(string a, int b, IClock c, Form d, IFormFile e, List<string> f,"
+        " ShopContext g) => a;\n"
+        "  [NonAction] public object Skip(string a) => a;\n"
+        "  private object Own(string a) => a;\n  public static object Fixed(string a) => a;\n}\n"
+        'class Plain {\n  [HttpGet("{a:guid}")] object Get(string a, [FromServices] string b,'
+        " [Required] string c) => a;\n  object Other(string a) => a;\n}\n"
+        "class ListModel : PageModel {\n  public void OnGetItems(string a) { }\n"
+        "  public void Fill(string a) { }\n}\n"
+        "class Chat : Hub { public void Send(string text) { } }\n"
+        "class Paid : IConsumer<Order> { public void Consume(ConsumeContext<Order> c) { } }\n"
+        "class Routes { void Map(WebApplication app) {\n"
+        '    app.MapGet("{a}", (string a, IClock c) => a); app.MapPost("/b", Save);\n'
+        "    cache.MapGet(1);\n  }\n  object Save(Form form) => form;\n}\n"
+    )
+    found = _entries(code, Language.CSHARP, "Page.cs")
+    assert {name: entry.entry_id for name, entry in found.items()} == {
+        "PageController.Show": "csharp.aspnet.controller-action",
+        "Plain.Get": "csharp.aspnet.action",
+        "ListModel.OnGetItems": "csharp.aspnet.page-handler",
+        "Chat.Send": "csharp.aspnet.hub-method",
+        "Paid.Consume": "csharp.aspnet.consumer",
+        "Routes.Map.<callback1>": "csharp.aspnet.map-get",
+        "Routes.Save": "csharp.aspnet.map-post",
+    }
+    show = found["PageController.Show"].seeds
+    assert set(show) == {"a", "b", "d", "f"}  # an upload is no text; its name is a source
+    assert show["b"].clears >= NUMBER
+    get = found["Plain.Get"].seeds
+    assert set(get) == {"a", "c"}
+    assert get["a"].clears >= NUMBER
+    assert found["Chat.Send"].kind == found["Paid.Consume"].kind == "message_consumer"
+    assert set(found["Routes.Map.<callback1>"].seeds) == {"a"}
+
+
+def test_route_constraints_may_have_arguments_and_be_optional() -> None:
+    known = _route_parameters(["/{a:int:min(1)}/{b:long?}/{c:regex(x)}/{d:guid}"])
+    assert known is not None
+    assert {name for name, clears in known.items() if clears >= NUMBER} == {"a", "b", "d"}

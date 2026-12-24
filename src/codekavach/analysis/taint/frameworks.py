@@ -10,6 +10,8 @@ catalogue of the operator's own is read in the same way.
 An entry-point ``pattern`` has one of six forms. ``$NAME`` stands for any name, or for one of
 the listed ones when the entry has ``names`` for it; a leading ``$APP.`` stands for any receiver.
 
+A name in such a list may hold ``*`` for any text.
+
 * decorated function: ``@$APP.route(...)`` and ``def $F(...): ...`` on the next line, or for
   TypeScript ``@$VERB(...)`` and ``$M(...) { ... }``;
 * method of a class with a known base: ``class $C($BASE):`` and ``def $VERB(self, ...): ...``, or
@@ -36,6 +38,7 @@ that receives it.
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from fnmatch import fnmatchcase
 from typing import TYPE_CHECKING, Final, Literal
 
 from codekavach.analysis.rules.pack import Catalogue, CatalogueEntry, CatalogueKind, EntrySeeds
@@ -118,6 +121,7 @@ _ANGLE: Final = re.compile(
 _BRACE: Final = re.compile(
     r"\{(?P<name>[A-Za-z_]\w*)(?::(?P<type>(?:[^{}]|\{[^{}]{0,50}\}){0,200}))?\}"
 )
+_CONSTRAINT: Final = re.compile(r"[:?=(]")  # ``{id:int:min(1)}`` and ``{id:int?}`` of ASP.NET
 _GROUP: Final = re.compile(r"\(\?P<(?P<name>[A-Za-z_]\w*)>")
 _CALL_NAME: Final = re.compile(r"\b([A-Za-z_]\w*+)\s*+\(")
 _DEPENDENCY: Final = re.compile(
@@ -157,7 +161,7 @@ class Shape:
         if not token.startswith("$"):
             return token == value
         allowed = self.entry.names.get(token[1:])
-        return allowed is None or value in allowed
+        return allowed is None or _listed(value, allowed)
 
     def matches_name(self, name: str) -> bool:
         """Whether the pattern's dotted callee can stand for the dotted ``name``."""
@@ -886,13 +890,26 @@ def request_objects(
 _WORDS: Final = {"cli": "command argument", "message": "message field"}
 
 
+def _listed(name: str, patterns: Iterable[str]) -> bool:
+    """Whether a list names ``name``; ``OnGet*`` is any name that starts so, ``!X`` excepts one."""
+    found = False
+    for pattern in patterns:
+        if fnmatchcase(name, pattern.removeprefix("!")):
+            if pattern.startswith("!"):
+                return False
+            found = True
+    return found
+
+
 def _injected(param: IRParam, rules: EntrySeeds) -> bool:
     """Whether the framework, not the outside world, fills ``param``."""
     marked = {_callee(decorator).rsplit(".", 1)[-1] for decorator in param.decorators}
     if rules.decorators and not marked <= set(rules.decorators):
         return True
     declared = {name.rsplit(".", 1)[-1] for name in type_names(param.annotation or "")}
-    if not declared.isdisjoint(rules.skip_types) or (rules.scalars and not declared <= SCALARS):
+    if any(_listed(name, rules.skip_types) for name in declared):
+        return True
+    if rules.scalars and not declared <= SCALARS:
         return True
     marks = set(_CALL_NAME.findall(param.default or "")[:1])
     if _is_annotated(param.annotation):
@@ -918,7 +935,7 @@ def _route_parameters(routes: Sequence[str | None]) -> dict[str, frozenset[str]]
         if not named and "(" in route.replace("(?:", ""):
             return None  # a regular expression with positional groups
         for name, converter in named.items():
-            rule = CONVERTERS.get((converter or "").strip())
+            rule = CONVERTERS.get(_CONSTRAINT.split((converter or "").strip(), maxsplit=1)[0])
             clears = rule.clears if rule is not None else frozenset()
             found[name] = found[name] & clears if name in found else clears
     return found

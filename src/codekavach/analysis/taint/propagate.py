@@ -195,6 +195,7 @@ class _Run:
     objects: Mapping[str, RequestObject] = field(default_factory=dict)
     library: Mapping[str, str] = field(default_factory=dict)
     narrowed: frozenset[str] = frozenset()
+    vouched: dict[int, tuple[frozenset[str], frozenset[str]]] = field(default_factory=dict)
 
 
 def propagate(
@@ -334,6 +335,7 @@ def _solve(run: _Run) -> dict[int, TaintState]:
             state = _incoming(cfg.predecessors[block_id], out)
             if initial is not None and block_id == entry:
                 state = state.join(initial)
+            _vouch(run, block_id, cfg.predecessors[block_id], state)
             ins[block_id] = state.copy()
             for stmt in blocks[block_id].stmts:
                 _transfer(run, stmt, state, record=False)
@@ -346,6 +348,7 @@ def _solve(run: _Run) -> dict[int, TaintState]:
         state = _incoming(cfg.predecessors[block_id], out)
         if initial is not None and block_id == entry:
             state = state.join(initial)
+        _vouch(run, block_id, cfg.predecessors[block_id], state)
         for stmt in blocks[block_id].stmts:
             _transfer(run, stmt, state, record=True)
     return out
@@ -446,14 +449,55 @@ def _guard(run: _Run, stmt: Branch, state: TaintState) -> None:
                 run.tested.get(place.text, frozenset()) for place in places_in(stmt.condition)
             )
             state.checked = state.checked.union(*tested)
+        elif validated:
+            _note_vouched(run, stmt, state)
+
+
+def _note_vouched(run: _Run, stmt: Branch, state: TaintState) -> None:
+    """``if value in ALLOWED:`` vouches for the value in the arm that runs when it is listed."""
+    for target, listed in ((stmt.then_block, True), (stmt.else_block, False)):
+        tests = _holding(stmt.condition, holds=listed)
+        origins = frozenset().union(*(_listed(run, test, state) for test in tests))
+        if origins:
+            names = [test.text for test in tests if isinstance(test, Place)]
+            tested = frozenset().union(*(run.tested.get(name, frozenset()) for name in names))
+            run.vouched[target] = (origins, tested)
+
+
+def _vouch(run: _Run, block_id: int, before: tuple[int, ...], state: TaintState) -> None:
+    """Take what the test before this block says about its values, if nothing else leads here."""
+    if block_id in run.vouched and len(before) == 1:
+        origins, tested = run.vouched[block_id]
+        state.clear_origins(origins, frozenset({ANY_CONTEXT}))
+        state.checked |= tested
+
+
+def _holding(condition: Expr, *, holds: bool) -> list[Expr]:
+    """The tests that surely succeeded when ``condition`` is true, or is false for not ``holds``.
+
+    ``a and b`` says both when it is true, and ``not a or b`` says ``a`` when it is false.
+    """
+    if not isinstance(condition, Op):
+        return [condition] if holds else []
+    if condition.operator in {"not", "!"} and condition.operands:
+        return _holding(condition.operands[0], holds=not holds)
+    if condition.operator in ({"and", "&&"} if holds else {"or", "||"}):
+        return [test for part in condition.operands for test in _holding(part, holds=holds)]
+    wanted = {"in", "==", "===", "is"} if holds else {"not in", "!=", "!==", "is not"}
+    return [condition] if condition.style == "compare" and condition.operator in wanted else []
 
 
 def _validated(run: _Run, stmt: Branch, state: TaintState) -> frozenset[str]:
     """Origins an allow-list test in the condition vouches for (``x in ALLOWED``, ``.includes``)."""
+    return _listed(run, stmt.condition, state)
+
+
+def _listed(run: _Run, condition: Expr, state: TaintState) -> frozenset[str]:
+    """The origins that the allow-list tests of an expression look at."""
     found: set[str] = set()
-    for place in places_in(stmt.condition):
+    for place in places_in(condition):
         found.update(run.validators.get(place.text, ()))
-    for node in _compares(stmt.condition):
+    for node in _compares(condition):
         listed = any(isinstance(o, Place) and o.base.isupper() for o in node.operands)
         if listed:
             for operand in node.operands:
@@ -714,6 +758,8 @@ def _result(run: _Run, call: Call, method: str, inputs: Facts) -> Facts:
     )
     words = run.binding.words
     narrowing = words.conversions.get(method) if bare else None
+    if method in words.measures:
+        narrowing = NUMBER
     if narrowing is not None:
         stepped = with_step(inputs, Step(TaintRole.PROPAGATOR, where, f"narrowing {method}"))
         return with_cleared(stepped, narrowing.clears)

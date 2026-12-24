@@ -423,3 +423,70 @@ def test_a_member_of_the_request_checked_against_a_list_is_harmless_wherever_it_
     assert len(flows_of(code.format(f"if (x) {{ {check} }}"), Language.JAVASCRIPT)) == 1
     other = check.replace("kind", "size")
     assert len(flows_of(code.format(other), Language.JAVASCRIPT)) == 1
+
+
+@pytest.mark.parametrize(
+    ("test", "inside", "after"),
+    [
+        ("ok.Contains(q)", 0, 1),
+        ("ok.Contains(q) && ready", 0, 1),
+        ("!!ok.Contains(q)", 0, 1),
+        ("ok.Contains(q) || ready", 1, 1),
+        ("!ok.Contains(q)", 1, 1),
+        ("!(ok.Contains(q) && ready)", 1, 1),
+        ("q.Contains(ok)", 1, 1),
+        ("ready", 1, 1),
+    ],
+)
+def test_a_listed_value_is_harmless_in_the_arm_that_the_test_leads_to(
+    test: str, inside: int, after: int
+) -> None:
+    code = (
+        "class HomeController : Controller {{ void H(List<string> ok, bool ready) {{\n"
+        '  var q = Request.Query["q"];\n  if ({}) {{ {} }}\n  {}\n}} }}\n'
+    )
+    call = "System.IO.File.Delete(q);"
+    assert len(flows_of(code.format(test, call, ""), Language.CSHARP)) == inside
+    assert len(flows_of(code.format(test, "Log();", call), Language.CSHARP)) == after
+
+
+@pytest.mark.parametrize(
+    ("test", "inside"),
+    [
+        ("q in ALLOWED", 0),
+        ("q in ALLOWED and ready", 0),
+        ("not q not in ALLOWED", 0),
+        ("q == ONLY", 0),
+        ("q in ALLOWED or ready", 1),
+        ("q not in ALLOWED", 1),
+        ("not q in ALLOWED", 1),
+        ("1 < q in ALLOWED", 1),
+        ("q > LIMIT", 1),
+    ],
+)
+def test_a_python_test_of_membership_counts_in_its_branch(test: str, inside: int) -> None:
+    code = (
+        "import flask\ndef view(ready):\n    q = flask.request.args['q']\n"
+        f"    if {test}:\n        eval(q)\n"
+    )
+    assert len(flows_of(code)) == inside
+
+
+@pytest.mark.parametrize(
+    ("language", "code"),
+    [
+        (Language.JAVASCRIPT, "function h(req, res) { const q = req.query.q;\n"
+                              "if (!ok.includes(q)) {\n\nlog(q);\neval(q);\n} else {\n"
+                              "eval(q);\n} }\n"),
+        (Language.PHP, "<?php\n$q = $_GET['q'];\nif (!in_array($q, $ok)) {\nlog($q);\n"
+                       "unlink($q);\n} else {\nunlink($q);\n}\n"),
+        (Language.CSHARP, "class HomeController : Controller { void H(List<string> ok) {\n"
+                          "var q = Request.Query[\"q\"]; if (!ok.Contains(q)) {\n\n\n"
+                          "System.IO.File.Delete(q); } else {\nSystem.IO.File.Delete(q); } } }\n"),
+    ],
+    ids=["javascript", "php", "csharp"],
+)  # fmt: skip
+def test_the_other_arm_of_a_negated_test_holds_the_listed_value(
+    language: Language, code: str
+) -> None:
+    assert [flow.sink_location.start_line for _, flow in flows_of(code, language)] == [5]

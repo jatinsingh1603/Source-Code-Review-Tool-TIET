@@ -55,6 +55,15 @@ def test_merge_keeps_the_shorter_chain_and_the_weaker_clearing_per_origin() -> N
     assert merged["o"].cleared == frozenset()
 
 
+def test_merge_reads_harmless_everywhere_as_harmless_in_each_context() -> None:
+    """A number and one of the values of an enumeration in one text are both harmless in SQL."""
+    number = with_cleared({"p@1:0": fact(1)}, frozenset({"sql", "path"}))
+    listed = with_cleared({"p@1:0": fact(1)}, frozenset({"*"}))
+    assert merge(number, listed)["p@1:0"].cleared == {"sql", "path"}
+    assert merge(listed, number)["p@1:0"].cleared == {"sql", "path"}
+    assert merge(listed, listed)["p@1:0"].cleared == {"*"}
+
+
 def test_merge_keeps_different_origins_apart_and_bounds_them() -> None:
     parts = [{f"o{n:02d}": fact(1, n + 2)} for n in range(MAX_ORIGINS + 5)]
     merged = merge(*parts)

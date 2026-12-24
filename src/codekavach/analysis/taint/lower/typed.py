@@ -612,6 +612,12 @@ class TypedLowerer:
         style: OpStyle = "compare" if operator in COMPARISONS else "binary"
         return Op(operator=operator, style=style, operands=(lhs, rhs))
 
+    def unary(self, node: Node) -> Expr:
+        """``!a``, ``-a``, ``a++``; only the first says what a test of ``a`` means."""
+        negates = bool(node.children) and node.children[0].type == "!"
+        operands = tuple(self.expr(part) for part in children(node))
+        return Op(operator="!" if negates else node.type, style="unary", operands=operands)
+
     def choice(self, options: Sequence[Node | None]) -> Expr:
         """A conditional expression: one of its values, never the condition."""
         values = tuple(self.expr(option) for option in options if option is not None)
@@ -970,7 +976,7 @@ class TypedLowering:
     """Lowers a parsed file of a language that declares types."""
 
     language: ClassVar[Language]
-    version: str = "1"
+    version: str = "2"
     grammar_version: str
     lowerer: ClassVar[type[TypedLowerer]]
 

@@ -4,8 +4,6 @@ Owning epic: E17. A ``Lowering`` turns a parsed file and its symbol table into a
 The registry is keyed by language. A language with no lowering costs taint *coverage*, never an
 exception inside a stage: ``get_lowering`` raises ``LoweringUnavailable`` for it, and the command
 line and the report name the language and the number of its files (``codekavach.core.coverage``).
-The languages in ``lower.registry.PENDING`` have stubs that raise the same error until their
-lowerings are written, so each language is a small, separate change.
 """
 
 from collections.abc import Callable

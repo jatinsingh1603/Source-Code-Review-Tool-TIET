@@ -54,6 +54,8 @@ class Vocabulary:
     """Qualified functions that share a name with a validator but do not look into a list."""
     numbers: frozenset[str] = field(default=frozenset())
     """The names of ``types`` that hold a number, a boolean, a date or an identifier."""
+    measures: frozenset[str] = frozenset()
+    """Library methods that say something about a value and return nothing of its text."""
 
 
 NUMBER: Final = Narrowing(
@@ -85,6 +87,7 @@ def _typed(
     getters: tuple[str, ...] = (),
     not_lists: str = "",
     conversions: str = "",
+    measures: str = "",
 ) -> Vocabulary:
     return Vocabulary(
         strings=MappingProxyType(strings),
@@ -100,6 +103,7 @@ def _typed(
         getters=getters,
         not_lists=_words(not_lists),
         numbers=_words(numbers),
+        measures=_words(measures),
     )
 
 
@@ -273,8 +277,58 @@ PHP: Final = _typed(
     getters=("get",),
 )
 
+CSHARP: Final = _typed(
+    strings=_named(
+        format="Format AppendFormat",
+        join="Join",
+        concat="Concat Append AppendLine Insert Combine",
+        replace="Replace Remove",
+        strip="Trim TrimStart TrimEnd",
+        case="ToLower ToUpper ToLowerInvariant ToUpperInvariant",
+        slice="Substring",
+        split="Split",
+        pad="PadLeft PadRight",
+        convert="ToString Normalize ToCharArray AsSpan AsMemory",
+        serialise="Serialize SerializeObject",
+        encode=(
+            "GetString GetBytes FromBase64String ToBase64String Deserialize DeserializeObject "
+            "DeserializeAsync UrlDecode HtmlDecode UnescapeDataString Parse"
+        ),
+    ),
+    reads=(
+        "First FirstOrDefault Last LastOrDefault Single SingleOrDefault ElementAt Select "
+        "SelectMany Where OrderBy OrderByDescending Skip Take Distinct Reverse ToList ToArray "
+        "ToDictionary ToHashSet AsEnumerable Cast OfType GetValueOrDefault GetValue GetValues Get "
+        "Pop Peek Dequeue ReadToEnd ReadToEndAsync ReadLine ReadLineAsync ReadAsStringAsync "
+        "ReadFromJsonAsync ReadFormAsync CopyTo CopyToAsync OpenReadStream Value"
+    ),
+    parsers="Deserialize DeserializeObject DeserializeAsync ReadFromJsonAsync Parse",
+    validators=("Contains ContainsKey TryGetValue IsLocalUrl IsDefined __contains__"),
+    not_lists="System.String.Contains",
+    mutators="Add AddRange Append Push Enqueue Insert Write WriteLine WriteAsync TryAdd",
+    numbers=(
+        "int long short byte sbyte uint ulong ushort float double decimal bool Int32 Int64 Int16 "
+        "Byte Single Double Decimal Boolean Guid DateTime DateTimeOffset TimeSpan DateOnly "
+        "TimeOnly BigInteger IPAddress CancellationToken"
+    ),
+    measures=(
+        "IndexOf IndexOfAny LastIndexOf StartsWith EndsWith Equals IsNullOrEmpty Exists "
+        "IsNullOrWhiteSpace CompareTo Compare Count LongCount Any AnyAsync All GetHashCode "
+        "IsMatch ComputeHash HashData HashPassword VerifyHashedPassword SequenceEqual GetType "
+        "ExecuteNonQuery ExecuteNonQueryAsync ExecuteReader ExecuteReaderAsync ExecuteScalar "
+        "ExecuteScalarAsync SaveChanges SaveChangesAsync"
+    ),
+    carriers=(
+        "System.String.Copy String.Copy Path.Combine Path.Join Path.GetFullPath Uri UriBuilder "
+        "MemoryStream StringReader StringContent StreamReader XmlTextReader FileInfo "
+        "StringBuilder String ArraySegment Tuple.Create Task.FromResult ValueTask.FromResult "
+        "WebUtility.UrlDecode HttpUtility.UrlDecode HttpUtility.HtmlDecode"
+    ),
+    getters=("Get", "get_"),
+)
+
 _VOCABULARIES: Final[Mapping[str, Vocabulary]] = MappingProxyType(
-    {"go": GO, "java": JAVA, "php": PHP}
+    {"csharp": CSHARP, "go": GO, "java": JAVA, "php": PHP}
 )
 
 
@@ -283,4 +337,4 @@ def vocabulary_of(language: str) -> Vocabulary:
     return _VOCABULARIES.get(language, DYNAMIC)
 
 
-__all__ = ["DYNAMIC", "GO", "JAVA", "NUMBER", "PHP", "Vocabulary", "vocabulary_of"]
+__all__ = ["CSHARP", "DYNAMIC", "GO", "JAVA", "NUMBER", "PHP", "Vocabulary", "vocabulary_of"]

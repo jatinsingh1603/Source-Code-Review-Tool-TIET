@@ -13,11 +13,12 @@ from codekavach.analysis.taint.strings import NARROWING_TYPES, Narrowing
 
 WRAPPERS: Final = frozenset(
     {"Optional", "Union", "Final", "ClassVar", "Mapped", "Readonly", "NonNullable", "Promise",
-     "Awaited", "Awaitable"}
+     "Awaited", "Awaitable", "Nullable"}
 )  # fmt: skip
 CONTAINERS: Final = frozenset(
     {"list", "List", "set", "Set", "frozenset", "FrozenSet", "tuple", "Tuple", "Sequence",
-     "Iterable", "Array", "ReadonlyArray"}
+     "Iterable", "Array", "ReadonlyArray", "IEnumerable", "ICollection", "IList", "HashSet",
+     "ISet", "IReadOnlyList", "IReadOnlyCollection"}
 )  # fmt: skip
 EMPTY: Final = frozenset({"None", "null", "undefined", "..."})
 _OPEN: Final = "[<({"

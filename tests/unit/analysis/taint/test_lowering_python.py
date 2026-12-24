@@ -16,13 +16,13 @@ from codekavach.analysis.taint.ir import (
     Return,
     Unknown,
 )
-from codekavach.analysis.taint.lower.registry import PENDING
 from codekavach.analysis.taint.lowering import (
     LoweringUnavailable,
     get_lowering,
     lowering_languages,
 )
 from codekavach.analysis.taint.stage import LANGUAGES
+from codekavach.core.models import Language
 from tests.support.golden import assert_matches_golden
 from tests.support.taint import calls, function_of, lower_source, statements
 
@@ -171,11 +171,10 @@ def test_every_block_ends_in_a_terminator_and_every_target_exists() -> None:
 
 
 def test_the_stage_analyses_every_language_with_a_lowering_and_no_other() -> None:
-    assert set(lowering_languages()) == LANGUAGES | set(PENDING)
-    assert not LANGUAGES & set(PENDING)
+    assert set(lowering_languages()) == LANGUAGES
     for language in LANGUAGES:
         assert get_lowering(language).version
-    for language in PENDING:
+    for language in set(Language) - LANGUAGES:
         with pytest.raises(LoweringUnavailable):
             get_lowering(language)
 

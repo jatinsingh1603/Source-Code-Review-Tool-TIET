@@ -56,7 +56,7 @@ from codekavach.core.models import Language
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolTable
 
-VERSION: Final = "9"
+VERSION: Final = "10"
 IDENTIFIERS: Final = frozenset({"identifier"})
 TRIVIA: Final = frozenset(
     {"comment", "pass_statement", "import_statement", "import_from_statement"}
@@ -754,7 +754,7 @@ class _Lowerer:
             operands = tuple(self.expr(c) for c in node.named_children)
             style: OpStyle = "compare" if kind == "comparison_operator" else "bool"
             return Op(
-                operator=kind,
+                operator=self.test_of(node) or kind,
                 style="unary" if kind == "unary_operator" else style,
                 operands=operands,
             )
@@ -874,6 +874,15 @@ class _Lowerer:
                 inner = child.child_by_field_name("expression")
                 operands.append(self.expr(inner) if inner is not None else const_of("other"))
         return Op(operator="f", style="fstring", operands=tuple(operands))
+
+    @staticmethod
+    def test_of(node: Node) -> str:
+        """``and``, ``or``, ``not``, or the operator of one comparison: how a test decides."""
+        if node.type == "not_operator":
+            return "not"
+        words = [part.type for part in node.children if not part.is_named]
+        wanted = node.type in {"boolean_operator", "comparison_operator"}
+        return words[0] if wanted and len(words) == 1 else ""
 
     def binary(self, node: Node) -> Expr:
         left, right = node.child_by_field_name("left"), node.child_by_field_name("right")

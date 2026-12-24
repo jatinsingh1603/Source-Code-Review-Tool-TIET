@@ -124,6 +124,28 @@ $name = $_GET['name'];
 system("ls " . $name);
 system("du " . cleaned($name));
 """,
+    "NotesController.cs": """\
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
+
+public class NotesController : Controller
+{
+    private readonly SqlConnection _db;
+
+    public object Find(string name)
+    {
+        var command = new SqlCommand("SELECT * FROM notes WHERE name = '" + name + "'", _db);
+        return command.ExecuteScalar();
+    }
+}
+""",
+    "page.rb": """\
+def show(params)
+  name = params[:name]
+  system("ls " + name)
+  system("du " + cleaned(name))
+end
+""",
 }
 
 

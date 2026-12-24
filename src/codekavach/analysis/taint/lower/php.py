@@ -439,7 +439,7 @@ class PhpLowerer(TypedLowerer):
         if kind == "binary_expression":
             return self.operation(node)
         if kind in {"unary_op_expression", "update_expression"}:
-            return Op(operator=kind, style="unary", operands=tuple(map(self.expr, children(node))))
+            return self.unary(node)
         if kind == "conditional_expression":
             condition = self.value(field("condition"))
             if field("body") is None:  # ``$a ?: $b``

@@ -1,0 +1,73 @@
+id: csharp.data
+language: csharp
+framework: data
+sinks:
+  - {id: csharp.sink.sql.sql-command, symbol: System.Data.SqlClient.SqlCommand, arg: 0, kwargs: [cmdText, commandText], context: sql}
+  - {id: csharp.sink.sql.sql-command-text, symbol: System.Data.SqlClient.SqlCommand.set_CommandText, arg: 0, context: sql}
+  - {id: csharp.sink.sql.system-data-adapter, symbol: System.Data.SqlClient.SqlDataAdapter, arg: 0, kwargs: [selectCommandText], context: sql}
+  - {id: csharp.sink.sql.microsoft-command, symbol: Microsoft.Data.SqlClient.SqlCommand, arg: 0, kwargs: [cmdText, commandText], context: sql}
+  - {id: csharp.sink.sql.microsoft-command-text, symbol: Microsoft.Data.SqlClient.SqlCommand.set_CommandText, arg: 0, context: sql}
+  - {id: csharp.sink.sql.microsoft-data-adapter, symbol: Microsoft.Data.SqlClient.SqlDataAdapter, arg: 0, kwargs: [selectCommandText], context: sql}
+  - {id: csharp.sink.sql.npgsql-command, symbol: Npgsql.NpgsqlCommand, arg: 0, kwargs: [cmdText, commandText], context: sql}
+  - {id: csharp.sink.sql.npgsql-command-text, symbol: Npgsql.NpgsqlCommand.set_CommandText, arg: 0, context: sql}
+  - {id: csharp.sink.sql.npgsql-data-adapter, symbol: Npgsql.NpgsqlDataAdapter, arg: 0, kwargs: [selectCommandText], context: sql}
+  - {id: csharp.sink.sql.mysql-command, symbol: MySql.Data.MySqlClient.MySqlCommand, arg: 0, kwargs: [cmdText, commandText], context: sql}
+  - {id: csharp.sink.sql.mysql-command-text, symbol: MySql.Data.MySqlClient.MySqlCommand.set_CommandText, arg: 0, context: sql}
+  - {id: csharp.sink.sql.mysql-data-adapter, symbol: MySql.Data.MySqlClient.MySqlDataAdapter, arg: 0, kwargs: [selectCommandText], context: sql}
+  - {id: csharp.sink.sql.mysql-connector-command, symbol: MySqlConnector.MySqlCommand, arg: 0, kwargs: [cmdText, commandText], context: sql}
+  - {id: csharp.sink.sql.mysql-connector-command-text, symbol: MySqlConnector.MySqlCommand.set_CommandText, arg: 0, context: sql}
+  - {id: csharp.sink.sql.mysql-connector-data-adapter, symbol: MySqlConnector.MySqlDataAdapter, arg: 0, kwargs: [selectCommandText], context: sql}
+  - {id: csharp.sink.sql.sqlite-command, symbol: Microsoft.Data.Sqlite.SqliteCommand, arg: 0, kwargs: [cmdText, commandText], context: sql}
+  - {id: csharp.sink.sql.sqlite-command-text, symbol: Microsoft.Data.Sqlite.SqliteCommand.set_CommandText, arg: 0, context: sql}
+  - {id: csharp.sink.sql.mono-sqlite-command, symbol: Mono.Data.Sqlite.SqliteCommand, arg: 0, kwargs: [cmdText, commandText], context: sql}
+  - {id: csharp.sink.sql.mono-sqlite-command-text, symbol: Mono.Data.Sqlite.SqliteCommand.set_CommandText, arg: 0, context: sql}
+  - {id: csharp.sink.sql.mono-sqlite-data-adapter, symbol: Mono.Data.Sqlite.SqliteDataAdapter, arg: 0, kwargs: [selectCommandText], context: sql}
+  - {id: csharp.sink.sql.system-sqlite-command, symbol: System.Data.SQLite.SQLiteCommand, arg: 0, kwargs: [cmdText, commandText], context: sql}
+  - {id: csharp.sink.sql.system-sqlite-command-text, symbol: System.Data.SQLite.SQLiteCommand.set_CommandText, arg: 0, context: sql}
+  - {id: csharp.sink.sql.system-sqlite-data-adapter, symbol: System.Data.SQLite.SQLiteDataAdapter, arg: 0, kwargs: [selectCommandText], context: sql}
+  - {id: csharp.sink.sql.oracle-command, symbol: Oracle.ManagedDataAccess.Client.OracleCommand, arg: 0, kwargs: [cmdText, commandText], context: sql}
+  - {id: csharp.sink.sql.oracle-command-text, symbol: Oracle.ManagedDataAccess.Client.OracleCommand.set_CommandText, arg: 0, context: sql}
+  - {id: csharp.sink.sql.oracle-data-adapter, symbol: Oracle.ManagedDataAccess.Client.OracleDataAdapter, arg: 0, kwargs: [selectCommandText], context: sql}
+  - {id: csharp.sink.sql.oledb-command, symbol: System.Data.OleDb.OleDbCommand, arg: 0, kwargs: [cmdText, commandText], context: sql}
+  - {id: csharp.sink.sql.oledb-command-text, symbol: System.Data.OleDb.OleDbCommand.set_CommandText, arg: 0, context: sql}
+  - {id: csharp.sink.sql.oledb-data-adapter, symbol: System.Data.OleDb.OleDbDataAdapter, arg: 0, kwargs: [selectCommandText], context: sql}
+  - {id: csharp.sink.sql.odbc-command, symbol: System.Data.Odbc.OdbcCommand, arg: 0, kwargs: [cmdText, commandText], context: sql}
+  - {id: csharp.sink.sql.odbc-command-text, symbol: System.Data.Odbc.OdbcCommand.set_CommandText, arg: 0, context: sql}
+  - {id: csharp.sink.sql.odbc-data-adapter, symbol: System.Data.Odbc.OdbcDataAdapter, arg: 0, kwargs: [selectCommandText], context: sql}
+  - {id: csharp.sink.sql.command-text, symbol: System.Data.IDbCommand.set_CommandText, arg: 0, context: sql}
+  - {id: csharp.sink.sql.common-command-text, symbol: System.Data.Common.DbCommand.set_CommandText, arg: 0, context: sql}
+  - {id: csharp.sink.sql.ef-from-sql-raw, symbol: Microsoft.EntityFrameworkCore.RelationalQueryableExtensions.FromSqlRaw, arg: 0, kwargs: [sql], context: sql}
+  - {id: csharp.sink.sql.ef-from-sql, symbol: Microsoft.EntityFrameworkCore.RelationalQueryableExtensions.FromSql, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.ef-execute-sql-raw, symbol: Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRaw, arg: 0, kwargs: [sql], context: sql}
+  - {id: csharp.sink.sql.ef-execute-sql-raw-async, symbol: Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync, arg: 0, kwargs: [sql], context: sql}
+  - {id: csharp.sink.sql.ef-sql-query-raw, symbol: Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.SqlQueryRaw, arg: 0, kwargs: [sql], context: sql}
+  - {id: csharp.sink.sql.ef6-execute-sql-command, symbol: System.Data.Entity.Database.ExecuteSqlCommand, arg: 0, kwargs: [cmdText, commandText], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.ef6-execute-sql-command-async, symbol: System.Data.Entity.Database.ExecuteSqlCommandAsync, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.ef6-sql-query, symbol: System.Data.Entity.Database.SqlQuery, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.ef6-set-query, symbol: System.Data.Entity.DbSet.SqlQuery, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.dapper-query, symbol: Dapper.SqlMapper.Query, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.dapper-query-first, symbol: Dapper.SqlMapper.QueryFirst, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.dapper-query-first-or-default, symbol: Dapper.SqlMapper.QueryFirstOrDefault, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.dapper-query-single, symbol: Dapper.SqlMapper.QuerySingle, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.dapper-query-single-or-default, symbol: Dapper.SqlMapper.QuerySingleOrDefault, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.dapper-query-multiple, symbol: Dapper.SqlMapper.QueryMultiple, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.dapper-query-unbuffered-async, symbol: Dapper.SqlMapper.QueryUnbufferedAsync, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.dapper-execute, symbol: Dapper.SqlMapper.Execute, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.dapper-execute-scalar, symbol: Dapper.SqlMapper.ExecuteScalar, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.dapper-execute-reader, symbol: Dapper.SqlMapper.ExecuteReader, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.dapper-query-async, symbol: Dapper.SqlMapper.QueryAsync, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.dapper-query-first-async, symbol: Dapper.SqlMapper.QueryFirstAsync, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.dapper-query-first-or-default-async, symbol: Dapper.SqlMapper.QueryFirstOrDefaultAsync, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.dapper-query-single-async, symbol: Dapper.SqlMapper.QuerySingleAsync, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.dapper-query-single-or-default-async, symbol: Dapper.SqlMapper.QuerySingleOrDefaultAsync, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.dapper-query-multiple-async, symbol: Dapper.SqlMapper.QueryMultipleAsync, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.dapper-execute-async, symbol: Dapper.SqlMapper.ExecuteAsync, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.dapper-execute-scalar-async, symbol: Dapper.SqlMapper.ExecuteScalarAsync, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.dapper-execute-reader-async, symbol: Dapper.SqlMapper.ExecuteReaderAsync, arg: 0, kwargs: [sql], context: sql, needs_type: true}
+  - {id: csharp.sink.sql.dapper-command-definition, symbol: Dapper.CommandDefinition, arg: 0, kwargs: [commandText], context: sql}
+  - {id: csharp.sink.sql.nhibernate-create-sql-query, symbol: NHibernate.ISession.CreateSQLQuery, arg: 0, kwargs: [queryString], context: sql}
+  - {id: csharp.sink.sql.nhibernate-create-query, symbol: NHibernate.ISession.CreateQuery, arg: 0, kwargs: [queryString], context: sql, needs_type: true}
+sanitisers:
+  - {id: csharp.sanitiser.quote-identifier, symbol: System.Data.SqlClient.SqlCommandBuilder.QuoteIdentifier, covers: [sql]}
+  - {id: csharp.sanitiser.microsoft-quote-identifier, symbol: Microsoft.Data.SqlClient.SqlCommandBuilder.QuoteIdentifier, covers: [sql]}
+  - {id: csharp.sanitiser.mysql-escape-string, symbol: MySql.Data.MySqlClient.MySqlHelper.EscapeString, covers: [sql]}

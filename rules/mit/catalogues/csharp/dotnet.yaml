@@ -2,19 +2,156 @@ id: csharp.dotnet
 language: csharp
 framework: dotnet
 sources:
-  - {id: csharp.source.query, type: http, symbol: HttpRequest.Query}
-  - {id: csharp.source.form, type: http, symbol: HttpRequest.Form}
-  - {id: csharp.source.args, type: cli, symbol: Environment.GetCommandLineArgs}
-  - {id: csharp.source.env, type: environment, symbol: Environment.GetEnvironmentVariable}
+  - {id: csharp.source.args, type: cli, symbol: System.Environment.GetCommandLineArgs, covers: [html, html_attr, js, header, url, log]}
+  - {id: csharp.source.env, type: environment, symbol: System.Environment.GetEnvironmentVariable, covers: [html, html_attr, js, header, url, log]}
+  - {id: csharp.source.console-read-line, type: cli, symbol: System.Console.ReadLine, covers: [html, html_attr, js, header, url, log]}
+  - {id: csharp.source.listener-query-string, type: http_param, symbol: System.Net.HttpListenerRequest.QueryString}
+  - {id: csharp.source.listener-raw-url, type: http_param, symbol: System.Net.HttpListenerRequest.RawUrl}
+  - {id: csharp.source.listener-url, type: http_param, symbol: System.Net.HttpListenerRequest.Url}
+  - {id: csharp.source.listener-headers, type: http_header, symbol: System.Net.HttpListenerRequest.Headers}
+  - {id: csharp.source.listener-cookies, type: http_cookie, symbol: System.Net.HttpListenerRequest.Cookies}
+  - {id: csharp.source.listener-input-stream, type: http_body, symbol: System.Net.HttpListenerRequest.InputStream}
+  - {id: csharp.source.zip-entry-full-name, type: archive, symbol: System.IO.Compression.ZipArchiveEntry.FullName}
 sinks:
-  - {id: csharp.sink.shell.process-start, symbol: System.Diagnostics.Process.Start, arg: 0, context: shell}
-  - {id: csharp.sink.path.file-read, symbol: System.IO.File.ReadAllText, arg: 0, context: path}
-  - {id: csharp.sink.path.file-open, symbol: System.IO.File.OpenRead, arg: 0, context: path}
-  - {id: csharp.sink.path.file-delete, symbol: System.IO.File.Delete, arg: 0, context: path}
-  - {id: csharp.sink.deserialise.binary-formatter, symbol: System.Runtime.Serialization.Formatters.Binary.BinaryFormatter.Deserialize, arg: 0, context: deserialisation}
-  - {id: csharp.sink.http.http-client-get, symbol: System.Net.Http.HttpClient.GetAsync, arg: 0, context: url}
-  - {id: csharp.sink.sql.sql-command, symbol: System.Data.SqlClient.SqlCommand, arg: 0, context: sql}
-  - {id: csharp.sink.xml.xml-document-load, symbol: System.Xml.XmlDocument.LoadXml, arg: 0, context: xml}
+  - {id: csharp.sink.shell.process-start, symbol: System.Diagnostics.Process.Start, context: shell, needs_type: true}
+  - {id: csharp.sink.shell.process-start-info, symbol: System.Diagnostics.ProcessStartInfo, context: shell}
+  - {id: csharp.sink.shell.process-start-info-arguments, symbol: System.Diagnostics.ProcessStartInfo.set_Arguments, arg: 0, context: shell, needs_type: true}
+  - {id: csharp.sink.shell.process-start-info-file-name, symbol: System.Diagnostics.ProcessStartInfo.set_FileName, arg: 0, context: shell, needs_type: true}
+  - {id: csharp.sink.path.file-read, symbol: System.IO.File.ReadAllText, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-open, symbol: System.IO.File.OpenRead, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-delete, symbol: System.IO.File.Delete, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-read-all-text-async, symbol: System.IO.File.ReadAllTextAsync, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-read-all-bytes, symbol: System.IO.File.ReadAllBytes, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-read-all-bytes-async, symbol: System.IO.File.ReadAllBytesAsync, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-read-all-lines, symbol: System.IO.File.ReadAllLines, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-read-all-lines-async, symbol: System.IO.File.ReadAllLinesAsync, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-read-lines, symbol: System.IO.File.ReadLines, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-read-lines-async, symbol: System.IO.File.ReadLinesAsync, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-write-all-text, symbol: System.IO.File.WriteAllText, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-write-all-text-async, symbol: System.IO.File.WriteAllTextAsync, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-write-all-bytes, symbol: System.IO.File.WriteAllBytes, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-write-all-bytes-async, symbol: System.IO.File.WriteAllBytesAsync, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-write-all-lines, symbol: System.IO.File.WriteAllLines, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-write-all-lines-async, symbol: System.IO.File.WriteAllLinesAsync, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-append-all-text, symbol: System.IO.File.AppendAllText, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-append-all-text-async, symbol: System.IO.File.AppendAllTextAsync, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-append-all-lines, symbol: System.IO.File.AppendAllLines, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-append-all-lines-async, symbol: System.IO.File.AppendAllLinesAsync, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-open-text, symbol: System.IO.File.OpenText, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-open-write, symbol: System.IO.File.OpenWrite, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-create, symbol: System.IO.File.Create, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-create-text, symbol: System.IO.File.CreateText, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-append-text, symbol: System.IO.File.AppendText, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-copy, symbol: System.IO.File.Copy, arg: 0, kwargs: [sourceFileName], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-move, symbol: System.IO.File.Move, arg: 0, kwargs: [sourceFileName], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-replace, symbol: System.IO.File.Replace, arg: 0, kwargs: [sourceFileName], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-open-with-mode, symbol: System.IO.File.Open, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-copy-target, symbol: System.IO.File.Copy, arg: 1, kwargs: [destFileName], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-move-target, symbol: System.IO.File.Move, arg: 1, kwargs: [destFileName], context: path, needs_type: true}
+  - {id: csharp.sink.path.directory-create-directory, symbol: System.IO.Directory.CreateDirectory, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.directory-delete, symbol: System.IO.Directory.Delete, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.directory-get-files, symbol: System.IO.Directory.GetFiles, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.directory-enumerate-files, symbol: System.IO.Directory.EnumerateFiles, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.directory-get-directories, symbol: System.IO.Directory.GetDirectories, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.directory-enumerate-directories, symbol: System.IO.Directory.EnumerateDirectories, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.directory-get-file-system-entries, symbol: System.IO.Directory.GetFileSystemEntries, arg: 0, kwargs: [path], context: path, needs_type: true}
+  - {id: csharp.sink.path.file-stream, symbol: System.IO.FileStream, arg: 0, kwargs: [path], context: path}
+  - {id: csharp.sink.path.stream-reader, symbol: System.IO.StreamReader, arg: 0, kwargs: [path], context: path}
+  - {id: csharp.sink.path.stream-writer, symbol: System.IO.StreamWriter, arg: 0, kwargs: [path], context: path}
+  - {id: csharp.sink.path.zip-extract-to-directory, symbol: System.IO.Compression.ZipFile.ExtractToDirectory, arg: 1, context: path, needs_type: true}
+  - {id: csharp.sink.path.zip-open-read, symbol: System.IO.Compression.ZipFile.OpenRead, arg: 0, context: path, needs_type: true}
+  - {id: csharp.sink.path.zip-entry-extract-to-file, symbol: System.IO.Compression.ZipFileExtensions.ExtractToFile, arg: 0, context: path, needs_type: true}
+  - {id: csharp.sink.path.zip-entry-extract, symbol: System.IO.Compression.ZipArchiveEntry.ExtractToFile, arg: 0, context: path}
+  - {id: csharp.sink.deserialise.binary-formatter, symbol: System.Runtime.Serialization.Formatters.Binary.BinaryFormatter.Deserialize, arg: 0, context: deserialisation, needs_type: true}
+  - {id: csharp.sink.deserialise.soap-formatter, symbol: System.Runtime.Serialization.Formatters.Soap.SoapFormatter.Deserialize, arg: 0, context: deserialisation, needs_type: true}
+  - {id: csharp.sink.deserialise.net-data-contract, symbol: System.Runtime.Serialization.NetDataContractSerializer.Deserialize, arg: 0, context: deserialisation, needs_type: true}
+  - {id: csharp.sink.deserialise.net-data-contract-read, symbol: System.Runtime.Serialization.NetDataContractSerializer.ReadObject, arg: 0, context: deserialisation, needs_type: true}
+  - {id: csharp.sink.deserialise.los-formatter, symbol: System.Web.UI.LosFormatter.Deserialize, arg: 0, context: deserialisation, needs_type: true}
+  - {id: csharp.sink.deserialise.object-state-formatter, symbol: System.Web.UI.ObjectStateFormatter.Deserialize, arg: 0, context: deserialisation, needs_type: true}
+  - {id: csharp.sink.deserialise.xaml-parse, symbol: System.Windows.Markup.XamlReader.Parse, arg: 0, context: deserialisation, needs_type: true}
+  - {id: csharp.sink.deserialise.xaml-load, symbol: System.Windows.Markup.XamlReader.Load, arg: 0, context: deserialisation, needs_type: true}
+  - {id: csharp.sink.deserialise.json-convert-type-names, symbol: Newtonsoft.Json.JsonConvert.DeserializeObject, arg: 0, context: deserialisation, needs_type: true}
+  - {id: csharp.sink.code.csharp-script-evaluate, symbol: Microsoft.CodeAnalysis.CSharp.Scripting.CSharpScript.EvaluateAsync, arg: 0}
+  - {id: csharp.sink.code.csharp-script-run, symbol: Microsoft.CodeAnalysis.CSharp.Scripting.CSharpScript.RunAsync, arg: 0, needs_type: true}
+  - {id: csharp.sink.code.csharp-script-create, symbol: Microsoft.CodeAnalysis.CSharp.Scripting.CSharpScript.Create, arg: 0, needs_type: true}
+  - {id: csharp.sink.code.assembly-load, symbol: System.Reflection.Assembly.Load, arg: 0, needs_type: true}
+  - {id: csharp.sink.code.assembly-load-from, symbol: System.Reflection.Assembly.LoadFrom, arg: 0, needs_type: true}
+  - {id: csharp.sink.code.assembly-load-file, symbol: System.Reflection.Assembly.LoadFile, arg: 0, needs_type: true}
+  - {id: csharp.sink.code.type-get-type, symbol: System.Type.GetType, arg: 0, needs_type: true}
+  - {id: csharp.sink.http.http-client-get, symbol: System.Net.Http.HttpClient.GetAsync, arg: 0, kwargs: [requestUri, requestUriString], context: url, needs_type: true}
+  - {id: csharp.sink.http.http-client-get-string-async, symbol: System.Net.Http.HttpClient.GetStringAsync, arg: 0, kwargs: [requestUri, requestUriString], context: url, needs_type: true}
+  - {id: csharp.sink.http.http-client-get-byte-array-async, symbol: System.Net.Http.HttpClient.GetByteArrayAsync, arg: 0, kwargs: [requestUri, requestUriString], context: url, needs_type: true}
+  - {id: csharp.sink.http.http-client-get-stream-async, symbol: System.Net.Http.HttpClient.GetStreamAsync, arg: 0, kwargs: [requestUri, requestUriString], context: url, needs_type: true}
+  - {id: csharp.sink.http.http-client-post-async, symbol: System.Net.Http.HttpClient.PostAsync, arg: 0, kwargs: [requestUri, requestUriString], context: url, needs_type: true}
+  - {id: csharp.sink.http.http-client-put-async, symbol: System.Net.Http.HttpClient.PutAsync, arg: 0, kwargs: [requestUri, requestUriString], context: url, needs_type: true}
+  - {id: csharp.sink.http.http-client-patch-async, symbol: System.Net.Http.HttpClient.PatchAsync, arg: 0, kwargs: [requestUri, requestUriString], context: url, needs_type: true}
+  - {id: csharp.sink.http.http-client-delete-async, symbol: System.Net.Http.HttpClient.DeleteAsync, arg: 0, kwargs: [requestUri, requestUriString], context: url, needs_type: true}
+  - {id: csharp.sink.http.http-client-get-from-json-async, symbol: System.Net.Http.HttpClient.GetFromJsonAsync, arg: 0, kwargs: [requestUri, requestUriString], context: url, needs_type: true}
+  - {id: csharp.sink.http.http-client-post-as-json-async, symbol: System.Net.Http.HttpClient.PostAsJsonAsync, arg: 0, kwargs: [requestUri, requestUriString], context: url, needs_type: true}
+  - {id: csharp.sink.http.http-client-put-as-json-async, symbol: System.Net.Http.HttpClient.PutAsJsonAsync, arg: 0, kwargs: [requestUri, requestUriString], context: url, needs_type: true}
+  - {id: csharp.sink.http.http-client-patch-as-json-async, symbol: System.Net.Http.HttpClient.PatchAsJsonAsync, arg: 0, kwargs: [requestUri, requestUriString], context: url, needs_type: true}
+  - {id: csharp.sink.http.http-client-set-base-address, symbol: System.Net.Http.HttpClient.set_BaseAddress, arg: 0, context: url, needs_type: true}
+  - {id: csharp.sink.http.http-request-message, symbol: System.Net.Http.HttpRequestMessage, arg: 1, kwargs: [requestUri, requestUriString], context: url}
+  - {id: csharp.sink.http.http-request-message-uri, symbol: System.Net.Http.HttpRequestMessage.set_RequestUri, arg: 0, context: url, needs_type: true}
+  - {id: csharp.sink.http.web-request-create, symbol: System.Net.WebRequest.Create, arg: 0, kwargs: [requestUri, requestUriString], context: url, needs_type: true}
+  - {id: csharp.sink.http.http-web-request-create, symbol: System.Net.HttpWebRequest.Create, arg: 0, kwargs: [requestUri, requestUriString], context: url, needs_type: true}
+  - {id: csharp.sink.http.web-client-download-string, symbol: System.Net.WebClient.DownloadString, arg: 0, context: url, needs_type: true}
+  - {id: csharp.sink.http.web-client-download-string-task-async, symbol: System.Net.WebClient.DownloadStringTaskAsync, arg: 0, context: url, needs_type: true}
+  - {id: csharp.sink.http.web-client-download-data, symbol: System.Net.WebClient.DownloadData, arg: 0, context: url, needs_type: true}
+  - {id: csharp.sink.http.web-client-download-data-task-async, symbol: System.Net.WebClient.DownloadDataTaskAsync, arg: 0, context: url, needs_type: true}
+  - {id: csharp.sink.http.web-client-download-file, symbol: System.Net.WebClient.DownloadFile, arg: 0, context: url, needs_type: true}
+  - {id: csharp.sink.http.web-client-download-file-task-async, symbol: System.Net.WebClient.DownloadFileTaskAsync, arg: 0, context: url, needs_type: true}
+  - {id: csharp.sink.http.web-client-open-read, symbol: System.Net.WebClient.OpenRead, arg: 0, context: url, needs_type: true}
+  - {id: csharp.sink.http.web-client-open-read-task-async, symbol: System.Net.WebClient.OpenReadTaskAsync, arg: 0, context: url, needs_type: true}
+  - {id: csharp.sink.http.web-client-upload-string, symbol: System.Net.WebClient.UploadString, arg: 0, context: url, needs_type: true}
+  - {id: csharp.sink.http.web-client-upload-string-task-async, symbol: System.Net.WebClient.UploadStringTaskAsync, arg: 0, context: url, needs_type: true}
+  - {id: csharp.sink.http.web-client-upload-data, symbol: System.Net.WebClient.UploadData, arg: 0, context: url, needs_type: true}
+  - {id: csharp.sink.http.web-client-upload-values, symbol: System.Net.WebClient.UploadValues, arg: 0, context: url, needs_type: true}
+  - {id: csharp.sink.http.tcp-client, symbol: System.Net.Sockets.TcpClient, arg: 0, context: url}
+  - {id: csharp.sink.http.rest-client, symbol: RestSharp.RestClient, arg: 0, context: url}
+  - {id: csharp.sink.xml.xml-document-load, symbol: System.Xml.XmlDocument.LoadXml, arg: 0, context: xml, needs_type: true}
+  - {id: csharp.sink.xml.xml-document-load-file, symbol: System.Xml.XmlDocument.Load, arg: 0, context: xml, needs_type: true}
+  - {id: csharp.sink.xml.xml-reader-create, symbol: System.Xml.XmlReader.Create, arg: 0, context: xml, needs_type: true}
+  - {id: csharp.sink.xml.xml-text-reader, symbol: System.Xml.XmlTextReader, arg: 0, context: xml}
+  - {id: csharp.sink.xpath.xml-document-select-nodes, symbol: System.Xml.XmlDocument.SelectNodes, arg: 0, context: xpath, needs_type: true}
+  - {id: csharp.sink.xpath.xml-document-select-single-node, symbol: System.Xml.XmlDocument.SelectSingleNode, arg: 0, context: xpath, needs_type: true}
+  - {id: csharp.sink.xpath.xml-node-select-nodes, symbol: System.Xml.XmlNode.SelectNodes, arg: 0, context: xpath, needs_type: true}
+  - {id: csharp.sink.xpath.xml-node-select-single-node, symbol: System.Xml.XmlNode.SelectSingleNode, arg: 0, context: xpath, needs_type: true}
+  - {id: csharp.sink.xpath.xml-element-select-nodes, symbol: System.Xml.XmlElement.SelectNodes, arg: 0, context: xpath, needs_type: true}
+  - {id: csharp.sink.xpath.xml-element-select-single-node, symbol: System.Xml.XmlElement.SelectSingleNode, arg: 0, context: xpath, needs_type: true}
+  - {id: csharp.sink.xpath.navigator-select, symbol: System.Xml.XPath.XPathNavigator.Select, arg: 0, context: xpath, needs_type: true}
+  - {id: csharp.sink.xpath.navigator-select-single-node, symbol: System.Xml.XPath.XPathNavigator.SelectSingleNode, arg: 0, context: xpath, needs_type: true}
+  - {id: csharp.sink.xpath.navigator-evaluate, symbol: System.Xml.XPath.XPathNavigator.Evaluate, arg: 0, context: xpath, needs_type: true}
+  - {id: csharp.sink.xpath.navigator-compile, symbol: System.Xml.XPath.XPathNavigator.Compile, arg: 0, context: xpath, needs_type: true}
+  - {id: csharp.sink.xpath.expression-compile, symbol: System.Xml.XPath.XPathExpression.Compile, arg: 0, context: xpath, needs_type: true}
+  - {id: csharp.sink.xpath.extensions-xpath-select-element, symbol: System.Xml.XPath.Extensions.XPathSelectElement, arg: 0, context: xpath}
+  - {id: csharp.sink.xpath.extensions-xpath-select-elements, symbol: System.Xml.XPath.Extensions.XPathSelectElements, arg: 0, context: xpath}
+  - {id: csharp.sink.xpath.extensions-xpath-evaluate, symbol: System.Xml.XPath.Extensions.XPathEvaluate, arg: 0, context: xpath}
+  - {id: csharp.sink.ldap.directory-searcher-filter, symbol: System.DirectoryServices.DirectorySearcher.set_Filter, arg: 0, context: ldap, needs_type: true}
+  - {id: csharp.sink.ldap.directory-searcher, symbol: System.DirectoryServices.DirectorySearcher, context: ldap}
+  - {id: csharp.sink.ldap.directory-entry, symbol: System.DirectoryServices.DirectoryEntry, arg: 0, context: ldap}
+  - {id: csharp.sink.ldap.search-request, symbol: System.DirectoryServices.Protocols.SearchRequest, arg: 1, context: ldap}
+  - {id: csharp.sink.nosql.bson-document-parse, symbol: MongoDB.Bson.BsonDocument.Parse, arg: 0, context: nosql, needs_type: true}
+  - {id: csharp.sink.nosql.json-filter-definition, symbol: MongoDB.Driver.JsonFilterDefinition, arg: 0, context: nosql}
+  - {id: csharp.sink.template.razor-engine-run-compile, symbol: RazorEngine.Templating.RazorEngineServiceExtensions.RunCompile, arg: 0, context: template, needs_type: true}
+  - {id: csharp.sink.template.scriban-parse, symbol: Scriban.Template.Parse, arg: 0, context: template, needs_type: true}
 sanitisers:
   - {id: csharp.sanitiser.html-encode, symbol: System.Net.WebUtility.HtmlEncode, covers: [html, html_attr]}
+  - {id: csharp.sanitiser.url-encode, symbol: System.Net.WebUtility.UrlEncode, covers: [url, html, html_attr, path]}
+  - {id: csharp.sanitiser.escape-data-string, symbol: System.Uri.EscapeDataString, covers: [url, html, html_attr, path]}
+  - {id: csharp.sanitiser.http-utility-html-encode, symbol: System.Web.HttpUtility.HtmlEncode, covers: [html, html_attr]}
+  - {id: csharp.sanitiser.http-utility-html-attribute-encode, symbol: System.Web.HttpUtility.HtmlAttributeEncode, covers: [html_attr]}
+  - {id: csharp.sanitiser.http-utility-url-encode, symbol: System.Web.HttpUtility.UrlEncode, covers: [url, html, html_attr, path]}
+  - {id: csharp.sanitiser.http-utility-java-script-string-encode, symbol: System.Web.HttpUtility.JavaScriptStringEncode, covers: [js]}
+  - {id: csharp.sanitiser.html-encoder, symbol: System.Text.Encodings.Web.HtmlEncoder.Encode, covers: [html, html_attr]}
+  - {id: csharp.sanitiser.url-encoder, symbol: System.Text.Encodings.Web.UrlEncoder.Encode, covers: [url, html, html_attr, path]}
+  - {id: csharp.sanitiser.java-script-encoder, symbol: System.Text.Encodings.Web.JavaScriptEncoder.Encode, covers: [js, html]}
+  - {id: csharp.sanitiser.anti-xss-html-encode, symbol: System.Web.Security.AntiXss.AntiXssEncoder.HtmlEncode, covers: [html, html_attr]}
+  - {id: csharp.sanitiser.html-sanitizer, symbol: Ganss.Xss.HtmlSanitizer.Sanitize, covers: [html]}
   - {id: csharp.sanitiser.get-file-name, symbol: System.IO.Path.GetFileName, covers: [path]}
+  - {id: csharp.sanitiser.get-file-name-without-extension, symbol: System.IO.Path.GetFileNameWithoutExtension, covers: [path]}
+  - {id: csharp.sanitiser.get-extension, symbol: System.IO.Path.GetExtension, covers: [path]}
+  - {id: csharp.sanitiser.base64, symbol: System.Convert.ToBase64String, covers: [html, html_attr, js, url, sql, shell, xml, xpath, ldap]}
+  - {id: csharp.sanitiser.ldap-filter-encode, symbol: Microsoft.Security.Application.Encoder.LdapFilterEncode, covers: [ldap]}
+  - {id: csharp.sanitiser.ldap-dn-encode, symbol: Microsoft.Security.Application.Encoder.LdapDistinguishedNameEncode, covers: [ldap]}
+  - {id: csharp.sanitiser.security-element-escape, symbol: System.Security.SecurityElement.Escape, covers: [xml, html, html_attr]}
