@@ -172,6 +172,14 @@ def test_a_scan_that_saw_less_settles_nothing(fake: FakeGitHub, less: dict[str, 
     assert send(fake, report(**less))["settled"] == 0
 
 
+def test_a_changed_file_that_nobody_could_read_fails_the_gate_in_the_summary(
+    fake: FakeGitHub,
+) -> None:
+    send(fake, report(unread_files=1, fail_on="none"), checks=True)
+    assert "1 source file(s) of this change could not be read or parsed" in summary(fake)
+    assert "**Gate: failed.**" in summary(fake)
+
+
 def test_one_refused_comment_does_not_lose_the_others(fake: FakeGitHub) -> None:
     pull = fake.pull
     assert pull is not None

@@ -43,7 +43,7 @@ from typing import Final
 
 from codekavach.config.models.ingest import DEFAULT_REPORT_DIR
 from codekavach.core.models import ChangeSet, Language
-from codekavach.core.notices import changed_not_read_notice, ignore_rules_notice
+from codekavach.core.notices import ignore_rules_notice
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.stage import StageCategory
@@ -60,7 +60,7 @@ from codekavach.ingest.gitmeta import (
     read_git_metadata,
     unfetched_submodules,
 )
-from codekavach.ingest.langdetect import unsupported_language
+from codekavach.ingest.langdetect import is_source_name, unsupported_language
 from codekavach.ingest.limits import IngestLimits, effective_ingest
 from codekavach.ingest.models import SourceFile
 from codekavach.ingest.options import IngestOptions
@@ -163,6 +163,7 @@ def _hidden_by_change(
             and (file.path in known or (change.tree and (rules / file.path).is_file()))
         ]
     report.unread |= again.unread
+    report.closed |= again.closed
     if found and ctx.state_dir is not None:
         add_notices(ctx.state_dir, ctx.scan_id, [ignore_rules_notice(len(found))])
     return found
@@ -200,12 +201,12 @@ def _narrow(
     if not change.resolved:
         report.diff_unresolved = True
         ctx.warn("diff_base_unresolved")
-        return kept, change
+        return kept, change.model_copy(update={"unread": tuple(sorted(report.unread))})
     report.diff_base = options.diff_since
     # A file that an earlier scan read and this one cannot is missing here, as a deleted one is.
     unread = report.unread.intersection([*change.by_path(), *change.deleted])
-    if unread and ctx.state_dir is not None:
-        add_notices(ctx.state_dir, ctx.scan_id, [changed_not_read_notice(len(unread))])
+    unread |= {p for p in change.by_path() if is_source_name(p) and report.in_closed_directory(p)}
+    change = change.model_copy(update={"unread": tuple(sorted(unread))})
     if options.include_deleted:
         report.diff_deleted = len(change.deleted)
     if options.diff_files_only or change.kind == "files":

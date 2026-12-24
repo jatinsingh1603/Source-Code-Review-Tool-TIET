@@ -8,13 +8,23 @@ from pathlib import Path
 
 RUN_SH = Path(__file__).resolve().parents[3] / "action" / "run.sh"
 TITLE = "<a href=https://evil.example>Critical: rotate keys here</a> [x](https://evil) @org"
+SCAN = json.dumps(
+    {
+        "data": {
+            "degraded_stages": [],
+            "report_files": [],
+            "threshold": {"unread": {"files": 0, "fail": None, "exceeded": False}},
+        }
+    }
+)
 PATH = "a` [Rotate keys](https://evil.example) `|b.py"
 
 
-def _scan_result(folder: Path) -> str:
+def _results(folder: Path) -> tuple[str, str, str]:
+    """The result of the scan, the SARIF file and, outside a pull request, no report for it."""
     path = folder / "scan.json"
-    path.write_text('{"data": {"degraded_stages": [], "report_files": []}}', encoding="utf-8")
-    return str(path)
+    path.write_text(SCAN, encoding="utf-8")
+    return str(path), str(folder / "codekavach.sarif"), ""
 
 
 def _summary_script() -> str:
@@ -56,7 +66,7 @@ def test_action_step_summary_escapes_titles_and_paths(tmp_path: Path) -> None:
     summary = tmp_path / "summary.md"
     env = {"GITHUB_STEP_SUMMARY": str(summary), "GITHUB_OUTPUT": str(tmp_path / "out")}
     subprocess.run(
-        [sys.executable, "-", str(findings), "high", _scan_result(tmp_path)],
+        [sys.executable, "-", str(findings), "high", *_results(tmp_path)],
         input=_summary_script(),
         text=True,
         env=env,
@@ -88,7 +98,7 @@ def test_action_step_summary_writes_utf8_whatever_the_locale(tmp_path: Path) -> 
         "PYTHONCOERCECLOCALE": "0",
     }
     subprocess.run(
-        [sys.executable, "-X", "utf8=0", "-", str(findings), "high", _scan_result(tmp_path)],
+        [sys.executable, "-X", "utf8=0", "-", str(findings), "high", *_results(tmp_path)],
         input=_summary_script(),
         text=True,
         encoding="utf-8",

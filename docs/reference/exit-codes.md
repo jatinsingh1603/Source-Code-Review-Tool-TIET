@@ -43,7 +43,7 @@ The scan renders its result first and decides the exit code afterwards, in one p
 | no | no | yes | | 0, warning `stage_degraded` |
 | no | no | yes | `--strict` | 4 |
 | yes | yes | yes | `--strict --strict-privacy` | 4 |
-| any | any | any | `--fail-on none` | not 1 |
+| any | any | any | `--fail-on none` | not 1, unless `scan.fail_on_unread` fails |
 
 - An external engine that did not finish, or that `engines.enabled` names and this installation does not have, counts as a failed stage.
 - The threshold is `--fail-on`, else `scan.fail_on` (`high` by default; the `offline` profile sets `none`). Accepted values are `critical`, `high`, `medium`, `low`, `info` and `none`.
@@ -51,7 +51,8 @@ The scan renders its result first and decides the exit code afterwards, in one p
 - `--gate new`, the default with `--diff-since`, leaves out the findings the base has too. Findings that the change `introduced` or `exposed` count, and so does every finding whose state is `unknown` because the base could not be analysed. `--gate all` counts every open finding.
 - A suppression or baseline entry that the change itself adds or alters has no effect: its finding stays `open`, counts, and the summary says how many findings the change tries to suppress ([ADR-0029](../adr/0029-a-change-cannot-silence-its-own-findings.md)).
 - The gate compares the final severity of each finding. An LLM verdict does not lower it: a deterministic finding that a model judged harmless stays `open` until a person or a suppression rule changes its status.
-- The human summary ends with `threshold: high; 5 findings at or above it: failing (exit 1)` (or `passing`); the JSON `data` holds `"threshold": {"fail_on": "high", "exceeded": true, "counted": 5, "gate": "all"}`.
+- The human summary ends with `threshold: high; 5 findings at or above it: failing (exit 1)` (or `passing`); the JSON `data` holds `"threshold": {"fail_on": "high", "exceeded": true, "counted": 5, "gate": "all", "unread": {"files": 0, "fail": null, "exceeded": false}}`.
+- With `--diff-since`, `scan.fail_on_unread = true` also exits 1 when the change adds or alters a source file that could not be read or parsed, whatever `--fail-on` says. `threshold.unread` holds the number of such files, the setting (`null` when nobody set it) and whether the gate fails on them. The change cannot decide the setting: it comes from the base, the operator or the organisation policy ([ADR-0030](../adr/0030-a-change-is-judged-by-its-base.md)).
 - `--strict-privacy` makes a blocked payload exit 3. The guard refuses the payload with or without the flag.
 
 ## `codekavach hook`

@@ -92,12 +92,12 @@ KEYS
 fi
 
 # run_codekavach NAME FILE ARGS...: runs codekavach with its output in FILE. On failure prints the
-# error of the JSON result, on one line, and ends the script.
+# error of the JSON result, on one line, and ends the script. Exit code 1 of a scan is its gate.
 run_codekavach() {
   local name="$1" into="$2" status=0
   shift 2
   codekavach "$@" > "$into" || status=$?
-  [ "$status" -eq 0 ] && [ -s "$into" ] && return
+  [ -s "$into" ] && { [ "$status" -eq 0 ] || [ "$name:$status" = "the scan:1" ]; } && return
   py - "$into" <<'ERRORS'
 import json, sys
 
@@ -192,8 +192,9 @@ if [ -z "${CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE:-}" ]; then
   export CODEKAVACH_PRIVACY__VAULT__PASSPHRASE=env:CK_RUN_VAULT_PASSPHRASE
 fi
 
-# The severity gate is applied below, after the results are written, so the scan itself ends with
-# 0 or with an error.
+# The gate is applied below, after the results are written, so the scan itself ends with 0, with an
+# error, or with 1 when the configuration of the base makes a changed file that cannot be read fail
+# (scan.fail_on_unread). Its result is complete in that case and is read like any other.
 args=(--json)
 [ "$offline" = "false" ] || args+=(--offline)
 args+=(scan "$target" --privacy-level "$level" --fail-on none)
@@ -261,6 +262,10 @@ envelope = json.load(open(sys.argv[3], encoding="utf-8"))
 scan = envelope["data"]
 # A stage that failed looked for nothing: the scan may be green only because it saw less.
 degraded = [str(stage) for stage in scan["degraded_stages"]]
+# A change can hide a file from the scan: a NUL character, padding over the size limit. Unless the
+# base (or the operator) set scan.fail_on_unread, such a file fails the job; fail-on none does not.
+unread = scan["threshold"]["unread"]
+hidden = unread["files"] if unread["fail"] or (unread["fail"] is None and gate != "none") else 0
 # What limits the result: code that was not read, a base that was not analysed, a skipped review.
 limits = [
     " ".join(str(item.get("message") or "").split())
@@ -277,7 +282,8 @@ lines = {
     "pull-request-report": sys.argv[5],
     "report-path": reports[0] if reports else "",
     "complete": "false" if degraded else "true",
-    "outcome": "failed" if failed else "incomplete" if degraded else "passed",
+    "unread-files": str(unread["files"]),
+    "outcome": "failed" if failed or hidden else "incomplete" if degraded else "passed",
 }
 if any(mark in value for value in lines.values() for mark in "\r\n"):
     sys.exit("a result contains a line break")  # it could forge another output
@@ -352,6 +358,13 @@ if summary:
         if degraded:
             names = ", ".join(code(stage) for stage in degraded)
             handle.write(f"**The scan is incomplete.** Failed stages: `{names}`.\n\n")
+        if hidden:
+            handle.write(
+                f"**The job fails because of {hidden} source file(s) of this change that could "
+                "not be read or parsed.** Nothing was looked for in them. Make them readable, or "
+                "review them and set `scan.fail_on_unread = false` in the `codekavach.toml` of "
+                "the base branch.\n\n"
+            )
         if limits:
             handle.write("### Limits of this scan\n\n")
             handle.write("".join(f"- {cell(line)}\n" for line in limits) + "\n")
@@ -365,6 +378,8 @@ print(
 )
 for line in limits:
     print(f"codekavach: {line}")
+if hidden:
+    print(f"::error::{hidden} source file(s) of this change could not be read or parsed.")
 if degraded:
     print(f"::error::The scan is incomplete: {', '.join(degraded)} failed.")
 PY

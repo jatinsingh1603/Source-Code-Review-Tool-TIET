@@ -51,7 +51,8 @@ class DiscoveryReport:
     detected, and ``submodules_not_scanned`` the submodule paths that are not checked out.
     ``unsupported`` counts the scanned source files of languages CodeKavach has no analysis for.
     ``unread`` holds the paths of source files that were found and could not be read; it is not part
-    of the record, which holds counts.
+    of the record, which holds counts. ``closed`` holds the directories that were not entered,
+    because they lie too deep or cannot be opened: what is in them was not seen at all.
     """
 
     skipped: dict[SkipReason, int] = field(default_factory=dict)
@@ -65,6 +66,7 @@ class DiscoveryReport:
     single_file: bool = False
     unsupported: dict[str, int] = field(default_factory=dict)
     unread: set[str] = field(default_factory=set)
+    closed: set[str] = field(default_factory=set)
 
     def record(self, reason: SkipReason) -> None:
         """Count one more skipped candidate against ``reason``."""
@@ -75,6 +77,10 @@ class DiscoveryReport:
         self.record(reason)
         if is_source_name(path):
             self.unread.add(path)
+
+    def in_closed_directory(self, path: str) -> bool:
+        """Whether ``path`` lies in a directory that was not entered."""
+        return any(path.startswith(f"{directory}/") for directory in self.closed)
 
     def as_record(self) -> dict[str, object]:
         """The JSON-able record stored as the ``ingest.coverage`` artefact (counts and notes)."""
@@ -129,11 +135,13 @@ def _walk(
             entries = sorted(os.scandir(directory), key=lambda e: e.name)
         except OSError:
             report.record(SkipReason.UNREADABLE)  # nothing below it is seen
+            report.closed.add(directory.relative_to(root).as_posix())
             continue
         for entry in entries:
             rel_path = Path(entry.path).relative_to(root).as_posix()
             if len(entry.path) > MAX_PATH_LENGTH:
-                report.record(SkipReason.UNREADABLE)
+                report.could_not_read(rel_path, SkipReason.UNREADABLE)
+                report.closed.add(rel_path)  # in case it is a directory
                 continue
             if _is_symlink_like(entry):
                 if not limits.follow_symlinks:
@@ -155,6 +163,7 @@ def _walk(
             if is_dir:
                 if depth + 1 > limits.max_depth:
                     report.record(SkipReason.TOO_DEEP)  # counted, so the cut is visible
+                    report.closed.add(rel_path)
                     continue
                 stack.append((Path(entry.path), depth + 1))
                 continue

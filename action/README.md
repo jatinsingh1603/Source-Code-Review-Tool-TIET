@@ -48,7 +48,8 @@ commit.
 | `python-version` | `3.12` | Python that runs CodeKavach, 3.12 or newer |
 
 Outputs: `scan-id`, `findings-count` (all of them), `counted-findings` (those `fail-on` looks at),
-`highest-severity` (of those that count), `sarif-path`, `report-path` (the HTML report),
+`highest-severity` (of those that count), `unread-files` (source files of the change that could not
+be read), `sarif-path`, `report-path` (the HTML report),
 `pull-request-report` (the file `publish-report` takes, in a pull request), `complete` (`true` when
 every stage and engine of the scan worked) and `outcome`. Code scanning closes the alerts an upload
 does not repeat, so `upload-sarif` uploads only a complete scan.
@@ -78,6 +79,12 @@ effect once they are on the base; an entry that the pull request adds or alters 
 summary says "This change tries to suppress" with the number of findings. Under "Suppressed and known findings" it lists
 every finding that an entry names, with the reason, who approved it and until when.
 
+A pull request cannot hide a file either. A NUL character in a comment or padding over a size limit
+keeps a source file out of the scan; the job then fails and says how many files that concerns. To
+accept such a file, review it and merge `fail_on_unread = false` in the `[scan]` table of
+`codekavach.toml` to the base branch first: the value in the pull request itself has no effect. With
+`fail-on: none` the job does not fail on it, unless the base says `fail_on_unread = true`.
+
 ## Comments on the pull request
 
 With `comment: "true"` each finding that the change introduced or exposed becomes a comment on its
@@ -99,7 +106,7 @@ The last step of the action lets the job pass only when `outcome` is `passed`:
 | `outcome` | Meaning | Job |
 |---|---|---|
 | `passed` | The scan is complete and no finding that counts reaches `fail-on` | passes |
-| `failed` | A finding that counts is at or above `fail-on` | fails |
+| `failed` | A finding that counts is at or above `fail-on`, or the change holds a source file that could not be read | fails |
 | `incomplete` | A stage of the scan failed, or an external engine did not finish or is not installed although `engines.enabled` names it, so something was not looked for; the job summary names it | fails, also with `fail-on: none` |
 | empty | The scan or reading its result failed, or an input has a value that does not exist | fails |
 

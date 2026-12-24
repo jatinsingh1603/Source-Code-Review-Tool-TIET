@@ -25,6 +25,7 @@ from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.fingerprint import FINGERPRINT_PATTERN
 from codekavach.core.models.paths import RepoPath
 from codekavach.integrations.github.findings import FindingView
+from codekavach.integrations.store import failing_unread
 
 if TYPE_CHECKING:
     from codekavach.integrations.store import StoredScan
@@ -126,6 +127,11 @@ class PullReport(KavachModel):
         default=(), max_length=100
     )
     fail_on: Literal["critical", "high", "medium", "low", "info", "none"]
+    unread_files: Count = Field(
+        default=0,
+        description="Source files of the change that could not be read or parsed and that fail the "
+        "gate; 0 when the settings of the scan do not count them.",
+    )
     detail: Literal["full", "minimal"]
     privacy_level: Literal["L0", "L1", "L2", "L3", "L4"]
     payloads_sent: Count = 0
@@ -232,7 +238,7 @@ def build_report(
         raise ReportRefused(f"the scan has more than {MAX_FINDINGS} findings")
     decided = [row["decision"]["state"] for row in stored.suppressed_and_known.get("rows", ())]
     level = settings.privacy.level
-    fail_on = settings.scan.fail_on
+    fail_on = str(getattr(settings.scan.fail_on, "value", settings.scan.fail_on))
     return PullReport.model_validate(
         {
             "repository": repository,
@@ -241,10 +247,12 @@ def build_report(
             "scan_id": stored.scan_id,
             "directory": directory,
             "compared": stored.change is not None,
-            "whole": not (stored.narrowed or stored.failed_stages)
+            # Nothing was looked for in an unread file, so a finding in it is not gone.
+            "whole": not (stored.narrowed or stored.failed_stages or stored.unread_changed)
             and not (stored.change or {}).get("files_only"),
             "failed_stages": [name[:100] for name in stored.failed_stages[:100]],
-            "fail_on": getattr(fail_on, "value", fail_on),
+            "fail_on": fail_on,
+            "unread_files": failing_unread(stored.unread_changed, stored.fail_on_unread, fail_on),
             "detail": detail,
             "privacy_level": getattr(level, "value", level),
             "suppressions_attempted": sum(state in ("proposed", "refused") for state in decided),

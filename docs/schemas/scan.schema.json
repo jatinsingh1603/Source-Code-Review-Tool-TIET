@@ -288,6 +288,13 @@
           "title": "Candidates Total",
           "type": "integer"
         },
+        "changed_files_unread": {
+          "default": 0,
+          "description": "Source files of the change under review that nothing was looked for in: they could not be read or not be parsed (ADR-0030).",
+          "minimum": 0,
+          "title": "Changed Files Unread",
+          "type": "integer"
+        },
         "context_expansions": {
           "default": 0,
           "description": "Pieces of code those rounds added to a payload.",
@@ -369,6 +376,19 @@
           "default": null,
           "description": "Date of the oldest file that snapshot was read from.",
           "title": "Exploit Snapshot Date"
+        },
+        "fail_on_unread": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "scan.fail_on_unread as this scan applied it, which the change under review cannot decide; null when nobody set it.",
+          "title": "Fail On Unread"
         },
         "files_left_out": {
           "default": [],

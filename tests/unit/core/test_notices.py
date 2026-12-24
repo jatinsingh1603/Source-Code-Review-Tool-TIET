@@ -25,6 +25,7 @@ from codekavach.core.notices import (
         base_incomplete_notice(["gosec"]),
         ignore_rules_notice(2),
         changed_not_read_notice(1),
+        changed_not_read_notice(3, compared=False),
         engine_notice("gosec", "It saw no module."),
     ],
 )

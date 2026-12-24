@@ -91,6 +91,13 @@ class ChangeSet(KavachModel):
     )
     files: tuple[FileChange, ...] = ()
     deleted: tuple[RepoPath, ...] = ()
+    unread: tuple[RepoPath, ...] = Field(
+        default=(),
+        description=(
+            "Source files among them that were found and could not be read. Without a base every "
+            "such file of the scan, because any of them may be part of the change."
+        ),
+    )
     tree: str | None = Field(
         default=None, description="The directory that holds the base, for the kind tree."
     )

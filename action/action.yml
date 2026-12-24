@@ -80,6 +80,9 @@ outputs:
   highest-severity:
     description: "Highest severity of the findings that count, or none."
     value: ${{ steps.scan.outputs.highest-severity }}
+  unread-files:
+    description: "Number of source files of the change that could not be read or parsed. They fail the job unless scan.fail_on_unread is false in the base or fail-on is none."
+    value: ${{ steps.scan.outputs.unread-files }}
   sarif-path:
     description: "Path of the SARIF file."
     value: ${{ steps.scan.outputs.sarif-path }}
@@ -93,7 +96,7 @@ outputs:
     description: "true when every stage of the scan worked. While it is not, the SARIF file is not uploaded."
     value: ${{ steps.scan.outputs.complete }}
   outcome:
-    description: "passed, failed (the fail-on gate) or incomplete (a stage of the scan failed). Empty when the scan did not finish."
+    description: "passed, failed (a finding that counts reaches fail-on, or a source file of the change could not be read) or incomplete (a stage of the scan failed). Empty when the scan did not finish."
     value: ${{ steps.scan.outputs.outcome }}
 
 runs:
@@ -147,9 +150,10 @@ runs:
       env:
         CK_OUTCOME: ${{ steps.scan.outputs.outcome }}
         CK_FAIL_ON: ${{ inputs.fail-on }}
+        CK_UNREAD: ${{ steps.scan.outputs.unread-files }}
       run: |
         case "$CK_OUTCOME" in
-          failed) echo "::error::CodeKavach found findings that count at or above '$CK_FAIL_ON'." ;;
+          failed) echo "::error::CodeKavach found findings that count at or above '$CK_FAIL_ON', or $CK_UNREAD source file(s) of the change that it could not read; see the job summary." ;;
           incomplete) echo "::error::The CodeKavach scan is incomplete: a stage failed, see the job summary." ;;
           *) echo "::error::The CodeKavach scan did not finish, so nothing was checked." ;;
         esac

@@ -46,7 +46,7 @@ summary counts the ones that existed before, and those that are suppressed or in
 scanning closes the alerts an upload does not repeat, so the scan of a sub-directory gets a
 category of its own (`codekavach/services/pay`), a scan narrowed with `--diff-files-only` or
 `--subproject` is refused with `scan_narrowed`, and one with a failed stage with `scan_incomplete`.
-The check run of a scan with a failed stage fails, whatever `scan.fail_on` says.
+The check run of a scan with a failed stage fails, whatever `scan.fail_on` says. It also fails when the scanned change holds a source file that could not be read or parsed, unless `scan.fail_on` is `none` or the scan ran with `scan.fail_on_unread = false`.
 
 Both are attached to a commit, so the scan must know it. A scan of files with uncommitted changes
 is refused (`uncommitted_changes`), as are a scan without a commit (`commit_unknown`) and a SARIF
@@ -83,7 +83,8 @@ described below hold here too.
   text and posts nothing twice. When the finding is gone, suppressed or part of the base, the thread
   gets one answer that says so and is resolved. When it returns, the thread is opened again. Only
   threads that this token started are touched, also when somebody copies a marker, and a thread
-  that a person resolved stays as it is. A scan that left files out or had a failed stage settles
+  that a person resolved stays as it is. A scan that left files out, could not read a
+  changed source file or had a failed stage settles
   nothing on the grounds that a finding is absent, and the scan of a directory settles only
   threads on files in it.
 - **The summary.** One comment for each scanned directory, updated in place: the result of the gate,

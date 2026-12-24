@@ -46,6 +46,7 @@ from codekavach.integrations.github.render import (
 from codekavach.integrations.github.sarif import build_sarif, upload_sarif
 from codekavach.integrations.github.state import SyncState, load_state
 from codekavach.integrations.github.transport import DEFAULT_API_URL, GitHubClient, GitHubError
+from codekavach.integrations.store import failing_unread
 
 _LOG = get_logger(__name__)
 _REF_PREFIXES: Final = ("env:", "file:", "keyring:")
@@ -504,6 +505,8 @@ class _Source:
     complete: bool = True
     narrowed: bool = False
     failed_stages: tuple[str, ...] = ()
+    unread_changed: int = 0
+    fail_on_unread: bool | None = None
     directory: str | None = None
     commit: str | None = None
     branch: str | None = None
@@ -547,6 +550,8 @@ def _source(scan: Any, settings: Any, target: Path) -> _Source:
         complete=stored.complete,
         narrowed=stored.narrowed,
         failed_stages=stored.failed_stages,
+        unread_changed=stored.unread_changed,
+        fail_on_unread=stored.fail_on_unread,
         directory=subdirectory_of(inner, top),
         commit=stored.git_commit,
         branch=stored.git_branch,
@@ -689,9 +694,10 @@ def _publish(
     kept, refused = _publishable(findings, options)
     report: SyncReport = {}
     if parts.checks:
+        unread = failing_unread(source.unread_changed, source.fail_on_unread, fail_on)
         planned = {
             "commit": commit,
-            "conclusion": conclusion_for(findings, fail_on, source.failed_stages),
+            "conclusion": conclusion_for(findings, fail_on, source.failed_stages, unread),
             "annotations": min(sum(f.counts for f in kept), MAX_ANNOTATIONS),
             "guard_refused": refused,
         }
@@ -700,7 +706,7 @@ def _publish(
             shown = sorted((f for f in kept if f.counts), key=lambda f: -f.rank)
             done = create_check_run(
                 client, repo, commit, findings, fail_on=fail_on,
-                failed_stages=source.failed_stages, annotate=shown,
+                failed_stages=source.failed_stages, annotate=shown, unread=unread,
             )  # fmt: skip
             status = "skipped" if done["skipped"] else "created"
             report["checks"] = {**planned, **done, "status": status}

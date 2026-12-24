@@ -87,13 +87,22 @@ def ignore_rules_notice(count: int) -> Notice:
     )
 
 
-def changed_not_read_notice(count: int) -> Notice:
-    """Source files that the change under review adds or alters could not be read."""
+def changed_not_read_notice(count: int, *, compared: bool = True) -> Notice:
+    """Source files that the change under review adds or alters could not be read.
+
+    Without a base (``compared`` is false) nobody knows which files the change touches, so every
+    source file that could not be read counts.
+    """
     files, them = ("one source file", "it") if count == 1 else (f"{count} source files", "them")
+    said = (
+        f"This change adds or alters {files} that could not be read"
+        if compared
+        else f"The base of this change is not known, and it may hold {files} that could not be read"
+    )
     return Notice(
         CHANGED_NOT_READ,
-        f"This change adds or alters {files} that could not be read: too large, binary content or "
-        f"an unknown text encoding. Nothing was looked for in {them}, so review {them} by hand.",
+        f"{said}: too large, too deep below the project, too slow to parse, binary content or an "
+        f"unknown text encoding. Nothing was looked for in {them}, so review {them} by hand.",
     )
 
 

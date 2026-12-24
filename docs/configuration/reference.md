@@ -48,6 +48,7 @@ What to scan and how.
 | `scan.timeout_seconds` | int | `3600` | `CODEKAVACH_SCAN__TIMEOUT_SECONDS` | volatile | Wall-clock limit of a whole scan, in seconds. |
 | `scan.skip_stages` | list[str] | `[]` | `CODEKAVACH_SCAN__SKIP_STAGES` | tighten-only | Pipeline stages to skip, by their stage name. |
 | `scan.fail_on` | info \| low \| medium \| high \| critical \| none | `"high"` | `CODEKAVACH_SCAN__FAIL_ON` |  | Exit non-zero when a finding at or above this severity exists; none disables. |
+| `scan.fail_on_unread` | bool \| unset | unset | `CODEKAVACH_SCAN__FAIL_ON_UNREAD` |  | In the scan of a change, fail the gate when the change adds or alters a source file that could not be read or parsed, whatever fail_on says. Unset means yes in the GitHub Action, unless its fail-on is none, and no on the command line. A change cannot decide this for itself: the value comes from the project file of the base. |
 | `scan.cache` | bool | `true` | `CODEKAVACH_SCAN__CACHE` | volatile | Reuse results of unchanged stages from earlier scans. |
 | `scan.stage_timeout_seconds` | int | `1800` | `CODEKAVACH_SCAN__STAGE_TIMEOUT_SECONDS` | volatile | Default time limit of one pipeline stage, in seconds. |
 | `scan.stage_timeouts` | table | `{}` | `CODEKAVACH_SCAN__STAGE_TIMEOUTS` | volatile | Per-stage or per-group time limits in seconds that override the default. |

@@ -328,6 +328,12 @@ def _gate(report: PullReport) -> tuple[str, str]:
     if report.failed_stages:
         names = ", ".join(f"`{md_code(name)}`" for name in report.failed_stages[:20])
         return "incomplete", f"The scan is incomplete, so findings may be missing. Failed: {names}."
+    if report.unread_files:
+        return (
+            "failed",
+            f"{report.unread_files} source file(s) of this change could not be read or parsed, so "
+            "nothing was looked for in them.",
+        )
     views = [finding.view for finding in report.findings]
     if report.fail_on == "none":
         return "none", "No severity is set that would fail the check."
@@ -497,6 +503,7 @@ def _finish(
             fail_on=report.fail_on, failed_stages=report.failed_stages,
             annotate=[f.view for f, why in planned.listed if why != "resolved"],
             conclusion=None if trusted else "neutral",
+            unread=report.unread_files,
         )  # fmt: skip
         result["checks"] = check
         if check.get("skipped"):

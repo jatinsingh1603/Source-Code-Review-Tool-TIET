@@ -29,16 +29,21 @@ def _annotation(finding: FindingView) -> dict[str, Any]:
 
 
 def conclusion_for(
-    findings: Sequence[FindingView], fail_on: str = "high", failed_stages: Sequence[str] = ()
+    findings: Sequence[FindingView],
+    fail_on: str = "high",
+    failed_stages: Sequence[str] = (),
+    unread: int = 0,
 ) -> str:
     """``failure`` when an open finding reaches ``fail_on``, else ``success``.
 
     A finding that the base of the change already had does not count, as in the gate of a scan.
 
     ``none`` switches the gate off, as ``scan.fail_on`` does for a scan. A scan with a failed stage
-    is a failure whatever the gate says: its findings may be few because it looked for less.
+    is a failure whatever the gate says: its findings may be few because it looked for less. So is
+    one with ``unread`` source files of the change, which the caller leaves at 0 when the settings
+    of the scan do not count them.
     """
-    if failed_stages:
+    if failed_stages or unread:
         return "failure"
     if fail_on == "none":
         return "success"
@@ -56,6 +61,7 @@ def create_check_run(
     failed_stages: Sequence[str] = (),
     annotate: Sequence[FindingView] | None = None,
     conclusion: str | None = None,
+    unread: int = 0,
 ) -> dict[str, Any]:
     """Create a completed check run and attach annotations in batches of 50.
 
@@ -74,12 +80,17 @@ def create_check_run(
         summary += f" {settled} suppressed or known from the baseline, listed in the report."
     if failed_stages:
         summary += f" The scan is incomplete: {', '.join(failed_stages)} failed."
+    if unread:
+        summary += (
+            f" {unread} source file(s) of this change could not be read or parsed, so nothing was "
+            "looked for in them."
+        )
     output = {"title": "CodeKavach security review", "summary": summary}
     body: dict[str, Any] = {
         "name": "CodeKavach",
         "head_sha": head_sha,
         "status": "completed",
-        "conclusion": conclusion or conclusion_for(findings, fail_on, failed_stages),
+        "conclusion": conclusion or conclusion_for(findings, fail_on, failed_stages, unread),
         "output": {**output, "annotations": annotations[:ANNOTATION_BATCH]},
     }
     try:

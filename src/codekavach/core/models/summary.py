@@ -208,6 +208,17 @@ class ScanSummary(KavachModel):
         default=(),
         description="Files and directories that were not analysed, counted by reason (E06-03).",
     )
+    changed_files_unread: int = Field(
+        default=0,
+        ge=0,
+        description="Source files of the change under review that nothing was looked for in: they "
+        "could not be read or not be parsed (ADR-0030).",
+    )
+    fail_on_unread: bool | None = Field(
+        default=None,
+        description="scan.fail_on_unread as this scan applied it, which the change under review "
+        "cannot decide; null when nobody set it.",
+    )
     analyses_failed: tuple[str, ...] = Field(
         default=(),
         description="Stages that failed before the rating and external engines that did not "
@@ -273,6 +284,8 @@ class ScanSummary(KavachModel):
         taint_functions_unsummarised: int = 0,
         taint_functions_skipped: int = 0,
         files_left_out: tuple[tuple[str, int], ...] = (),
+        changed_files_unread: int = 0,
+        fail_on_unread: bool | None = None,
         analyses_failed: tuple[str, ...] = (),
         files_without_rules: tuple[tuple[str, int], ...] = (),
         files_without_taint: tuple[tuple[str, int], ...] = (),
@@ -328,6 +341,8 @@ class ScanSummary(KavachModel):
             taint_functions_unsummarised=taint_functions_unsummarised,
             taint_functions_skipped=taint_functions_skipped,
             files_left_out=files_left_out,
+            changed_files_unread=changed_files_unread,
+            fail_on_unread=fail_on_unread,
             analyses_failed=analyses_failed,
             files_without_rules=files_without_rules,
             files_without_taint=files_without_taint,

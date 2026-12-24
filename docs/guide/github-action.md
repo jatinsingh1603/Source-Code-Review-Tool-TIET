@@ -51,7 +51,7 @@ What you get:
 
 | Where | What |
 |-------|------|
-| Run page | The job fails when a finding that counts is at or above `fail-on` |
+| Run page | The job fails when a finding that counts is at or above `fail-on`, or when the change holds a source file that could not be read |
 | Job summary | In a pull request the findings it introduced, those it exposed in code it did not touch and those that existed before, each group apart; otherwise all findings. Then the suppressed and known ones with the reason, who approved them and until when. *Limits of this scan* names what was not looked at, such as a changed file that could not be read or a base that was not analysed |
 | Security tab, Code scanning | One alert per finding on its file and line, tool *CodeKavach* |
 
@@ -157,6 +157,7 @@ yourself at job level; every step then uses the same one:
 | "The base of the change is not in this checkout" | `actions/checkout` fetched one commit only | Set `fetch-depth: 0`; until then every finding counts |
 | "The checkout holds nothing that its base does not have" | The workflow checked out the base branch, as `pull_request_target` does by default | Check out the pull request; until then every finding counts |
 | "The CodeKavach scan is incomplete" | A stage of the scan failed, or an engine that `engines.enabled` names did not run, so its findings are missing; the job fails whatever `fail-on` says | The job summary names the stage; its reason is in the log of the scan step |
+| "source file(s) of this change could not be read or parsed" | The change adds or alters a source file that is too large, too deep, too slow to parse, binary or in an unknown encoding, so a flaw in it would go unseen | Make the file readable. When it has to be like that, review it by hand and merge `[scan]` `fail_on_unread = false` to the base first; the pull request itself cannot set it. `fail-on: none` does not fail on it either, unless the base sets `true` |
 | "The input ... must be" | An input has a value that does not exist, for example a misspelt `fail-on` | Correct the workflow; the job fails instead of running without a gate |
 | "Refusing to run" on `pull_request_target` | That trigger gives untrusted code access to your secrets, so a provider or a provider key is refused | Use `pull_request`, as above |
 | "This pull request comes from a fork" | Its token can write nothing | Add the publishing workflow of step 3 |

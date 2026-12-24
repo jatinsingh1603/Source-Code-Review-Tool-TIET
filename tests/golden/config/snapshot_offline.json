@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "380d0c478f0aa3efa566d74c3c5e386719ba514de126adaf1d988a4017d701d7",
+  "fingerprint": "9bab0b9f042e67598b8565c44aec7b8193a899be45ce2fbc79ff95326bdd0fd9",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -1658,6 +1658,12 @@
       "line": null,
       "source": "builtin:offline"
     },
+    "scan.fail_on_unread": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "scan.follow_symlinks": {
       "contributors": [],
       "layer": "default",
@@ -2296,6 +2302,7 @@
         "vendor/**"
       ],
       "fail_on": "none",
+      "fail_on_unread": null,
       "follow_symlinks": false,
       "include": [
         "**/*"

@@ -243,6 +243,45 @@ def test_the_summary_says_what_the_scan_could_not_look_at(
         assert "one source file that could not be read" in text, text
 
 
+@pytest.mark.parametrize(
+    ("base", "change", "fail_on", "outcome"),
+    [
+        (None, None, "high", "failed"),  # on by default
+        (None, "false", "high", "failed"),  # the change does not decide
+        ("false", None, "high", "passed"),  # the base does
+        (None, None, "none", "passed"),  # the job was told never to fail
+        ("true", "false", "none", "failed"),  # and the base insists
+    ],
+)
+def test_a_changed_file_that_nobody_can_read_fails_the_job(  # noqa: PLR0917
+    checkout: Path,
+    action: Callable[..., Run],
+    base: str | None,
+    change: str | None,
+    fail_on: str,
+    outcome: str,
+) -> None:
+    def commit(branch: str, value: str | None, **files: str) -> None:
+        git(checkout, "checkout", "-q", "-b", branch)
+        if value is not None:
+            files["codekavach.toml"] = f"[scan]\nfail_on_unread = {value}\n"
+        for name, text in files.items():
+            (checkout / name.replace("_py", ".py")).write_text(text, encoding="utf-8")
+        git(checkout, "add", "-A")
+        git(checkout, "commit", "-q", "--allow-empty", "-m", branch)
+
+    commit("main", base)
+    commit("blind", change, hidden_py="# \0\n" + INJECTION)
+    result = action(CK_EVENT_BASE=git(checkout, "rev-parse", "main"), CK_FAIL_ON=fail_on)
+    assert (result.code, result.outputs["outcome"]) == (0, outcome), result.log
+    assert (result.outputs["unread-files"], result.outputs["counted-findings"]) == ("1", "0")
+    said = "source file(s) of this change could not be read or parsed"
+    assert (f"::error::1 {said}" in result.log) is (outcome == "failed")
+    assert ("**The job fails because of 1 source file(s)" in result.summary) is (
+        outcome == "failed"
+    )
+
+
 def test_a_checkout_without_the_base_counts_everything_and_says_why(
     checkout: Path, action: Callable[..., Run]
 ) -> None:

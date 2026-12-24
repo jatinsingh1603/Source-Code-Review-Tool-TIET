@@ -484,6 +484,7 @@
       "vendor/**"
     ],
     "fail_on": "high",
+    "fail_on_unread": null,
     "follow_symlinks": false,
     "include": [
       "**/*"

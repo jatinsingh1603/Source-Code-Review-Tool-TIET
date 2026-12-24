@@ -100,6 +100,13 @@ class ScanSettings(SectionModel):
         default=Severity.HIGH,
         description="Exit non-zero when a finding at or above this severity exists; none disables.",
     )
+    fail_on_unread: bool | None = Field(
+        default=None,
+        description="In the scan of a change, fail the gate when the change adds or alters a "
+        "source file that could not be read or parsed, whatever fail_on says. Unset means yes in "
+        "the GitHub Action, unless its fail-on is none, and no on the command line. A change "
+        "cannot decide this for itself: the value comes from the project file of the base.",
+    )
     cache: bool = Field(
         default=True,
         description="Reuse results of unchanged stages from earlier scans.",

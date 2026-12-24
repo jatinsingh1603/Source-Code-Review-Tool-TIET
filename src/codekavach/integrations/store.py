@@ -32,13 +32,15 @@ class ScanNotFoundError(LookupError):
 class StoredScan:
     """A stored scan with its findings as dictionaries.
 
-    ``complete`` is false when a stage of the scan failed, or when the scan or the directory asked
-    for covers only part of the project: a finding that is absent then says nothing about whether
-    it was fixed. ``narrowed`` is true when files of the scanned directory were left out on
-    request, and ``failed_stages`` names the stages that failed and the engines that did not finish
-    (``analyse-engines:<engine>``), whose findings are missing. ``change`` says what a change scan
-    was compared with and ``suppressed_and_known`` who suppressed what, why and until when, in the
-    words of the reports.
+    ``complete`` is false when a stage of the scan failed, a file of the change was unread, or when
+    the scan or the directory asked for covers only part of the project: a finding that is absent
+    then says nothing about whether it was fixed. ``narrowed`` is true when files of the scanned
+    directory were left out on request, and ``failed_stages`` names the stages that failed and the
+    engines that did not finish (``analyse-engines:<engine>``), whose findings are missing.
+    ``unread_changed`` counts the source files of the change that nothing could be looked for in,
+    and ``fail_on_unread`` is the setting about them as the scan applied it, not as the change words
+    it. ``change`` says what a change scan was compared with and ``suppressed_and_known`` who
+    suppressed what, why and until when, in the words of the reports.
     """
 
     scan_id: str
@@ -49,6 +51,8 @@ class StoredScan:
     complete: bool = True
     narrowed: bool = False
     failed_stages: tuple[str, ...] = ()
+    unread_changed: int = 0
+    fail_on_unread: bool | None = None
     git_commit: str | None = None
     git_branch: str | None = None
     git_dirty: bool | None = None
@@ -128,6 +132,17 @@ def _decided(
     return {**compared.model_dump(mode="json"), "summary": compared.sentence}, said
 
 
+def failing_unread(unread: int, setting: bool | None, fail_on: str) -> int:
+    """How many of the ``unread`` source files of a change fail the gate on GitHub.
+
+    ``setting`` is ``scan.fail_on_unread`` as the scan applied it. The gate of a pull request is
+    not watched by anybody, so an unset value counts them, as in the action, unless ``fail_on`` is
+    ``none``.
+    """
+    strict = fail_on != "none" if setting is None else setting
+    return unread if strict else 0
+
+
 def load_scan(
     target: Path, settings: Any, scan: str = "latest", *, paths_from: Path | None = None
 ) -> StoredScan:
@@ -198,7 +213,9 @@ def stored_scan(
     by_severity: dict[str, int] = {}
     for item in dumped:
         by_severity[item["severity"]] = by_severity.get(item["severity"], 0) + 1
-    whole = not (stored.partial or stored.subdirectory or directory)
+    unread = stored.summary.changed_files_unread if stored.summary else 0
+    # Nothing was looked for in an unread file, so a finding in it is absent and not fixed.
+    whole = not (stored.partial or stored.subdirectory or directory or unread)
     return StoredScan(
         scan_id=str(stored.id),
         state_dir=state_dir,
@@ -208,6 +225,8 @@ def stored_scan(
         complete=whole and stored.status is ScanStatus.COMPLETED,
         narrowed=stored.partial,
         failed_stages=_gaps(stored, state_dir),
+        unread_changed=unread,
+        fail_on_unread=stored.summary.fail_on_unread if stored.summary else None,
         git_commit=stored.git_commit,
         git_branch=stored.git_branch,
         git_dirty=stored.git_dirty,

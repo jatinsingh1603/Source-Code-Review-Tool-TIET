@@ -176,6 +176,22 @@ def test_sarif_and_checks() -> None:
     assert len(seen[0]["output"]["annotations"]) == 50
 
 
+def test_a_check_fails_on_a_changed_file_that_nobody_could_read() -> None:
+    assert conclusion_for([], "none") == "success"
+    assert conclusion_for([], "none", unread=1) == "failure"
+    seen: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(201, json={"id": 7})
+
+    create_check_run(
+        GitHubClient("t", transport=httpx.MockTransport(handler)), "o/r", "abc", [], unread=2
+    )
+    assert seen[0]["conclusion"] == "failure"
+    assert "2 source file(s) of this change could not be read" in seen[0]["output"]["summary"]
+
+
 def test_a_check_is_about_what_the_change_did() -> None:
     views = [
         normalize(finding(1, "critical", change="existing")),

@@ -23,7 +23,7 @@ import contextlib
 import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Final, Literal
@@ -166,6 +166,13 @@ class ThresholdResult:
     not_counted: int = 0  # by its status: suppressed, accepted, false positive or fixed
     gate: Literal["new", "all"] = "all"
     existing: int = 0  # not counted because the base has them too
+    unread: int = 0  # source files of the change that nothing was looked for in
+    fail_on_unread: bool | None = None  # the setting; None when nobody set it
+
+    @property
+    def unread_exceeded(self) -> bool:
+        """Whether a file nobody could read fails the gate, whatever ``fail_on`` says."""
+        return self.fail_on_unread is True and self.unread > 0
 
     @property
     def fail_on(self) -> str:
@@ -217,7 +224,7 @@ def final_exit_code(
         return ExitCode.INTERNAL
     if strict_privacy and outcome.egress_blocked > 0:
         return ExitCode.PRIVACY_BLOCK
-    if threshold.exceeded:
+    if threshold.exceeded or threshold.unread_exceeded:
         return ExitCode.FINDINGS
     return ExitCode.OK
 
@@ -664,6 +671,11 @@ def scan_data(
             "exceeded": threshold.exceeded,
             "counted": threshold.counted_at_or_above,
             "gate": threshold.gate,
+            "unread": {
+                "files": threshold.unread,
+                "fail": threshold.fail_on_unread,
+                "exceeded": threshold.unread_exceeded,
+            },
         },
         "change": (
             None
@@ -710,6 +722,16 @@ def threshold_lines(threshold: ThresholdResult) -> list[str]:
         lines.append(
             f"{threshold.not_counted} finding(s) not counted (suppressed, accepted or false "
             "positive)"
+        )
+    if threshold.unread:
+        files = "source file" if threshold.unread == 1 else "source files"
+        verdict = (
+            "failing (exit 1) because of scan.fail_on_unread"
+            if threshold.unread_exceeded
+            else "not counted by the gate; scan.fail_on_unread = true makes it fail"
+        )
+        lines.append(
+            f"{threshold.unread} {files} of the change could not be read or parsed: {verdict}"
         )
     return lines
 
@@ -1086,7 +1108,11 @@ def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         keep_work=keep_state,
     )
     level = str(cli_ctx.privacy_level.value)
-    threshold = evaluate_threshold(result.findings, cli_ctx.settings.scan.fail_on, counted)
+    threshold = replace(
+        evaluate_threshold(result.findings, cli_ctx.settings.scan.fail_on, counted),
+        unread=result.summary.changed_files_unread if result.summary is not None else 0,
+        fail_on_unread=cli_ctx.settings.scan.fail_on_unread,
+    )
     _warnings(out, result, cli_ctx.settings)
     out.result(
         scan_data(
@@ -1122,6 +1148,12 @@ def exit_error(
             f"the egress guard blocked {result.egress_blocked} payload(s) and --strict-privacy "
             "is set",
             code="egress_blocked",
+        )
+    if code is ExitCode.FINDINGS and not threshold.exceeded:
+        files = "source file" if threshold.unread == 1 else "source files"
+        return ThresholdExceeded(
+            f"the change holds {threshold.unread} {files} that could not be read or parsed, and "
+            "scan.fail_on_unread is set"
         )
     if code is ExitCode.FINDINGS:
         return ThresholdExceeded(

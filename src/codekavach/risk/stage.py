@@ -33,7 +33,7 @@ from codekavach.config.models.root import Settings
 from codekavach.core.log import get_logger
 from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.canonical import sha256_hex
-from codekavach.core.models.change import AggregateDecisions, FindingDecision
+from codekavach.core.models.change import AggregateDecisions, ChangeSet, FindingDecision
 from codekavach.core.models.check import EvidenceCheck, VerdictCheck
 from codekavach.core.models.disclosure import DisclosureRows
 from codekavach.core.models.discovery import DiscoveryResults
@@ -66,11 +66,13 @@ from codekavach.core.models.summary import (
 from codekavach.core.models.text import RawCode
 from codekavach.core.models.timeutil import utc_now
 from codekavach.core.notices import (
+    CHANGED_NOT_READ,
     NOT_REVIEWED,
     NOT_SENT,
     SETTLED,
     STEP_FAILED,
     WITHHELD_BY_POLICY,
+    changed_not_read_notice,
     code_findings_not_reviewed,
 )
 from codekavach.core.pipeline import keys
@@ -254,6 +256,41 @@ def _left_out(ctx: RunContext) -> tuple[tuple[str, int], ...]:
             rules.update({item.item_id} if kind != "file" else ())
     counts["partly_analysed"], counts["rule_failed"] = len(files), len(rules)
     return tuple(sorted((key, count) for key, count in counts.items() if count))
+
+
+# What the parse stage says of a file that no analysis of the code looked at. The pattern rules
+# still read a file with many syntax errors, so that one is not among them.
+_NOT_LOOKED_AT: Final = frozenset(
+    {"unreadable", "too_large", "parse_timeout", "grammar_unavailable"}
+)
+
+
+def _changed_unread(ctx: RunContext, files: Sequence[SourceFile]) -> int:
+    """How many source files of the change nothing looked at; also told to the readers of the scan.
+
+    Ingest names the files it could not read. A file may be small enough to be read and still too
+    large to be parsed, so the changed files that the parse stage gave up on count as well.
+    """
+    if not ctx.artefacts.has(keys.CHANGE_SET):
+        return 0
+    change = ctx.artefacts.get(keys.CHANGE_SET, ChangeSet)
+    if not change.asked:
+        return 0
+    failed = {
+        item.item_id.partition(":")[2]
+        for item in ctx.item_failures.snapshot()
+        if item.stage == "parse" and item.error_code in _NOT_LOOKED_AT
+    }
+    touched = change.by_path()
+    unread = {*change.unread} | {
+        file.path
+        for file in files
+        if file.sha256[:16] in failed and (file.path in touched or not change.resolved)
+    }
+    if ctx.state_dir is not None:
+        notice = changed_not_read_notice(len(unread), compared=change.resolved) if unread else None
+        replace_notice(ctx.state_dir, str(ctx.scan_id), CHANGED_NOT_READ, notice)
+    return len(unread)
 
 
 def _record(ctx: RunContext, key: str) -> dict[str, JsonValue]:
@@ -676,7 +713,7 @@ class RateStage:
     """Turns candidates and their restored verdicts into rated findings and a scan summary."""
 
     name = "rate"
-    version = "5"
+    version = "6"
     requires = frozenset({keys.CANDIDATES})
     optional_requires = frozenset(
         {
@@ -689,6 +726,7 @@ class RateStage:
             keys.TAINT_COVERAGE,
             keys.RULES_COVERAGE,
             keys.INGEST_COVERAGE,
+            keys.CHANGE_SET,
             keys.DECISIONS,
         }
     )
@@ -744,6 +782,8 @@ class RateStage:
             exploit_snapshot=rater.snapshot_state,
             exploit_snapshot_date=rater.snapshot_date,
             files_left_out=_left_out(ctx),
+            changed_files_unread=_changed_unread(ctx, files),
+            fail_on_unread=ctx.config.scan.fail_on_unread,
             analyses_failed=gaps(ctx.stage_runs(), ctx.item_failures.snapshot()),
             files_without_rules=without_rules,
             files_without_taint=without_taint,

@@ -37,6 +37,7 @@ SECTIONS: Final = (
     "plugins",
 )
 """What decides which findings there are and which of them count."""
+UNREAD_KEY: Final = "scan.fail_on_unread"
 
 
 def with_base_settings(
@@ -61,7 +62,7 @@ def with_base_settings(
         return loaded
     base = _load(before, load)
     if base is None:
-        return replace(loaded, base_settings="unusable")
+        return replace(without_own_waiver(loaded, target=target), base_settings="unusable")
     altered = {
         name: getattr(base.settings, name)
         for name in SECTIONS
@@ -76,6 +77,29 @@ def with_base_settings(
         settings=loaded.settings.model_copy(update=altered),
         origins=origins,
         base_settings="used",
+    )
+
+
+def without_own_waiver(loaded: LoadedConfig, *, target: Path) -> LoadedConfig:
+    """``loaded`` for a change whose base gives no project file to go by.
+
+    A project file that says ``scan.fail_on_unread = false`` may have been written by the change
+    that hides a file, and here nothing can show that the base says it too. It then counts as
+    unset, which the GitHub Action takes for yes. ``true`` stays: it only makes the gate stricter.
+    """
+    now = loaded.project_config
+    if now is None or loaded.settings.scan.fail_on_unread is not False:
+        return loaded
+    top = (repository_root_for(target) or loaded.project_root).resolve()
+    if not now.resolve().is_relative_to(top):
+        return loaded
+    origin = loaded.origins.get(UNREAD_KEY)
+    if origin is not None and origin.layer in {"user", "env", "cli", "org-policy"}:
+        return loaded  # the operator or the organisation said so
+    scan = loaded.settings.scan.model_copy(update={"fail_on_unread": None})
+    origins = {key: at for key, at in loaded.origins.items() if key != UNREAD_KEY}
+    return replace(
+        loaded, settings=loaded.settings.model_copy(update={"scan": scan}), origins=origins
     )
 
 
@@ -104,4 +128,4 @@ def _load(before: ProjectText, load: Callable[[ProjectText], LoadedConfig]) -> L
     return None
 
 
-__all__ = ["SECTIONS", "with_base_settings"]
+__all__ = ["SECTIONS", "with_base_settings", "without_own_waiver"]
