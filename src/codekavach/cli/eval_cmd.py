@@ -242,6 +242,30 @@ def _show_leakage(console: Console, report: dict[str, Any], out: str | None) -> 
                 "identifier": "Names",
             },
         )
+    volume = [
+        {
+            "level": row["level"],
+            **{unit: f"{100 * part:.1f}%" for unit, part in row["exposure"].items()},
+            "tokens_sent": row["tokens_sent"],
+            "tokens_per_finding": row["tokens_per_finding"],
+        }
+        for row in levels
+        if row.get("exposure")
+    ]
+    if volume:
+        console.print("share of the project disclosed:", markup=False)
+        _table(
+            console,
+            volume,
+            {
+                "level": "Level",
+                "files": "Files",
+                "functions": "Functions",
+                "lines": "Lines",
+                "tokens_sent": "Tokens",
+                "tokens_per_finding": "Per finding",
+            },
+        )
     for row in levels:
         if row.get("seq"):
             seqs = ", ".join(map(str, row["seq"]))

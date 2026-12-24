@@ -92,6 +92,8 @@ A gate that had no payload to check is `incomplete`, not passed.
 
 An attack with nothing to measure says why and gives no rate. At L4 a payload holds abstract facts and is cut from no line of code, so identifier recovery is not applicable there, which is not the same as zero.
 
+**Volume.** How much of the project one scan discloses: the share of files, functions and lines, the same over every scan the exposure account has kept, requests, tokens sent and tokens per finding, context expansions, and the blocked requests by block code. The shares are the rows that the scan recorded for its privacy attestation, so both say the same: the denominators are the ingestion inventory without vendored, generated and minified files, and a line sent twice counts once. On a dataset they include the modules the harness adds. At L4 no line is sent and the shares are zero.
+
 **Score.** `leakage_score` is 0 to 100, higher is worse: 0.40 identifier recovery (by word), 0.20 sector evidence, 0.30 code coverage, 0.10 linkability. `privacy_score` is 100 minus that. It exists only when all four were measured; otherwise both are `null` with the reason in `score_reason`, and tables show "not measured". Business terms have no weight because one listed term fails the gate. It is a summary of *these* attackers: a good score means they recovered little.
 
 There is no attack by a model. Asking one to guess the original names would send payloads to another provider and needs its own design.

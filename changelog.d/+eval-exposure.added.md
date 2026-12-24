@@ -1,0 +1,1 @@
+`codekavach eval leakage` reports how much of the project was disclosed: the share of files, functions and lines (equal to the privacy attestation), the total over all scans, tokens per scan and per finding, context expansions, and blocked requests by block code.

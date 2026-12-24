@@ -49,6 +49,7 @@ from codekavach.eval.corpus import PayloadCorpus, PayloadView, ScanFacts
 from codekavach.eval.datasets.layouts import Dataset
 from codekavach.eval.decontaminate import Decontaminator
 from codekavach.eval.errors import EvaluationError, PrivacyRefusal
+from codekavach.eval.exposure import Disclosed
 from codekavach.privacy.detect.terms import fold
 
 EVAL_SALT_HEX: Final = "5e" * 32  # pragma: allowlist secret
@@ -116,6 +117,7 @@ class ScanArtifacts:
     tell_tales_removed: int = 0
     prepared: int = 0
     """The candidates a payload was prepared for, so that the model could review them."""
+    disclosed: Disclosed = field(default_factory=Disclosed)
     dictionary: Dictionary = "none"
     """What the privacy layer was told of the planted business terms."""
     sources: dict[str, str] = field(default_factory=dict, repr=False)
@@ -518,6 +520,8 @@ def scan_dataset(
                 found.payloads = list(corpus)
                 found.facts = ScanFacts.from_store(layout, scan_id)
                 found.sources = _read(root, found.payloads)
+                asked = next((payload.provider for payload in found.payloads), None)
+                found.disclosed = Disclosed.from_store(layout, scan_id, asked)
             return found
         finally:
             if previous is None:

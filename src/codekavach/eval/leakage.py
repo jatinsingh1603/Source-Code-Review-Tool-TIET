@@ -65,6 +65,7 @@ from codekavach.eval.datasets.layouts import Canary, Dataset, resolve_dataset
 from codekavach.eval.detection import evaluate_arm
 from codekavach.eval.errors import EvaluationError
 from codekavach.eval.export import bar_chart_svg
+from codekavach.eval.exposure import Disclosed, exposure, exposure_lines
 from codekavach.eval.heldout import HELD_OUT_FILES, HeldOut, held_out
 from codekavach.eval.intervals import rate_text
 from codekavach.eval.provenance import command_line, provenance, provenance_line
@@ -327,6 +328,7 @@ def _dataset_results(
             run=passed,
         )
         overall = evaluate_arm(dataset, art, arm=f"{provider}@{level}").overall
+        entry["exposure"] = exposure(art.payloads, art.disclosed)
         entry["detection_f1"], entry["detection_recall"] = overall["f1"], overall["recall"]
         per_level[level] = entry
     rows: list[dict[str, Any]] = []
@@ -459,6 +461,9 @@ def _stored_results(
         corpus = PayloadCorpus.from_ledger(layout, scan_id=scan_id, settings=loaded.settings)
         payloads = list(corpus)
         facts = ScanFacts.from_store(layout, scan_id)
+        disclosed = Disclosed.from_store(
+            layout, scan_id, next((p.provider for p in payloads), None)
+        )
     except (ArtefactError, LedgerError) as error:
         raise EvaluationError(
             "the records of this scan cannot be read",
@@ -481,6 +486,7 @@ def _stored_results(
         if passed and "inference" in attackers:
             entry["inference"] = not_measured("not_applicable", NO_LABELS, *RATES["inference"])
             entry["leakage_score"], entry["score_reason"] = leakage_score(entry)
+        entry["exposure"] = exposure(here, disclosed)
         entry["detection_f1"] = entry["detection_recall"] = None
         per_level[level] = entry
     return {
@@ -746,6 +752,7 @@ def leakage_markdown(results: Mapping[str, Any]) -> str:
     ]
     if reasons:
         lines += ["", "No score, and why:", "", *reasons]
+    lines += exposure_lines(results["levels"])
     if results["ablations"]:
         lines += [
             "",
@@ -795,6 +802,12 @@ def run_leakage_eval(*args: Any, **kwargs: Any) -> dict[str, Any]:
                 "coverage": entry["stitching"]["coverage"],
                 "linkability": entry["stitching"]["linkability"],
                 "privacy_score": entry["privacy_score"],
+                "exposure": {
+                    unit: figure["share"]
+                    for unit, figure in (entry["exposure"]["shares"] or {}).items()
+                },
+                "tokens_sent": entry["exposure"]["tokens_sent"],
+                "tokens_per_finding": entry["exposure"]["tokens_per_finding"],
                 "f1": entry["detection_f1"],
                 "note": entry["score_reason"],
             }
