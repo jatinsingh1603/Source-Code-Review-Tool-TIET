@@ -127,16 +127,14 @@ def test_a_budget_that_ends_half_way_leaves_the_rest_to_the_deterministic_result
     usage = data["llm_usage"]
     assert len(server.bodies) == usage["requests"] == 20
     assert usage["stopped_by"] == "max_requests"
-    reviewed = usage["estimate"]["requests"]
-    assert usage["over_budget"] == reviewed - 20 > 0
+    left = 40 - 20  # one request per candidate; the second looks come after the first reviews
+    assert usage["over_budget"] == left
+    assert usage["estimate"]["requests"] == 40 + 20  # and up to one second look for every other one
     assert usage["estimate"]["limit"] == "max_requests"
     assert data["egress"]["blocked"] == 0  # a budget is not a privacy block
-    assert (
-        f"{reviewed - 20} candidate(s) were not reviewed"
-        in (warned(result)["llm_budget_exhausted"])
-    )
+    assert f"{left} candidate(s) were not reviewed" in (warned(result)["llm_budget_exhausted"])
     # nothing is dropped, and the report says which candidates the model did not see, and why
-    assert data["summary"]["findings_total"] >= reviewed
+    assert data["summary"]["findings_total"] >= 40
     assert "llm_budget_exhausted" in report_text(root)
 
 

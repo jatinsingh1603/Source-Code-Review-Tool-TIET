@@ -788,7 +788,9 @@ def test_a_quick_review_then_an_on_demand_review_of_one_finding(
     # The scan's summary stays as it finished; the review's payload is reported beside it.
     after = client.get(privacy_url, headers=admin).json()
     assert after["payloads"] == before["payloads"]
-    assert after["later_reviews"]["payloads"] == 1
+    # One request, and a second look when the first answer was a dismissal: all are counted.
+    second = detail["llm_verdict"]["consensus"]["second_look"] is not None
+    assert after["later_reviews"]["payloads"] == 1 + second
     assert after["later_reviews"]["bytes_sent"] > 0 and after["later_reviews"]["tokens_sent"] > 0
     # The review's payload is listed with the scan's ledger, so "What the LLM saw" can open it.
     seq = next(r["ledger_seq"] for r in detail["provenance"]["llm_reviews"] if r.get("ledger_seq"))
