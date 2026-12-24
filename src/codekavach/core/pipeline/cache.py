@@ -24,7 +24,9 @@ Soundness conditions for a cacheable stage (a stale ``candidates`` artefact woul
 Only PARSE, ANALYSE, AGGREGATE and RATE stages are cacheable by default (E04-02). Never cached:
 INGEST (the root of change detection), PRIVACY, LLM and RESTORE (vault state, and every LLM
 request must produce a ledger entry), REPORT and SYNC (side effects), and any stage with
-transient outputs. Records hold digests and sizes only; the salt itself is in no key or record.
+transient outputs. A run of a stage in which an item failed is not recorded either: the record
+holds no failures, and a later scan would no longer say what was not analysed. Records hold
+digests and sizes only; the salt itself is in no key or record.
 """
 
 import hashlib

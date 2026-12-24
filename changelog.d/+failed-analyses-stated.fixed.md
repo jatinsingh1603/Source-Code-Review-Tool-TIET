@@ -1,0 +1,1 @@
+The report says when part of a scan failed. A scan whose pattern rules or data-flow analysis broke showed no findings and no reason. The command line also refuses a rule pack that cannot be loaded, and a second scan repeats what the first one could not finish instead of taking a result from the cache.

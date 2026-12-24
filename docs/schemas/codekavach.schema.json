@@ -819,13 +819,14 @@
           "x-ck-restricted": true
         },
         "rule_paths": {
-          "description": "Extra directories of native YAML rules.",
+          "description": "Extra directories of native YAML rules. Their catalogues can also name sanitisers, which end a data flow.",
           "items": {
             "format": "path",
             "type": "string"
           },
           "title": "Rule Paths",
-          "type": "array"
+          "type": "array",
+          "x-ck-restricted": true
         },
         "sandbox": {
           "$ref": "#/$defs/EngineSandboxSettings",

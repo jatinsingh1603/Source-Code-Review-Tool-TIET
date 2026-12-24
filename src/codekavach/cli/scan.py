@@ -308,17 +308,32 @@ def resolve_provider(cli_ctx: "CliContext") -> ProviderChoice:
 
 
 def _check_rule_packs(cli_ctx: "CliContext") -> None:
-    """Refuse to scan when a configured rule pack is missing: the result would look too clean."""
-    from codekavach.analysis.rules.errors import RulePackNotFoundError  # noqa: PLC0415
-    from codekavach.analysis.rules.loader import named_packs  # noqa: PLC0415
+    """Refuse to scan when a configured rule pack is missing or broken.
+
+    The rule and data-flow stages would fail and the result would look too clean. The packs are
+    loaded here only when the settings name extra ones; the shipped pack is tested with the build.
+    """
+    from codekavach.analysis.rules.errors import (  # noqa: PLC0415
+        RuleLoadError,
+        RulePackNotFoundError,
+    )
+    from codekavach.analysis.rules.loader import load_packs, named_packs  # noqa: PLC0415
 
     try:
         named_packs(cli_ctx.settings)
+        if cli_ctx.settings.engines.rule_paths:
+            load_packs(cli_ctx.settings)
     except RulePackNotFoundError as error:
         raise UsageError(
             str(error),
             code="rule_pack_not_found",
             hint="reinstall CodeKavach, or correct engines.rule_packs",
+        ) from None
+    except RuleLoadError as error:
+        raise UsageError(
+            f"a rule pack cannot be used: {error}",
+            code="rule_pack_invalid",
+            hint="check it with 'codekavach rules validate', or correct engines.rule_paths",
         ) from None
 
 

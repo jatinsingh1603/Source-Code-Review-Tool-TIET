@@ -339,7 +339,9 @@ class Orchestrator:
             self._timed(info.name, StageOutcome.SUCCEEDED, timing), stage_key=stage_key
         )
         self._record(ctx, runs, run)
-        if stage_key is not None and self._cache_writable(info):
+        # A record holds outputs only. Served again, it would forget what this run could not finish.
+        complete = all(item.stage != info.name for item in ctx.item_failures.snapshot())
+        if stage_key is not None and complete and self._cache_writable(info):
             self._write_record(info, stage_key, ctx, timing.duration_ms)
         _log.info(
             "stage_finished", stage=info.name, outcome="succeeded", duration_ms=timing.duration_ms

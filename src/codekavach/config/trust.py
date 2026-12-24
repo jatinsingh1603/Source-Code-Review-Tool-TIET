@@ -62,6 +62,7 @@ RESTRICTED_PATTERNS: tuple[str, ...] = (
     "engines.allow_build",
     "engines.native.**",
     "engines.rule_packs",
+    "engines.rule_paths",
     "reporting.template_dir",
     "reporting.docx.template",
     "reporting.integrity.sign_pdf",
@@ -100,7 +101,6 @@ CONTAINED_PATH_KEYS: tuple[str, ...] = (
     "reporting.output_dir",
     "reporting.logo",
     "privacy.domain_terms_file",
-    "engines.rule_paths[*]",
 )
 
 DEFAULT_PROVIDER_KEY = "llm.default_provider"

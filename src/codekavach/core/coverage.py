@@ -84,6 +84,35 @@ def warning_notes(summary: ScanSummary | None, settings: Settings | None) -> tup
     return (*notes, *_switched_off(settings))
 
 
+_FAILED: Final = {
+    "parse": "parsing the code, which rules and data-flow analysis need",
+    "analyse-rules": "the pattern rules",
+    "analyse-taint": "the data-flow (taint) analysis",
+    "analyse-secrets": "secret detection",
+    "analyse-sca": "the dependency analysis",
+    "analyse-iac": "the infrastructure-as-code checks",
+    "analyse-engines": "all external engines",
+    "privacy-prepare": "preparing code for the model, so no finding was reviewed by one",
+    "llm-review": "the review by the model",
+    "restore": "reading the answers of the model back",
+    "verify": "checking the evidence of the findings",
+}
+
+
+def _failed_analyses(summary: ScanSummary) -> list[str]:
+    """What broke during the run. The terminal and the scan log name it by stage as well."""
+    if not summary.analyses_failed:
+        return []
+    names = []
+    for name in summary.analyses_failed:
+        _, _, engine = name.partition(":")
+        names.append(f"the engine {engine}" if engine else _FAILED.get(name, f"the stage {name}"))
+    return [
+        "Parts of this scan failed and are missing from the results, so the absence of findings "
+        f"of their kind means nothing: {'; '.join(names)}."
+    ]
+
+
 def _exploit_limits(summary: ScanSummary) -> list[str]:
     """What is wrong with the exploit snapshot the operator configured, if anything."""
     if summary.exploit_snapshot == "unreadable":
@@ -104,6 +133,7 @@ def coverage_notes(summary: ScanSummary | None, settings: Settings | None) -> tu
     """Everything the limitations section of the report says about what was not looked at."""
     notes = list(warning_notes(summary, settings))
     if summary is not None:
+        notes[:0] = _failed_analyses(summary)
         narrowed = _listed(summary.files_left_out, NARROWED)
         if narrowed:
             notes.append(f"Files and directories left out of the scan by choice: {narrowed}.")

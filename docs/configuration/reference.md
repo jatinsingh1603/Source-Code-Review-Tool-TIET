@@ -364,7 +364,7 @@ Which analysers run and how.
 | `engines.disabled` | list[str] | `[]` | `CODEKAVACH_ENGINES__DISABLED` |  | External engine ids that are not run. |
 | `engines.timeout_seconds` | int | `600` | `CODEKAVACH_ENGINES__TIMEOUT_SECONDS` | volatile | Time limit per engine in seconds. |
 | `engines.rule_packs` | list[str] | `["default"]` | `CODEKAVACH_ENGINES__RULE_PACKS` | restricted | Native rule packs from rules/; the taint analysis reads its sources and sinks from them too. |
-| `engines.rule_paths` | list[path] | `[]` | `CODEKAVACH_ENGINES__RULE_PATHS` |  | Extra directories of native YAML rules. |
+| `engines.rule_paths` | list[path] | `[]` | `CODEKAVACH_ENGINES__RULE_PATHS` | restricted | Extra directories of native YAML rules. Their catalogues can also name sanitisers, which end a data flow. |
 | `engines.allow_build` | bool | `false` | `CODEKAVACH_ENGINES__ALLOW_BUILD` | restricted | Let build-tier engines (SpotBugs, the .NET analysers) run; off means no build command or bytecode analyser runs. |
 | `engines.native.rules` | bool | `true` | `CODEKAVACH_ENGINES__NATIVE__RULES` | restricted | Native pattern rules. |
 | `engines.native.taint` | bool | `true` | `CODEKAVACH_ENGINES__NATIVE__TAINT` | restricted | Native taint analysis. |

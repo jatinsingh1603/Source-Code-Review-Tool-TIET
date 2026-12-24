@@ -96,6 +96,7 @@
     "taint_functions_unsummarised": 0,
     "taint_functions_skipped": 0,
     "files_left_out": [],
+    "analyses_failed": [],
     "files_without_rules": [],
     "files_without_taint": [],
     "exploit_snapshot": null,

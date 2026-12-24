@@ -152,6 +152,15 @@
           "title": "Abstained Fact Kinds",
           "type": "array"
         },
+        "analyses_failed": {
+          "default": [],
+          "description": "Stages that failed before the rating and external engines that did not finish (``analyse-engines:<engine id>``).",
+          "items": {
+            "type": "string"
+          },
+          "title": "Analyses Failed",
+          "type": "array"
+        },
         "by_language": {
           "default": [],
           "items": {

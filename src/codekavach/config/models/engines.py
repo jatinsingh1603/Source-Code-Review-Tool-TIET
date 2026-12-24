@@ -216,7 +216,10 @@ class EnginesSettings(SectionModel):
         json_schema_extra=restricted(),
     )
     rule_paths: list[Path] = Field(
-        default_factory=list, description="Extra directories of native YAML rules."
+        default_factory=list,
+        description="Extra directories of native YAML rules. Their catalogues can also name "
+        "sanitisers, which end a data flow.",
+        json_schema_extra=restricted(),
     )
     allow_build: bool = Field(
         default=False,

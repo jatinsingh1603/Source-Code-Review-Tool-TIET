@@ -66,6 +66,7 @@ from codekavach.core.models.timeutil import utc_now
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.items import guard_item
+from codekavach.core.pipeline.result import gaps
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.base import ArtefactTypeError
 from codekavach.ingest.encoding import read_source_text
@@ -246,7 +247,7 @@ def _uncovered(
     rules_only: Counter[str] = Counter()
     for file in files:
         language = file.language
-        if not language.is_programming_language or language in TAINT_LANGUAGES:
+        if not language.is_programming_language or (language in TAINT_LANGUAGES and native.taint):
             continue
         if language.value in ruled:
             rules_only[language.value] += native.taint
@@ -582,6 +583,8 @@ class RateStage:
     )
     provides = frozenset({keys.FINDINGS, keys.SCAN_SUMMARY})
     category = StageCategory.RATE
+    # The summary states which stages of this very run failed, which is no input artefact.
+    cacheable = False
 
     def run(self, ctx: RunContext) -> None:
         """Publish a finding per candidate that could be built, and a summary of them."""
@@ -628,6 +631,7 @@ class RateStage:
             exploit_snapshot=rater.snapshot_state,
             exploit_snapshot_date=rater.snapshot_date,
             files_left_out=_left_out(ctx),
+            analyses_failed=gaps(ctx.stage_runs(), ctx.item_failures.snapshot()),
             files_without_rules=without_rules,
             files_without_taint=without_taint,
         )

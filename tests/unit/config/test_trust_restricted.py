@@ -32,6 +32,7 @@ DOCUMENTED = (
     "engines.allow_build",
     "engines.native.**",
     "engines.rule_packs",
+    "engines.rule_paths",
     "reporting.template_dir",
     "reporting.docx.template",
     "reporting.integrity.sign_pdf",
@@ -104,6 +105,8 @@ def test_documented_list_is_the_union_of_patterns_and_markers() -> None:
         "privacy.slice.max_tokens",
         "privacy.slice.default_strategy",
         "engines.native.taint",
+        "engines.rule_packs",
+        "engines.rule_paths",
         "engines.native.secrets",
         "taint.unknown_callee",
         "taint.max_depth",
@@ -163,7 +166,6 @@ def test_contained_paths_inside_are_fine(tmp_path: Path) -> None:
     data = {
         "project": {"state_dir": ".codekavach"},
         "reporting": {"output_dir": "out/reports"},
-        "engines": {"rule_paths": ["rules", "more/rules"]},
     }
     assert keys_of(data, tmp_path) == []
 

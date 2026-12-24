@@ -183,6 +183,11 @@ class ScanSummary(KavachModel):
         default=(),
         description="Files and directories that were not analysed, counted by reason (E06-03).",
     )
+    analyses_failed: tuple[str, ...] = Field(
+        default=(),
+        description="Stages that failed before the rating and external engines that did not "
+        "finish (``analyse-engines:<engine id>``).",
+    )
     files_without_rules: tuple[tuple[str, int], ...] = Field(
         default=(),
         description="Scanned files of languages with neither pattern rules nor data-flow analysis.",
@@ -242,6 +247,7 @@ class ScanSummary(KavachModel):
         taint_functions_unsummarised: int = 0,
         taint_functions_skipped: int = 0,
         files_left_out: tuple[tuple[str, int], ...] = (),
+        analyses_failed: tuple[str, ...] = (),
         files_without_rules: tuple[tuple[str, int], ...] = (),
         files_without_taint: tuple[tuple[str, int], ...] = (),
         exploit_snapshot: SnapshotState | None = None,
@@ -290,6 +296,7 @@ class ScanSummary(KavachModel):
             taint_functions_unsummarised=taint_functions_unsummarised,
             taint_functions_skipped=taint_functions_skipped,
             files_left_out=files_left_out,
+            analyses_failed=analyses_failed,
             files_without_rules=files_without_rules,
             files_without_taint=files_without_taint,
             exploit_snapshot=exploit_snapshot,

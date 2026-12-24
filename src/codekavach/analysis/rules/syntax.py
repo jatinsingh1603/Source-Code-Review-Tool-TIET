@@ -369,12 +369,29 @@ def is_static_string(node: Node) -> bool:
     return False
 
 
+TRANSPARENT: Final = frozenset(
+    {
+        "parenthesized_expression",
+        "as_expression",
+        "satisfies_expression",
+        "non_null_expression",
+        "type_assertion",
+    }
+)
+"""Forms that only group a value or, in TypeScript, tell the compiler its type."""
+
+
+def _inside(node: Node) -> Node:
+    """The value of a ``TRANSPARENT`` form: the last child of ``<T>x``, the first of the others."""
+    return node.named_children[-1 if node.type == "type_assertion" else 0]
+
+
 def is_literal(node: Node) -> bool:
     """A value with no variable part: a static string, a number, a boolean or null."""
     if node.type in _STATIC_LITERALS or is_static_string(node):
         return True
-    if node.type == "parenthesized_expression" and node.named_children:
-        return is_literal(node.named_children[0])
+    if node.type in TRANSPARENT and node.named_children:
+        return is_literal(_inside(node))
     if node.type in {"tuple", "list", "array"}:
         return all(is_literal(child) for child in node.named_children)
     return False
@@ -410,8 +427,8 @@ def string_parts(node: Node) -> list[Node] | None:
             elif kind == "concatenated_string":
                 parts.extend(string_parts(child) or [])
         return parts
-    if kind == "parenthesized_expression" and node.named_children:
-        return string_parts(node.named_children[0])
+    if kind in TRANSPARENT and node.named_children:
+        return string_parts(_inside(node))
     if kind in BINARY_KINDS and _operator(node) in CONCAT_OPERATORS:
         return _chain_parts(node)
     if kind == "cast_expression":
@@ -547,8 +564,8 @@ def _is_php(root: Node) -> bool:
 
 def _is_fixed(part: Node, function: Node | None, root: Node) -> bool:
     """Whether the program, not its input, decides the text of ``part``."""
-    while part.type == "parenthesized_expression" and part.named_children:
-        part = part.named_children[0]
+    while part.type in TRANSPARENT and part.named_children:
+        part = _inside(part)
     if _CONSTANT_NAME.fullmatch(text_of(part)) or is_converted(part):
         return True
     if part.type not in IDENTIFIER_TYPES | {"variable_name"}:

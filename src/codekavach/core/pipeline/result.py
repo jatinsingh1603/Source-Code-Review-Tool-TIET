@@ -7,7 +7,7 @@ E02 rule that stage results must not store it.
 """
 
 import threading
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
@@ -97,6 +97,19 @@ class RunLog:
             return tuple(self._runs)
 
 
+def failed_stages(runs: Iterable[StageRun]) -> tuple[str, ...]:
+    """The stages of ``runs`` that failed or timed out, in order."""
+    bad = {StageOutcome.FAILED, StageOutcome.TIMED_OUT}
+    return tuple(run.stage for run in runs if run.outcome in bad)
+
+
+def gaps(runs: Iterable[StageRun], failures: "Iterable[ItemFailure]") -> tuple[str, ...]:
+    """What a scan did not look for: failed stages and engines that did not finish."""
+    from codekavach.core.pipeline.items import engine_gaps  # noqa: PLC0415 - import cycle
+
+    return (*failed_stages(runs), *engine_gaps(failures))
+
+
 @dataclass(frozen=True, slots=True)
 class PipelineResult:
     """What one orchestrator run did; the runner turns it into a ``Scan`` record."""
@@ -126,14 +139,8 @@ class PipelineResult:
 
     def failed_stages(self) -> tuple[str, ...]:
         """Stages whose outcome is failed or timed out, in order."""
-        return tuple(
-            run.stage
-            for run in self.stage_runs
-            if run.outcome in {StageOutcome.FAILED, StageOutcome.TIMED_OUT}
-        )
+        return failed_stages(self.stage_runs)
 
     def gaps(self) -> tuple[str, ...]:
         """What was not looked for: the failed stages and the engines that did not finish."""
-        from codekavach.core.pipeline.items import engine_gaps  # noqa: PLC0415 - import cycle
-
-        return (*self.failed_stages(), *engine_gaps(self.item_failures))
+        return gaps(self.stage_runs, self.item_failures)

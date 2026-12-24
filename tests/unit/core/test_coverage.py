@@ -95,3 +95,12 @@ def test_functions_left_out_of_the_analysis_are_stated() -> None:
 def test_functions_too_large_to_analyse_are_stated() -> None:
     (note,) = coverage_notes(make_summary(taint_functions_skipped=2), None)
     assert "did not look into 2 function(s)" in note and "taint.max_function_nodes" in note
+
+
+def test_failed_analyses_come_first_and_are_named_in_words() -> None:
+    failed = ("analyse-rules", "analyse-engines:bandit")
+    first, *_ = coverage_notes(
+        make_summary(analyses_failed=failed, files_without_rules=(("Rust", 1),)), Settings()
+    )
+    assert "the pattern rules; the engine bandit" in first
+    assert "means nothing" in first
