@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from codekavach.core.models.enums import EgressOutcome, PrivacyLevel
-from codekavach.privacy.stages import SLICE_LANGUAGE
+from codekavach.core.models.enums import CandidateKind, EgressOutcome, PrivacyLevel
+from codekavach.privacy.stages import SLICE_FAILED, SLICE_LANGUAGE
 from tests.integration import test_privacy_pipeline as pipeline
 from tests.integration.test_privacy_pipeline import Run, run_and_capture, vault_passphrase
 from tests.support.payload import segment, slice_of, unredacted
@@ -68,7 +68,7 @@ def project(into: Path) -> Path:
 def scan(tmp_path: Path, level: str, **privacy: object) -> Run:
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(pipeline, "STAGES", (*pipeline.STAGES, "analyse-iac"))
-        overrides = {"privacy": {"level": level, **privacy}}
+        overrides: dict[str, object] = {"privacy": {"level": level, **privacy}}
         return run_and_capture(project(tmp_path), overrides=overrides)
 
 
@@ -117,6 +117,29 @@ def test_where_such_a_file_may_not_be_sent_there_is_no_payload(
     failures = pipeline.failures_of(run.outcome, "privacy-prepare")
     assert set(failures.values()) == {SLICE_LANGUAGE}
     assert len(failures) == len(run.candidates)
+
+
+MANIFEST = (
+    '{\n  "name": "zorvex-web",\n  "dependencies": {"lodash": "4.17.15", "axios": "0.21.0"}\n}\n'
+)
+KEYS = 'zorvex:\n  aws_access_key_id: "AKIAQ7ZJ4NTRW2PXM5KD"\n'
+
+
+@pytest.mark.parametrize("level", ["L1", "L2", "L3", "L4"])
+def test_a_dependency_or_a_secret_in_such_a_file_is_never_sent(tmp_path: Path, level: str) -> None:
+    """That the format can be sent does not make a manifest or a file of keys something to send."""
+    root = tmp_path / "project"
+    (root / ".git").mkdir(parents=True)
+    (root / "package.json").write_text(MANIFEST, encoding="utf-8")
+    (root / "keys.yaml").write_text(KEYS, encoding="utf-8")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(pipeline, "STAGES", (*pipeline.STAGES, "analyse-sca", "analyse-secrets"))
+        run = run_and_capture(root, overrides={"privacy": {"level": level}})
+    kinds = {candidate.kind for candidate in run.candidates}
+    assert kinds == {CandidateKind.DEPENDENCY, CandidateKind.SECRET}
+    assert not run.payloads and not run.ledger
+    failures = pipeline.failures_of(run.outcome, "privacy-prepare")
+    assert failures == {str(candidate.id): SLICE_FAILED for candidate in run.candidates}
 
 
 SQL = """-- Zorvex schema

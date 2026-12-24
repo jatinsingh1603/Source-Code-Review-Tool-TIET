@@ -479,10 +479,12 @@ def _refusal(candidate: Candidate, *, unavailable: str | None) -> str | None:
     """Why ``candidate`` is not prepared whatever its slice looks like, or ``None``.
 
     For a secret the model would only see the placeholder that replaced it: nothing to review, and
-    the slice of a file full of secrets would repeat once per secret. It is decided before the
-    review limit, so the reason does not depend on the limit.
+    the slice of a file full of secrets would repeat once per secret. A dependency finding is a
+    fact about a published package, so the manifest or lock file it stands in is not sent, whether
+    or not that kind of file can be. Both are decided before the review limit, so the reason does
+    not depend on the limit.
     """
-    if candidate.kind is CandidateKind.SECRET:
+    if candidate.kind in _NO_CODE:
         return SLICE_FAILED
     return unavailable
 
@@ -868,8 +870,8 @@ class PrivacyPrepareStage:
                     ctx.fail_item(str(candidate.id), refusal)
                     continue
                 if limit is not None and len(payloads) >= limit:
-                    # A dependency finding has no code slice either: it would
-                    # not have been sent without the limit, so the limit is not its reason.
+                    # A finding that has no slice would not have been sent without the limit, so
+                    # the limit is not its reason.
                     view = policy_view(index, policy, tier, candidate, level)
                     refused = self._unsliceable(ctx, candidate, level, index=view, budget=budget)
                     ctx.fail_item(str(candidate.id), refused or REVIEW_LIMIT)

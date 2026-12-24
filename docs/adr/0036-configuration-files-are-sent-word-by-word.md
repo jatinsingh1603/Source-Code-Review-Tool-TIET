@@ -51,6 +51,8 @@ Lines, indentation and punctuation stay. A hyphenated word is public only as a w
 
 **The levels.** L1 sends the redacted text as written, as it does for code. L4 sends nothing of these files: no fact is defined for them, and a made-up one would be worse than none. With `privacy.structured.enabled` off nothing is sent at any level.
 
+**The findings.** A secret and a dependency finding have no payload, whatever file they stand in: the gate asks for the kind of the finding before it looks at the file.
+
 **What stays out.** GraphQL, logs, Markdown, shell scripts and HTML. Their words are mostly prose or names, so what would be left says too little to judge a finding.
 
 ### Consequences (positive, negative, neutral)

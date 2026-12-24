@@ -93,4 +93,6 @@ spec:
 - L1 sends such a file as written, with placeholders for secrets, personal data and listed terms. L4 sends nothing of it, because there are no abstract facts for it.
 - `privacy.structured.enabled = false` keeps these files on the machine at every level. Their findings then carry the evidence of the engines only.
 
+Not sent at any level: secret and dependency findings, also when they stand in such a file (`package.json`, a file of keys).
+
 Not sent at any level: GraphQL schemas, logs, Markdown, shell scripts and HTML. A finding in one of them is reported with the reason `privacy_slice_language`.

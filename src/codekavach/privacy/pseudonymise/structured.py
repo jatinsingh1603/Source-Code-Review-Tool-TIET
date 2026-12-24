@@ -53,10 +53,10 @@ _RUN: Final = r"[^\x00-\x20!-/:-@\[-^`{-\x7f\s]+"
 _WORD: Final = re.compile(rf"{_RUN}(?:-{_RUN})*")
 _PIECE: Final = re.compile(_RUN)
 _PHRASE: Final = re.compile(rf"(?<![\w./+-]){_RUN}(?:[./+-]{_RUN})+(?![\w/+-])")
-_ADDRESS: Final = re.compile(r"[0-9]+(?:\.[0-9]+){3,}")
+_ADDRESS: Final = re.compile(r"(?<![0-9])[0-9]+(?:\.[0-9]+){3,}")
 _DIGITS: Final = re.compile(r"[0-9]+")
 _VERSION: Final = re.compile(r"v[0-9]{1,2}")
-_MEASURE: Final = re.compile(r"([0-9]+)([KMGT]i?B?|[kmg]b?|ms|us|ns|[smhd])")
+_MEASURE: Final = re.compile(r"(?<![0-9])([0-9]+)([KMGT]i?B?|[kmg]b?|ms|us|ns|[smhd])")
 _ESCAPE: Final = re.compile(
     r"\\(?:x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|[0-7]{3}|[abefnrtv])"
 )
@@ -97,18 +97,18 @@ _KEYS: Final[dict[StructuredForm, tuple[str, ...]]] = {
     ),
     StructuredForm.JSON: (r"\"(?P<k>(?:\\.|[^\"\\\n])*)\"\s*:",),
     StructuredForm.TOML: (
-        r"^[ \t]*\[+(?P<k>[^\]\n]+)\]",
-        r"^[ \t]*(?P<k>[\w.\"' \t-]+?)[ \t]*=",
+        r"^[ \t]*+\[++(?P<k>[^\]\n]++)\]",
+        r"^[ \t]*+(?P<k>[\w.\"'-]++(?:[ \t]++[\w.\"'-]++)*+)[ \t]*+=",
         r"[{,][ \t]*(?P<k>[\w.-]+)[ \t]*=",
     ),
     StructuredForm.PROPERTIES: (
         r"^[ \t]*\[(?P<k>[^\]\n]+)\]",
         r"^[ \t]*(?:export[ \t]+)?(?P<k>[^\s=:\[][^=:\n]*?)[ \t]*[=:]",
     ),
-    StructuredForm.XML: (r"</?(?P<k>[\w:.-]+)", r"(?P<k>[\w:.-]+)\s*=\s*[\"']"),
+    StructuredForm.XML: (r"</?(?P<k>[\w:.-]+)", r"(?<![\w:.-])(?P<k>[\w:.-]++)\s*+=\s*+[\"']"),
     StructuredForm.DOCKERFILE: (
         r"^[ \t]*(?i:ENV|ARG|LABEL)[ \t]+(?P<k>[\w.-]+)",
-        r"(?P<k>\b[A-Za-z_][\w.]*)=",
+        r"(?<![\w.])(?P<k>[A-Za-z_][\w.]*+)=",
         r"^[ \t]*(?P<k>(?i:EXPOSE))\b",
         r"(?i:\bAS)[ \t]+(?P<k>[\w.-]+)[ \t]*$",
         r"--from=(?P<k>[\w.-]+)",

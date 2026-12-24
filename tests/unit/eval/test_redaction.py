@@ -231,12 +231,12 @@ def test_the_run_goes_through_the_product_and_sends_nothing(
     results = run_redaction(levels=["L1", "L2"], out=str(out), controls=controls(tmp_path))
     one, two = (results["levels"][level] for level in ("L1", "L2"))
     # L1 leaves names and comments as they are, and nobody told it which ones are private.
-    assert (one["exact"]["count"], one["exact"]["of"]) == (4, 4)
-    assert (two["combined"]["count"], two["combined"]["of"]) == (0, 4)
-    for entry in (one, two):
-        assert (entry["blocked"]["count"], entry["blocked"]["of"]) == (1, 2)
-        assert entry["by_form"]["sql"] == {"samples": 1, "blocked": 1, "marks": 0, "leaked": 0}
-        assert entry["marks_in_blocked_samples"] == 2
+    assert (one["exact"]["count"], one["exact"]["of"]) == (6, 6)
+    assert (two["combined"]["count"], two["combined"]["of"]) == (0, 6)
+    for entry, leaked in ((one, 2), (two, 0)):
+        assert (entry["blocked"]["count"], entry["blocked"]["of"]) == (0, 2)
+        assert entry["by_form"]["sql"] == {"samples": 1, "blocked": 0, "marks": 2, "leaked": leaked}
+        assert entry["marks_in_blocked_samples"] == 0
     assert results["arm"] == {"dictionary": "none", "label": "blind"}
     # The command in a published result is one that a reader can type.
     command = results["provenance"]["command"]

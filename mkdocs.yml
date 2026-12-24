@@ -300,3 +300,4 @@ nav:
           - "ADR-0032: findings about something missing show the whole function": adr/0032-findings-about-something-missing-show-the-whole-function.md
           - "ADR-0033: release contents, versions and distribution": adr/0033-release-contents-versions-and-distribution.md
           - "ADR-0035: registered content is kept back wherever it is found": adr/0035-registered-content-is-kept-back-wherever-it-is.md
+          - "ADR-0036: configuration files and SQL are sent word by word": adr/0036-configuration-files-are-sent-word-by-word.md

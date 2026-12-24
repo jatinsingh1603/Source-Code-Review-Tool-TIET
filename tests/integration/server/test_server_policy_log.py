@@ -61,8 +61,10 @@ def test_never_send_candidates_are_named_in_the_scan_log(tmp_path: Path) -> None
         after, sent_after = _scan(client, headers)
         kept = [m for m in after if "privacy policy keeps their files local" in m]
         assert len(kept) == 1 and kept[0].split()[0].isdigit() and int(kept[0].split()[0]) > 0
-        # The code findings among them are exactly the payloads that are no longer made.
-        code = re.search(r"\. (\d+) (?:is a code finding|are code findings)", kept[0])
+        # The findings in code or configuration among them are the payloads no longer made.
+        code = re.search(
+            r"\. (\d+) (?:is a finding|are findings) in code or configuration", kept[0]
+        )
         assert code is not None, kept[0]
         assert int(code.group(1)) == sent_before - sent_after > 0
         # Asking the model about a finding in a never-send file sends nothing, and says why.
