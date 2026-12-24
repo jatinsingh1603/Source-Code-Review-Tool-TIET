@@ -12,10 +12,10 @@ Two obvious answers fail. Keeping everything local with conventional static anal
 
 The adversary is an **honest-but-curious model provider**: it follows the protocol, but it keeps what it receives, may correlate requests across a project, and may be breached later. It sees every request. It does not see the client's machine, the vault, the project tree or the ground truth.
 
-What we want to protect, in decreasing order of how firmly we can promise it:
+What we want to protect, with the most firmly protected first:
 
-1. **Secrets and personal data** (keys, passwords, tokens, identity numbers, contact details). Promise: they do not leave.
-2. **Business terms and names** (identifiers, string literals, comments, domain words). Promise: they are replaced, and a listed term is checked for verbatim.
+1. **Secrets and personal data** (keys, passwords, tokens, identity numbers, contact details). What a detector recognises is replaced at every level, and a request that still contains a recorded value is blocked. A detector can miss a value of an unusual form; from L2 up, texts and comments are replaced whether a detector recognised something in them or not.
+2. **Business terms and names** (identifiers, string literals, comments, domain words). From L2 up they are replaced, and a request that still contains a recorded name or a listed term is blocked. At L1 only the terms you list and those the tool recognises are replaced.
 3. **Business logic** (what the code does). Aim: disclose as little as the question needs, and measure what remains.
 
 Out of scope: an attacker on the client machine, a malicious user with legitimate access, and the content of the report once it is delivered.
@@ -27,7 +27,7 @@ The heavy lifting is local. Deterministic engines, secret detection, dependency 
 1. **Redact.** Secrets and personal data are replaced by typed placeholders (`<SECRET_1>`, `<EMAIL_2>`). The original values go into a local, encrypted **vault** and are never written anywhere else.
 2. **Slice.** Only the smallest code needed to judge the candidate is cut out: the enclosing function, or the path from source to sink, with stubs for callees. No whole files.
 3. **Pseudonymise.** Identifiers are renamed consistently (`fn_3`, `param_1`), strings and comments are neutralised, and listed business terms are removed. The mapping stays in the vault.
-4. **Guard.** Immediately before sending, an **egress guard** scans the final bytes for any recorded secret, listed term or original identifier, and for residual personal data. A hit blocks the request. The guard sits in the only code path that can send, so nothing bypasses it.
+4. **Guard.** Immediately before sending, an **egress guard** scans the final bytes for any recorded secret, listed term or original identifier, and for residual personal data. A hit blocks the request. The guard sits in the only code path that opens a connection to a provider. What a provider of kind `cli-bridge`, a program on your machine, sends on its own is outside it.
 5. **Ledger.** Every request, sent or blocked, is appended to a hash-chained **egress ledger** with the payload hash. The ledger is the evidence of what left.
 6. **Restore.** The model's verdict, written about `fn_3` and `param_1`, is mapped back to real files, lines and names locally, and only then rated and reported.
 
@@ -58,32 +58,32 @@ Three results of 24 December 2026, all offline with the mock provider. The comma
 
 | Level | Canary gate | Secrets | Personal data | Business terms |
 |-------|-------------|---------|---------------|----------------|
-| L1 | **fail** | 0 of 11 (at most 28.5%) | 0 of 9 (at most 33.6%) | 16 of 16 (100.0%, 79.4% to 100.0%) |
+| L1 | **fail** | 0 of 11 (at most 28.5%) | 0 of 9 (at most 33.6%) | 8 of 16 (50.0%, 24.7% to 75.3%) |
 | L2 | pass | 0 of 11 (at most 28.5%) | 0 of 9 (at most 33.6%) | 0 of 16 (at most 20.6%) |
 | L3 | pass | 0 of 11 (at most 28.5%) | 0 of 9 (at most 33.6%) | 0 of 12 (at most 26.5%) |
 | L4 | pass | 0 of 11 (at most 28.5%) | 0 of 9 (at most 33.6%) | 0 of 12 (at most 26.5%) |
 
-L1 fails. It removes secrets, personal data and *listed* terms and keeps comments, texts and names, so every business term that nobody had listed went out. Earlier versions of this page said that L1 passes; that run had given the tool the list of planted terms. With the list supplied, L1 passes again, which says only that a listed term is found. **Do not use L1 with a remote provider for code whose vocabulary is confidential unless the term list is complete.** From L2 up comments and names are replaced, and no planted value got out. The samples are small: none of 12 does not rule out a rate of 26 percent.
+L1 fails. It removes secrets, personal data and *listed* terms and keeps comments, texts and names, so business terms that nobody had listed go out: half of those in the code that was sent. A word that stands in many places of the code is recognised as a business word without a list; of the terms made up for this run, each of which stands in one place only, 8 of 9 went out. Earlier versions of this page said that L1 passes; that run had given the tool the list of planted terms. With the list supplied, L1 passes again, which says only that a listed term is found. **Do not use L1 with a remote provider for code whose vocabulary is confidential unless the term list is complete.** From L2 up comments and names are replaced, and no planted value got out. The samples are small: none of 12 does not rule out a rate of 26 percent.
 
 **What an attacker reads from the payloads.** Arm: **blind**, from L2 up, since no attack is run on a level that leaks.
 
 | Level | Identifier recovery | Code coverage | Pairs linkable | Payloads that point to the project |
 |-------|--------------------:|--------------:|---------------:|---------------------------:|
-| L2 | 0.16 | 0.45 | 0.29 | 1.00 |
-| L3 | 0.30 | 0.10 | 0.29 | 0.79 |
+| L2 | 0.22 | 0.49 | 0.44 | 1.00 |
+| L3 | 0.38 | 0.14 | 0.35 | 0.77 |
 | L4 | not measured | 0.00 | 0.00 | not measured |
 
-L3 sends about a third of the lines that L2 sends (142 against 401, of 919). It is not lower than L2 in every column: 12 of the 40 project names in the code it sends can still be read, whole or in part, against 14 of 85 at L2, because the names of public libraries stay in clear and some project names share their words (`fetchPartnerRate` and `fetch`). The last column is the share of payloads that single out this project among 59 public ones for a reader who already has its code: **hiding names does not hide a project whose source is known**, because its structure is still there. L4 sends abstract facts instead of code.
+L3 sends less than half of the lines that L2 sends (169 against 429, of 919). It is not lower than L2 in every column: 16 of the 42 project names in the code it sends can still be read, whole or in part, against 19 of 88 at L2, because the names of public libraries stay in clear and some project names share their words (`fetchPartnerRate` and `fetch`). The last column is the share of payloads that single out this project among 59 public ones for a reader who already has its code: **hiding names does not hide a project whose source is known**, because its structure is still there. L4 sends abstract facts instead of code.
 
 **Somebody else's code.** Arm: **blind**. The 300 code samples of workload 4 of the LLM-Redactor benchmark, in which its authors marked every private name ([RESOURCE.md](../../RESOURCE.md)), run through detection, redaction, pseudonymisation and the guard. A cell counts marks in the samples that were not blocked.
 
 | Level | Leaked exactly | Leaked in part | Either | Samples blocked |
 |-------|----------------|----------------|--------|-----------------|
-| L1 | 472 of 522 (90.4%, 87.6% to 92.8%) | 22 of 522 (4.2%, 2.7% to 6.3%) | 494 of 522 (94.6%, 92.3% to 96.4%) | 163 of 300 (54.3%, 48.5% to 60.1%) |
-| L2 | 0 of 434 (at most 0.8%) | 0 of 434 (at most 0.8%) | 0 of 434 (at most 0.8%) | 185 of 300 (61.7%, 55.9% to 67.2%) |
-| L3 | 0 of 434 (at most 0.8%) | 0 of 434 (at most 0.8%) | 0 of 434 (at most 0.8%) | 185 of 300 (61.7%, 55.9% to 67.2%) |
+| L1 | 420 of 522 (80.5%, 76.8% to 83.8%) | 7 of 522 (1.3%, 0.5% to 2.7%) | 427 of 522 (81.8%, 78.2% to 85.0%) | 163 of 300 (54.3%, 48.5% to 60.1%) |
+| L2 | 0 of 522 (at most 0.7%) | 0 of 522 (at most 0.7%) | 0 of 522 (at most 0.7%) | 163 of 300 (54.3%, 48.5% to 60.1%) |
+| L3 | 0 of 522 (at most 0.7%) | 0 of 522 (at most 0.7%) | 0 of 522 (at most 0.7%) | 163 of 300 (54.3%, 48.5% to 60.1%) |
 
-At L1 nearly every marked name went out. From L2 up none did, in the samples that gave a payload. **More than half of the samples gave none**: 163 are SQL, Dockerfile, GraphQL, log or Markdown text, which the tool does not cut slices from, and at L2 and L3 another 22 were stopped by a check of the pseudonymiser that mistook a word in one of the tool's own placeholders for a name. A blocked sample leaks nothing and is not reviewed either, so it is counted apart and its names are in no rate: the zero at L2 stands for 434 of the 1,118 marked names.
+At L1 four of five marked names went out. From L2 up none did, in the samples that gave a payload. **More than half of the samples gave none**: 163 are SQL, Dockerfile, GraphQL, log or Markdown text, which the tool does not cut slices from. A blocked sample leaks nothing and is not reviewed either, so it is counted apart and its names are in no rate: the zero at L2 stands for 522 of the 1,118 marked names.
 
 These figures come from one small synthetic project, one synthetic benchmark and attackers without a language model. They show where the protection holds and where it does not on this material; they do not show that the figures generalise. An attack by a language model is built (`--attacker-provider`) and no run with one is published yet, so nothing here says how many names a good model would guess.
 

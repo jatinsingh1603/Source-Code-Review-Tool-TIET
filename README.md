@@ -12,7 +12,7 @@
 
 ## What it is
 
-CodeKavach finds vulnerabilities in source code with deterministic engines, lets a large language model judge and explain each candidate, and produces an audit-style report. Between the two it puts a **privacy layer**: secrets and personal data are redacted, identifiers are pseudonymised, only a minimal slice of code is prepared, an **egress guard** blocks anything that still contains a known secret or business term, and an **egress ledger** records every byte that left, so the claim "this is what the provider saw" can be checked.
+CodeKavach finds vulnerabilities in source code with deterministic engines, lets a large language model judge and explain each candidate, and produces an audit-style report. Between the two it puts a **privacy layer**: secrets and personal data are redacted, identifiers are pseudonymised, only a minimal slice of code is prepared, an **egress guard** blocks anything that still contains a known secret or business term, and an **egress ledger** records each payload that was sent or blocked, so the claim "this is what the provider saw" can be checked.
 
 ![The Overview of a scanned sample project: open findings by severity, the privacy score and the risk matrix](docs/img/dashboard-overview.png)
 
@@ -114,6 +114,8 @@ CodeKavach does the heavy lifting locally and sends the LLM only what it needs t
 
 The numbers are not the order: from the strictest to the most open it is L0, L4, L3, L2, L1.
 
+"Protects secrets/PII" means the values that a detector recognises. A detector can miss one of an unusual form: at L1 it is then sent with the code, while from L2 up all texts and comments are replaced.
+
 Pseudonymisation is reversible only with a mapping vault that never leaves the client's environment.
 
 ### Known limits
@@ -123,7 +125,7 @@ CodeKavach reduces and measures disclosure; it does not make disclosure impossib
 
 - A vulnerability-relevant slice is still real program structure. At L2 and L3 the control flow of the slice, the shapes of literals (for example the skeleton of an SQL string) and the names of public library APIs are visible to the provider. Public API names can reveal the technology stack and hint at the domain.
 - The automated leak check proves that no *recorded* original identifier, literal, secret or listed domain term of four or more characters appears verbatim in anything sent. It does not prove that no *meaning* can be inferred.
-- How much an adversarial provider can reconstruct (identifier recovery, business-logic summarisation, slice re-assembly, re-identification of the project) is an open research question that this project measures in its [leakage evaluation](docs/research/results/README.md) rather than assumes. The published runs use heuristic attackers, no language model, and one small synthetic project: at L3 about three names in ten in the code sent were still readable, whole or in part, and at L1 every business term that nobody had listed went out. Treat the business-logic protection as a hypothesis under test, and measure your own project with `codekavach eval leakage --scan latest`.
+- How much an adversarial provider can reconstruct (identifier recovery, business-logic summarisation, slice re-assembly, re-identification of the project) is an open research question that this project measures in its [leakage evaluation](docs/research/results/README.md) rather than assumes. The published runs use heuristic attackers, no language model, and one small synthetic project: at L3 nearly four names in ten in the code sent were still readable, whole or in part, and at L1 half of the planted business terms went out when nobody had listed them. Treat the business-logic protection as a hypothesis under test, and measure your own project with `codekavach eval leakage --scan latest`.
 - A provider of kind `cli-bridge` is a program on your machine. CodeKavach checks and records the prompt it gives that program, but it cannot see or limit what the program itself sends, or to whom. The kind is off unless the operator sets `llm.allow_command_providers`.
 - Paths that must not be disclosed in any form should be assigned L4, L0 or `never-send` by policy.
 - What the tool does not defend against, beyond privacy (an insider, a compromised provider account, an engine the operator chose to install), is listed in [the threat model](docs/THREAT_MODEL.md#9-what-we-do-not-defend-against).

@@ -12,8 +12,8 @@ A slow test repeats the leakage runs and fails when these files no longer descri
 
 | Directory | What it is | Made |
 | --- | --- | --- |
-| `.` and `techniques/` | detection arms, and pseudonymisation techniques one at a time | 2026-12-23, commit `8d6fee4a` |
-| `leakage/` | blind, L1 to L4: what the tool protects when it is told nothing | 2026-12-24, commit `d3a845b2` |
+| `.` and `techniques/` | detection arms, and pseudonymisation techniques one at a time | 2026-12-24, commit `901313a3` |
+| `leakage/` | blind, L1 to L4: what the tool protects when it is told nothing | the same |
 | `leakage-L2-L4/` | blind, L2 to L4 with the ablations: the attacks, which do not run while a level leaks | the same |
 | `leakage-supplied/` | supplied, L1 to L4: the list of planted terms was given | the same |
 
@@ -43,9 +43,11 @@ run and misleading about the tool, and the figures are replaced:
   term file that the privacy layer reads. (It never listed the planted secrets.) That such a term is not
   found in a payload shows that a listed term is removed and nothing else. The default run is now
   **blind**: no planted value is listed, and a configuration that lists one is refused.
-* **L1 fails the gate.** All 16 planted business terms in the code that was sent went out, and so did the
-  project's own name, which stands in a docstring and a literal. L1 keeps comments, texts and names by
-  design. No secret and no personal datum went out. The failure is published and the gate is unchanged.
+* **L1 fails the gate.** 8 of the 16 planted business terms in the code that was sent went out. L1 keeps
+  comments, texts and names by design. No secret and no personal datum went out. The failure is published
+  and the gate is unchanged. In the run of the same morning (commit `d3a845b2`) all 16 went out; since then
+  the tool recognises words that stand in many places of the code as business words. That does not help a
+  term that stands in one place: of the terms made up for the run, 8 of 9 went out.
 * **L2, L3 and L4 pass blind**, with values made up from a seed when the run starts, so that no detector
   can have been written against them.
 * **Zero is given with what it allows.** "0 of 12" is printed with the highest rate that the count does not
@@ -67,14 +69,17 @@ How to read the rest honestly:
 * A rate that was not measured is `null` with a reason, never zero. L4 payloads are abstract facts,
   not lines of code, so identifier recovery does not apply and L4 has no score.
 * Identifier recovery counts only the names in the code that was sent. Results published before
-  2026-12-23 counted the names of whole files and are not comparable: L1 read 0.73 then and 0.99 now.
-* The run of 2026-12-23 at commit `8d3d7109` read better at L2 and L3 (privacy score 85.7 and 87.9,
-  now 76.9 and 82.1). It was not safer: a finding whose code held a listed term inside a name was
-  left out of the review, so its code was not counted. Those findings are reviewed now.
+  2026-12-23 counted the names of whole files and are not comparable.
+* The privacy score fell in three steps while the review became more complete: 85.7 at L2 and 87.9 at L3
+  on 2026-12-23 (commit `8d3d7109`), 76.9 and 82.1 the next morning (`d3a845b2`), 72.1 and 77.1 now. The
+  first figures were not safer: a finding whose code held a listed term inside a name was left out of the
+  review, so its code was not counted. Since `6d5198ef` a finding that says something is missing, such as an
+  access check, sends the whole function, because a model dismissed real flaws without it. That is a
+  disclosure the setting L3 has now and did not have before.
 * The attack by a model was run with the `offline` attacker, **which is a baseline and no model**. Its low
   figures say nothing about what a language model recovers. No run with a model is published.
 * A payload can be traced to KavachBank by a reader who has its source: at L2 every payload, at L3 about
-  four in five, among 59 public projects. Replacing names does not hide a project that is known.
+  three in four, among 59 public projects. Replacing names does not hide a project that is known.
 * The attackers are heuristic (verbatim and sub-word identifier recovery, a keyword sector
   classifier, line coverage and pseudonym linkability). A low score means these attackers
   recovered little, not that no attacker could.
@@ -82,17 +87,16 @@ How to read the rest honestly:
 
 ## `llm-redactor-wl4/`
 
-`codekavach eval redaction` at commit `d3a845b2`: the 300 code samples of workload 4 of the
+`codekavach eval redaction` at commit `901313a3`: the 300 code samples of workload 4 of the
 [LLM-Redactor benchmark](https://github.com/jayluxferro/llm-redactor), in which its authors marked every
 private name. No model, nothing sent, no name listed. The corpus is fetched with a pinned digest and is not
 in this repository; these files hold counts only.
 
-* L1: 494 of 522 marked names went out, exactly or in part. L2 and L3: 0 of 434 (at most 0.8 percent).
+* L1: 427 of 522 marked names went out, exactly or in part. L2 and L3: 0 of 522 (at most 0.7 percent).
 * 163 of the 300 samples are blocked at every level because they are SQL, Dockerfile, GraphQL, log or Markdown
-  text, from which no slice is cut. At L2 and L3, 22 Python samples more are blocked by a false alarm: a
-  dictionary key `email` is renamed, and the check for surviving names then finds the word in the placeholder
-  `<PII:email:1>`. Blocked samples sent nothing and were not reviewed. They are no success, and their names
-  are in none of the rates.
+  text, from which no slice is cut. Blocked samples sent nothing and were not reviewed. They are no success,
+  and their names are in none of the rates. A false alarm that blocked 22 Python samples more in the run at
+  commit `d3a845b2` is gone.
 * The rates of the benchmark's authors are over all 300 samples and other methods. They are not
   comparable with these.
 

@@ -40,7 +40,7 @@ The version is printed by `codekavach --version`. Dependencies are pinned with h
 - [ ] `.env` is not in git, and only the account that runs the server can read it.
 - [ ] The dashboard is reachable only from where you intend. It listens on `127.0.0.1` by default and has no TLS of its own: put a reverse proxy with TLS in front before you open it to a network.
 - [ ] The [organisation policy](configuration/organisation-policy.md) is in place: the minimum privacy level, `never-send` paths and the providers you allow.
-- [ ] Your business terms are listed. A term that nobody listed goes out at L1 and is not looked for by the zero-leak check.
+- [ ] Your business terms are listed. A term that is neither listed nor recognised goes out at L1, and a term that nobody listed is not looked for by the zero-leak check.
 - [ ] A backup of the data was made and restored once ([Backup and upgrade](guide/deploy.md#backup-and-upgrade)).
 - [ ] The first scan of real code ran with **No-send (dry run)** on, and a person read the payloads in **Privacy Inspect** before anything was sent.
 - [ ] The people who will use it have read [Known limits](../README.md#known-limits).
@@ -57,7 +57,7 @@ The version is printed by `codekavach --version`. Dependencies are pinned with h
 ## Limits to tell your users
 
 - **Disclosure is reduced and measured, not eliminated.** At L2 and L3 the control flow of a slice, the shapes of literals and public library names are visible to the provider ([Whitepaper](guide/whitepaper.md#5-known-limits)).
-- **The egress ledger is tamper-evident, not tamper-proof.** Keep the head hash printed in each report outside the server.
+- **The egress ledger is tamper-evident, not tamper-proof.** Somebody with its key, or an older copy of the whole state directory, passes the check. Keep the head hash printed in each report outside the server.
 - **The `mock` provider has no judgement.** It exercises the pipeline without a model; its verdicts say nothing about the code.
 - **Detection depends on the engines present.** Opengrep, Bandit and ESLint are optional, and the log of a scan names those that are missing.
 - **The VS Code extension** works through the command line and is not on the Marketplace. Its installation in a desktop VS Code was not exercised by the project: try it once before you rely on it.
