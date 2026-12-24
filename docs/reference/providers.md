@@ -4,21 +4,23 @@
 
 Every provider kind CodeKavach knows, the wire format its adapter speaks, and how far it has been verified. Adapters build requests and parse answers only; every request leaves through the egress guard, the ledger and the single transport (invariant I1).
 
-| kind | name | wire format | local | key | structured output | verification |
-|------|------|-------------|-------|-----|-------------------|--------------|
-| `anthropic` | Anthropic | anthropic-messages | no | yes | json_schema, tool, forced_tool, prompt | verified offline (request building and recorded envelopes) |
-| `azure-openai` | Azure OpenAI | openai-chat | no | yes | json_schema, json_object, prompt | verified offline (request building and recorded envelopes) |
-| `bedrock` | AWS Bedrock | bedrock-converse | no | yes | json_schema, tool, forced_tool, prompt | verified offline (request building and recorded envelopes) |
-| `cli-bridge` | Command line bridge | subprocess | no | no | prompt | verified offline (request building and recorded envelopes) |
-| `gemini` | Google Gemini | gemini-generate-content | no | yes | json_schema, json_object, prompt | verified offline (request building and recorded envelopes) |
-| `litellm` | LiteLLM proxy | openai-chat | no | no | json_schema, json_object, prompt | verified offline (request building and recorded envelopes) |
-| `mock` | Mock (offline) | none | yes | no | json_schema | verified offline (request building and recorded envelopes) |
-| `ollama` | Ollama (native) | ollama-chat | yes | no | json_schema, json_object, prompt | verified offline (request building and recorded envelopes) |
-| `openai` | OpenAI | openai-responses | no | yes | json_schema, json_object, prompt | verified against a live endpoint |
-| `openai-compatible` | OpenAI-compatible server | openai-chat | no | no | json_schema, json_object, prompt | verified offline (request building and recorded envelopes) |
-| `replay` | Replay (recorded) | none | yes | no | json_schema | verified offline (request building and recorded envelopes) |
-| `vertex` | Google Vertex AI | gemini-generate-content | no | yes | json_schema, json_object, prompt | verified offline (request building and recorded envelopes) |
-| `xai` | xAI | openai-chat | no | yes | json_schema, json_object, prompt | verified offline (request building and recorded envelopes) |
+The last column says what has really answered. "Request shape tested only" means that the requests and hand-written answers of that wire format are tested offline, and that no real endpoint of this kind has been recorded. [Provider conformance](../process/provider-conformance.md) says how a recording is made and how support may be described. The trust tier is that of a provider without a `trust_tier` of its own; an `openai-compatible` server at a loopback address is `local`.
+
+| kind | name | wire format | trust tier | key | structured output | verification |
+|------|------|-------------|------------|-----|-------------------|--------------|
+| `anthropic` | Anthropic | anthropic-messages | public | yes | json_schema, tool, forced_tool, prompt | request shape tested only |
+| `azure-openai` | Azure OpenAI | openai-chat | public | yes | json_schema, json_object, prompt | request shape tested only |
+| `bedrock` | AWS Bedrock | bedrock-converse | public | yes | json_schema, tool, forced_tool, prompt | request shape tested only |
+| `cli-bridge` | Command line bridge | subprocess | public | no | prompt | request shape tested only |
+| `gemini` | Google Gemini | gemini-generate-content | public | yes | json_schema, json_object, prompt | request shape tested only |
+| `litellm` | LiteLLM proxy | openai-chat | public | no | json_schema, json_object, prompt | request shape tested only |
+| `mock` | Mock (offline) | none | local | no | json_schema | answers in this process |
+| `ollama` | Ollama (native) | ollama-chat | local | no | json_schema, json_object, prompt | request shape tested only |
+| `openai` | OpenAI | openai-responses | public | yes | json_schema, json_object, prompt | answer recorded from `agentrouter.org` on 2026-11-12 (`gpt-5.6-sol`, openai-responses), not from the vendor's own endpoint |
+| `openai-compatible` | OpenAI-compatible server | openai-chat | public | no | json_schema, json_object, prompt | request shape tested only |
+| `replay` | Replay (recorded) | none | local | no | json_schema | answers in this process |
+| `vertex` | Google Vertex AI | gemini-generate-content | public | yes | json_schema, json_object, prompt | request shape tested only |
+| `xai` | xAI | openai-chat | public | yes | json_schema, json_object, prompt | request shape tested only |
 
 ## Retention, training and processors
 
@@ -78,31 +80,31 @@ What each provider's own page said on the day it was read. It is not a contract:
 
 A provider entry with `preset = "<name>"` takes the preset's endpoint, model, key reference and options; anything set explicitly in the entry wins.
 
-| preset | kind | endpoint | default model | key reference |
-|--------|------|----------|---------------|---------------|
-| `agentrouter` | `openai` | https://agentrouter.org/v1 | deepseek-v4.1-flash | env:CODEKAVACH_AGENTROUTER_API_KEY |
-| `agentrouter_claude` | `cli-bridge` | https://agentrouter.org | deepseek-v4.1-flash | env:CODEKAVACH_AGENTROUTER_API_KEY |
-| `agentrouter_codex` | `cli-bridge` | https://agentrouter.org/v1 | deepseek-v4.1-flash | env:CODEKAVACH_AGENTROUTER_API_KEY |
-| `anthropic` | `anthropic` | https://api.anthropic.com | - | kind default |
-| `deepseek` | `openai-compatible` | https://api.deepseek.com | - | env:DEEPSEEK_API_KEY |
-| `fireworks` | `openai-compatible` | https://api.fireworks.ai/inference/v1 | - | env:FIREWORKS_API_KEY |
-| `gemini` | `gemini` | https://generativelanguage.googleapis.com/v1beta | - | kind default |
-| `groq` | `openai-compatible` | https://api.groq.com/openai/v1 | - | env:GROQ_API_KEY |
-| `llama_cpp` | `openai-compatible` | http://127.0.0.1:8080/v1 | - | kind default |
-| `lmstudio` | `openai-compatible` | http://127.0.0.1:1234/v1 | - | kind default |
-| `localai` | `openai-compatible` | http://127.0.0.1:8080/v1 | - | kind default |
-| `model_studio` | `openai-compatible` | https://dashscope-intl.aliyuncs.com/compatible-mode/v1 | - | env:DASHSCOPE_API_KEY |
-| `moonshot` | `openai-compatible` | https://api.moonshot.ai/v1 | - | env:MOONSHOT_API_KEY |
-| `ollama` | `ollama` | http://127.0.0.1:11434 | - | kind default |
-| `ollama-openai` | `openai-compatible` | http://127.0.0.1:11434/v1 | - | kind default |
-| `ollama_openai` | `openai-compatible` | http://127.0.0.1:11434/v1 | - | kind default |
-| `openai` | `openai` | https://api.openai.com/v1 | - | kind default |
-| `openrouter` | `openai-compatible` | https://openrouter.ai/api/v1 | - | env:OPENROUTER_API_KEY |
-| `sglang` | `openai-compatible` | http://127.0.0.1:30000/v1 | - | kind default |
-| `together` | `openai-compatible` | https://api.together.ai/v1 | - | env:TOGETHER_API_KEY |
-| `vllm` | `openai-compatible` | http://127.0.0.1:8000/v1 | - | kind default |
-| `xai` | `xai` | https://api.x.ai/v1 | - | kind default |
-| `zai` | `openai-compatible` | https://api.z.ai/api/paas/v4 | - | env:ZAI_API_KEY |
+| preset | kind | endpoint | trust tier | default model | key reference |
+|--------|------|----------|------------|---------------|---------------|
+| `agentrouter` | `openai` | https://agentrouter.org/v1 | public | deepseek-v4.1-flash | env:CODEKAVACH_AGENTROUTER_API_KEY |
+| `agentrouter_claude` | `cli-bridge` | https://agentrouter.org | public | deepseek-v4.1-flash | env:CODEKAVACH_AGENTROUTER_API_KEY |
+| `agentrouter_codex` | `cli-bridge` | https://agentrouter.org/v1 | public | deepseek-v4.1-flash | env:CODEKAVACH_AGENTROUTER_API_KEY |
+| `anthropic` | `anthropic` | https://api.anthropic.com | public | - | kind default |
+| `deepseek` | `openai-compatible` | https://api.deepseek.com | public | - | env:DEEPSEEK_API_KEY |
+| `fireworks` | `openai-compatible` | https://api.fireworks.ai/inference/v1 | public | - | env:FIREWORKS_API_KEY |
+| `gemini` | `gemini` | https://generativelanguage.googleapis.com/v1beta | public | - | kind default |
+| `groq` | `openai-compatible` | https://api.groq.com/openai/v1 | public | - | env:GROQ_API_KEY |
+| `llama_cpp` | `openai-compatible` | http://127.0.0.1:8080/v1 | local | - | kind default |
+| `lmstudio` | `openai-compatible` | http://127.0.0.1:1234/v1 | local | - | kind default |
+| `localai` | `openai-compatible` | http://127.0.0.1:8080/v1 | local | - | kind default |
+| `model_studio` | `openai-compatible` | https://dashscope-intl.aliyuncs.com/compatible-mode/v1 | public | - | env:DASHSCOPE_API_KEY |
+| `moonshot` | `openai-compatible` | https://api.moonshot.ai/v1 | public | - | env:MOONSHOT_API_KEY |
+| `ollama` | `ollama` | http://127.0.0.1:11434 | local | - | kind default |
+| `ollama-openai` | `openai-compatible` | http://127.0.0.1:11434/v1 | local | - | kind default |
+| `ollama_openai` | `openai-compatible` | http://127.0.0.1:11434/v1 | local | - | kind default |
+| `openai` | `openai` | https://api.openai.com/v1 | public | - | kind default |
+| `openrouter` | `openai-compatible` | https://openrouter.ai/api/v1 | public | - | env:OPENROUTER_API_KEY |
+| `sglang` | `openai-compatible` | http://127.0.0.1:30000/v1 | local | - | kind default |
+| `together` | `openai-compatible` | https://api.together.ai/v1 | public | - | env:TOGETHER_API_KEY |
+| `vllm` | `openai-compatible` | http://127.0.0.1:8000/v1 | local | - | kind default |
+| `xai` | `xai` | https://api.x.ai/v1 | public | - | kind default |
+| `zai` | `openai-compatible` | https://api.z.ai/api/paas/v4 | public | - | env:ZAI_API_KEY |
 
 ## Built-in providers
 
@@ -113,4 +115,4 @@ These are present without configuration when named with `--provider <id>` (or as
 
 ## Conformance
 
-`pytest tests/conformance -m conformance` checks every adapter kind offline and replays the responses recorded under `tests/conformance/cassettes/` by `tools/record_conformance.py` (bundled synthetic payload only). `CODEKAVACH_CONFORMANCE_LIVE=1` adds a live probe of the providers named in `CODEKAVACH_CONFORMANCE_PROVIDERS` (default `agentrouter`); it is skipped without a key.
+`pytest tests/conformance -m conformance` checks every adapter kind offline and replays the responses recorded under `tests/conformance/cassettes/` by `tools/record_conformance.py` (bundled synthetic payload only). `CODEKAVACH_CONFORMANCE_LIVE=1` adds a live probe of the providers named in `CODEKAVACH_CONFORMANCE_PROVIDERS` (default `agentrouter`); it is skipped without a key, and refused for a provider whose retention terms nobody has read.

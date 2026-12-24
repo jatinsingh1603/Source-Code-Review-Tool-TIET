@@ -144,7 +144,7 @@ def record(provider_id: str, name: str, *, model: str | None, timeout: float) ->
     from codekavach.config import Settings  # noqa: PLC0415 - after the CI check
     from codekavach.core.pipeline.context import ConsentDecision  # noqa: PLC0415
     from codekavach.llm.providers.probe import exchange_probe  # noqa: PLC0415
-    from codekavach.llm.providers.registry import load_provider_metadata  # noqa: PLC0415
+    from codekavach.llm.providers.registry import wire_format  # noqa: PLC0415
     from codekavach.llm.selection import settings_for_provider  # noqa: PLC0415
     from codekavach.privacy.egress.probe import probe_payload  # noqa: PLC0415
 
@@ -163,7 +163,7 @@ def record(provider_id: str, name: str, *, model: str | None, timeout: float) ->
         status=result.status or 200,
         body=result.body,
         kind=kind,
-        wire_format=load_provider_metadata()[kind].wire_format,
+        wire_format=wire_format(configured),
         model=sent.request.model,
         host=configured.host,
         prompt_version=sent.request.prompt_version,

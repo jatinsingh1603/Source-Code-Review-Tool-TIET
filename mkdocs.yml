@@ -229,6 +229,7 @@ nav:
           - Command-line conventions: process/cli-conventions.md
           - Command-line snapshots: process/cli-snapshots.md
           - Engine adapters: process/engine-adapters.md
+          - Provider conformance: process/provider-conformance.md
           - Prompts: process/prompts.md
           - LLM red team: process/llm-red-team.md
           - Risk review: process/risk-review.md

@@ -3,9 +3,10 @@
 Owning epic: E22.
 
 Every member of ``ProviderKind`` has a metadata row (``load_provider_metadata``): its wire format,
-whether it runs on this machine, whether it needs a key and how far it was verified. A test fails
-when a kind is added without a row. What a provider retains is not here but in
-``data/llm/providers.yaml`` (``codekavach.config.provider_terms``), with the page it was read from.
+whether it runs on this machine and whether it needs a key. A test fails when a kind is added
+without a row. How far a kind was verified is read from the recordings (``docgen``) and never
+written here. What a provider retains is in ``data/llm/providers.yaml``
+(``codekavach.config.provider_terms``), with the page it was read from.
 
 Adapters are published as ``codekavach.providers`` entry points whose names are the kinds; each
 entry point names an ``AdapterSpec`` (callable, returning itself, because the plugin registry
@@ -63,49 +64,48 @@ class ProviderMetadata:
     wire_format: str
     local: bool
     needs_key: bool
-    verification: str  # live | offline
 
 
 _METADATA: Final[Mapping[ProviderKind, ProviderMetadata]] = MappingProxyType(
     {
         ProviderKind.ANTHROPIC: ProviderMetadata(
-            "anthropic", "Anthropic", "anthropic-messages", False, True, "offline"
+            "anthropic", "Anthropic", "anthropic-messages", False, True
         ),
         ProviderKind.OPENAI: ProviderMetadata(
-            "openai", "OpenAI", "openai-responses", False, True, "live"
+            "openai", "OpenAI", "openai-responses", False, True
         ),
         ProviderKind.GEMINI: ProviderMetadata(
-            "gemini", "Google Gemini", "gemini-generate-content", False, True, "offline",
+            "gemini", "Google Gemini", "gemini-generate-content", False, True
         ),
         ProviderKind.XAI: ProviderMetadata(
-            "xai", "xAI", "openai-chat", False, True, "offline"
+            "xai", "xAI", "openai-chat", False, True
         ),
         ProviderKind.BEDROCK: ProviderMetadata(
-            "bedrock", "AWS Bedrock", "bedrock-converse", False, True, "offline"
+            "bedrock", "AWS Bedrock", "bedrock-converse", False, True
         ),
         ProviderKind.AZURE_OPENAI: ProviderMetadata(
-            "azure-openai", "Azure OpenAI", "openai-chat", False, True, "offline"
+            "azure-openai", "Azure OpenAI", "openai-chat", False, True
         ),
         ProviderKind.OLLAMA: ProviderMetadata(
-            "ollama", "Ollama (native)", "ollama-chat", True, False, "offline"
+            "ollama", "Ollama (native)", "ollama-chat", True, False
         ),
         ProviderKind.OPENAI_COMPATIBLE: ProviderMetadata(
-            "openai-compatible", "OpenAI-compatible server", "openai-chat", False, False, "offline",
+            "openai-compatible", "OpenAI-compatible server", "openai-chat", False, False
         ),
         ProviderKind.LITELLM: ProviderMetadata(
-            "litellm", "LiteLLM proxy", "openai-chat", False, False, "offline"
+            "litellm", "LiteLLM proxy", "openai-chat", False, False
         ),
         ProviderKind.CLI_BRIDGE: ProviderMetadata(
-            "cli-bridge", "Command line bridge", "subprocess", False, False, "offline",
+            "cli-bridge", "Command line bridge", "subprocess", False, False
         ),
         ProviderKind.MOCK: ProviderMetadata(
-            "mock", "Mock (offline)", "none", True, False, "offline"
+            "mock", "Mock (offline)", "none", True, False
         ),
         ProviderKind.REPLAY: ProviderMetadata(
-            "replay", "Replay (recorded)", "none", True, False, "offline"
+            "replay", "Replay (recorded)", "none", True, False
         ),
         ProviderKind.VERTEX: ProviderMetadata(
-            "vertex", "Google Vertex AI", "gemini-generate-content", False, True, "offline",
+            "vertex", "Google Vertex AI", "gemini-generate-content", False, True
         ),
     }
 )  # fmt: skip

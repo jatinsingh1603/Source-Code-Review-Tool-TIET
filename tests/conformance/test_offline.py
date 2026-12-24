@@ -50,11 +50,8 @@ def adapter(kind: str) -> LLMProvider:
     return REGISTRY[kind].build("conformance", provider_settings(kind), SYNTHETIC_KEY)
 
 
-def test_every_kind_has_an_adapter_or_is_documented_unavailable() -> None:
-    metadata = load_provider_metadata()
-    for kind in ProviderKind:
-        if kind.value not in REGISTRY:
-            assert metadata[kind.value].verification == "unavailable", kind
+def test_every_kind_has_an_adapter() -> None:
+    assert set(REGISTRY) == {kind.value for kind in ProviderKind}
 
 
 @pytest.mark.parametrize("kind", KINDS)

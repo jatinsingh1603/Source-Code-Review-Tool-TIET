@@ -205,6 +205,7 @@ def exchange_probe(
     consent: ConsentDecision | None = None,
     state_dir: Path | None = None,
     project_root: Path | None = None,
+    limits: BudgetSettings | None = None,
 ) -> ProbeExchange:
     """Send the constant probe payload to ``provider_id`` through the egress session.
 
@@ -228,7 +229,7 @@ def exchange_probe(
         # the request lifecycle of a scan, without its cache, retries and budget: a provider that
         # refuses a setting is asked again without it, so the probe agrees with what a scan does
         managed = ManagedSession.for_settings(
-            session, configured, limits=BudgetSettings(), cache=None, max_retries=0
+            session, configured, limits=limits or BudgetSettings(), cache=None, max_retries=0
         )
         return managed.dispatch(
             request,
@@ -255,10 +256,12 @@ def probe_provider(
     consent: ConsentDecision | None = None,
     state_dir: Path | None = None,
     project_root: Path | None = None,
+    limits: BudgetSettings | None = None,
 ) -> ProbeOutcome:
     """Send the constant probe to ``provider_id`` and report what happened.
 
     ``project_root`` is the project the user is in: a command provider found inside it is not run.
+    ``limits`` caps what one probe may cost, repeated requests included.
     """
     configured = settings.llm.providers.get(provider_id)
     if configured is None:
@@ -274,6 +277,7 @@ def probe_provider(
             consent=consent,
             state_dir=state_dir,
             project_root=project_root,
+            limits=limits,
         )
     except ProviderError as error:
         reason = "unauthorised" if error.reason == "api_key_not_available" else "bad_response"
