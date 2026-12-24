@@ -22,7 +22,15 @@ from codekavach.parsing.imports import DefaultImportResolver, attach_imports
 from codekavach.parsing.spec import REGISTRY
 from codekavach.parsing.symbols import build_symbol_table
 
-SUFFIX = {Language.PYTHON: "py", Language.JAVASCRIPT: "js", Language.TYPESCRIPT: "ts"}
+SUFFIX = {
+    Language.PYTHON: "py",
+    Language.JAVASCRIPT: "js",
+    Language.TYPESCRIPT: "ts",
+    Language.JAVA: "java",
+    Language.GO: "go",
+    Language.PHP: "php",
+    Language.CSHARP: "cs",
+}
 
 
 def lower_source(

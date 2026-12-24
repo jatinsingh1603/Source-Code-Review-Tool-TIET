@@ -44,8 +44,8 @@ router = APIRouter(tags=["platform"])
 ReadDep = Depends(require(Permission.read))
 OperatorDep = Depends(require(Permission.settings_write))
 BUILTIN_ANALYSERS: Final = (
-    ("rules", "CodeKavach rules", "Pattern rules for Python and JavaScript"),
-    ("taint", "CodeKavach taint", "Source-to-sink data flow for Python, JavaScript, TypeScript"),
+    ("rules", "CodeKavach rules", "Pattern rules for {languages}"),
+    ("taint", "CodeKavach taint", "Source-to-sink data flow for {languages}"),
     ("secrets", "CodeKavach secrets", "Credential detectors with checksums and entropy"),
     ("iac", "CodeKavach IaC", "Terraform, Dockerfile, Kubernetes and CI misconfiguration"),
     ("sca", "CodeKavach SCA", "Dependency manifests against the offline advisory set"),
@@ -128,18 +128,32 @@ def _external_engines(settings: Any) -> list[dict[str, Any]]:
     return rows
 
 
+def _builtin_analysers() -> list[dict[str, Any]]:
+    """The analysers of CodeKavach itself, with the languages each one really covers."""
+    from codekavach.analysis.taint.stage import LANGUAGES as TAINT  # noqa: PLC0415
+    from codekavach.core.models.enums import Language  # noqa: PLC0415
+
+    covered = {"rules": _rule_languages(), "taint": frozenset(item.value for item in TAINT)}
+    rows: list[dict[str, Any]] = []
+    for engine_id, name, summary in BUILTIN_ANALYSERS:
+        languages = [item for item in Language if item.value in covered.get(engine_id, ())]
+        listed = ", ".join(item.display_name for item in languages)
+        rows.append(
+            {"id": engine_id, "name": name, "kind": "builtin", "installed": True,
+             "status": "installed", "summary": summary.format(languages=listed), "version": None,
+             "remediation": None, "languages": sorted(item.value for item in languages),
+             "licence": "MIT", "homepage": None, "default_enabled": True}
+        )  # fmt: skip
+    return rows
+
+
 def engine_list(state: ServerState) -> list[dict[str, Any]]:
     """Built-in analysers and external engines with their install status (cached a minute)."""
     with _engine_lock:
         cached = _engine_cache.get("engines")
         if cached is not None and time.monotonic() - cached[0] < ENGINE_CACHE_SECONDS:
             return list(cached[1])
-    rows: list[dict[str, Any]] = [
-        {"id": engine_id, "name": name, "kind": "builtin", "installed": True,
-         "status": "installed", "summary": summary, "version": None, "remediation": None,
-         "languages": [], "licence": "MIT", "homepage": None, "default_enabled": True}
-        for engine_id, name, summary in BUILTIN_ANALYSERS
-    ]  # fmt: skip
+    rows = _builtin_analysers()
     try:
         rows += _external_engines(server_settings(state))
     except Exception as error:  # noqa: BLE001 - the built-ins are still reported

@@ -28,7 +28,7 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Final, NamedTuple
 
 from codekavach.analysis.rules.pack import Catalogue, CatalogueEntry
-from codekavach.analysis.taint.catalogue import UNKNOWN_SOURCE, Binding, SinkMatch
+from codekavach.analysis.taint.catalogue import QUERY_KINDS, UNKNOWN_SOURCE, Binding, SinkMatch
 from codekavach.analysis.taint.cfg import build_cfg
 from codekavach.analysis.taint.defuse import places_in
 from codekavach.analysis.taint.ir import (
@@ -58,10 +58,6 @@ from codekavach.analysis.taint.state import (
 )
 from codekavach.analysis.taint.strings import (
     ANY_CONTEXT,
-    NARROWING,
-    OBJECT_PARSERS,
-    READ_METHODS,
-    STRING_METHODS,
     TEXT_CLEARS,
     TEXT_OPERATIONS,
     TEXT_STYLES,
@@ -70,6 +66,7 @@ from codekavach.analysis.taint.strings import (
     method_label,
     operation_of,
 )
+from codekavach.analysis.taint.vocabulary import NUMBER
 from codekavach.config.models.taint import TaintSettings
 from codekavach.core.models import Location, TaintRole
 
@@ -80,13 +77,8 @@ CLOCK_EVERY: Final = 64
 MAX_DEPTH: Final = 5  # the default of taint.max_depth
 UNPACKED: Final = frozenset({"*", "**", "..."})
 """Operators of an argument whose elements become several arguments."""
-VALIDATORS: Final = frozenset({"includes", "has", "contains", "__contains__"})
 PARAM_PREFIX: Final = "param:"
 ATTRIBUTE_PREFIX: Final = "self:"
-MUTATORS: Final = frozenset(
-    {"append", "add", "extend", "update", "insert", "push", "unshift", "setdefault", "appendleft",
-     "put", "set"}
-)  # fmt: skip
 
 
 class Seed(NamedTuple):
@@ -198,6 +190,8 @@ class _Run:
     validators: dict[str, frozenset[str]] = field(default_factory=dict)
     whole_requests: set[str] = field(default_factory=set)
     objects: Mapping[str, RequestObject] = field(default_factory=dict)
+    library: Mapping[str, str] = field(default_factory=dict)
+    narrowed: frozenset[str] = frozenset()
 
 
 def propagate(
@@ -286,6 +280,8 @@ def analyse(
     run.objects = objects or {}
     run.lookup = lookup
     run.block_unknown = block_unknown
+    run.library = dict(function.library_types)
+    run.narrowed = binding.narrowed(function) if binding.narrowed is not None else frozenset()
     states = _solve(run)
     if observe is not None:
         observe(states)
@@ -516,16 +512,28 @@ def _eval(run: _Run, expr: Expr, location: Location, state: TaintState) -> Facts
 def _source_of(run: _Run, place: Place) -> CatalogueEntry | None:
     """The source a read of ``place`` is, whatever the handler calls the request object."""
     entry = run.binding.source_for_place(place)
+    if entry is None and run.library and place.steps:
+        entry = _library_source(run, place)
     known = run.objects.get(place.base)
     if known is not None and (known.member or (entry is None and known.name != place.base)):
         return run.binding.source_for_place(known.place(place))
     return entry
 
 
+def _library_source(run: _Run, place: Place) -> CatalogueEntry | None:
+    """The source a member of an object of a library class is, by its declared type."""
+    for size in range(len(place.steps) - 1, -1, -1):
+        held = run.library.get(place.base + "".join(place.steps[:size]))
+        entry = run.binding.source_for_member(held, place.steps[size:]) if held else None
+        if entry is not None:
+            return entry
+    return None
+
+
 def _source_called(run: _Run, call: Call) -> CatalogueEntry | None:
     """The source ``call`` is, whatever the handler calls the request object."""
     method = last_segment(call.callee.text)
-    if call.receiver is not None and STRING_METHODS.get(method) in TEXT_OPERATIONS:
+    if call.receiver is not None and run.binding.words.strings.get(method) in TEXT_OPERATIONS:
         return None  # ``req.body.name.trim()`` makes text of a source, which the receiver is
     entry = run.binding.source_for_call(call)
     known = run.objects.get(call.receiver.base) if call.receiver is not None else None
@@ -538,6 +546,8 @@ def _source_called(run: _Run, call: Call) -> CatalogueEntry | None:
 
 def _read(run: _Run, place: Place, location: Location, state: TaintState) -> Facts:
     facts = state.read(place)
+    if place.text in run.narrowed:
+        return with_cleared(facts, NUMBER.clears)
     known = run.objects.get(place.base)
     if known is not None and place.steps and place.steps[0][1:] in known.skip:
         # the server filled this member: only what the program itself stored in it counts
@@ -565,22 +575,27 @@ def _define(run: _Run, call: Call, state: TaintState, *, record: bool) -> None:
         _apply_summary(run, call, written, [], [], state, record=record)
 
 
+def _any(receiver: Facts, args: list[Facts], kwargs: list[tuple[str, Facts]]) -> bool:
+    """Whether anything that goes into a call is tainted."""
+    return bool(receiver) or any(args) or any(facts for _, facts in kwargs)
+
+
 def _call(run: _Run, call: Call, state: TaintState, *, record: bool) -> None:
     if call.defines is not None:
         _define(run, call, state, record=record)
         return
-    binding = run.binding
     name = call.callee.text.removeprefix("new ")
     method = last_segment(name)
     source = _source_called(run, call)
     args = [_eval(run, arg, call.location, state) for arg in call.args]
     kwargs = [(key, _eval(run, value, call.location, state)) for key, value in call.kwargs]
     receiver = _read(run, call.receiver, call.location, state) if call.receiver is not None else {}
-    if method in VALIDATORS and call.result is not None:
-        tested = frozenset().union(*(facts.keys() for facts in args))
-        if tested:
-            run.validators[call.result.text] = tested
+    _note_validator(run, call, method, args)
     summary = run.lookup(call, run.function) if run.lookup is not None and source is None else None
+    if source is None and summary is None and not _any(receiver, args, kwargs):
+        if call.result is not None:
+            state.write(call.result, {})
+        return
     if record:
         _record(run, call, args, kwargs, state, resolved=summary is not None)
     result: Facts
@@ -595,21 +610,47 @@ def _call(run: _Run, call: Call, state: TaintState, *, record: bool) -> None:
             return
     else:
         _mutate_receiver(run, call, method, args, kwargs, state)
-        binder = binding.binder_for(call)
-        if binder is not None:  # the driver receives these arguments apart from the query text
-            covers = frozenset(binder.covers)
-            args = [
-                with_cleared(facts, covers) if binder.arg in {None, i} else facts
-                for i, facts in enumerate(args)
-            ]
-            kwargs = [(key, with_cleared(facts, covers)) for key, facts in kwargs]
-        inputs = merge(receiver, *args, *(facts for _, facts in kwargs))
-        result = _result(run, call, method, inputs)
-        if result and any(s.exact and s.kind == "sql" for s in binding.sinks_for(call)):
-            # ``execute(text(query))``: the text was reported where it became part of a query
-            result = with_cleared(result, frozenset({"sql"}))
+        result = _library_call(run, call, method, receiver, args, kwargs)
     if call.result is not None:
         state.write(call.result, result)
+
+
+def _library_call(  # noqa: PLR0917 - the pieces of one call site
+    run: _Run,
+    call: Call,
+    method: str,
+    receiver: Facts,
+    args: list[Facts],
+    kwargs: list[tuple[str, Facts]],
+) -> Facts:
+    """The facts of the result of a function that is not of the project."""
+    binder = run.binding.binder_for(call)
+    if binder is not None:  # the driver receives these arguments apart from the query text
+        covers = frozenset(binder.covers)
+        args = [
+            with_cleared(facts, covers) if binder.arg in {None, i} else facts
+            for i, facts in enumerate(args)
+        ]
+        kwargs = [(key, with_cleared(facts, covers)) for key, facts in kwargs]
+    result = _result(run, call, method, merge(receiver, *args, *(facts for _, facts in kwargs)))
+    if not result:
+        return result
+    queries = {s.kind for s in run.binding.sinks_for(call) if s.exact} & QUERY_KINDS
+    if queries and run.binding.typed:
+        return {}  # the rows of the database, not the values that select them
+    # ``execute(text(query))``: the text was reported where it became part of a query
+    return with_cleared(result, frozenset({"sql"})) if "sql" in queries else result
+
+
+def _note_validator(run: _Run, call: Call, method: str, args: list[Facts]) -> None:
+    """Remember which values an allow-list test looks at, for the branch on its result."""
+    words = run.binding.words
+    if method in words.validators and call.result is not None:
+        if words.not_lists and run.binding.names_one_of(call, words.not_lists):
+            return
+        tested = frozenset().union(*(facts.keys() for facts in args))
+        if tested:
+            run.validators[call.result.text] = tested
 
 
 def _mutate_receiver(  # noqa: PLR0917
@@ -621,7 +662,7 @@ def _mutate_receiver(  # noqa: PLR0917
     state: TaintState,
 ) -> None:
     """A container mutator (``append``, ``add``...) stores its arguments in the receiver."""
-    if method not in MUTATORS or call.receiver is None:
+    if method not in run.binding.words.mutators or call.receiver is None:
         return
     stored = merge(*args, *(facts for _, facts in kwargs))
     if not stored:
@@ -643,14 +684,17 @@ def _result(run: _Run, call: Call, method: str, inputs: Facts) -> Facts:
     bare = call.receiver is None and (
         call.callee.symbol is None or call.callee.symbol.startswith(("builtins.", "globalThis."))
     )
-    narrowing = NARROWING.get(method) if bare else None
+    words = run.binding.words
+    narrowing = words.conversions.get(method) if bare else None
     if narrowing is not None:
         stepped = with_step(inputs, Step(TaintRole.PROPAGATOR, where, f"narrowing {method}"))
         return with_cleared(stepped, narrowing.clears)
-    operation = STRING_METHODS.get(method)
+    operation = words.strings.get(method)
     if operation is None and call.receiver is not None:
-        operation = READ_METHODS.get(method)
-    if method in OBJECT_PARSERS:
+        operation = words.reads.get(method)
+    if operation is None and run.binding.typed and _carries(run, call, method):
+        operation = "read"
+    if method in words.parsers:
         inputs = {o: replace(f, cleared=f.cleared - TEXT_CLEARS) for o, f in inputs.items()}
     if operation in TEXT_OPERATIONS:
         inputs = with_cleared(inputs, TEXT_CLEARS)
@@ -664,6 +708,16 @@ def _result(run: _Run, call: Call, method: str, inputs: Facts) -> Facts:
         Step(TaintRole.PROPAGATOR, where, f"call {method_label(call.callee.text)}"[:120]),
         uncertain=True,
     )
+
+
+def _carries(run: _Run, call: Call, method: str) -> bool:
+    """Whether a library call surely returns what it is given: a getter or a listed function."""
+    words = run.binding.words
+    if call.receiver is not None and not call.args:
+        prefix = next((p for p in words.getters if method.startswith(p)), "")
+        if prefix and method[len(prefix) :][:1].isupper():
+            return True
+    return run.binding.names_one_of(call, words.carriers)
 
 
 def _member_facts(

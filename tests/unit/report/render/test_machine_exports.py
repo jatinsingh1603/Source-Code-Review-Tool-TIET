@@ -28,13 +28,7 @@ from codekavach.report.render.cells import DANGEROUS_PREFIXES, neutralise_cell
 from codekavach.report.render.csv import build_csv
 from codekavach.report.render.json import FORMAT_VERSION, build_json
 from codekavach.report.render.markdown import TRUNCATION_MARKER, build_markdown
-from codekavach.report.render.sarif import (
-    build_sarif,
-    gzipped_size,
-    primary_region,
-    sarif_uri,
-    semantic_version,
-)
+from codekavach.report.render.sarif import build_sarif, gzipped_size, primary_region, sarif_uri
 from tests.support.golden import assert_matches_golden
 from tests.unit.report.render.fixture import SYNTHETIC_KEY, document
 
@@ -374,19 +368,3 @@ def test_markdown_byte_cap_comes_from_the_settings(doc: ReportDocument, tmp_path
 def test_markdown_has_no_raw_html(doc: ReportDocument) -> None:
     tags = set(re.findall(r"</?([a-zA-Z]+)[\s>]", build_markdown(doc)))
     assert tags <= {"details", "summary"}
-
-
-@pytest.mark.parametrize(
-    ("version", "semantic"),
-    [
-        ("0.1.0", "0.1.0"),
-        ("0.1.0.dev0", "0.1.0-dev.0"),
-        ("1.2.0rc1", "1.2.0-rc.1"),
-        ("1.2.0b2.dev3", "1.2.0-b.2.dev.3"),
-        ("local build", None),
-    ],
-)
-def test_the_sarif_semantic_version_follows_the_product_version(
-    version: str, semantic: str | None
-) -> None:
-    assert semantic_version(version) == semantic

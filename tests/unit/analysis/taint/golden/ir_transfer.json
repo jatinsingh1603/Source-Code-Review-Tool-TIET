@@ -2,6 +2,7 @@
   "path": "services/api/transfer.py",
   "language": "python",
   "lowering_version": "8",
+  "package": "",
   "functions": [
     {
       "name": "<module>",
@@ -14,6 +15,8 @@
       "returns": null,
       "method_of": null,
       "captured": [],
+      "library_types": [],
+      "hidden": false,
       "location": {
         "path": "services/api/transfer.py",
         "start_line": 1,
@@ -72,6 +75,8 @@
       "returns": null,
       "method_of": null,
       "captured": [],
+      "library_types": [],
+      "hidden": false,
       "location": {
         "path": "services/api/transfer.py",
         "start_line": 5,

@@ -1,18 +1,18 @@
 # Install runbook
 
-Every way to get CodeKavach onto a machine, in the order we would recommend them to a new user. Each path ends with a check command and its expected result. Every path starts from the public repository: the files are built on your machine, and nothing here waits for a published release.
+Every way to get CodeKavach onto a machine, in the order we would recommend them to a new user. Each path ends with a check command and its expected result. Release downloads are on the repository's Releases page; every release carries `SHA256SUMS`.
 
 Nothing here needs a paid key. The `mock` provider answers on the machine; for a real model see "Using a real model" at the end.
 
-## 1. The set-up script (dashboard + API + CLI)
+## 1. Docker (dashboard + API + CLI in one container)
 
 ```console
-$ git clone https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET.git codekavach && cd codekavach
-$ ./setup.sh             # Windows: .\setup.ps1
-$ ./setup.sh --check
+$ cp .env.example .env            # optional: set CODEKAVACH_ADMIN_PASSWORD, never commit .env
+$ docker compose up -d --build    # dashboard on http://127.0.0.1:8080
+$ docker compose exec codekavach codekavach --version
 ```
 
-Expected: the script prints the address of the dashboard and the first password of `admin`, and `--check` ends with `PASS`. It uses Docker when Docker runs, else a local installation. Stop with `./setup.sh --stop` (the data stays); `./setup.sh --uninstall` removes it. The options and the same steps by hand are in the [installation guide](../guide/install.md). The Compose profiles `local-llm` (Ollama) and `airgapped` are described at the top of `docker-compose.yml`.
+Expected: the container is `running`, the dashboard answers on port 8080, `--version` prints the version. Stop with `docker compose down` (the scan state stays in the `codekavach-data` volume; `down -v` deletes it). Profiles `local-llm` (Ollama) and `airgapped` are described at the top of `docker-compose.yml`.
 
 ## 2. `uv tool install` from git (CLI only, no clone)
 
@@ -23,24 +23,24 @@ $ codekavach --version
 $ codekavach demo --out demo-out        # offline, mock provider; writes report.html
 ```
 
-The package carries its rule packs, the sample project and the example policies, so nothing else has to be downloaded for a scan. Add extras when you need them: `"codekavach[server,reports] @ git+https://..."`. Pin a commit with `@<commit>` after the URL. Upgrade with `uv tool upgrade codekavach`.
+The package carries its rule packs, the sample project and the example policies, so nothing else has to be downloaded for a scan. Add extras when you need them: `"codekavach[server,reports] @ git+https://..."`. Pin a release with `@v0.1.0` after the URL. Upgrade with `uv tool upgrade codekavach`.
 
-## 3. A wheel built from the checkout
+## 3. Wheel from a release
 
 ```console
-$ uv build                                      # writes the wheel and the sdist to dist/
-$ uv tool install ./dist/codekavach-*.whl       # or: pip install ./dist/codekavach-*.whl
+$ gh release download <tag> -R jatinsingh1603/Source-Code-Review-Tool-TIET -p '*.whl' -p SHA256SUMS
+$ sha256sum -c SHA256SUMS --ignore-missing      # expect: codekavach-...whl: OK
+$ uv tool install ./codekavach-*.whl            # or: pip install ./codekavach-*.whl
 $ codekavach --version
 ```
 
-The wheel is one file that can be copied to another machine. For a machine without a network use the [air-gapped bundle](../guide/install.md#air-gapped-bundle), which carries the dependencies too.
+Without `gh`, download the same files from the release page in a browser. The sdist (`.tar.gz`) is there too, as is `codekavach-sample-report.zip`: unzip it and open `report.html` to see a finished report with nothing installed.
 
 ## 4. VS Code extension (.vsix)
 
 ```console
-$ cd extensions/vscode && npm ci && npm run build
-$ npx @vscode/vsce package --no-dependencies    # writes codekavach-0.1.0.vsix
-$ code --install-extension codekavach-0.1.0.vsix
+$ gh release download <tag> -R jatinsingh1603/Source-Code-Review-Tool-TIET -p '*.vsix'
+$ code --install-extension codekavach-*.vsix
 ```
 
 Or in VS Code: Extensions view, "..." menu, "Install from VSIX...". The extension needs either the CLI (path 2 or 3) or a running server (path 1). Full steps: [`vscode.md`](vscode.md).

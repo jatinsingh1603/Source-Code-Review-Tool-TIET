@@ -19,6 +19,11 @@ Matching, from strongest to weakest:
    ``res.send`` are indistinguishable without types. For a database query the receiver may also
    be something the project itself exports (``import { db } from './db'``).
 
+A lowering that reads declared types gives the class of the receiver in the symbol, so for Java,
+C#, Go and PHP most matches are of the first form. A type only a wildcard import explains is
+written ``*.Statement``; it matches an entry for a class of that name unless the project defines
+one itself. An entry with ``needs_type`` has no match of the third form.
+
 An entry with ``requires`` takes part only when the project imports one of those packages, and it
 is tried before an entry without, because it names the library that is really in use.
 
@@ -26,17 +31,23 @@ Only a catalogue entry can sanitise (``docs/research/INSIGHTS.md`` section 2.2),
 only the contexts it declares in ``covers``; the function name is never read for meaning.
 """
 
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
 from typing import Final
 
 from codekavach.analysis.rules.pack import Catalogue, CatalogueEntry
-from codekavach.analysis.taint.ir import Call, Place
+from codekavach.analysis.taint.ir import Call, IRFunction, Place
 from codekavach.analysis.taint.strings import last_segment
+from codekavach.analysis.taint.vocabulary import vocabulary_of
 from codekavach.core.models import Severity
 
 GLOBAL_PREFIXES: Final = ("builtins.", "globalThis.")
 LANGUAGE_FAMILY: Final = {"typescript": "javascript"}
 UNKNOWN_SOURCE: Final = "unknown"
+TYPED: Final = frozenset({"java", "csharp", "go", "php"})
+"""Languages whose symbols name the class of the receiver."""
+ANY_PACKAGE: Final = "*."
+"""How a symbol starts when the file does not settle the package of its type."""
 CAPITALISED_MODULES: Final = frozenset({"ElementTree"})  # not classes, despite their names
 QUERY_KINDS: Final = frozenset({"sql", "nosql"})
 """Sink kinds matched by method name on an object that another file of the project exports."""
@@ -108,35 +119,28 @@ def _simple_path(pattern: str) -> str | None:
     return text
 
 
-class Binding:
-    """Catalogue entries of one language, ready to match calls and places."""
+class Entries:
+    """The catalogue entries of one language that apply to a project, indexed by name.
+
+    Building it reads every entry, so the stage makes one for each language and shares it between
+    the bindings of all files.
+    """
 
     def __init__(
         self,
-        catalogues: tuple[Catalogue, ...] | list[Catalogue],
-        aliases: tuple[tuple[str, str], ...] = (),
-        language: str = "python",
-        *,
+        catalogues: Iterable[Catalogue],
+        language: str,
         packages: frozenset[str] | None = None,
-        internal: frozenset[str] = frozenset(),
     ) -> None:
-        """Bind ``catalogues`` for one file.
-
-        ``packages`` are the packages the project imports; without it no entry is left out.
-        ``internal`` are the names this file imports from other files of the project.
-        """
-        family = LANGUAGE_FAMILY.get(language, language)
-        self.internal = internal
+        """Index ``catalogues`` for ``language``; ``packages`` are those the project imports."""
         self._packages = packages
-        self.aliases = dict(aliases)
+        self.members: dict[str, list[tuple[CatalogueEntry, str]]] = {}
         self.sources: list[tuple[CatalogueEntry, str]] = []
-        self._sources_by_head: dict[str, list[tuple[CatalogueEntry, str]]] = {}
+        self.sources_by_head: dict[str, list[tuple[CatalogueEntry, str]]] = {}
         self.sinks: dict[str, list[tuple[CatalogueEntry, str, str]]] = {}
         self.sanitisers: dict[str, list[tuple[CatalogueEntry, str]]] = {}
         self.binders: dict[str, list[tuple[CatalogueEntry, str]]] = {}
-        # answers by name: the passes over a loop ask for the same few names again and again
-        self._place_sources: dict[tuple[str, str], CatalogueEntry | None] = {}
-        self._call_sources: dict[tuple[str | None, str], CatalogueEntry | None] = {}
+        family = LANGUAGE_FAMILY.get(language, language)
         for catalogue in catalogues:
             if catalogue.language != family:
                 continue
@@ -155,8 +159,9 @@ class Binding:
             return
         if kind == "source":
             self.sources.append((entry, name))
+            self.members.setdefault(last_segment(name), []).append((entry, name))
             for head in dict.fromkeys((_head(name), _head(_bare(name)))):
-                self._sources_by_head.setdefault(head, []).append((entry, name))
+                self.sources_by_head.setdefault(head, []).append((entry, name))
         elif kind == "sink":
             sink = sink_kind(entry)
             if sink is not None:
@@ -165,6 +170,48 @@ class Binding:
             self.binders.setdefault(last_segment(name), []).append((entry, name))
         elif kind == "sanitiser":
             self.sanitisers.setdefault(last_segment(name), []).append((entry, name))
+
+
+class Binding:
+    """Catalogue entries of one language, ready to match calls and places."""
+
+    def __init__(
+        self,
+        catalogues: tuple[Catalogue, ...] | list[Catalogue],
+        aliases: tuple[tuple[str, str], ...] = (),
+        language: str = "python",
+        *,
+        packages: frozenset[str] | None = None,
+        internal: frozenset[str] = frozenset(),
+        own_classes: frozenset[str] = frozenset(),
+        narrowed: Callable[[IRFunction], frozenset[str]] | None = None,
+        entries: Entries | None = None,
+    ) -> None:
+        """Bind ``catalogues`` for one file.
+
+        ``packages`` are the packages the project imports; without it no entry is left out.
+        ``internal`` are the names this file imports from other files of the project.
+        ``own_classes`` are the classes the project defines, and ``narrowed`` gives the places of
+        a function that read a field declared as a number (``ProjectIndex.narrowed``).
+        ``entries`` are the catalogues already indexed for this language and these packages.
+        """
+        self.typed = language in TYPED
+        self.own_classes = own_classes
+        self.narrowed = narrowed
+        self.words = vocabulary_of(language)
+        self.internal = internal
+        self.aliases = dict(aliases)
+        known = entries if entries is not None else Entries(catalogues, language, packages)
+        self._members = known.members
+        self._sources_by_head = known.sources_by_head
+        self.sources = known.sources
+        self.sinks = known.sinks
+        self.sanitisers = known.sanitisers
+        self.binders = known.binders
+        # answers by name: the passes over a loop ask for the same few names again and again
+        self._place_sources: dict[tuple[str, str], CatalogueEntry | None] = {}
+        self._call_sources: dict[tuple[str | None, str], CatalogueEntry | None] = {}
+        self._call_sinks: dict[tuple[str | None, str, bool], tuple[SinkMatch, ...]] = {}
 
     # --- places and calls --------------------------------------------------------------------
 
@@ -190,6 +237,32 @@ class Binding:
                 return entry
         return None
 
+    def source_for_member(self, held: str, steps: tuple[str, ...]) -> CatalogueEntry | None:
+        """The source a member of a library object is: ``URL`` of a ``net/http.Request``."""
+        if not steps or not steps[0].startswith("."):
+            return None
+        key = (held, "".join(steps))
+        if key not in self._place_sources:
+            text = held + steps[0]
+            self._place_sources[key] = next(
+                (
+                    entry
+                    for entry, name in self._members.get(steps[0][1:], ())
+                    if self._names(name, text)
+                ),
+                None,
+            )
+        return self._place_sources[key]
+
+    def _names(self, name: str, symbol: str) -> bool:
+        """Whether the qualified ``symbol`` of a typed language is the entry ``name``."""
+        if not symbol.startswith(ANY_PACKAGE):
+            return _dotted(symbol) == name
+        wanted = symbol.removeprefix(ANY_PACKAGE)
+        if wanted.partition(".")[0] in self.own_classes:
+            return False
+        return name == wanted or name.endswith(f".{wanted}")
+
     def source_for_call(self, call: Call) -> CatalogueEntry | None:
         """The source entry a call of ``call.callee`` matches, if any."""
         key = (call.callee.symbol, call.callee.text)
@@ -200,6 +273,11 @@ class Binding:
     def _call_source(self, call: Call) -> CatalogueEntry | None:
         callee = call.callee
         text = callee.text.removeprefix("new ")
+        if self.typed and callee.symbol is not None:
+            for entry, name in self._members.get(last_segment(callee.symbol), ()):
+                if self._names(name, callee.symbol):
+                    return entry
+            return None
         head = _head(callee.symbol if callee.symbol is not None else text)
         for entry, name in self._sources_by_head.get(head, ()):
             if callee.symbol is not None:
@@ -209,8 +287,14 @@ class Binding:
                 return entry
         return None
 
-    def sinks_for(self, call: Call) -> list[SinkMatch]:
+    def sinks_for(self, call: Call) -> tuple[SinkMatch, ...]:
         """The sinks the call matches: for each kind the first resolved entry, else the first."""
+        key = (call.callee.symbol, call.callee.text, call.receiver is not None)
+        if key not in self._call_sinks:
+            self._call_sinks[key] = self._sinks_for(call)
+        return self._call_sinks[key]
+
+    def _sinks_for(self, call: Call) -> tuple[SinkMatch, ...]:
         symbol = self._symbol_of(call)
         text = call.callee.text.removeprefix("new ")
         found: dict[str, SinkMatch] = {}
@@ -219,11 +303,13 @@ class Binding:
             if known is not None and known.exact:
                 continue
             exact = self._call_matches(name, symbol, text, call.receiver is not None)
+            if exact is False and entry.needs_type:
+                continue
             if exact is None and kind in QUERY_KINDS and _head(text) in self.internal:
                 exact = self._call_matches(name, None, text, call.receiver is not None)
             if exact or (exact is not None and known is None):
                 found[kind] = SinkMatch(entry, kind, entry.context, entry.arg, exact)
-        return list(found.values())
+        return tuple(found.values())
 
     def sink_for(self, call: Call) -> SinkMatch | None:
         """The first sink the call matches, if any."""
@@ -241,7 +327,8 @@ class Binding:
         text = call.callee.text
         symbol = None if _head(text) in self.internal else call.callee.symbol
         for entry, name in self.binders.get(last_segment(text), ()):
-            if self._call_matches(name, symbol, text, has_receiver=True) is not None:
+            exact = self._call_matches(name, symbol, text, has_receiver=True)
+            if exact or (exact is False and not entry.needs_type):
                 return entry
         return None
 
@@ -253,6 +340,13 @@ class Binding:
             if self._call_matches(name, symbol, text, call.receiver is not None) is True:
                 return entry
         return None
+
+    def names_one_of(self, call: Call, names: Collection[str]) -> bool:
+        """Whether ``call`` runs one of the library functions ``names`` of a typed language."""
+        symbol = self._symbol_of(call) or call.callee.text.removeprefix("new ")
+        if not symbol.startswith(ANY_PACKAGE):
+            return _dotted(symbol) in names
+        return any(self._names(name, symbol) for name in names)
 
     def _symbol_of(self, call: Call) -> str | None:
         """The resolved symbol of the callee; ``new Name()`` is resolved through the imports."""
@@ -271,12 +365,15 @@ class Binding:
         )
         return [item for name in names for item in index.get(name, ())]
 
-    @staticmethod
-    def _call_matches(name: str, symbol: str | None, text: str, has_receiver: bool) -> bool | None:
+    def _call_matches(
+        self, name: str, symbol: str | None, text: str, has_receiver: bool
+    ) -> bool | None:
         """True for a resolved or global match, False for a method-name match, None for none."""
         parts = name.split(".")
         owner = parts[-2] if len(parts) >= 3 else ""
         class_method = owner[:1].isupper() and owner not in CAPITALISED_MODULES
+        if symbol is not None and self.typed:
+            return True if self._names(name, symbol) else None
         if symbol is not None:
             resolved = _dotted(symbol)
             without_class = ".".join((*parts[:-2], parts[-1])) if class_method else name

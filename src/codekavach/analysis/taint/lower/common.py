@@ -43,7 +43,7 @@ from codekavach.parsing.symbols import SymbolTable
 
 CLOCK_EVERY: Final = 256
 MAX_TEXT: Final = 512
-NAME_NODES: Final = frozenset({"identifier", "shorthand_property_identifier"})
+NAME_NODES: Final = frozenset({"identifier", "shorthand_property_identifier", "name"})
 RECEIVERS: Final = frozenset({"self", "cls", "this"})
 _FIRST_NAME: Final = re.compile(r"(?:new )?[\w$]{1,200}")
 _METHOD_NAME: Final = re.compile(r"\.[\w$]{1,200}\Z")

@@ -27,6 +27,10 @@ LANGUAGES = {
     ".ts": Language.TYPESCRIPT,
     ".tsx": Language.TYPESCRIPT,
     ".mts": Language.TYPESCRIPT,
+    ".java": Language.JAVA,
+    ".go": Language.GO,
+    ".php": Language.PHP,
+    ".cs": Language.CSHARP,
 }
 
 

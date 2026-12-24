@@ -239,12 +239,17 @@ class IRClass(_IRModel):
 
     A TypeScript interface is one too: it has fields and no functions, and ``bases`` are the
     interfaces it extends. ``implements`` are the interfaces a class says it implements.
+
+    ``abstract`` are the methods it declares without a body, as an interface does, and
+    ``library_fields`` the fields whose type is a library class, with its qualified name.
     """
 
     name: str = Field(max_length=1024)
     bases: tuple[str, ...] = ()
     implements: tuple[str, ...] = ()
     fields: tuple[tuple[str, str], ...] = ()
+    abstract: tuple[str, ...] = ()
+    library_fields: tuple[tuple[str, str], ...] = ()
 
 
 class IRImport(_IRModel):
@@ -267,6 +272,11 @@ class IRFunction(_IRModel):
     to the member it takes (empty when it is not a direct one) unless the value it is assigned says
     so itself; ``method_of`` is the class a method belongs to. ``captured`` are the variables of the
     enclosing function that an inner function uses.
+
+    ``library_types`` gives, for a language that declares types, the qualified library type of a
+    parameter, a variable or a field (``r`` is a ``net/http.Request``), which the catalogue names.
+    A type whose package the file does not settle starts with ``*.``. ``hidden`` marks a method
+    that only its own class can call, which no framework does.
     """
 
     name: str = Field(max_length=512)
@@ -279,6 +289,8 @@ class IRFunction(_IRModel):
     returns: str | None = Field(default=None, max_length=MAX_SIGNATURE)
     method_of: str | None = Field(default=None, max_length=1024)
     captured: tuple[str, ...] = ()
+    library_types: tuple[tuple[str, str], ...] = ()
+    hidden: bool = False
     location: Location
     blocks: tuple[IRBlock, ...] = ()
     node_count: int = 0
@@ -299,11 +311,13 @@ class IRModule(_IRModel):
     (``module.exports.run`` for ``run``). ``type_aliases`` are the names a Python file gives to an
     annotation (``SessionDep = Annotated[Session, Depends(get_session)]``) and ``named_calls`` the
     names of its module body given to a call (``UserDep = Depends(get_user)``), as written.
+    ``package`` is the package or namespace a Java, C# or PHP file declares.
     """
 
     path: str
     language: str
     lowering_version: str
+    package: str = ""
     functions: tuple[IRFunction, ...] = ()
     aliases: tuple[tuple[str, str], ...] = ()
     classes: tuple[IRClass, ...] = ()

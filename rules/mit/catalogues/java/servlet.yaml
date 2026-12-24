@@ -1,0 +1,55 @@
+id: java.servlet
+language: java
+framework: servlet
+entry_points:
+  - id: java.servlet.method
+    type: http_handler
+    pattern: "class $C extends $BASE { $VERB(...) { ... } }"
+    names:
+      BASE: [HttpServlet, GenericServlet]
+      VERB: [service, doGet, doPost, doPut, doDelete, doPatch, doHead, doOptions]
+    requires: [jakarta.servlet, javax.servlet]
+sources:
+  - {id: java.source.jakarta-parameter, type: http_param, symbol: jakarta.servlet.http.HttpServletRequest.getParameter}
+  - {id: java.source.jakarta-parameter-values, type: http_param, symbol: jakarta.servlet.http.HttpServletRequest.getParameterValues}
+  - {id: java.source.jakarta-parameter-map, type: http_param, symbol: jakarta.servlet.http.HttpServletRequest.getParameterMap}
+  - {id: java.source.jakarta-query-string, type: http_param, symbol: jakarta.servlet.http.HttpServletRequest.getQueryString}
+  - {id: java.source.jakarta-header, type: http_header, symbol: jakarta.servlet.http.HttpServletRequest.getHeader}
+  - {id: java.source.jakarta-headers, type: http_header, symbol: jakarta.servlet.http.HttpServletRequest.getHeaders}
+  - {id: java.source.jakarta-cookies, type: http_cookie, symbol: jakarta.servlet.http.HttpServletRequest.getCookies}
+  - {id: java.source.jakarta-input-stream, type: http_body, symbol: jakarta.servlet.http.HttpServletRequest.getInputStream}
+  - {id: java.source.jakarta-reader, type: http_body, symbol: jakarta.servlet.http.HttpServletRequest.getReader}
+  - {id: java.source.jakarta-part, type: http_upload, symbol: jakarta.servlet.http.HttpServletRequest.getPart}
+  - {id: java.source.jakarta-parts, type: http_upload, symbol: jakarta.servlet.http.HttpServletRequest.getParts}
+  - {id: java.source.jakarta-path-info, type: http_param, symbol: jakarta.servlet.http.HttpServletRequest.getPathInfo}
+  - {id: java.source.jakarta-request-uri, type: http_param, symbol: jakarta.servlet.http.HttpServletRequest.getRequestURI}
+  - {id: java.source.jakarta-request-url, type: http_param, symbol: jakarta.servlet.http.HttpServletRequest.getRequestURL}
+  - {id: java.source.jakarta-servlet-request-parameter, type: http_param, symbol: jakarta.servlet.ServletRequest.getParameter}
+  - {id: java.source.javax-parameter, type: http_param, symbol: javax.servlet.http.HttpServletRequest.getParameter}
+  - {id: java.source.javax-parameter-values, type: http_param, symbol: javax.servlet.http.HttpServletRequest.getParameterValues}
+  - {id: java.source.javax-parameter-map, type: http_param, symbol: javax.servlet.http.HttpServletRequest.getParameterMap}
+  - {id: java.source.javax-query-string, type: http_param, symbol: javax.servlet.http.HttpServletRequest.getQueryString}
+  - {id: java.source.javax-header, type: http_header, symbol: javax.servlet.http.HttpServletRequest.getHeader}
+  - {id: java.source.javax-headers, type: http_header, symbol: javax.servlet.http.HttpServletRequest.getHeaders}
+  - {id: java.source.javax-cookies, type: http_cookie, symbol: javax.servlet.http.HttpServletRequest.getCookies}
+  - {id: java.source.javax-input-stream, type: http_body, symbol: javax.servlet.http.HttpServletRequest.getInputStream}
+  - {id: java.source.javax-reader, type: http_body, symbol: javax.servlet.http.HttpServletRequest.getReader}
+  - {id: java.source.javax-part, type: http_upload, symbol: javax.servlet.http.HttpServletRequest.getPart}
+  - {id: java.source.javax-parts, type: http_upload, symbol: javax.servlet.http.HttpServletRequest.getParts}
+  - {id: java.source.javax-path-info, type: http_param, symbol: javax.servlet.http.HttpServletRequest.getPathInfo}
+  - {id: java.source.javax-request-uri, type: http_param, symbol: javax.servlet.http.HttpServletRequest.getRequestURI}
+  - {id: java.source.javax-request-url, type: http_param, symbol: javax.servlet.http.HttpServletRequest.getRequestURL}
+  - {id: java.source.javax-servlet-request-parameter, type: http_param, symbol: javax.servlet.ServletRequest.getParameter}
+sinks:
+  - {id: java.sink.redirect.jakarta-send-redirect, symbol: jakarta.servlet.http.HttpServletResponse.sendRedirect, arg: 0, context: url}
+  - {id: java.sink.header.jakarta-set-header, symbol: jakarta.servlet.http.HttpServletResponse.setHeader, arg: 1, context: header, needs_type: true}
+  - {id: java.sink.header.jakarta-add-header, symbol: jakarta.servlet.http.HttpServletResponse.addHeader, arg: 1, context: header, needs_type: true}
+  - {id: java.sink.redirect.javax-send-redirect, symbol: javax.servlet.http.HttpServletResponse.sendRedirect, arg: 0, context: url}
+  - {id: java.sink.header.javax-set-header, symbol: javax.servlet.http.HttpServletResponse.setHeader, arg: 1, context: header, needs_type: true}
+  - {id: java.sink.header.javax-add-header, symbol: javax.servlet.http.HttpServletResponse.addHeader, arg: 1, context: header, needs_type: true}
+  - {id: java.sink.html.writer-println, symbol: jakarta.servlet.http.HttpServletResponse.getWriter.println, arg: 0, context: html, needs_type: true}
+  - {id: java.sink.html.writer-print, symbol: jakarta.servlet.http.HttpServletResponse.getWriter.print, arg: 0, context: html, needs_type: true}
+  - {id: java.sink.html.writer-write, symbol: jakarta.servlet.http.HttpServletResponse.getWriter.write, arg: 0, context: html, needs_type: true}
+  - {id: java.sink.html.writer-append, symbol: jakarta.servlet.http.HttpServletResponse.getWriter.append, arg: 0, context: html, needs_type: true}
+  - {id: java.sink.html.writer-format, symbol: jakarta.servlet.http.HttpServletResponse.getWriter.format, context: html, needs_type: true}
+  - {id: java.sink.html.writer-printf, symbol: jakarta.servlet.http.HttpServletResponse.getWriter.printf, context: html, needs_type: true}

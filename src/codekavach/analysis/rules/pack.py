@@ -60,7 +60,9 @@ class EntrySeeds(_RuleModel):
     ``after_first``, those after the request object; ``all``, every one the framework does not
     fill itself. ``skip_types`` and ``skip_defaults`` name the annotations and default calls that
     mark a parameter the framework fills. ``converts`` says that the framework converts a value to
-    its annotated type before the call, so an ``int`` parameter holds a number.
+    its annotated type before the call, so an ``int`` parameter holds a number. ``decorators`` are
+    the decorators under which a parameter still holds outside data, such as ``Valid``: when any are
+    listed, a parameter with another one (``@AuthenticationPrincipal user``) is the framework's.
 
     ``object`` is the name the source entries use for the request object (``request``, ``req``,
     ``ctx``), so that a handler may call it something else. It is the first parameter, or the one
@@ -73,6 +75,7 @@ class EntrySeeds(_RuleModel):
     type: str = Field(default="http_param", max_length=32)
     skip_types: tuple[str, ...] = Field(default=(), max_length=64)
     skip_defaults: tuple[str, ...] = Field(default=(), max_length=64)
+    decorators: tuple[str, ...] = Field(default=(), max_length=64)
     converts: bool = False
     object: str = Field(default="", max_length=64)
     object_types: tuple[str, ...] = Field(default=(), max_length=16)
@@ -102,6 +105,10 @@ class CatalogueEntry(_RuleModel):
     that passes its arguments, not its receiver, to the driver as bound values; with ``arg``, only
     that argument. The
     ``covers`` of a source are the contexts in which the value is harmless as it arrives.
+
+    An entry whose last but one segment is a class also matches a call of that method on an object
+    whose type is not known. With ``needs_type`` it does not, which suits a static method
+    (``Files.delete``) and a method name that many classes have.
     """
 
     id: str = Field(pattern=RULE_ID_PATTERN, max_length=128)
@@ -121,6 +128,7 @@ class CatalogueEntry(_RuleModel):
     text_keys: tuple[str, ...] = Field(default=(), max_length=16)
     text_only: bool = False
     binds: bool = False
+    needs_type: bool = False
     description: str = Field(default="", max_length=500)
 
     @model_validator(mode="after")

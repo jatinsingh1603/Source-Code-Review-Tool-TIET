@@ -1,6 +1,6 @@
 """``AnalyseTaintStage``: from ``files`` and ``symbols`` to a part of ``candidates.raw`` (E17-02).
 
-Owning epic: E17. For every Python, JavaScript and TypeScript file the stage lowers each function
+Owning epic: E17. For every file of a language in ``LANGUAGES`` the stage lowers each function
 (E17-01), propagates taint from the catalogue sources to the catalogue sinks and publishes one
 candidate per flow, with a ``TaintPath`` in execution order, as this stage's part of the
 multi-provider ``candidates.raw`` key. Category ``ANALYSE`` degrades: a function that raises is
@@ -30,13 +30,14 @@ empty otherwise.
 
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 from typing import Final
 
 from codekavach.analysis.rules.loader import load_packs
 from codekavach.analysis.rules.pack import Catalogue, RulePack
 from codekavach.analysis.taint.cache import cache_key, catalogue_digest, lower_cached
-from codekavach.analysis.taint.catalogue import Binding
+from codekavach.analysis.taint.catalogue import Binding, Entries
 from codekavach.analysis.taint.explain import Trace, write_dump, write_summary_dump
 from codekavach.analysis.taint.frameworks import EntryPoints
 from codekavach.analysis.taint.interproc import (
@@ -84,7 +85,9 @@ from codekavach.parsing.symbols import SymbolsArtefact, SymbolTable, build_symbo
 TAINT_ENGINE: Final = "codekavach-taint"
 TAINT_ERROR: Final = "taint_error"
 TAINT_TIMEOUT: Final = "taint_timeout"
-LANGUAGES: Final = frozenset({Language.PYTHON, Language.JAVASCRIPT, Language.TYPESCRIPT})
+LANGUAGES: Final = frozenset(
+    {Language.PYTHON, Language.JAVASCRIPT, Language.TYPESCRIPT, Language.JAVA}
+)
 _log = get_logger("codekavach.analysis.taint.stage")
 
 
@@ -105,6 +108,12 @@ def _own_table(parsed: ParsedFile, ctx: RunContext) -> SymbolTable:
     table = build_symbol_table(parsed, REGISTRY.get(parsed.language))
     resolver = DefaultImportResolver(parsed.language)
     return attach_imports(table, parsed, resolver, project_root=ctx.source_root)
+
+
+def _class_names(catalogues: tuple[Catalogue, ...]) -> frozenset[str]:
+    """The segments of the catalogue symbols that can name a class a project defines too."""
+    entries = (entry for item in catalogues for entry in item.items() if entry.symbol)
+    return frozenset(name for entry in entries for name in str(entry.symbol).split("."))
 
 
 def rule_id_of(flow: FlowWitness) -> str:
@@ -255,7 +264,7 @@ class AnalyseTaintStage:
     """Taint analysis of Python, JavaScript and TypeScript projects (E17-02, E17-03)."""
 
     name = "analyse-taint"
-    version = "8"
+    version = "9"
     requires = frozenset({keys.FILES, keys.SYMBOLS})
     optional_requires = frozenset({keys.AST, keys.CALL_GRAPH})
     provides = frozenset({keys.CANDIDATES_RAW, keys.TAINT_COVERAGE, keys.REACHABLE})
@@ -342,7 +351,14 @@ class AnalyseTaintStage:
         )
         for item in loaded:
             index.add(item.module)
+        index.settle()
+        loaded = [replace(item, module=index.modules[item.module.path]) for item in loaded]
         packages = index.packages()
+        own_classes = index.class_names()
+        indexed = {
+            language: Entries(catalogues, language, packages)
+            for language in {module.language for module in index.modules.values()}
+        }
         bindings = {
             path: Binding(
                 catalogues,
@@ -350,6 +366,9 @@ class AnalyseTaintStage:
                 module.language,
                 packages=packages,
                 internal=index.internal_names(path),
+                own_classes=own_classes,
+                narrowed=partial(index.narrowed, path),
+                entries=indexed[module.language],
             )
             for path, module in index.modules.items()
         }
@@ -360,7 +379,12 @@ class AnalyseTaintStage:
                 item.module.path: memo_key(item.key, *sorted(bindings[item.module.path].internal))
                 for item in loaded
             },
-            memo_key(catalogue_digest(catalogues), *sorted(packages & named)),
+            memo_key(
+                catalogue_digest(catalogues),
+                *sorted(packages & named),
+                "classes",
+                *sorted(own_classes & _class_names(catalogues)),
+            ),
         )
         try:
             summaries = compute_summaries(

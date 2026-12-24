@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from codekavach.analysis.taint.ir import (
     Assign,
     Branch,
@@ -14,8 +16,13 @@ from codekavach.analysis.taint.ir import (
     Return,
     Unknown,
 )
-from codekavach.analysis.taint.lowering import get_lowering, lowering_languages
-from codekavach.core.models import Language
+from codekavach.analysis.taint.lower.registry import PENDING
+from codekavach.analysis.taint.lowering import (
+    LoweringUnavailable,
+    get_lowering,
+    lowering_languages,
+)
+from codekavach.analysis.taint.stage import LANGUAGES
 from tests.support.golden import assert_matches_golden
 from tests.support.taint import calls, function_of, lower_source, statements
 
@@ -163,10 +170,14 @@ def test_every_block_ends_in_a_terminator_and_every_target_exists() -> None:
             assert last.target in ids
 
 
-def test_the_registry_has_python_javascript_and_pending_stubs() -> None:
-    languages = set(lowering_languages())
-    assert {Language.PYTHON, Language.JAVASCRIPT, Language.TYPESCRIPT, Language.GO} <= languages
-    assert get_lowering(Language.PYTHON).version
+def test_the_stage_analyses_every_language_with_a_lowering_and_no_other() -> None:
+    assert set(lowering_languages()) == LANGUAGES | set(PENDING)
+    assert not LANGUAGES & set(PENDING)
+    for language in LANGUAGES:
+        assert get_lowering(language).version
+    for language in PENDING:
+        with pytest.raises(LoweringUnavailable):
+            get_lowering(language)
 
 
 def test_the_transfer_handler_lowering_matches_the_golden_file() -> None:

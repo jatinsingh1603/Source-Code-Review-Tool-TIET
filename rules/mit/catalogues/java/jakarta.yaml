@@ -1,0 +1,38 @@
+id: java.jakarta
+language: java
+framework: jakarta
+entry_points:
+  - id: java.jakarta.resource
+    type: http_handler
+    pattern: "@$VERB(...)\n$M(...) { ... }"
+    names:
+      VERB: [GET, POST, PUT, PATCH, DELETE]
+    requires: [jakarta.ws.rs, javax.ws.rs]
+    seeds:
+      params: all
+      converts: true
+      decorators: [Valid, NotNull, NotBlank, NotEmpty, Size, Min, Max, Pattern, Email, DefaultValue, Encoded, PathParam, QueryParam, FormParam, MatrixParam, HeaderParam, CookieParam, BeanParam, Parameter, ApiParam]
+      skip_types: [UriInfo, HttpHeaders, SecurityContext, Request, AsyncResponse, ContainerRequestContext, HttpServletRequest, HttpServletResponse, SseEventSink, Sse]
+sources:
+  - {id: java.jakarta.path-param, type: http_param, pattern: "@PathParam(...) $X", requires: [jakarta.ws.rs, javax.ws.rs]}
+  - {id: java.jakarta.query-param, type: http_param, pattern: "@QueryParam(...) $X", requires: [jakarta.ws.rs, javax.ws.rs]}
+  - {id: java.jakarta.form-param, type: http_param, pattern: "@FormParam(...) $X", requires: [jakarta.ws.rs, javax.ws.rs]}
+  - {id: java.jakarta.matrix-param, type: http_param, pattern: "@MatrixParam(...) $X", requires: [jakarta.ws.rs, javax.ws.rs]}
+  - {id: java.jakarta.header-param, type: http_header, pattern: "@HeaderParam(...) $X", requires: [jakarta.ws.rs, javax.ws.rs]}
+  - {id: java.jakarta.cookie-param, type: http_cookie, pattern: "@CookieParam(...) $X", requires: [jakarta.ws.rs, javax.ws.rs]}
+  - {id: java.jakarta.bean-param, type: http_param, pattern: "@BeanParam(...) $X", requires: [jakarta.ws.rs, javax.ws.rs]}
+  - {id: java.source.jakarta-uri-info-query, type: http_param, symbol: jakarta.ws.rs.core.UriInfo.getQueryParameters}
+  - {id: java.source.jakarta-uri-info-path, type: http_param, symbol: jakarta.ws.rs.core.UriInfo.getPathParameters}
+  - {id: java.source.jakarta-header-string, type: http_header, symbol: jakarta.ws.rs.core.HttpHeaders.getHeaderString}
+  - {id: java.source.jakarta-jms-text, type: message, symbol: jakarta.jms.TextMessage.getText}
+  - {id: java.source.javax-uri-info-query, type: http_param, symbol: javax.ws.rs.core.UriInfo.getQueryParameters}
+  - {id: java.source.javax-uri-info-path, type: http_param, symbol: javax.ws.rs.core.UriInfo.getPathParameters}
+  - {id: java.source.javax-header-string, type: http_header, symbol: javax.ws.rs.core.HttpHeaders.getHeaderString}
+  - {id: java.source.javax-jms-text, type: message, symbol: javax.jms.TextMessage.getText}
+sinks:
+  - {id: java.sink.http.jakarta-client-target, symbol: jakarta.ws.rs.client.Client.target, arg: 0, context: url, needs_type: true}
+  - {id: java.sink.sql.jakarta-entity-manager-create-query, symbol: jakarta.persistence.EntityManager.createQuery, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.jakarta-entity-manager-create-native-query, symbol: jakarta.persistence.EntityManager.createNativeQuery, arg: 0, context: sql}
+  - {id: java.sink.http.javax-client-target, symbol: javax.ws.rs.client.Client.target, arg: 0, context: url, needs_type: true}
+  - {id: java.sink.sql.javax-entity-manager-create-query, symbol: javax.persistence.EntityManager.createQuery, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.javax-entity-manager-create-native-query, symbol: javax.persistence.EntityManager.createNativeQuery, arg: 0, context: sql, needs_type: true}

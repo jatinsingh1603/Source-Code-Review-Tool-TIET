@@ -2,8 +2,11 @@
 
 import pytest
 
-from codekavach.analysis.taint.frameworks import _route_parameters
+from codekavach.analysis.taint.frameworks import EntryPoint, _route_parameters
+from codekavach.analysis.taint.interproc import ProjectIndex
+from codekavach.core.models import Language
 from tests.support.perf import processor_seconds
+from tests.support.taint import entry_point, lower_source
 
 NUMBER = {"sql", "shell", "nosql"}
 
@@ -30,3 +33,33 @@ def test_route_parameters_and_what_their_converters_rule_out() -> None:
 
 def test_a_parameter_is_only_as_narrow_as_its_widest_route() -> None:
     assert _route_parameters(["/a/<int:x>", "/b/<path:x>"]) == {"x": frozenset()}
+
+
+def _entries(code: str, language: Language, path: str) -> dict[str, EntryPoint]:
+    index, module = ProjectIndex(), lower_source(code, language, path=path)
+    index.add(module)
+    found = {f.qualname: entry_point(index, path, f) for f in module.functions}
+    return {name: entry for name, entry in found.items() if entry is not None}
+
+
+def test_a_servlet_method_is_a_route_handler_and_its_request_the_source() -> None:
+    code = (
+        "import jakarta.servlet.http.*;\nclass Page extends HttpServlet {\n"
+        "  protected void doGet(HttpServletRequest q, HttpServletResponse s) {}\n"
+        "  void help(HttpServletRequest q) {}\n}\nclass Other { void doGet(String x) {} }\n"
+    )
+    found = _entries(code, Language.JAVA, "Page.java")
+    assert {name: entry.kind for name, entry in found.items()} == {"Page.doGet": "http_handler"}
+    assert not found["Page.doGet"].seeds  # the calls on the request say what is outside data
+
+
+def test_a_parameter_the_framework_fills_is_no_outside_data() -> None:
+    code = (
+        "import org.springframework.web.bind.annotation.*;\nclass Page {\n"
+        '  @GetMapping("/x")\n  Object show(@RequestParam String a, @CurrentUser String b,\n'
+        "      Form c, @Valid Form d, HttpSession e, int f) { return a; }\n"
+        "  Object help(String a) { return a; }\n}\n"
+    )
+    found = _entries(code, Language.JAVA, "Page.java")
+    assert set(found) == {"Page.show"}
+    assert {"a", "c", "d"} <= set(found["Page.show"].seeds) <= {"a", "c", "d", "f"}

@@ -1,0 +1,57 @@
+# ADR-0023: Languages with declared types share one lowering
+
+| | |
+|---|---|
+| Status | Proposed |
+| Date | 2026-12-24 |
+| Deciders | analysis maintainers |
+| Issue | #235 |
+| Affects | `codekavach.analysis.taint`, `codekavach.analysis.rules.pack`, the catalogues; invariants unchanged |
+
+## Context and problem statement
+
+Data-flow analysis covered Python, JavaScript and TypeScript. There a sink is found through imports (`os.system`) or, for a method, by its name alone. Java, Go, PHP and C# call almost everything on an object: `statement.execute(q)` and `task.execute(q)` differ only in the declared type of the variable. How do these languages join the analysis without a second engine and without a candidate for each method that happens to be called `execute`?
+
+## Decision drivers
+
+- One intermediate representation, one propagation and one kind of summary, so a flow is explained in the same way in every language.
+- The declared type decides, because it is what a reviewer would look at.
+- What the analysis cannot settle is said (`taint.uncertain`, `taint.sink_match=method`), not dropped.
+- A word that is harmless in one language must not change the result in another.
+
+## Considered options
+
+1. Match methods by name, as for JavaScript. Rejected: names such as `get`, `load` and `parse` are in most classes.
+2. Run the compiler or a language server of each language. Rejected: it needs a build that works and the dependencies of the project, and runs the project's build scripts.
+3. Read the declared types from the syntax tree and the imports, and give each language a table of words. Chosen.
+
+## Decision outcome
+
+**Types name methods.** A lowering keeps the declared type of parameters, variables, fields and `new` expressions, follows the return type of methods of the project and of the library calls in its own table, and writes the qualified name (`java.sql.Statement.execute`) into the call. The catalogue names the same method. A type that only a wildcard import can explain is written `*.Statement` and matches by its simple name.
+
+**One base class.** `lower/typed.py` holds what the languages share: scopes, fields, chains of calls, constructors, inner classes, and conversion to a declared number. A language says how its syntax tree is read. Resolution across files uses the package or namespace a file declares, then the classes that implement an interface.
+
+**A vocabulary per language.** `vocabulary.py` says which methods build text, read an element, check a value or change their object. Python and JavaScript keep theirs; a Java word is not known in Python.
+
+**When the type is unknown.** The method name still matches, with a lower confidence and `taint.sink_match=method`. A catalogue entry with `needs_type: true` opts out of that; static methods and names that many classes share have it.
+
+**Declared numbers are harmless.** The compiler or the framework makes sure that an `int`, a `UUID` or a date holds one, so its text cannot carry an injection or leave a folder.
+
+### Consequences (positive, negative, neutral)
+
+- Positive: flows are followed from a controller through a service and an interface to the query, in files that are not compiled and may not compile.
+- Negative: a value that passes through reflection, generated code or a dependency-injection container without a declared type is not followed. `docs/research/TAINT_EVAL.md` lists what is missed.
+- Neutral: the catalogues are longer, because they name classes and not only methods.
+
+### Compliance: how the decision is enforced (tests, contracts, CI checks)
+
+`tests/integration/taint/test_typed_languages.py` scans the projects in `tests/fixtures/taint`, in which the marked lines must have a candidate and all others must have none. `tests/unit/analysis/taint/test_lowering_java.py` and its siblings hold the rules for types and statements, `test_vocabulary.py` the separation of the languages, and `test_cost.py` that the time grows with the size of the project and not with its square.
+
+## Privacy impact (invariants I1 to I6: strengthened, unchanged, or weakened and why that is acceptable)
+
+Unchanged. The analysis runs locally on raw code and nothing in `codekavach.llm` may import it (I2). Catalogue symbols may only name public libraries; `test_public_names_are_dotted_api_names_of_languages_and_libraries` holds the list of their roots.
+
+## Links
+
+- [Architecture, section 4](../ARCHITECTURE.md)
+- [Taint evaluation](../research/TAINT_EVAL.md)

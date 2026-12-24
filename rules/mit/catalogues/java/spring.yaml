@@ -1,0 +1,82 @@
+id: java.spring
+language: java
+framework: spring
+entry_points:
+  - id: java.spring.route
+    type: http_handler
+    pattern: "@$VERB(...)\n$M(...) { ... }"
+    names:
+      VERB: [RequestMapping, GetMapping, PostMapping, PutMapping, PatchMapping, DeleteMapping]
+    requires: [org.springframework]
+    seeds:
+      params: all
+      converts: true
+      decorators: [Valid, Validated, NotNull, NotBlank, NotEmpty, NonNull, Nullable, Size, Min, Max, Pattern, Email, Positive, PositiveOrZero, DateTimeFormat, NumberFormat, Parameter, ApiParam, RequestParam, PathVariable, RequestBody, RequestHeader, RequestPart, CookieValue, ModelAttribute, MatrixVariable, Payload, Header]
+      skip_types: [HttpServletRequest, HttpServletResponse, ServletRequest, ServletResponse, HttpSession, HttpMethod, Principal, Authentication, UserDetails, Locale, TimeZone, ZoneId, Model, ModelMap, ModelAndView, Map, RedirectAttributes, SessionStatus, UriComponentsBuilder, UriBuilder, BindingResult, Errors, Pageable, Sort, WebRequest, NativeWebRequest, ServerHttpRequest, ServerHttpResponse, ServerWebExchange, WebSession, SseEmitter, Jwt, OAuth2AuthenticationToken]
+  - id: java.spring.message
+    type: message_consumer
+    pattern: "@$KIND(...)\n$M(...) { ... }"
+    names:
+      KIND: [KafkaListener, RabbitListener, JmsListener, SqsListener, MessageMapping]
+    requires: [org.springframework, io.awspring]
+    seeds: {params: all, type: message, converts: true, decorators: [Valid, Validated, Payload, Header, Headers, DestinationVariable], skip_types: [Acknowledgment, Channel, Principal, Session]}
+sources:
+  - {id: java.spring.path-variable, type: http_param, pattern: "@PathVariable(...) $X", requires: [org.springframework]}
+  - {id: java.spring.request-param, type: http_param, pattern: "@RequestParam(...) $X", requires: [org.springframework]}
+  - {id: java.spring.request-body, type: http_body, pattern: "@RequestBody(...) $X", requires: [org.springframework]}
+  - {id: java.spring.request-header, type: http_header, pattern: "@RequestHeader(...) $X", requires: [org.springframework]}
+  - {id: java.spring.cookie-value, type: http_cookie, pattern: "@CookieValue(...) $X", requires: [org.springframework]}
+  - {id: java.spring.request-part, type: http_upload, pattern: "@RequestPart(...) $X", requires: [org.springframework]}
+  - {id: java.spring.model-attribute, type: http_param, pattern: "@ModelAttribute(...) $X", requires: [org.springframework]}
+  - {id: java.spring.matrix-variable, type: http_param, pattern: "@MatrixVariable(...) $X", requires: [org.springframework]}
+  - {id: java.source.multipart-file-get-original-filename, type: http_upload, symbol: org.springframework.web.multipart.MultipartFile.getOriginalFilename}
+sinks:
+  - {id: java.sink.sql.jdbc-template-query, symbol: org.springframework.jdbc.core.JdbcTemplate.query, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.jdbc-operations-query, symbol: org.springframework.jdbc.core.JdbcOperations.query, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.named-parameter-jdbc-template-query, symbol: org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate.query, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.jdbc-template-query-for-object, symbol: org.springframework.jdbc.core.JdbcTemplate.queryForObject, arg: 0, context: sql}
+  - {id: java.sink.sql.jdbc-operations-query-for-object, symbol: org.springframework.jdbc.core.JdbcOperations.queryForObject, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.named-parameter-jdbc-template-query-for-object, symbol: org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate.queryForObject, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.jdbc-template-query-for-list, symbol: org.springframework.jdbc.core.JdbcTemplate.queryForList, arg: 0, context: sql}
+  - {id: java.sink.sql.jdbc-operations-query-for-list, symbol: org.springframework.jdbc.core.JdbcOperations.queryForList, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.named-parameter-jdbc-template-query-for-list, symbol: org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate.queryForList, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.jdbc-template-query-for-map, symbol: org.springframework.jdbc.core.JdbcTemplate.queryForMap, arg: 0, context: sql}
+  - {id: java.sink.sql.jdbc-operations-query-for-map, symbol: org.springframework.jdbc.core.JdbcOperations.queryForMap, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.named-parameter-jdbc-template-query-for-map, symbol: org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate.queryForMap, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.jdbc-template-query-for-row-set, symbol: org.springframework.jdbc.core.JdbcTemplate.queryForRowSet, arg: 0, context: sql}
+  - {id: java.sink.sql.jdbc-operations-query-for-row-set, symbol: org.springframework.jdbc.core.JdbcOperations.queryForRowSet, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.named-parameter-jdbc-template-query-for-row-set, symbol: org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate.queryForRowSet, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.jdbc-template-query-for-stream, symbol: org.springframework.jdbc.core.JdbcTemplate.queryForStream, arg: 0, context: sql}
+  - {id: java.sink.sql.jdbc-operations-query-for-stream, symbol: org.springframework.jdbc.core.JdbcOperations.queryForStream, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.jdbc-template-update, symbol: org.springframework.jdbc.core.JdbcTemplate.update, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.jdbc-operations-update, symbol: org.springframework.jdbc.core.JdbcOperations.update, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.named-parameter-jdbc-template-update, symbol: org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate.update, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.jdbc-template-batch-update, symbol: org.springframework.jdbc.core.JdbcTemplate.batchUpdate, arg: 0, context: sql}
+  - {id: java.sink.sql.jdbc-operations-batch-update, symbol: org.springframework.jdbc.core.JdbcOperations.batchUpdate, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.named-parameter-jdbc-template-batch-update, symbol: org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate.batchUpdate, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.jdbc-template-execute, symbol: org.springframework.jdbc.core.JdbcTemplate.execute, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.jdbc-operations-execute, symbol: org.springframework.jdbc.core.JdbcOperations.execute, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.named-parameter-jdbc-template-execute, symbol: org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate.execute, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.jdbc-client-sql, symbol: org.springframework.jdbc.core.simple.JdbcClient.sql, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.http.rest-template-get-for-object, symbol: org.springframework.web.client.RestTemplate.getForObject, arg: 0, context: url}
+  - {id: java.sink.http.rest-template-get-for-entity, symbol: org.springframework.web.client.RestTemplate.getForEntity, arg: 0, context: url}
+  - {id: java.sink.http.rest-template-post-for-object, symbol: org.springframework.web.client.RestTemplate.postForObject, arg: 0, context: url}
+  - {id: java.sink.http.rest-template-post-for-entity, symbol: org.springframework.web.client.RestTemplate.postForEntity, arg: 0, context: url}
+  - {id: java.sink.http.rest-template-post-for-location, symbol: org.springframework.web.client.RestTemplate.postForLocation, arg: 0, context: url}
+  - {id: java.sink.http.rest-template-exchange, symbol: org.springframework.web.client.RestTemplate.exchange, arg: 0, context: url, needs_type: true}
+  - {id: java.sink.http.rest-template-put, symbol: org.springframework.web.client.RestTemplate.put, arg: 0, context: url, needs_type: true}
+  - {id: java.sink.http.rest-template-delete, symbol: org.springframework.web.client.RestTemplate.delete, arg: 0, context: url, needs_type: true}
+  - {id: java.sink.http.rest-template-head-for-headers, symbol: org.springframework.web.client.RestTemplate.headForHeaders, arg: 0, context: url}
+  - {id: java.sink.http.rest-template-patch-for-object, symbol: org.springframework.web.client.RestTemplate.patchForObject, arg: 0, context: url}
+  - {id: java.sink.http.web-client-create, symbol: org.springframework.web.reactive.function.client.WebClient.create, arg: 0, context: url, needs_type: true}
+  - {id: java.sink.http.web-client-get-uri, symbol: org.springframework.web.reactive.function.client.WebClient.RequestHeadersUriSpec.uri, arg: 0, context: url, needs_type: true}
+  - {id: java.sink.http.rest-client-create, symbol: org.springframework.web.client.RestClient.create, arg: 0, context: url, needs_type: true}
+  - {id: java.sink.http.rest-client-get-uri, symbol: org.springframework.web.client.RestClient.RequestHeadersUriSpec.uri, arg: 0, context: url, needs_type: true}
+  - {id: java.sink.http.io-url-resource, symbol: org.springframework.core.io.UrlResource, arg: 0, context: url}
+  - {id: java.sink.redirect.view-redirect-view, symbol: org.springframework.web.servlet.view.RedirectView, arg: 0, context: url}
+  - {id: java.sink.path.io-file-system-resource, symbol: org.springframework.core.io.FileSystemResource, arg: 0, context: path}
+  - {id: java.sink.path.io-path-resource, symbol: org.springframework.core.io.PathResource, arg: 0, context: path}
+  - {id: java.sink.path.multipart-file-transfer-to, symbol: org.springframework.web.multipart.MultipartFile.transferTo, arg: 0, context: path}
+  - {id: java.sink.code.expression-parser-parse-expression, symbol: org.springframework.expression.ExpressionParser.parseExpression, arg: 0}
+  - {id: java.sink.code.spel-expression-parser-parse-expression, symbol: org.springframework.expression.spel.standard.SpelExpressionParser.parseExpression, arg: 0, needs_type: true}
+  - {id: java.sink.ldap.ldap-template-search, symbol: org.springframework.ldap.core.LdapTemplate.search, arg: 1, context: ldap, needs_type: true}

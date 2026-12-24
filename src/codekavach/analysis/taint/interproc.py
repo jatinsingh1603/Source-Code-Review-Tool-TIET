@@ -138,6 +138,10 @@ def _call_keys(
     """
     found: list[str] = []
     for path, qual in component:
+        numbers = index.narrowed(path, index.functions[(path, qual)])
+        found.extend(f"{qual}:number:{name}" for name in sorted(numbers))
+        settled = index.settled_names(path, index.functions[(path, qual)])
+        found.extend(f"{qual}:symbol:{name}" for name in sorted(settled))
         for number, call in enumerate(calls_of(index.functions[(path, qual)])):
             for target in index.targets(call, path, index.functions[(path, qual)]).found:
                 place, name = target.key
@@ -224,8 +228,8 @@ def _component(  # noqa: PLR0917 - one call site
     recursive: bool,
     block_unknown: bool,
 ) -> tuple[SummaryBundle, bool]:
-    """The summaries of one component and whether any of them failed."""
-    summaries = dict(known)
+    """The summaries of one component, added to ``known``, and whether any of them failed."""
+    summaries = known  # the caller keeps what comes back, so there is nothing to undo
     failed = False
     settled = False
 

@@ -18,12 +18,15 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from codekavach.analysis.taint.stage import LANGUAGES as TAINT_LANGUAGES
+from codekavach.core.models import Language
 from codekavach.integrations.github import sync as sync_module
 from codekavach.server import audit
 from codekavach.server.app import create_app
 from codekavach.server.config import ServerConfig
 from codekavach.server.db.models import ScanRow
 from codekavach.server.results import with_chain_status
+from codekavach.server.routers import platform
 from tests.support.github_fake import FakeGitHub
 from tests.support.server import ADMIN_PASSWORD
 
@@ -548,6 +551,9 @@ def test_engines_list_install_status(
     builtin = [row for row in rows if row["kind"] == "builtin"]
     assert {row["id"] for row in builtin} >= {"rules", "taint", "secrets", "iac", "sca"}
     assert all(row["installed"] for row in builtin)
+    taint = next(row for row in builtin if row["id"] == "taint")
+    assert taint["languages"] == sorted(language.value for language in TAINT_LANGUAGES)
+    assert all(language.display_name in taint["summary"] for language in TAINT_LANGUAGES)
     external = [row for row in rows if row["kind"] == "external"]
     assert external
     assert all(isinstance(row["installed"], bool) and row["status"] for row in external)
@@ -564,6 +570,15 @@ def test_project_inventory(
     assert python["support"] == "full"
     assert body["totals"]["lines"] == sum(row["lines"] for row in body["languages"])
     assert client.get(f"{API}/projects/prj_missing/inventory", headers=admin).status_code == 404
+
+
+def test_a_language_with_data_flow_analysis_has_full_support() -> None:
+    for language in Language:
+        support = platform._support(language.value)
+        assert (support["support"] == "full") is (language in TAINT_LANGUAGES)
+        assert support["features"]["taint"] is (language in TAINT_LANGUAGES)
+    assert platform._support("java")["support"] == "full"
+    assert platform._support("ruby")["support"] == "partial"
 
 
 def test_project_inventory_before_the_first_scan(

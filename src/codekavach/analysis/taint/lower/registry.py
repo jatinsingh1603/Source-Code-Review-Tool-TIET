@@ -1,6 +1,6 @@
 """The registry of taint lowerings (E17-01).
 
-Owning epic: E17. ``register_all`` registers Python and JavaScript/TypeScript, and a stub for each
+Owning epic: E17. ``register_all`` registers each lowering that exists, and a stub for each
 language whose lowering is not written yet; a stub raises ``LoweringUnavailable`` so the caller
 records a coverage note instead of failing (``codekavach.analysis.taint.lowering``).
 """
@@ -13,7 +13,7 @@ from codekavach.analysis.taint.lowering import (
 from codekavach.config.models.taint import TaintSettings
 from codekavach.core.models import Language
 
-PENDING = (Language.JAVA, Language.GO, Language.PHP, Language.CSHARP)
+PENDING = (Language.GO, Language.PHP, Language.CSHARP)
 
 
 def _stub(language: Language) -> "type[object]":
@@ -25,11 +25,13 @@ def _stub(language: Language) -> "type[object]":
 
 def register_all() -> None:
     """Register every lowering and stub; idempotent."""
+    from codekavach.analysis.taint.lower.java import JavaLowering  # noqa: PLC0415
     from codekavach.analysis.taint.lower.javascript import JavaScriptLowering  # noqa: PLC0415
     from codekavach.analysis.taint.lower.python import PythonLowering  # noqa: PLC0415
 
     register_lowering(Language.PYTHON, PythonLowering)
     register_lowering(Language.JAVASCRIPT, lambda s: JavaScriptLowering(s, Language.JAVASCRIPT))
     register_lowering(Language.TYPESCRIPT, lambda s: JavaScriptLowering(s, Language.TYPESCRIPT))
+    register_lowering(Language.JAVA, JavaLowering)
     for language in PENDING:
         register_lowering(language, _stub(language))  # type: ignore[arg-type]

@@ -6,9 +6,10 @@ carry an injection payload at all (a parameter a framework converts to ``int`` c
 through the wrappers that do not change the answer, such as ``Optional`` and ``Annotated``.
 """
 
+from collections.abc import Mapping
 from typing import Final
 
-from codekavach.analysis.taint.strings import NARROWING_TYPES
+from codekavach.analysis.taint.strings import NARROWING_TYPES, Narrowing
 
 WRAPPERS: Final = frozenset(
     {"Optional", "Union", "Final", "ClassVar", "Mapped", "Readonly", "NonNullable", "Promise",
@@ -49,7 +50,7 @@ def type_names(
 
     ``inside`` names further generic types whose arguments are wanted instead of themselves.
     """
-    text = annotation.strip()
+    text = annotation.strip().strip("?")  # ``int?`` in C# and ``?int`` in PHP
     if len(text) > 1 and text[0] == text[-1] and text[0] in "'\"":
         text = text[1:-1].strip()  # a forward reference
     if depth > 8:
@@ -71,9 +72,11 @@ def type_names(
     return tuple(name for names in found for name in names)
 
 
-def narrowed_contexts(annotation: str) -> frozenset[str]:
-    """The sink contexts a value converted to ``annotation`` is harmless in."""
+def narrowed_contexts(
+    annotation: str, types: Mapping[str, Narrowing] = NARROWING_TYPES
+) -> frozenset[str]:
+    """The sink contexts a value converted to ``annotation`` is harmless in, by ``types``."""
     names = [name.rsplit(".", 1)[-1] for name in type_names(annotation, inside=CONTAINERS)]
-    if not names or any(name not in NARROWING_TYPES for name in names):
+    if not names or any(name not in types for name in names):
         return frozenset()
-    return frozenset.intersection(*(NARROWING_TYPES[name].clears for name in names))
+    return frozenset.intersection(*(types[name].clears for name in names))

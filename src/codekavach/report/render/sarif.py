@@ -41,19 +41,6 @@ _LEVEL: Final = {
 _SEVERITY_SCORE: Final = {"critical": 9.5, "high": 8.0, "medium": 5.5, "low": 3.0, "info": 0.0}
 _IMPORTANCE: Final = {"source": "essential", "sink": "essential", "sanitiser": "important"}
 _SUPPRESSED: Final = frozenset({"false_positive", "accepted_risk", "suppressed"})
-_VERSION: Final = re.compile(r"(\d+\.\d+\.\d+)(?:(a|b|rc)(\d+))?(?:\.dev(\d+))?")
-
-
-def semantic_version(version: str) -> str | None:
-    """The Python version ``0.2.0rc1`` or ``0.1.0.dev0`` in SemVer form, or ``None``."""
-    found = _VERSION.fullmatch(version)
-    if found is None:
-        return None
-    release, phase, number, dev = found.groups()
-    marks = [f"{phase}.{number}"] if phase else []
-    if dev is not None:
-        marks.append(f"dev.{dev}")
-    return f"{release}-{'.'.join(marks)}" if marks else release
 
 
 def _rule_id(view: FindingView) -> str:
@@ -261,8 +248,6 @@ def _log(  # noqa: PLR0912, PLR0915 - one run, written part by part
         run_properties["git_branch"] = doc.scan.git_branch
     if doc.scan.git_dirty is not None:
         run_properties["git_dirty"] = doc.scan.git_dirty
-    version = doc.scan.codekavach_version or __version__
-    semantic = semantic_version(version)
     return {
         "$schema": SARIF_SCHEMA,
         "version": "2.1.0",
@@ -271,8 +256,8 @@ def _log(  # noqa: PLR0912, PLR0915 - one run, written part by part
                 "tool": {
                     "driver": {
                         "name": "CodeKavach",
-                        "version": version,
-                        **({"semanticVersion": semantic} if semantic else {}),
+                        "version": doc.scan.codekavach_version or __version__,
+                        "semanticVersion": "0.1.0",
                         "informationUri": INFORMATION_URI,
                         "rules": list(rules.values()),
                         "supportedTaxonomies": [

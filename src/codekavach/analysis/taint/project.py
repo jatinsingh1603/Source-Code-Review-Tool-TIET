@@ -24,6 +24,11 @@ that is given objects of two classes counts as the first of them. An inner funct
 sees the variables of the function around it as they are where it is written and where it is called
 by its name; what it assigns to them is not seen outside.
 
+Java, C# and PHP files find each other's classes by package or namespace: an explicit import, the
+same package, then a wildcard import; Go packages are folders, matched to the import path from its
+end. A method an interface declares runs the method of the class that implements it when the
+project has only one. Methods of the same name are told apart by the number of their parameters.
+
 A module name matches a file on whole path segments only: ``app.svc`` is ``app/svc.py`` or
 ``src/app/svc.py`` but not ``myapp/svc.py``. When several files match, the one closest to the
 importing file wins.
@@ -33,9 +38,11 @@ import posixpath
 import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from typing import Final, Literal
 
-from codekavach.analysis.taint.annotations import type_names
+from codekavach.analysis.taint.annotations import narrowed_contexts, type_names
+from codekavach.analysis.taint.defuse import reads_of
 from codekavach.analysis.taint.ir import (
     ANY_INDEX,
     MODULE_FUNCTION,
@@ -50,6 +57,7 @@ from codekavach.analysis.taint.ir import (
     Place,
     Return,
 )
+from codekavach.analysis.taint.vocabulary import vocabulary_of
 from codekavach.parsing.imports import PathAliases
 
 FunctionKey = tuple[str, str]
@@ -67,6 +75,12 @@ MAX_OVERRIDES: Final = 32
 PROTOCOL: Final = "Protocol"
 EXPORTS: Final[Parts] = ("module", "exports")
 CONSTRUCTORS: Final = {"python": "__init__"}
+SELF_FIRST: Final = frozenset({"python", "go"})
+"""Languages whose methods take their object as the first parameter."""
+PACKAGED: Final = frozenset({"java", "csharp", "go", "php"})
+"""Languages whose files see each other through packages or namespaces, not through paths."""
+OPEN_CLASSES: Final = frozenset({"go", "csharp"})
+"""Languages that let several files of a package declare parts of one class."""
 ENUMERATIONS: Final = frozenset({"Enum", "StrEnum", "IntEnum", "TextChoices", "IntegerChoices"})
 _JS_EXTENSIONS: Final = (".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts")
 _JS_SUFFIXES: Final = (*_JS_EXTENSIONS, *(f"/index{ext}" for ext in _JS_EXTENSIONS))
@@ -138,7 +152,7 @@ def receiver_name(function: IRFunction, language: str) -> str | None:
     """The name a method uses for its object: ``this``, or the first Python parameter."""
     if function.method_of is None:
         return None
-    if language != "python":
+    if language not in SELF_FIRST:
         return "this"
     if "staticmethod" in function.decorators or not function.params:
         return None
@@ -164,6 +178,7 @@ def parts_of(place: Place) -> Parts | None:
     return (place.base, *(step.removeprefix(".") for step in place.steps))
 
 
+@lru_cache(maxsize=16384)
 def names_in(text: str) -> Parts | None:
     """The names of a dotted expression (``a?.b!.c``), or ``None`` for any other expression."""
     names = tuple(re.sub(r"\s|!", "", text).replace("?.", ".").split("."))
@@ -195,6 +210,13 @@ class ProjectIndex:
     _members: dict[FunctionKey, list[str]] = field(default_factory=dict)
     _lineages: dict[FunctionKey, list[tuple[str, IRClass]]] = field(default_factory=dict)
     _js_modules: dict[tuple[str, str], str | None] = field(default_factory=dict)
+    _packages: dict[tuple[str, str], list[str]] = field(default_factory=dict)
+    # package -> first segment of a class or function name -> the files that define it
+    _package_names: dict[tuple[str, str], dict[str, list[str]]] = field(default_factory=dict)
+    _short: dict[str, dict[str, str]] = field(default_factory=dict)
+    _named_classes: dict[tuple[str, str], list[FunctionKey]] = field(default_factory=dict)
+    _narrowed: dict[FunctionKey, frozenset[str]] = field(default_factory=dict)
+    _settled_names: dict[FunctionKey, frozenset[str]] = field(default_factory=dict)
     _nesting: int = 0
 
     def add(self, module: IRModule) -> None:
@@ -220,6 +242,20 @@ class ProjectIndex:
         if module.language == "python":
             tail = dotted_module(path).rsplit(".", 1)[-1]
             self._python.setdefault(tail, []).append(path)
+        if module.language in PACKAGED:
+            package = _package_of(module)
+            self._packages.setdefault((module.language, package), []).append(path)
+            self._short[path] = {}
+            heads = {function.qualname.partition(".")[0] for function in module.functions}
+            heads |= {name for item in module.classes for name in _ends(item.name)}
+            names = self._package_names.setdefault((module.language, package), {})
+            for head in heads:
+                names.setdefault(head, []).append(path)
+            for item in module.classes:
+                short = item.name.rsplit(".", 1)[-1]
+                self._short[path].setdefault(short, item.name)
+                key = (module.language, short)
+                self._named_classes.setdefault(key, []).append((path, item.name))
 
     # --- calls -------------------------------------------------------------------------------
 
@@ -259,6 +295,7 @@ class ProjectIndex:
         seen = {None if first is None else first.key}
         for where, name in self.subclasses(entity.path, entity.name):
             found = self.method(where, name, method[0])
+            found = None if found is None else self._overload(found, call)
             if found is None or (found.path, found.name) in seen:
                 continue
             seen.add((found.path, found.name))
@@ -276,18 +313,21 @@ class ProjectIndex:
         entity = self.callee(call, path, function)
         if entity is None:
             return None
-        python = self.modules[path].language == "python"
+        language = self.modules[path].language
+        python = language in SELF_FIRST
         if entity.kind == "class":
-            name = CONSTRUCTORS.get("python" if python else "", "constructor")
+            name = CONSTRUCTORS.get(language, "constructor")
             method = self.method(entity.path, entity.name, name)
             if method is None and (entity.path, entity.name) in self.functions:
                 method = entity  # ``function Job() {}`` with methods on its prototype
             if method is None or not (python or constructs or _calls_super(call)):
                 return None
             receiver = Place(base="this") if _calls_super(call) else call.result
-            return CallTarget((method.path, method.name), 1 if python else 0, receiver)
+            made = self._overload(method, call)
+            return CallTarget((made.path, made.name), 1 if python else 0, receiver)
         if entity.kind != "function":
             return None
+        entity = self._overload(entity, call)
         key = (entity.path, entity.name)
         if constructs:  # a constructor function: ``this`` is the new object
             return CallTarget(key, 0, call.result)
@@ -303,18 +343,30 @@ class ProjectIndex:
         """The call of the function ``entity`` in ``path`` on the object ``receiver``."""
         key = (entity.path, entity.name)
         callee = self.functions[key]
-        if self.modules[path].language != "python":
+        if self.modules[path].language not in SELF_FIRST:
             return CallTarget(key, 0, receiver)
         if callee.method_of is None or "staticmethod" in callee.decorators:
             return CallTarget(key)
         bound = entity.via == "instance" or "classmethod" in callee.decorators
         return CallTarget(key, 1 if bound else 0, receiver)
 
+    def _overload(self, method: Entity, call: Call) -> Entity:
+        """Of the methods of one name (``run``, ``run~2``), the one that takes these arguments."""
+        if self.modules[method.path].language not in PACKAGED:
+            return method
+        name, number = method.name, 1
+        while (method.path, name) in self.functions:
+            if len(self.functions[(method.path, name)].params) == len(call.args):
+                return replace(method, name=name)
+            number += 1
+            name = f"{method.name}~{number}"
+        return method
+
     def _is_super(self, receiver: Place, path: str, function: IRFunction) -> bool:
         if receiver.base == "super":
             return True
         return any(
-            call.result == receiver and call.callee.text == "super" for call in calls_of(function)
+            call.callee.text == "super" and call.result == receiver for call in calls_of(function)
         )
 
     def callee(self, call: Call, path: str, function: IRFunction) -> Entity | None:
@@ -399,7 +451,9 @@ class ProjectIndex:
                     return found
         return None
 
-    def _in_module(self, parts: Parts, path: str, seen: _Seen) -> Entity | None:
+    def _in_module(  # noqa: PLR0911 - one return per scope
+        self, parts: Parts, path: str, seen: _Seen
+    ) -> Entity | None:
         """What ``parts`` stands for at the top level of ``path``."""
         if (path, parts) in seen or len(seen) > MAX_NAMES or path not in self.modules:
             return None
@@ -419,7 +473,11 @@ class ProjectIndex:
                 return self._in_module((*bound, *rest), path, seen)
             imported = self._imports[path].get(prefix)
             if imported is not None:
-                return self._imported(imported, rest, path, seen)
+                found = self._imported(imported, rest, path, seen)
+                if found is not None or self.modules[path].language not in PACKAGED:
+                    return found
+        if self.modules[path].language in PACKAGED:
+            return self._in_package(parts, path, seen)
         return self._through_stars(parts, path, seen)
 
     def _defined(self, parts: Parts, path: str, seen: _Seen) -> Entity | None:
@@ -430,6 +488,9 @@ class ProjectIndex:
                 return self._walk(Entity("class", path, prefix), rest, seen)
             if not rest and (path, prefix) in self.functions:
                 return Entity("function", path, prefix)
+        nested = self._short.get(path, {}).get(parts[0])  # ``Inner`` of ``Outer.Inner``
+        if nested is not None and nested != parts[0]:
+            return self._walk(Entity("class", path, nested), parts[1:], seen)
         return None
 
     def _through_stars(self, parts: Parts, path: str, seen: _Seen) -> Entity | None:
@@ -486,6 +547,7 @@ class ProjectIndex:
             if item is None or any(entry == (where, item) for entry in found):
                 continue
             found.append((where, item))
+            pending.extend(self._parts_of_class(where, item))
             pending.extend((base.path, base.name) for base in self._bases(where, item))
         return found
 
@@ -519,6 +581,8 @@ class ProjectIndex:
                         self._subclasses.setdefault((where, item.name), []).extend(
                             self._fitting(where, item)
                         )
+            for interface, found_types in self._implicit():
+                self._subclasses.setdefault(interface, []).extend(found_types)
         found: dict[FunctionKey, None] = {}
         pending = [(path, name)]
         while pending:
@@ -568,7 +632,7 @@ class ProjectIndex:
         for where, item in self.lineage(path, name):
             if (where, f"{item.name}.{method}") in self.functions:
                 return Entity("function", where, f"{item.name}.{method}")
-        return None
+        return self._implementation(path, name, method)
 
     def _attribute(self, owner: Entity, name: str, seen: _Seen) -> Entity | None:
         """What the attribute ``name`` of an object of class ``owner`` holds."""
@@ -732,6 +796,8 @@ class ProjectIndex:
 
     def _imported(self, item: IRImport, rest: Parts, path: str, seen: _Seen) -> Entity | None:
         """What ``item``, imported by ``path``, and its member ``rest`` stand for."""
+        if self.modules[path].language in PACKAGED:
+            return self._from_package(item, rest, path, seen)
         if self.modules[path].language != "python":
             target = self.js_module(item.module, path)
             return None if target is None else self._exported(item.member, rest, target, seen)
@@ -747,6 +813,238 @@ class ProjectIndex:
                 if entity is not None:
                     return entity
         return None
+
+    def _in_package(self, parts: Parts, path: str, seen: _Seen) -> Entity | None:
+        """``parts`` as another file of the package, a wildcard import or a full name gives it."""
+        module = self.modules[path]
+        package = _package_of(module)
+        while True:
+            found = self._member_of((module.language, package), parts, path, seen)
+            if found is not None:
+                return found
+            if module.language != "csharp" or not package:
+                break
+            package = package.rpartition(".")[0]  # a namespace sees the ones around it
+        for star in self._stars[path]:
+            found = self._from_package(star, parts, path, seen)
+            if found is not None:
+                return found
+        for split in range(len(parts) - 1, 0, -1):
+            key = (module.language, ".".join(parts[:split]))
+            found = self._member_of(key, parts[split:], path, seen)
+            if found is not None:
+                return found
+        if module.language == "csharp":  # a ``global using`` of another file can explain it
+            known = self._named_classes.get(("csharp", parts[0]), [])
+            if len(known) == 1:
+                return self._walk(Entity("class", *known[0]), parts[1:], seen)
+        return None
+
+    def _member_of(
+        self, key: tuple[str, str], parts: Parts, path: str, seen: _Seen
+    ) -> Entity | None:
+        """What ``parts`` stands for in the files of one package."""
+        for other in self._package_names.get(key, {}).get(parts[0], ()):
+            if other == path or (other, parts) in seen or len(seen) > MAX_NAMES:
+                continue
+            seen.add((other, parts))
+            found = self._defined(parts, other, seen)
+            if found is not None:
+                return found
+        return None
+
+    def _from_package(self, item: IRImport, rest: Parts, path: str, seen: _Seen) -> Entity | None:
+        """What an import of a package or of one of its classes gives."""
+        language = self.modules[path].language
+        if language == "go":
+            folder = self._go_folder(item.module)
+            if folder is None or not rest:
+                return None
+            return self._member_of((language, folder), rest, path, seen)
+        member = () if item.member in (None, "*") else (str(item.member),)
+        names = (*(name for name in re.split(r"[.\\]", item.module) if name), *member, *rest)
+        for split in range(len(names), -1, -1):
+            key = (language, ".".join(names[:split]))
+            if key in self._packages and split < len(names):
+                found = self._member_of(key, names[split:], path, seen)
+                if found is not None:
+                    return found
+        return None
+
+    def _go_folder(self, module: str) -> str | None:
+        """The folder of the project a Go import path names: the one that shares most of it."""
+        wanted = module.split("/")
+        best: tuple[int, int, str] | None = None
+        for language, folder in self._packages:
+            if language != "go":
+                continue
+            names = folder.split("/") if folder else [self.root_name]
+            shared = 0
+            while (
+                shared < min(len(names), len(wanted)) and names[-1 - shared] == wanted[-1 - shared]
+            ):
+                shared += 1
+            if not shared or (shared == 1 and "." not in wanted[0] and len(wanted) > 1):
+                continue
+            rank = (-shared, len(names), folder)
+            best = rank if best is None else min(best, rank)
+        return None if best is None else best[2]
+
+    def _parts_of_class(self, path: str, item: IRClass) -> list[FunctionKey]:
+        """The other files of the package that declare a part of the same class."""
+        module = self.modules[path]
+        if module.language not in OPEN_CLASSES:
+            return []
+        files = self._packages.get((module.language, _package_of(module)), ())
+        return [(o, item.name) for o in files if o != path and item.name in self._classes[o]]
+
+    def _implementation(self, path: str, name: str, method: str) -> Entity | None:
+        """The method of the only class of the project that implements an interface or base."""
+        if self.modules[path].language not in PACKAGED:
+            return None
+        declared = any(method in item.abstract for _, item in self.lineage(path, name))
+        methods = {
+            (where, f"{owner.name}.{method}")
+            for below in (self.subclasses(path, name) if declared else ())
+            for where, owner in self.lineage(*below)
+            if (where, f"{owner.name}.{method}") in self.functions
+        }
+        return Entity("function", *next(iter(methods))) if len(methods) == 1 else None
+
+    def _implicit(self) -> Iterable[tuple[FunctionKey, list[FunctionKey]]]:
+        """The Go types that implement each Go interface, by having its methods."""
+        types = [
+            (key, {q.rpartition(".")[2] for part in parts for q in self._members.get(part, ())})
+            for key in self._go_types()
+            if (parts := [key, *self._go_parts(*key)])
+        ]
+        for path, classes in self._classes.items():
+            if self.modules[path].language == "go":
+                for item in classes.values():
+                    wanted = set(item.abstract)
+                    if wanted:
+                        yield (path, item.name), [key for key, has in types if wanted <= has]
+
+    def _go_types(self) -> list[FunctionKey]:
+        """Each Go type with methods, by the first file that has a part of it."""
+        seen: set[tuple[str, str]] = set()
+        found = []
+        for path, name in sorted(self._members):
+            module = self.modules[path]
+            key = (_package_of(module), name)
+            if module.language == "go" and key not in seen:
+                seen.add(key)
+                found.append((path, name))
+        return found
+
+    def _go_parts(self, path: str, name: str) -> list[FunctionKey]:
+        item = self._classes[path].get(name)
+        return [] if item is None else self._parts_of_class(path, item)
+
+    def settle(self) -> None:
+        """Name the library class of receivers whose type another file of the project declares.
+
+        ``s.db.Query(...)`` in one file of a Go package is a query because ``db`` is a ``*sql.DB``
+        in another, and a Java method may use the ``JdbcTemplate`` of its base class. To be called
+        once, when every file is added.
+        """
+        for path, module in list(self.modules.items()):
+            if module.language not in PACKAGED:
+                continue
+            settled = tuple(self._settled(path, function) for function in module.functions)
+            if all(new is old for new, old in zip(settled, module.functions, strict=True)):
+                continue
+            self.modules[path] = module.model_copy(update={"functions": settled})
+            for function in reversed(settled):
+                self.functions[(path, function.qualname)] = function
+
+    def _settled(self, path: str, function: IRFunction) -> IRFunction:
+        blocks, found = [], set()
+        for block in function.blocks:
+            stmts = []
+            for stmt in block.stmts:
+                named = self._with_symbol(stmt, path, function) if isinstance(stmt, Call) else None
+                if named is not None:
+                    found.add(f"{named.callee.text}={named.callee.symbol}")
+                stmts.append(stmt if named is None else named)
+            blocks.append(block.model_copy(update={"stmts": tuple(stmts)}))
+        if not found:
+            return function
+        self._settled_names[(path, function.qualname)] = frozenset(found)
+        return function.model_copy(update={"blocks": tuple(blocks)})
+
+    def _with_symbol(self, call: Call, path: str, function: IRFunction) -> Call | None:
+        """``call`` with the library method it runs, if only other files say which."""
+        receiver = call.receiver
+        if receiver is None or call.callee.symbol is not None or receiver.base.startswith("$"):
+            return None
+        parts = parts_of(receiver)
+        held = None if parts is None else self._library_type(parts, path, function)
+        method = call.callee.text.rpartition(".")[2]
+        if held is None or names_in(method) is None:
+            return None
+        callee = call.callee.model_copy(update={"symbol": f"{held}.{method}"[:512]})
+        return call.model_copy(update={"callee": callee})
+
+    def _library_type(self, parts: Parts, path: str, function: IRFunction) -> str | None:
+        """The library class of a field, or of a variable of the package in Go."""
+        if len(parts) > 1:
+            owner = self.resolve(parts[:-1], path, function)
+            if owner is not None and owner.kind == "instance":
+                for _, item in self.lineage(owner.path, owner.name):
+                    for name, held in item.library_fields:
+                        if name == parts[-1]:
+                            return held
+                return None
+        module = self.modules[path]
+        if module.language != "go" or len(parts) > 2 or parts[0] in function.params:
+            return None
+        folder: str | None = _package_of(module)
+        if len(parts) == 2:
+            imported = self._imports[path].get(parts[0])
+            folder = self._go_folder(imported.module) if imported is not None else None
+        for other in self._packages.get(("go", folder), ()) if folder is not None else ():
+            body = self.functions.get((other, MODULE_FUNCTION))
+            found = dict(body.library_types).get(parts[-1]) if body is not None else None
+            if found is not None:
+                return found
+        return None
+
+    def settled_names(self, path: str, function: IRFunction) -> frozenset[str]:
+        """What ``settle`` found for ``function``: part of what its summary depends on."""
+        return self._settled_names.get((path, function.qualname), frozenset())
+
+    def narrowed(self, path: str, function: IRFunction) -> frozenset[str]:
+        """The places of ``function`` that read a field declared as a number, date or boolean."""
+        language = self.modules[path].language
+        key = (path, function.qualname)
+        if language not in PACKAGED:
+            return frozenset()
+        if key not in self._narrowed:
+            found = set()
+            for block in function.blocks:
+                for stmt in block.stmts:
+                    for place in reads_of(stmt):
+                        parts = parts_of(place) if place.steps else None
+                        if parts is not None and self._is_numeric(parts, path, function):
+                            found.add(place.text)
+            self._narrowed[key] = frozenset(found)
+        return self._narrowed[key]
+
+    def _is_numeric(self, parts: Parts, path: str, function: IRFunction) -> bool:
+        owner = self.resolve(parts[:-1], path, function)
+        if owner is None or owner.kind != "instance":
+            return False
+        types = vocabulary_of(self.modules[owner.path].language).types
+        for _, item in self.lineage(owner.path, owner.name):
+            for name, declared in item.fields:
+                if name == parts[-1]:
+                    return bool(narrowed_contexts(declared, types))
+        return False
+
+    def class_names(self) -> frozenset[str]:
+        """The simple names of the classes the project defines in languages with packages."""
+        return frozenset(name for _, name in self._named_classes)
 
     def _python_files(self, names: Parts, level: int, caller: str) -> list[str]:
         """The files a module name can mean, the likeliest first."""
@@ -827,7 +1125,12 @@ class ProjectIndex:
 
     def is_internal(self, item: IRImport, path: str) -> bool:
         """Whether an import of ``path`` names a file of the project."""
-        if self.modules[path].language != "python":
+        language = self.modules[path].language
+        if language == "go":
+            return self._go_folder(item.module) is not None
+        if language in PACKAGED:
+            return (language, item.module.replace("\\", ".")) in self._packages
+        if language != "python":
             return self.js_module(item.module, path) is not None
         if item.module.startswith("."):
             return True
@@ -851,6 +1154,8 @@ class ProjectIndex:
         module = self.modules[path]
         python = module.language == "python"
         names = [item.module for item in module.imports]
+        if module.language in PACKAGED:
+            return frozenset(prefix for name in names for prefix in _prefixes(name))
         names += [] if python else _required(module)
         found: set[str] = set()
         for name in names:
@@ -859,6 +1164,24 @@ class ProjectIndex:
             parts = name.split("." if python else "/")
             found.add("/".join(parts[: 2 if name.startswith("@") else 1]))
         return frozenset(found)
+
+
+def _package_of(module: IRModule) -> str:
+    """The package of a file: its folder in Go, what it declares elsewhere."""
+    return posixpath.dirname(module.path) if module.language == "go" else module.package
+
+
+def _ends(name: str) -> tuple[str, str]:
+    """The first and the last segment of a qualified class name."""
+    return name.partition(".")[0], name.rpartition(".")[2]
+
+
+def _prefixes(name: str) -> list[str]:
+    """A package and every package around it: ``org``, ``org.hibernate`` ..."""
+    separator = "/" if "/" in name else "\\" if "\\" in name else "."
+    parts = name.split(separator)
+    joined = "/" if separator == "/" else "."
+    return [joined.join(parts[: size + 1]) for size in range(len(parts))]
 
 
 _REQUIRED: Final = re.compile(r"""\brequire\(\s*['"`]([^'"`]+)['"`]\s*\)""")

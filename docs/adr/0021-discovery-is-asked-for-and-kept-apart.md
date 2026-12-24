@@ -41,7 +41,7 @@ The model was asked only about what an engine had already reported, so a flaw th
 
 - Positive: a reviewer sees places that no rule covers, with the question already narrowed to a line and a weakness class.
 - Negative: more code leaves the machine and more requests are paid for when it is on. The estimate before the review and the scan log name the functions.
-- Neutral: reachability needs the native taint analysis (Python, JavaScript and TypeScript, and the frameworks it knows). Without it nothing is planned, and the report says how many functions were looked at.
+- Neutral: reachability needs the native taint analysis (the languages in `codekavach.analysis.taint.stage.LANGUAGES`, and the frameworks it knows). Without it nothing is planned, and the report says how many functions were looked at.
 
 ### Compliance: how the decision is enforced (tests, contracts, CI checks)
 

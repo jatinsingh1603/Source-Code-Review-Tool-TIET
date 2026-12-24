@@ -1,0 +1,22 @@
+id: java.persistence
+language: java
+framework: persistence
+sinks:
+  - {id: java.sink.sql.statement-execute-query, symbol: java.sql.Statement.executeQuery, arg: 0, context: sql}
+  - {id: java.sink.sql.statement-execute-update, symbol: java.sql.Statement.executeUpdate, arg: 0, context: sql}
+  - {id: java.sink.sql.statement-execute, symbol: java.sql.Statement.execute, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.statement-execute-large-update, symbol: java.sql.Statement.executeLargeUpdate, arg: 0, context: sql}
+  - {id: java.sink.sql.statement-add-batch, symbol: java.sql.Statement.addBatch, arg: 0, context: sql}
+  - {id: java.sink.sql.connection-prepare-statement, symbol: java.sql.Connection.prepareStatement, arg: 0, context: sql}
+  - {id: java.sink.sql.connection-prepare-call, symbol: java.sql.Connection.prepareCall, arg: 0, context: sql}
+  - {id: java.sink.sql.connection-native-sql, symbol: java.sql.Connection.nativeSQL, arg: 0, context: sql}
+  - {id: java.sink.sql.session-create-query, symbol: org.hibernate.Session.createQuery, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.session-create-native-query, symbol: org.hibernate.Session.createNativeQuery, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.session-create-sqlquery, symbol: org.hibernate.Session.createSQLQuery, arg: 0, context: sql}
+  - {id: java.sink.sql.session-create-mutation-query, symbol: org.hibernate.Session.createMutationQuery, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.session-create-selection-query, symbol: org.hibernate.Session.createSelectionQuery, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.dslcontext-fetch, symbol: org.jooq.DSLContext.fetch, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.dslcontext-execute, symbol: org.jooq.DSLContext.execute, arg: 0, context: sql, needs_type: true}
+  - {id: java.sink.sql.dsl-sql, symbol: org.jooq.impl.DSL.sql, arg: 0, context: sql}
+  - {id: java.sink.nosql.document-parse, symbol: org.bson.Document.parse, arg: 0, context: nosql, needs_type: true}
+  - {id: java.sink.nosql.query-basic-query, symbol: org.springframework.data.mongodb.core.query.BasicQuery, arg: 0, context: nosql}

@@ -67,7 +67,7 @@ src/codekavach/
   analysis/
     engines/           adapter base class + one module per external engine
     rules/             native rule DSL, matcher, pack loader
-    taint/             def-use, propagation, summaries, framework models
+    taint/             lowering per language to one IR (lower/; declared types and vocabularies: ADR-0023), def-use, propagation, summaries, framework models
     secrets/           hardcoded-secret findings
     sca/               manifests, advisories, SBOM
     iac/               IaC, container, pipeline configuration

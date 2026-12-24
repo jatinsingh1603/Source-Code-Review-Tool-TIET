@@ -3,7 +3,8 @@
 Owning epic: E17. Taint propagates through every operation that builds a string from its operands:
 concatenation, formatted string literals, ``format`` calls, percent formatting, ``join``, template
 literals and replacement functions. The tables below say which, so adding an operation is a data
-change with a reason, not a new branch.
+change with a reason, not a new branch. The method names are those of Python and JavaScript;
+``vocabulary.py`` has the words of the other languages.
 
 *Narrowing.* A conversion to a number or a boolean cannot carry an injection payload into a query,
 a script or a command line, so it clears taint for the ``sql``, ``nosql``, ``js`` and ``shell``

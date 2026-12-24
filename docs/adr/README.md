@@ -65,6 +65,7 @@ If the title matches a `Reserved` row, the helper uses that number and changes t
 | [0020](0020-fingerprints-start-at-the-project-root.md) | The path in a fingerprint starts at the project root | Proposed | 2026-12-24 | | #240 |
 | [0021](0021-discovery-is-asked-for-and-kept-apart.md) | Discovery is asked for, budgeted and kept apart from the findings | Proposed | 2026-12-24 | | |
 | [0022](0022-reports-render-away-from-the-request.md) | Reports render away from the request | Proposed | 2026-12-24 | | |
+| [0023](0023-typed-languages-share-one-lowering.md) | Languages with declared types share one lowering | Proposed | 2026-12-24 | | #235 |
 
 ### Amendment records
 

@@ -144,6 +144,10 @@ that passes its arguments, not its receiver, to the driver as bound values; with
 that argument. The
 ``covers`` of a source are the contexts in which the value is harmless as it arrives.
 
+An entry whose last but one segment is a class also matches a call of that method on an object
+whose type is not known. With ``needs_type`` it does not, which suits a static method
+(``Files.delete``) and a method name that many classes have.
+
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `id` | `str` | yes | Entry id, referenced from rules and taint specs. |
@@ -163,6 +167,7 @@ that argument. The
 | `text_keys` | `tuple[str, ...]` | no | Keys of an object argument whose value is a script, such as `$where`. |
 | `text_only` | `bool` | no | True for a sink whose argument is dangerous as text and harmless as an object literal. |
 | `binds` | `bool` | no | True for a method that passes its arguments, or only `arg`, to the driver as bound values. |
+| `needs_type` | `bool` | no | True when a call matches only if the class of its object is known; for static methods and for method names many classes have. |
 | `description` | `str` | no | What the entry is. |
 
 ## EntrySeeds
@@ -173,7 +178,9 @@ Which parameters of an entry point hold outside data when the framework calls it
 ``after_first``, those after the request object; ``all``, every one the framework does not
 fill itself. ``skip_types`` and ``skip_defaults`` name the annotations and default calls that
 mark a parameter the framework fills. ``converts`` says that the framework converts a value to
-its annotated type before the call, so an ``int`` parameter holds a number.
+its annotated type before the call, so an ``int`` parameter holds a number. ``decorators`` are
+the decorators under which a parameter still holds outside data, such as ``Valid``: when any are
+listed, a parameter with another one (``@AuthenticationPrincipal user``) is the framework's.
 
 ``object`` is the name the source entries use for the request object (``request``, ``req``,
 ``ctx``), so that a handler may call it something else. It is the first parameter, or the one
@@ -187,6 +194,7 @@ method, such as the ``kwargs`` of a Django view.
 | `type` | `str` | no | Source kind the seeded parameters get, such as `http_param`. |
 | `skip_types` | `tuple[str, ...]` | no | Annotations of parameters the framework fills itself, such as `Request`. |
 | `skip_defaults` | `tuple[str, ...]` | no | Default calls that mark an injected parameter, such as `Depends`. |
+| `decorators` | `tuple[str, ...]` | no | Decorators that leave a parameter outside data, such as `Valid`; when any are listed, a parameter with another one is filled by the framework. |
 | `converts` | `bool` | no | True when the framework converts a value to its annotated type before the call. |
 | `object` | `str` | no | Name the source entries use for the request object, such as `req`; the handler may name it differently. |
 | `object_types` | `tuple[str, ...]` | no | Annotations that mark the request object; without any it is the first parameter. |

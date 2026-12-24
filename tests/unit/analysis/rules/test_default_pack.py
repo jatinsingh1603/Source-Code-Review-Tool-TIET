@@ -310,6 +310,11 @@ def test_public_names_are_dotted_api_names_of_languages_and_libraries(
         "args",
         "org",
         "javax",
+        "jakarta",
+        "com",
+        "freemarker",
+        "groovy",
+        "okhttp3",
     }  # PHP, Ruby, C, C#, Kotlin catalogues (E15-05)
     for name in names:
         assert shape.match(name), name

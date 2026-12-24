@@ -7,17 +7,20 @@ say which functions a framework calls and which of their parameters hold outside
 module finds those functions in the project. Nothing about a framework is written here: a
 catalogue of the operator's own is read in the same way.
 
-An entry-point ``pattern`` has one of five forms. ``$NAME`` stands for any name, or for one of
+An entry-point ``pattern`` has one of six forms. ``$NAME`` stands for any name, or for one of
 the listed ones when the entry has ``names`` for it; a leading ``$APP.`` stands for any receiver.
 
 * decorated function: ``@$APP.route(...)`` and ``def $F(...): ...`` on the next line, or for
   TypeScript ``@$VERB(...)`` and ``$M(...) { ... }``;
-* method of a class with a known base: ``class $C($BASE):`` and ``def $VERB(self, ...): ...``;
+* method of a class with a known base: ``class $C($BASE):`` and ``def $VERB(self, ...): ...``, or
+  ``class $C extends $BASE { $VERB(...) { ... } }``;
 * registration: ``django.urls.path($P, $H, ...)`` or ``$R.$VERB($P, ..., $H)``, where ``$H`` is
   the handler (an inline function, a function of any file, ``View.as_view()``, or one of these
   wrapped in another call) and ``$P`` the route text; ``..., $H`` means any later argument;
 * signature: ``function $F($REQ, $RES, ...) { ... }``, for handlers that are only recognisable by
   their parameters;
+* declared types: ``func $F($W net/http.ResponseWriter, $R *net/http.Request)``, for a language
+  whose functions declare the library types of their parameters;
 * decorated parameter, as a *source* entry: ``@Param(...) $X``.
 
 A route text narrows what its parameters can hold (``<int:id>``), and so does an annotation when
@@ -50,6 +53,7 @@ from codekavach.analysis.taint.ir import (
     Place,
 )
 from codekavach.analysis.taint.project import (
+    PACKAGED,
     FunctionKey,
     ProjectIndex,
     calls_of,
@@ -58,7 +62,14 @@ from codekavach.analysis.taint.project import (
     receiver_name,
 )
 from codekavach.analysis.taint.propagate import RequestObject, Seed
-from codekavach.analysis.taint.strings import ANY_CONTEXT, CONVERTERS, PIPES
+from codekavach.analysis.taint.strings import (
+    ANY_CONTEXT,
+    CONVERTERS,
+    NARROWING_TYPES,
+    PIPES,
+    Narrowing,
+)
+from codekavach.analysis.taint.vocabulary import vocabulary_of
 from codekavach.core.log import get_logger
 
 if TYPE_CHECKING:
@@ -83,6 +94,12 @@ _DECORATED: Final = re.compile(
 _METHOD: Final = re.compile(
     r"class \$\w+\((?P<base>[\w.$]+)\):\s*\n\s*(?:async )?def (?P<name>[\w$]+)\("
 )
+_CLASS_METHOD: Final = re.compile(
+    r"class \$\w+ extends (?P<base>[\w.$]+) \{\s*(?P<name>[\w$]+)\(\.\.\.\) \{ \.\.\. \}\s*\}"
+)
+_TYPED: Final = re.compile(
+    r"func \$\w+\((?P<params>\$\w+ \*?[\w./-]+(?:, \$\w+ \*?[\w./-]+){0,7})\)"
+)
 _SIGNATURE: Final = re.compile(r"(?:function|def) \$\w+\((?P<params>[^()]*)\)")
 _REGISTERED: Final = re.compile(r"(?<![\w.$])(?P<callee>[\w.$]++)\((?P<args>[^()]*+)\)")
 _DECORATED_PARAMETER: Final = re.compile(r"@(?P<name>\w+)\(\.\.\.\) \$\w+")
@@ -105,7 +122,7 @@ _ARGUMENT: Final = re.compile(r"\(\s*[^\s)]")
 _WORD: Final = re.compile(r"\w+")
 _LITERAL: Final = re.compile(r"'[^']*'|\"[^\"]*\"|`[^`]*`")
 
-Form = Literal["decorated", "method", "signature", "registered"]
+Form = Literal["decorated", "method", "signature", "typed", "registered"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,7 +142,7 @@ class Shape:
 
     entry: CatalogueEntry
     form: Form
-    names: tuple[str, ...]  # the callee, the base and method, or the parameters
+    names: tuple[str, ...]  # the callee, the base and method, the parameters or their types
     arguments: tuple[str, ...] = ()
     framework: str = ""  # the framework of the catalogue the entry is in
 
@@ -148,15 +165,20 @@ class Shape:
         return all(self.accepts(token, value) for token, value in zip(wanted, found, strict=True))
 
 
-def compile_entry(entry: CatalogueEntry) -> Shape | None:
+def compile_entry(  # noqa: PLR0911 - one return per form
+    entry: CatalogueEntry,
+) -> Shape | None:
     """The shape of an entry point's pattern, or ``None`` when it has none of the known forms."""
     pattern = (entry.pattern if entry.pattern is not None else f"{entry.symbol}($H)").strip()
     if entry.type not in ENTRY_KINDS:
         return None
     if (found := _DECORATED.match(pattern)) is not None:
         return Shape(entry, "decorated", tuple(found["callee"].split(".")))
-    if (found := _METHOD.match(pattern)) is not None:
+    if (found := _METHOD.match(pattern) or _CLASS_METHOD.fullmatch(pattern)) is not None:
         return Shape(entry, "method", (found["base"], found["name"]))
+    if (found := _TYPED.fullmatch(pattern)) is not None:
+        types = (token.rpartition(" ")[2].lstrip("*") for token in _tokens(found["params"]))
+        return Shape(entry, "typed", tuple(types))
     if (found := _SIGNATURE.match(pattern)) is not None:
         return Shape(entry, "signature", _tokens(found["params"]))
     if (found := _REGISTERED.fullmatch(pattern)) is not None and "$H" in _tokens(found["args"]):
@@ -245,7 +267,9 @@ class EntryPoints:
     def _entry(self, path: str, function: IRFunction) -> EntryPoint | None:
         module = self._index.modules[path]
         rules = self._rules(module)
-        seeds, objects = self._decorated_parameters(rules, function)
+        types = vocabulary_of(module.language).types
+        enforced = types if module.language in PACKAGED else {}
+        seeds, objects = self._decorated_parameters(rules, function, enforced)
         found = self._match(path, module, rules, function)
         line = function.location.start_line
         if found is None:
@@ -256,7 +280,8 @@ class EntryPoints:
         shape, routes = found
         own = receiver_name(function, module.language)
         original, function = function, self._annotated(path, function)
-        filled = seeds_of(shape.entry, function, routes, own, self._closed(path, function))
+        closed = self._closed(path, function)
+        filled = seeds_of(shape.entry, function, routes, own, closed, types)
         filled |= self._received(path, shape, original, own)
         objects = request_objects(shape.entry, function, own) | objects
         return EntryPoint(shape.entry.type, shape.entry.id, line, filled | seeds, objects)
@@ -317,7 +342,7 @@ class EntryPoints:
                     route = _decorator_route(decorator)
                     if _plausible(shape, route) or self._computed_route(path, shape, decorator):
                         found.append((shape, [route]))
-        if function.method_of is not None:
+        if function.method_of is not None and not function.hidden:
             bases = self._index.base_names(path, function.method_of)
             by_class = self._registered.get((path, function.method_of))
             for shape in rules.shapes.get("method", ()):
@@ -331,6 +356,11 @@ class EntryPoints:
             for shape in rules.shapes.get("signature", ())
             if _signature_matches(shape, function)
         )
+        if rules.shapes.get("typed"):
+            own = receiver_name(function, module.language)
+            held = dict(function.library_types)
+            types = tuple(held.get(name, "") for name in function.params if name != own)
+            found.extend((s, [None]) for s in rules.shapes["typed"] if s.names == types)
         if not found:
             return None
         imported = self._index.packages_of(path)
@@ -357,9 +387,12 @@ class EntryPoints:
 
     @staticmethod
     def _decorated_parameters(
-        rules: _Language, function: IRFunction
+        rules: _Language, function: IRFunction, types: Mapping[str, Narrowing]
     ) -> tuple[dict[str, Seed], dict[str, RequestObject]]:
-        """The parameters whose decorator is a source (``@Param('id') id``, ``@Req() req``)."""
+        """The parameters whose decorator is a source (``@Param('id') id``, ``@Req() req``).
+
+        ``types`` are the declared types the language enforces: a ``Long`` parameter is a number.
+        """
         seeds: dict[str, Seed] = {}
         objects: dict[str, RequestObject] = {}
         for param in function.signature if rules.parameters else ():
@@ -369,11 +402,12 @@ class EntryPoints:
                     continue
                 named = set(_WORD.findall(_LITERAL.sub("", decorator)))
                 pipes = [pipe for name, pipe in PIPES.items() if name in named]
+                declared = narrowed_contexts(param.annotation or "", types)
                 seeds[param.name] = Seed(
                     entry.id,
                     entry.type or "http_param",
                     f"handler parameter {param.name}",
-                    clears=frozenset(entry.covers).union(*(pipe.clears for pipe in pipes)),
+                    clears=declared.union(entry.covers, *(pipe.clears for pipe in pipes)),
                     whole=entry.type == "http",
                 )
                 if entry.seeds is not None and entry.seeds.object:
@@ -625,16 +659,18 @@ def _signature_matches(shape: Shape, function: IRFunction) -> bool:
 # --- seeds -----------------------------------------------------------------------------------
 
 
-def seeds_of(
+def seeds_of(  # noqa: PLR0917 - one call site
     entry: CatalogueEntry,
     function: IRFunction,
     routes: Sequence[str | None],
     receiver: str | None = None,
     closed: frozenset[str] = frozenset(),
+    types: Mapping[str, Narrowing] = NARROWING_TYPES,
 ) -> dict[str, Seed]:
     """The parameters of ``function`` that ``entry`` says hold outside data.
 
-    ``closed`` are the parameters whose type lists every value they can have.
+    ``closed`` are the parameters whose type lists every value they can have, and ``types`` the
+    declared types that hold no text.
     """
     rules = entry.seeds
     if rules is None:
@@ -669,7 +705,7 @@ def seeds_of(
             continue
         clears = known[param.name] if known is not None and in_route else frozenset()
         if rules.converts and param.annotation is not None:
-            clears |= narrowed_contexts(param.annotation)
+            clears |= narrowed_contexts(param.annotation, types)
             clears |= frozenset({ANY_CONTEXT}) if param.name in closed else frozenset()
         note = f"{_WORDS.get(rules.type, 'route parameter')} {param.name}"
         seeds[param.name] = Seed(entry.id, rules.type, note, clears=clears)
@@ -741,6 +777,9 @@ _WORDS: Final = {"cli": "command argument", "message": "message field"}
 
 def _injected(param: IRParam, rules: EntrySeeds) -> bool:
     """Whether the framework, not the outside world, fills ``param``."""
+    marked = {_callee(decorator).rsplit(".", 1)[-1] for decorator in param.decorators}
+    if rules.decorators and not marked <= set(rules.decorators):
+        return True
     declared = {name.rsplit(".", 1)[-1] for name in type_names(param.annotation or "")}
     if not declared.isdisjoint(rules.skip_types):
         return True

@@ -1,0 +1,116 @@
+id: java.stdlib
+language: java
+framework: stdlib
+sources:
+  - {id: java.source.system-getenv, type: environment, symbol: java.lang.System.getenv}
+  - {id: java.source.system-get-property, type: environment, symbol: java.lang.System.getProperty}
+sinks:
+  - {id: java.sink.shell.runtime-exec, symbol: java.lang.Runtime.exec, arg: 0, context: shell}
+  - {id: java.sink.shell.lang-process-builder, symbol: java.lang.ProcessBuilder, context: shell}
+  - {id: java.sink.shell.process-builder-command, symbol: java.lang.ProcessBuilder.command, context: shell, needs_type: true}
+  - {id: java.sink.path.io-file-input-stream, symbol: java.io.FileInputStream, arg: 0, context: path}
+  - {id: java.sink.path.io-file-output-stream, symbol: java.io.FileOutputStream, arg: 0, context: path}
+  - {id: java.sink.path.io-file-reader, symbol: java.io.FileReader, arg: 0, context: path}
+  - {id: java.sink.path.io-file-writer, symbol: java.io.FileWriter, arg: 0, context: path}
+  - {id: java.sink.path.io-random-access-file, symbol: java.io.RandomAccessFile, arg: 0, context: path}
+  - {id: java.sink.path.file-delete, symbol: java.io.File.delete, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.file-create-new-file, symbol: java.io.File.createNewFile, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.file-mkdir, symbol: java.io.File.mkdir, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.file-mkdirs, symbol: java.io.File.mkdirs, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.file-list-files, symbol: java.io.File.listFiles, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.files-read-all-bytes, symbol: java.nio.file.Files.readAllBytes, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.files-read-all-lines, symbol: java.nio.file.Files.readAllLines, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.files-read-string, symbol: java.nio.file.Files.readString, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.files-lines, symbol: java.nio.file.Files.lines, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.files-list, symbol: java.nio.file.Files.list, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.files-walk, symbol: java.nio.file.Files.walk, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.files-new-input-stream, symbol: java.nio.file.Files.newInputStream, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.files-new-buffered-reader, symbol: java.nio.file.Files.newBufferedReader, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.files-new-output-stream, symbol: java.nio.file.Files.newOutputStream, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.files-new-buffered-writer, symbol: java.nio.file.Files.newBufferedWriter, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.files-write, symbol: java.nio.file.Files.write, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.files-write-string, symbol: java.nio.file.Files.writeString, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.files-delete, symbol: java.nio.file.Files.delete, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.files-delete-if-exists, symbol: java.nio.file.Files.deleteIfExists, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.files-create-file, symbol: java.nio.file.Files.createFile, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.files-create-directory, symbol: java.nio.file.Files.createDirectory, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.files-create-directories, symbol: java.nio.file.Files.createDirectories, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.files-copy, symbol: java.nio.file.Files.copy, context: path, needs_type: true}
+  - {id: java.sink.path.files-move, symbol: java.nio.file.Files.move, context: path, needs_type: true}
+  - {id: java.sink.path.fileutils-read-file-to-string, symbol: org.apache.commons.io.FileUtils.readFileToString, arg: 0, context: path}
+  - {id: java.sink.path.fileutils-read-file-to-byte-array, symbol: org.apache.commons.io.FileUtils.readFileToByteArray, arg: 0, context: path}
+  - {id: java.sink.path.fileutils-read-lines, symbol: org.apache.commons.io.FileUtils.readLines, arg: 0, context: path, needs_type: true}
+  - {id: java.sink.path.fileutils-write-string-to-file, symbol: org.apache.commons.io.FileUtils.writeStringToFile, arg: 0, context: path}
+  - {id: java.sink.path.fileutils-write-byte-array-to-file, symbol: org.apache.commons.io.FileUtils.writeByteArrayToFile, arg: 0, context: path}
+  - {id: java.sink.path.fileutils-copy-input-stream-to-file, symbol: org.apache.commons.io.FileUtils.copyInputStreamToFile, arg: 1, context: path}
+  - {id: java.sink.path.fileutils-delete-quietly, symbol: org.apache.commons.io.FileUtils.deleteQuietly, arg: 0, context: path}
+  - {id: java.sink.path.fileutils-delete-directory, symbol: org.apache.commons.io.FileUtils.deleteDirectory, arg: 0, context: path}
+  - {id: java.sink.path.zip-zip-file, symbol: java.util.zip.ZipFile, arg: 0, context: path}
+  - {id: java.sink.deserialise.io-object-input-stream, symbol: java.io.ObjectInputStream, arg: 0, context: deserialisation}
+  - {id: java.sink.deserialise.beans-xmldecoder, symbol: java.beans.XMLDecoder, arg: 0, context: deserialisation}
+  - {id: java.sink.deserialise.xstream-from-xml, symbol: com.thoughtworks.xstream.XStream.fromXML, arg: 0, context: deserialisation}
+  - {id: java.sink.deserialise.yaml-load, symbol: org.yaml.snakeyaml.Yaml.load, arg: 0, context: deserialisation, needs_type: true}
+  - {id: java.sink.http.url-open-stream, symbol: java.net.URL.openStream, arg: 0, context: url, needs_type: true}
+  - {id: java.sink.http.url-open-connection, symbol: java.net.URL.openConnection, arg: 0, context: url, needs_type: true}
+  - {id: java.sink.http.url-get-content, symbol: java.net.URL.getContent, arg: 0, context: url, needs_type: true}
+  - {id: java.sink.http.http-client-send, symbol: java.net.http.HttpClient.send, arg: 0, context: url, needs_type: true}
+  - {id: java.sink.http.http-client-send-async, symbol: java.net.http.HttpClient.sendAsync, arg: 0, context: url, needs_type: true}
+  - {id: java.sink.http.net-socket, symbol: java.net.Socket, arg: 0, context: url}
+  - {id: java.sink.http.methods-http-get, symbol: org.apache.http.client.methods.HttpGet, arg: 0, context: url}
+  - {id: java.sink.http.methods-http-get-2, symbol: org.apache.hc.client5.http.classic.methods.HttpGet, arg: 0, context: url}
+  - {id: java.sink.http.methods-http-post, symbol: org.apache.http.client.methods.HttpPost, arg: 0, context: url}
+  - {id: java.sink.http.methods-http-post-2, symbol: org.apache.hc.client5.http.classic.methods.HttpPost, arg: 0, context: url}
+  - {id: java.sink.http.methods-http-put, symbol: org.apache.http.client.methods.HttpPut, arg: 0, context: url}
+  - {id: java.sink.http.methods-http-put-2, symbol: org.apache.hc.client5.http.classic.methods.HttpPut, arg: 0, context: url}
+  - {id: java.sink.http.methods-http-delete, symbol: org.apache.http.client.methods.HttpDelete, arg: 0, context: url}
+  - {id: java.sink.http.methods-http-delete-2, symbol: org.apache.hc.client5.http.classic.methods.HttpDelete, arg: 0, context: url}
+  - {id: java.sink.http.methods-http-head, symbol: org.apache.http.client.methods.HttpHead, arg: 0, context: url}
+  - {id: java.sink.http.methods-http-head-2, symbol: org.apache.hc.client5.http.classic.methods.HttpHead, arg: 0, context: url}
+  - {id: java.sink.http.methods-http-patch, symbol: org.apache.http.client.methods.HttpPatch, arg: 0, context: url}
+  - {id: java.sink.http.methods-http-patch-2, symbol: org.apache.hc.client5.http.classic.methods.HttpPatch, arg: 0, context: url}
+  - {id: java.sink.http.builder-url, symbol: okhttp3.Request.Builder.url, arg: 0, context: url, needs_type: true}
+  - {id: java.sink.code.script-engine-eval, symbol: javax.script.ScriptEngine.eval, arg: 0, needs_type: true}
+  - {id: java.sink.code.script-engine-compile, symbol: javax.script.ScriptEngine.compile, arg: 0, needs_type: true}
+  - {id: java.sink.code.groovy-shell-evaluate, symbol: groovy.lang.GroovyShell.evaluate, arg: 0}
+  - {id: java.sink.code.groovy-shell-parse, symbol: groovy.lang.GroovyShell.parse, arg: 0, needs_type: true}
+  - {id: java.sink.template.velocity-evaluate, symbol: org.apache.velocity.app.Velocity.evaluate, arg: 3, context: template, needs_type: true}
+  - {id: java.sink.template.velocity-engine-evaluate, symbol: org.apache.velocity.app.VelocityEngine.evaluate, arg: 3, context: template, needs_type: true}
+  - {id: java.sink.template.freemarker-template, symbol: freemarker.template.Template, arg: 1, context: template}
+  - {id: java.sink.ldap.dir-context-search, symbol: javax.naming.directory.DirContext.search, arg: 1, context: ldap}
+  - {id: java.sink.ldap.initial-dir-context-search, symbol: javax.naming.directory.InitialDirContext.search, arg: 1, context: ldap, needs_type: true}
+  - {id: java.sink.ldap.ldap-context-search, symbol: javax.naming.ldap.LdapContext.search, arg: 1, context: ldap, needs_type: true}
+  - {id: java.sink.xpath.xpath-evaluate, symbol: javax.xml.xpath.XPath.evaluate, arg: 0, context: xpath, needs_type: true}
+  - {id: java.sink.xpath.xpath-compile, symbol: javax.xml.xpath.XPath.compile, arg: 0, context: xpath, needs_type: true}
+  - {id: java.sink.xml.document-builder-parse, symbol: javax.xml.parsers.DocumentBuilder.parse, arg: 0, context: xml, needs_type: true}
+  - {id: java.sink.xml.saxparser-parse, symbol: javax.xml.parsers.SAXParser.parse, arg: 0, context: xml, needs_type: true}
+  - {id: java.sink.xml.xmlinput-factory-create-xmlstream-reader, symbol: javax.xml.stream.XMLInputFactory.createXMLStreamReader, arg: 0, context: xml}
+  - {id: java.sink.xml.xmlinput-factory-create-xmlevent-reader, symbol: javax.xml.stream.XMLInputFactory.createXMLEventReader, arg: 0, context: xml}
+  - {id: java.sink.xml.saxreader-read, symbol: org.dom4j.io.SAXReader.read, arg: 0, context: xml, needs_type: true}
+  - {id: java.sink.xml.saxbuilder-build, symbol: org.jdom2.input.SAXBuilder.build, arg: 0, context: xml, needs_type: true}
+sanitisers:
+  - {id: java.sanitiser.integer-parse-int, symbol: java.lang.Integer.parseInt, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: java.sanitiser.integer-value-of, symbol: java.lang.Integer.valueOf, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: java.sanitiser.long-parse-long, symbol: java.lang.Long.parseLong, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: java.sanitiser.long-value-of, symbol: java.lang.Long.valueOf, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: java.sanitiser.short-parse-short, symbol: java.lang.Short.parseShort, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: java.sanitiser.double-parse-double, symbol: java.lang.Double.parseDouble, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: java.sanitiser.double-value-of, symbol: java.lang.Double.valueOf, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: java.sanitiser.float-parse-float, symbol: java.lang.Float.parseFloat, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: java.sanitiser.boolean-parse-boolean, symbol: java.lang.Boolean.parseBoolean, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: java.sanitiser.boolean-value-of, symbol: java.lang.Boolean.valueOf, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: java.sanitiser.uuid-from-string, symbol: java.util.UUID.fromString, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: java.sanitiser.local-date-parse, symbol: java.time.LocalDate.parse, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: java.sanitiser.instant-parse, symbol: java.time.Instant.parse, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: java.sanitiser.local-date-time-parse, symbol: java.time.LocalDateTime.parse, covers: [sql, nosql, shell, js, html, html_attr, ldap, xpath, header, log, template, xml, path, url]}
+  - {id: java.sanitiser.urlencoder-encode, symbol: java.net.URLEncoder.encode, covers: [url, html, html_attr, header]}
+  - {id: java.sanitiser.encode-for-html, symbol: org.owasp.encoder.Encode.forHtml, covers: [html, html_attr]}
+  - {id: java.sanitiser.encode-for-html-content, symbol: org.owasp.encoder.Encode.forHtmlContent, covers: [html]}
+  - {id: java.sanitiser.encode-for-html-attribute, symbol: org.owasp.encoder.Encode.forHtmlAttribute, covers: [html_attr]}
+  - {id: java.sanitiser.encode-for-java-script, symbol: org.owasp.encoder.Encode.forJavaScript, covers: [js]}
+  - {id: java.sanitiser.encode-for-uri-component, symbol: org.owasp.encoder.Encode.forUriComponent, covers: [url]}
+  - {id: java.sanitiser.string-escape-utils-escape-html4, symbol: org.apache.commons.text.StringEscapeUtils.escapeHtml4, covers: [html, html_attr]}
+  - {id: java.sanitiser.string-escape-utils-escape-ecma-script, symbol: org.apache.commons.text.StringEscapeUtils.escapeEcmaScript, covers: [js]}
+  - {id: java.sanitiser.string-escape-utils-escape-html, symbol: org.apache.commons.lang.StringEscapeUtils.escapeHtml, covers: [html, html_attr]}
+  - {id: java.sanitiser.html-utils-html-escape, symbol: org.springframework.web.util.HtmlUtils.htmlEscape, covers: [html, html_attr]}
+  - {id: java.sanitiser.filename-utils-get-name, symbol: org.apache.commons.io.FilenameUtils.getName, covers: [path]}
+  - {id: java.sanitiser.jsoup-clean, symbol: org.jsoup.Jsoup.clean, covers: [html]}

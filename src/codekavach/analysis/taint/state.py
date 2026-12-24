@@ -99,6 +99,8 @@ Facts = dict[str, Fact]
 
 def _prefer(left: Fact, right: Fact) -> Fact:
     """Merge two facts of one origin: shorter chain, weaker clearing, union of guards."""
+    if left is right:
+        return left
     first, second = (left, right) if len(left.chain) <= len(right.chain) else (right, left)
     guards = tuple(dict.fromkeys(first.guards + second.guards))[:MAX_GUARDS]
     return Fact(
@@ -110,9 +112,15 @@ def _prefer(left: Fact, right: Fact) -> Fact:
 
 
 def merge(*parts: Facts) -> Facts:
-    """The facts of several values joined, by origin; at most ``MAX_ORIGINS`` shortest origins."""
+    """The facts of several values joined, by origin; at most ``MAX_ORIGINS`` shortest origins.
+
+    One value on its own is returned as it is: facts are replaced, never edited in place.
+    """
+    filled = [part for part in parts if part]
+    if len(filled) == 1:
+        return filled[0]
     merged: Facts = {}
-    for part in parts:
+    for part in filled:
         for origin, fact in part.items():
             existing = merged.get(origin)
             merged[origin] = fact if existing is None else _prefer(existing, fact)
@@ -120,6 +128,11 @@ def merge(*parts: Facts) -> Facts:
         keep = sorted(merged, key=lambda key: (len(merged[key].chain), key))[:MAX_ORIGINS]
         merged = {key: merged[key] for key in sorted(keep)}
     return merged
+
+
+def _same_place(left: Location, right: Location) -> bool:
+    """``left == right``; most pairs are one object or differ in the line."""
+    return left is right or (left.start_line == right.start_line and left == right)
 
 
 def with_step(facts: Facts, step: Step, *, uncertain: bool = False) -> Facts:
@@ -134,19 +147,22 @@ def with_step(facts: Facts, step: Step, *, uncertain: bool = False) -> Facts:
         repeated = (
             step.role is not TaintRole.SANITISER
             and bool(chain)
-            and chain[-1].location == step.location
+            and _same_place(chain[-1].location, step.location)
         )
         if not repeated:
             chain = (*chain, step)
         value = Unknown(fact.labels) if uncertain else fact.value
         cleared = fact.cleared | step.covers
-        out[origin] = replace(fact, value=value, chain=chain, cleared=cleared)
+        out[origin] = Fact(value, chain, cleared, fact.guards)
     return out
 
 
 def with_cleared(facts: Facts, contexts: frozenset[str]) -> Facts:
     """``facts`` additionally cleared for ``contexts`` (narrowing conversions)."""
-    return {o: replace(f, cleared=f.cleared | contexts) for o, f in facts.items()}
+    return {
+        o: f if contexts <= f.cleared else Fact(f.value, f.chain, f.cleared | contexts, f.guards)
+        for o, f in facts.items()
+    }
 
 
 def with_guard(facts: Facts, line: int) -> Facts:
@@ -170,7 +186,12 @@ class TaintState:
 
     def read(self, place: Place) -> Facts:
         """The facts of every stored place that can denote the same storage as ``place``."""
-        found = [facts for stored, facts in self.entries.values() if stored.related(place)]
+        base = place.base
+        found = [
+            facts
+            for stored, facts in self.entries.values()
+            if stored.base == base and stored.related(place)
+        ]
         return merge(*found) if found else {}
 
     def read_whole(self, place: Place) -> Facts:

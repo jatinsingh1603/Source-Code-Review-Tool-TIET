@@ -67,9 +67,10 @@ forms:
 | Form | Example |
 |---|---|
 | decorated function | `"@$APP.route(...)\ndef $F(...): ..."`, or `"@$VERB(...)\n$M(...) { ... }"` for TypeScript |
-| method of a class with a known base | `"class $C($BASE):\n    def $VERB(self, request, ...): ..."` |
+| method of a class with a known base | `"class $C($BASE):\n    def $VERB(self, request, ...): ..."`, or `"class $C extends $BASE { $VERB(...) { ... } }"` |
 | registration of a handler `$H` for a route `$P` | `"django.urls.path($P, $H, ...)"`, `"$R.$VERB($P, ..., $H)"` |
 | signature | `"function $F($REQ, $RES, ...) { ... }"` |
+| declared types of all parameters | `"func $F($W net/http.ResponseWriter, $R *net/http.Request)"` |
 
 `names` lists what a metavariable may stand for (`{VERB: [get, post]}`), and `requires` limits the
 entry to projects that import one of the listed packages. A registered handler is followed through
@@ -80,7 +81,9 @@ the parameters:
 * `after_first`: those after the request object, as in Django;
 * `first`: the request object itself, as in Express and Koa;
 * `all`: every parameter except those the framework fills, which `skip_types` (annotations) and
-  `skip_defaults` (calls such as `Depends`) describe, as in FastAPI.
+  `skip_defaults` (calls such as `Depends`) describe, as in FastAPI. With `decorators`, a parameter
+  under any other decorator is the framework's as well: `@Valid form` holds what the client sent,
+  `@AuthenticationPrincipal user` does not.
 
 `seeds.object` is the name the source entries use for the request object, so that `ctx.query` is also
 found in a handler that calls it `context` or takes `({ query })`. It is the first parameter, or the
@@ -110,7 +113,9 @@ say which part counts. `keys` names the only members of an object argument that 
 text is no protection; `kwargs` names keyword arguments. With `requires`, a common method name
 such as `execute` or `find` is a sink only in a project that imports the library. An entry whose
 method is called on an object of unknown type, or on one another file of the project exports, matches
-by name and the candidate carries `taint.sink_match=method`.
+by name and the candidate carries `taint.sink_match=method`. `needs_type: true` switches that off,
+so the entry matches only when the class of the object is known. Give it to a static method
+(`org.bson.Document.parse`) and to a method name that many libraries share.
 
 The `nosql` context is about query operators, not quotes: `{"$ne": null}` needs an object, so any
 value turned into text or a number is harmless there. A source may list `covers` for contexts in

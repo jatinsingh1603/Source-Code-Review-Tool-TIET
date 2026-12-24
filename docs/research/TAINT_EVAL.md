@@ -61,12 +61,16 @@ A flow through one of these is missed, so the absence of a taint finding is not 
   (`[value].forEach((item) => run(item))`), and what an inner function assigns to a variable of the
   function around it;
 * the text that a callback returns to a TypeORM method (`Raw((alias) => ...)`,
-  `set({ a: () => ... })`), and a computed key of an object (`orderBy({ [name]: 'ASC' })`).
+  `set({ a: () => ... })`), and a computed key of an object (`orderBy({ [name]: 'ASC' })`);
+* in the languages with declared types, what reflection, an annotation processor or a generated
+  class adds (a Lombok accessor is followed as a getter, a mapper that is generated at build time is
+  not), and the text of a query that an annotation or an XML mapping holds.
 
 A call on an object of which only an interface, an abstract class or a base class is declared is
 followed into every class of the project that implements or extends it, and into those that fit a
 Python `Protocol` by the names and parameters of its methods. Which of them runs is decided when the
-program is put together, so such a flow is marked uncertain. At most 32 implementations are
+program is put together, so such a flow is marked uncertain; in the languages with declared
+types the only implementation in the project is taken to be the one that runs. At most 32 implementations are
 followed for one call; with more, the call also counts as one of an unknown function.
 
 The other way round, these give a candidate that a reviewer has to dismiss: a value checked by its
