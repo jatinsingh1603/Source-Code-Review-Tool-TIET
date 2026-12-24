@@ -130,4 +130,4 @@ them. The table is therefore no longer an unseen test for those formats.
   that a figure can be read with that in mind.
 - The optional engines (Gitleaks, detect-secrets) and the name recogniser are not scored by the
   CI job, because they are not installed there. Their adapters are tested against recorded
-  output.
+  output there, and against the real tools by the `secret-engines` job of `nightly.yml`.

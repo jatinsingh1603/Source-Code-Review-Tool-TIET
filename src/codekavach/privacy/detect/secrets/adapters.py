@@ -96,7 +96,11 @@ GITLEAKS_RULES: Final[Mapping[str, str]] = {
     "sendgrid-api-token": "sendgrid_api_key",
     "slack-app-token": "slack_token",
     "slack-bot-token": "slack_token",
+    "slack-config-access-token": "slack_token",
+    "slack-config-refresh-token": "slack_token",
+    "slack-legacy-bot-token": "slack_token",
     "slack-legacy-token": "slack_token",
+    "slack-legacy-workspace-token": "slack_token",
     "slack-user-token": "slack_token",
     "slack-webhook-url": "slack_webhook",
     "stripe-access-token": "stripe_secret_key",
@@ -109,7 +113,7 @@ GITLEAKS_RULES: Final[Mapping[str, str]] = {
     "gitlab-feed-token": "gitlab_token",
     "gitlab-incoming-mail-token": "gitlab_token",
     "gitlab-kubernetes-agent-token": "gitlab_token",
-    "gitlab-oauth-app-secret": "gitlab_token",
+    "gitlab-oauth-app-secret": "gitlab_token",  # pragma: allowlist secret
     "gitlab-pat": "gitlab_token",
     "gitlab-pat-routable": "gitlab_token",
     "gitlab-ptt": "gitlab_token",
@@ -386,12 +390,16 @@ def _as_list(raw: bytes, engine: str) -> Any:
 
 
 def _staged_name(reported: object, staged: StagedTree) -> str | None:
-    """The repository path of a file an engine reported by its staged path."""
+    """The repository path of a file an engine reported by its staged path.
+
+    Gitleaks reports the path it was given and detect-secrets one relative to its working directory,
+    which is ``staged.root`` (see :meth:`_BaseEngine._run`).
+    """
     if not isinstance(reported, str):
         return None
     try:
         tree = (staged.root / "tree").resolve()
-        relative = Path(reported).resolve().relative_to(tree)
+        relative = (staged.root / reported).resolve().relative_to(tree)
     except (OSError, ValueError):
         return None
     name = relative.as_posix()
@@ -479,9 +487,10 @@ class GitleaksEngine(_BaseEngine):
 class DetectSecretsEngine(_BaseEngine):
     """detect-secrets, a Python baseline scanner (Apache-2.0), run as a command.
 
-    Flags: ``scan --all-files`` reads the named files whatever git says; ``--no-verify`` turns
-    live verification off. No baseline file is passed, so a repository's ``.secrets.baseline`` is
-    not read.
+    Flags: ``scan --all-files`` reads every file of the staged tree whatever git says;
+    ``--no-verify`` turns live verification off; ``--disable-filter`` names the filter that honours
+    ``pragma: allowlist secret``, which is a repository-supplied suppression. No baseline file is
+    passed, so a repository's ``.secrets.baseline`` is not read.
     """
 
     id = "detect_secrets"
@@ -496,10 +505,10 @@ class DetectSecretsEngine(_BaseEngine):
         with staged_copy(paths, workdir) as staged:
             if not staged.files:
                 return EngineScan(self.id, skipped_files=staged.skipped)
-            names = sorted(staged.files)
             argv = (
                 "scan", "--all-files", "--no-verify",
-                *(str(staged.files[name]) for name in names),
+                "--disable-filter", "detect_secrets.filters.allowlist.is_line_allowlisted",
+                str(staged.root / "tree"),
             )  # fmt: skip
             raw = self._run(argv, staged, {})
             return parse_detect_secrets(raw, staged, detector=f"secret.{self.id}")
@@ -524,7 +533,10 @@ def _values(
             text = data[span.start_byte : span.end_byte].decode("utf-8", errors="surrogateescape")
             pieces = [line.strip() for line in text.splitlines()]
             if span.confidence is Confidence.LOW and _whole_line(data, span):
-                pieces = [match[2] for match in _QUOTED.finditer(text)] or pieces
+                quoted = [(match[2], text[match.end() :]) for match in _QUOTED.finditer(text)]
+                # The key of a mapping entry (`"password": "..."`) is a name, not the value.
+                values = [value for value, after in quoted if not after.lstrip().startswith(":")]
+                pieces = values or [value for value, _ in quoted] or pieces
             for piece in pieces:
                 known = best.get(piece)
                 if len(piece) < MIN_VALUE_CHARS or (
@@ -609,11 +621,14 @@ def parse_gitleaks(raw: bytes, staged: StagedTree, *, detector: str) -> EngineSc
     return _finish("gitleaks", found, staged, unmapped=unmapped, by_line=by_line)
 
 
+_QUOTED_BYTES: Final = re.compile(rb"""(["'`])((?:(?!\1)[^\\\n]|\\.){4,})\1""")
 _ATOM_SPLIT: Final = re.compile(rb"[\s'\"`=:,;(){}\[\]<>@/]+")
 
 
 def _candidates(line: bytes) -> Iterator[tuple[int, bytes]]:
-    """Substrings of ``line`` that may be the secret: whole runs and the atoms inside them."""
+    """Substrings of ``line`` that may be the secret: what is quoted, whole runs, their atoms."""
+    for quoted in _QUOTED_BYTES.finditer(line):
+        yield quoted.start(2), quoted.group(2)
     for run in re.finditer(rb"\S+", line):
         yield run.start(), run.group()
     position = 0

@@ -182,7 +182,8 @@ def detect_secrets_report(kind: str, secret: str, line: int = 1) -> object:
     def report(spec: RunSpec, files: list[Path]) -> bytes:
         digest = hashlib.sha1(secret.encode(), usedforsecurity=False).hexdigest()
         entry = {"type": kind, "hashed_secret": digest, "line_number": line, "is_verified": False}
-        return json.dumps({"results": {str(files[0]): [entry]}}).encode()
+        name = str(files[0].relative_to(spec.cwd))  # what the real tool prints
+        return json.dumps({"results": {name: [entry]}}).encode()
 
     return report
 
@@ -220,6 +221,24 @@ def test_detect_secrets_falls_back_to_the_line_when_no_substring_has_the_hash(
     (found,) = result.spans["src/app.py"]
     assert found.confidence is Confidence.LOW
     assert result.located_by_line == 1
+
+
+def test_detect_secrets_finds_a_quoted_secret_with_separators_in_it(tmp_path: Path) -> None:
+    secret = "abc/def+ghi=jkl mno"  # pragma: allowlist secret
+    result = scan_detect_secrets(
+        tmp_path, detect_secrets_report("Secret Keyword", secret), f'token = "{secret}"\n'
+    )
+    assert result.located_by_line == 0
+    assert [value.text for value in result.values] == [secret]
+
+
+def test_the_key_of_a_mapping_is_not_taken_for_the_secret_of_its_line(tmp_path: Path) -> None:
+    result = scan_detect_secrets(
+        tmp_path,
+        detect_secrets_report("Secret Keyword", "elsewhere"),
+        '{"password": "Zx9fKq2LmPw"}\n',  # pragma: allowlist secret
+    )
+    assert [value.text for value in result.values] == ["Zx9fKq2LmPw"]
 
 
 def test_an_unknown_detect_secrets_type_is_a_low_generic_credential(tmp_path: Path) -> None:
@@ -293,6 +312,12 @@ def test_detect_secrets_is_invoked_without_verification_or_a_baseline(tmp_path: 
     (call,) = runner.calls
     assert call.argv[1:4] == ("scan", "--all-files", "--no-verify")
     assert not any("baseline" in arg for arg in call.argv)
+    assert call.argv[4:6] == (
+        "--disable-filter",
+        "detect_secrets.filters.allowlist.is_line_allowlisted",
+    )
+    # The tree and not its files: a repository of any size fits the argument list.
+    assert call.argv[6:] == (str(call.cwd / "tree"),)
     assert call.address_space_limit_bytes == 2 * 1024**3
     assert runner.seen_read_only == [True]
 
@@ -515,7 +540,8 @@ def test_a_multi_line_value_is_found_line_by_line(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("value", "text", "count"),
     [
-        ("password", "password = 'password'", 1),  # an ordinary word: only the quoted one
+        # An ordinary word: only the quoted one.
+        ("password", "password = 'password'", 1),  # pragma: allowlist secret
         ("s3cr", "s3cret = 's3cr'", 1),  # short: a whole word, not a part of one
         ("s3cr", "s3cret = x_s3cr", 0),
         ("0123456789abc", "x0123456789abcx", 1),  # twelve or more: anywhere

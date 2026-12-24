@@ -157,8 +157,9 @@ DISCLOSURE_LABELS: Final = {
     "detector_gitleaks": "Gitleaks",
     "detector_gitleaks_values": "Values found by Gitleaks",
     "detector_gitleaks_unmapped": "Gitleaks findings of an unknown rule",
-    "detector_detect_secrets": "detect-secrets",
-    "detector_detect_secrets_values": "Values found by detect-secrets",
+    "detector_detect_secrets": "detect-secrets",  # pragma: allowlist secret
+    "detector_detect_secrets_values": "Values found by detect-secrets",  # pragma: allowlist secret
+    # pragma: allowlist nextline secret
     "detector_detect_secrets_unmapped": "detect-secrets findings of an unknown rule",
 }
 

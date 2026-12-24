@@ -20,5 +20,5 @@ sha256 = ""
 # MIT licence, read at this commit. tools/presidio_cases.py turns the archive into cases.
 [corpus.presidio]
 repository = "data-privacy-stack/presidio"
-commit = "3efad1328ddd9f94ffe20dccf4e181d1719ddcb3"
-sha256 = "da2ae1a830a611ce3e72670e5231b558e460eebfccf46e7fc0c39a10aa13e19f"
+commit = "3efad1328ddd9f94ffe20dccf4e181d1719ddcb3"  # pragma: allowlist secret
+sha256 = "da2ae1a830a611ce3e72670e5231b558e460eebfccf46e7fc0c39a10aa13e19f"  # pragma: allowlist secret

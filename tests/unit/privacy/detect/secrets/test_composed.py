@@ -90,6 +90,7 @@ def test_a_prefix_piece_is_redacted_with_the_token_it_joins() -> None:
         (base64.urlsafe_b64encode(GITHUB.encode()).decode().rstrip("="), "github_token"),
         (GITHUB.encode().hex(), "github_token"),
         (base64.b64encode(JWT.encode()).decode(), "jwt"),
+        # pragma: allowlist nextline secret
         (base64.b64encode(b'db_password = "Qm7rT2vX9pL4sK8w"').decode(), "generic_credential"),
     ],
     ids=["base64", "base64url-unpadded", "hex", "jwt-shape", "assignment"],

@@ -59,7 +59,7 @@ and the environment:
 | control | how |
 |---|---|
 | no repository access | the files to scan are copied into a private temporary tree (regular files only, no symlinks, a size cap), which is made read-only |
-| no repository configuration | engine configuration files such as `.gitleaks.toml` and `.secrets.baseline` are not copied, so the engine reads none; inline suppression comments are switched off where the engine allows it |
+| no repository configuration | engine configuration files such as `.gitleaks.toml` and `.secrets.baseline` are not copied, so the engine reads none; inline suppression comments (`gitleaks:allow`, `pragma: allowlist secret`) are switched off |
 | no live validation | detect-secrets runs with `--no-verify`; Gitleaks has no validation. Validation would send the candidate secret to its issuer |
 | no network access requested | no proxy variable and no credential is passed, home and configuration directories are private, and the arguments name no remote resource |
 | time and memory limits | 120 seconds of wall-clock time by default; `GOMEMLIMIT` for Go; an address-space limit on POSIX systems |
@@ -69,6 +69,12 @@ Repository-supplied engine configuration is refused because it is attacker-contr
 the scanner: a configuration file in a scanned repository has led to remote code execution in a
 linter (`docs/research/INSIGHTS.md` section 7), and a client's repository is not trusted to
 configure a tool that runs on the scanner host.
+
+The adapters are tested against **Gitleaks 8.30.1** and **detect-secrets 1.5.0**. The `secret-engines`
+job of `.github/workflows/nightly.yml` (started by hand) installs both at the versions and digests pinned
+in `tools/secret_engines`, refuses an archive whose SHA-256 differs before anything runs it, plants
+synthetic credentials and asserts what each adapter reports. The same tests run anywhere the tools are
+installed and are skipped elsewhere.
 
 Blocking sockets at the operating-system level belongs to the sandbox the engine runs in, not to
 the adapter. The adapter tests run with the test suite's network block active.

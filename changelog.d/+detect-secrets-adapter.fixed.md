@@ -1,0 +1,1 @@
+Findings of detect-secrets are used: the scanner reports paths relative to its working directory, and the adapter had dropped every one of them. Both optional scanners are now tested against the real tools.

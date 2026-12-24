@@ -55,3 +55,36 @@ jobs:
         run: make fuzz FUZZ_SECONDS=600
         env:
           UV_NO_SYNC: "1"
+
+  # The adapters of the two optional secret scanners against the real tools, at pinned versions.
+  secret-engines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked --all-extras
+      - name: Install Gitleaks, checked against its pinned digest before the first run
+        run: |
+          url="$(uv run python tools/install_gitleaks.py --url)"
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/gitleaks.tar.gz" "$url"
+          uv run python tools/install_gitleaks.py "$RUNNER_TEMP/gitleaks.tar.gz" "$RUNNER_TEMP/engines"
+          echo "$RUNNER_TEMP/engines" >> "$GITHUB_PATH"
+        env:
+          UV_NO_SYNC: "1"
+      - name: Install detect-secrets in an environment of its own, every file checked by its hash
+        run: |
+          uv venv "$RUNNER_TEMP/detect-secrets"
+          uv pip install --python "$RUNNER_TEMP/detect-secrets/bin/python" --require-hashes \
+            --requirement tools/secret_engines/detect-secrets.txt
+          echo "$RUNNER_TEMP/detect-secrets/bin" >> "$GITHUB_PATH"
+      - name: Run both adapters on planted synthetic values
+        run: uv run pytest tests/integration/privacy/test_real_secret_engines.py -v
+        env:
+          UV_NO_SYNC: "1"
+          CODEKAVACH_REQUIRE_SECRET_ENGINES: "1"
