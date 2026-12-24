@@ -50,7 +50,7 @@ from codekavach.core.models.paths import normalise_repo_path
 from codekavach.core.models.scan import GIT_COMMIT_PATTERN, Project, Scan
 from codekavach.core.models.summary import EgressTotals, ScanSummary
 from codekavach.core.models.timeutil import utc_now
-from codekavach.core.notices import endpoint_refused, fallback_notice
+from codekavach.core.notices import endpoint_refused, fallback_notice, settings_notice
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.budget import (
     LLM_COST_MICRO_USD,
@@ -423,6 +423,10 @@ def run_scan(
     started_at = clock()
     _write_snapshot(layout, scan_id, loaded, started_at)
     _record_provider_notices(layout.root, scan_id, settings)
+    if loaded.base_settings != "same":
+        add_notices(
+            layout.root, scan_id, [settings_notice(base_used=loaded.base_settings == "used")]
+        )
     manifest_inputs = _ManifestInputs(
         scan_id=scan_id,
         plan=plan,

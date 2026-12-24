@@ -987,7 +987,7 @@ def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     counted = gate_of(gate, diff_since)
     local = check_target(target)
     if local is not None:
-        with_target(ctx, local if local.is_dir() else local.parent)
+        with_target(ctx, local if local.is_dir() else local.parent, diff_since)
     cli_ctx = with_overrides(
         ctx,
         overrides_from_flags(

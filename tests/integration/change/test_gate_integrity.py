@@ -220,3 +220,69 @@ def test_a_repository_inside_the_change_is_not_taken_for_the_base(tmp_path: Path
     result = scan(root / "service", "--diff-since", "base")
     assert result.exit_code == 1, result.stdout
     assert data(result)["change"]["existing"] == 0
+
+
+def notes(result: CliResult) -> str:
+    return " ".join(str(item) for item in json.loads(result.stdout)["warnings"])
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        "[scan]\nexclude = ['new.py']\n",
+        "[scan]\ninclude = ['readme.py']\n",
+        "[scan]\nfail_on = 'none'\n",
+        "[ingest]\nexcludes = ['new.py']\n",
+        "profile = 'mine'\n[profiles.mine.scan]\nexclude = ['new.py']\n",
+    ],
+)
+@pytest.mark.parametrize("before", [None, "[scan]\nexclude = ['docs/**']\n"])
+def test_the_project_file_of_the_change_does_not_decide_what_is_scanned(
+    repo: Path, settings: str, before: str | None
+) -> None:
+    if before is not None:
+        commit_files(repo, {"codekavach.toml": before}, "settings")
+        git(repo, "tag", "-f", "base")
+    commit_files(repo, {"new.py": flaw("ping"), "codekavach.toml": settings}, "change")
+    result = run_cli(  # without --fail-on, so that the setting of the project counts
+        ["--json", "scan", str(repo), "--no-llm", "--diff-since", "base"],
+        cwd=repo,
+        env={"CODEKAVACH_HOME": str(repo.parent / "home")},
+    )
+    assert [f.locations[0].path for f in findings(repo, result)] == ["new.py"]
+    assert result.exit_code == 1
+    assert "alters the project configuration" in notes(result)
+
+
+def test_a_project_file_that_is_removed_still_counts(repo: Path) -> None:
+    commit_files(repo, {"codekavach.toml": "[scan]\nrespect_gitignore = false\n"}, "settings")
+    git(repo, "tag", "-f", "base")
+    (repo / "codekavach.toml").unlink()
+    result = scan(repo, "--diff-since", "base")
+    assert "alters the project configuration" in notes(result)
+
+
+def test_stricter_privacy_settings_of_the_change_apply_at_once(repo: Path) -> None:
+    commit_files(repo, {"codekavach.toml": "[privacy]\nlevel = 'L4'\n"}, "change")
+    result = scan(repo, "--diff-since", "base")
+    assert data(result)["privacy_level"] == "L4"
+    # Nothing that decides about findings is altered, so there is nothing to say.
+    assert "alters the project configuration" not in notes(result)
+
+
+def test_a_configuration_that_the_change_repairs_is_not_a_dead_end(repo: Path) -> None:
+    commit_files(repo, {"codekavach.toml": "[scan\n"}, "broken")
+    git(repo, "tag", "-f", "base")
+    fixed = "[scan]\nexclude = ['new.py']\n"
+    commit_files(repo, {"codekavach.toml": fixed, "new.py": flaw("ping")}, "repair")
+    result = scan(repo, "--diff-since", "base")
+    assert result.exit_code == 1
+    assert "follows the settings of the base" in notes(result)
+
+
+def test_a_file_named_by_the_operator_is_his(repo: Path, tmp_path: Path) -> None:
+    own = tmp_path / "own.toml"
+    own.write_text("[scan]\nexclude = ['new.py']\n", encoding="utf-8")
+    commit_files(repo, {"new.py": flaw("ping")}, "change")
+    env = {"CODEKAVACH_CONFIG": str(own)}
+    assert scan(repo, "--diff-since", "base", env=env).exit_code == 0

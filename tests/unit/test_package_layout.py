@@ -429,6 +429,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.config.toml_source",
         "codekavach.config.trust",
         "codekavach.config.validate",
+        "codekavach.config.of_base",
         "codekavach.config.paths",
         "codekavach.config.plaintext",
         "codekavach.config.profiles",

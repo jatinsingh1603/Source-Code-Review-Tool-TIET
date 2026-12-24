@@ -21,6 +21,7 @@ import shutil
 import traceback
 from collections import Counter
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
@@ -34,7 +35,7 @@ from codekavach.server.db.tenancy import DEFAULT_TENANT, tenant_of
 from codekavach.server.events import EventLog
 from codekavach.server.github import resolved_reference
 from codekavach.server.insights import carry_triage
-from codekavach.server.jobs.changes import Changes, since_ref, since_scan
+from codekavach.server.jobs.changes import Changes, settings_of_change, since_ref, since_scan
 from codekavach.server.jobs.workspace import (
     BASE_REF,
     SAMPLE_IGNORE,
@@ -66,6 +67,7 @@ from codekavach.server.sarif_imports import words as import_words
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
+    from codekavach.config import LoadedConfig
     from codekavach.core.pipeline.cancel import CancellationToken
     from codekavach.core.pipeline.events import Event
     from codekavach.server.config import ServerConfig
@@ -844,11 +846,16 @@ def _run_pipeline(  # noqa: PLR0917 - the parts of one run
 
     state = job.state
     env = scan_env(state.config.home_dir, state.passphrase_env)
-    loaded = load_settings(target=paths.source, env=env, cli_overrides=overrides)
+
+    def load(chosen: dict[str, Any]) -> "LoadedConfig":
+        reload = partial(load_settings, target=paths.source, env=env, cli_overrides=chosen)
+        return settings_of_change(reload(), ingest, paths.source, reload)
+
+    loaded = load(overrides)
     llm = loaded.settings.llm
     if (overrides.get("llm") or {}).get("discovery_limit") and "discover" not in llm.tasks:
         overrides = _with_discovery(overrides, paths, list(llm.tasks))
-        loaded = load_settings(target=paths.source, env=env, cli_overrides=overrides)
+        loaded = load(overrides)
         llm = loaded.settings.llm
     consent = None
     remote = False

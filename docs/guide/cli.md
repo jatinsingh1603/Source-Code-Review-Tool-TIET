@@ -137,6 +137,7 @@ $ codekavach scan . --diff-since origin/main --diff-files-only
 - **Gate.** `--gate new` is the default with `--diff-since`: existing findings are listed and do not fail the scan, all others count. `--gate all` counts every open finding.
 - **Review.** Only findings that count are prepared for a model. An existing one keeps its deterministic result and says "not reviewed: existed before this change".
 - **Suppressions.** An entry that the change adds to the suppressions file or the baseline, or an inline marker it adds, has no effect on its own findings; the summary says how many it names.
+- **Settings.** What is scanned, how it is analysed and what counts follows the `codekavach.toml` of the base, so a change cannot exclude its own files or lower `scan.fail_on`; a warning says when that made a difference. Privacy settings of the change apply at once, and so do flags, environment variables and a `--config` file outside the repository.
 - **No base.** A ref that does not exist, or a shallow clone without the commit, makes no finding old: every finding counts and a warning says why. Fetch the base first (`git fetch origin main`).
 - **Files only.** `--diff-files-only` reads the changed files and nothing else. It is faster and does not see what the change does to other files; every finding counts.
 

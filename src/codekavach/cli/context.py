@@ -12,9 +12,9 @@ only apply once the configuration has been read, so ``loaded`` configures loggin
 """
 
 import dataclasses
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from functools import cached_property
+from functools import cached_property, partial
 from pathlib import Path
 from typing import Any, Literal
 
@@ -56,12 +56,14 @@ class CliContext:
     model: str | None = None
     cli_overrides: CliOverrides = field(default_factory=CliOverrides)
     target_hint: Path | None = None
+    diff_since: str | None = None
     argv_origin: Mapping[str, str] = field(default_factory=dict)
 
     @cached_property
     def loaded(self) -> LoadedConfig:
         """The configuration with the command-line overrides applied (read on first access)."""
-        loaded = load_settings(
+        load = partial(
+            load_settings,
             target=self.target_hint,
             config_file=self.config_file,
             profile=self.profile,
@@ -69,6 +71,9 @@ class CliContext:
             use_user_config=self.use_user_config,
             trust_project_config=self.trust_project_config,
         )
+        loaded = load()
+        if self.diff_since is not None and self.target_hint is not None:
+            loaded = _of_base(loaded, self.target_hint, self.diff_since, load)
         self._check_selection(loaded.settings)
         configure_cli_logging(self, loaded)
         return loaded
@@ -104,6 +109,29 @@ class CliContext:
     def provider_id(self) -> str:
         """The configured provider id (``auto`` until provider selection, E22)."""
         return self.settings.llm.default_provider
+
+
+def _of_base(
+    loaded: LoadedConfig, target: Path, since: str, load: Callable[..., LoadedConfig]
+) -> LoadedConfig:
+    """``loaded`` for a scan of the change since a git ref, which must not decide its own gate.
+
+    A base that is no commit gives no project file to go by; the scan then says that it could not
+    compare anything, or, for an earlier scan, that the settings differ.
+    """
+    from codekavach.config.of_base import with_base_settings  # noqa: PLC0415
+    from codekavach.ingest.base_tree import committed_file  # noqa: PLC0415
+    from codekavach.ingest.diff import base_commit  # noqa: PLC0415
+
+    commit = base_commit(target, since)
+    if commit is None:
+        return loaded
+    return with_base_settings(
+        loaded,
+        target=target,
+        read=lambda path: committed_file(path, commit),
+        load=lambda text: load(project_text=text),
+    )
 
 
 def _build(values: Mapping[str, Any]) -> CliContext:
@@ -156,15 +184,16 @@ def get_context(ctx: click.Context) -> CliContext:
     return context
 
 
-def with_target(ctx: click.Context, path: Path) -> CliContext:
+def with_target(ctx: click.Context, path: Path, diff_since: str | None = None) -> CliContext:
     """Set the directory from which the project configuration is discovered.
 
+    With ``diff_since`` the settings that decide about findings are those of that base (ADR-0029).
     Must be called before ``loaded`` is first read; the new context replaces the cached one.
     """
     current = get_context(ctx)
     if "loaded" in current.__dict__:
         raise RuntimeError("the configuration was already loaded")
-    updated = dataclasses.replace(current, target_hint=path)
+    updated = dataclasses.replace(current, target_hint=path, diff_since=diff_since)
     ctx.find_root().meta[CONTEXT_KEY] = updated
     return updated
 

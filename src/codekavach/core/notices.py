@@ -24,6 +24,7 @@ RESPONSE_STORED: Final = "response_stored_by_provider"
 NOT_REVIEWED: Final = "code_findings_not_reviewed"
 ENGINE_NOTE: Final = "engine_note"
 IGNORE_RULES_CHANGED: Final = "ignore_rules_changed"
+SETTINGS_CHANGED: Final = "project_settings_changed"
 BASE_UNKNOWN: Final = "base_unknown"
 BASE_INCOMPLETE: Final = "base_incomplete"
 _BASE_REASONS: Final[Mapping[str, str]] = MappingProxyType(
@@ -76,6 +77,18 @@ def ignore_rules_notice(count: int) -> Notice:
     )
 
 
+def settings_notice(*, base_used: bool) -> Notice:
+    """The change under review alters the project file, and whose settings the scan followed."""
+    did = (
+        "What is scanned and what counts follows the settings of the base; the new ones apply "
+        "once the base has them."
+        if base_used
+        else "The configuration of the base cannot be used, so the settings of the change decided "
+        "what is scanned and what counts. Read them before you rely on the result."
+    )
+    return Notice(SETTINGS_CHANGED, f"This change alters the project configuration. {did}")
+
+
 def base_unknown_notice(reason: str) -> Notice:
     """The change was not compared with its base; ``reason`` is the code of the analysis."""
     why = _BASE_REASONS.get(reason, "it could not be read")
@@ -95,9 +108,14 @@ def base_incomplete_notice(names: Sequence[str]) -> Notice:
     )
 
 
-def is_engine_notice(notice: Notice) -> bool:
-    """Whether a notice is about an external engine, not about the model review."""
-    return notice.code.startswith(f"{ENGINE_NOTE}.")
+_ABOUT_COVERAGE: Final = frozenset(
+    {NOT_REVIEWED, IGNORE_RULES_CHANGED, SETTINGS_CHANGED, BASE_UNKNOWN, BASE_INCOMPLETE}
+)
+
+
+def is_coverage_notice(notice: Notice) -> bool:
+    """Whether a notice is about what the scan read and compared, not about the model."""
+    return notice.code in _ABOUT_COVERAGE or notice.code.startswith(f"{ENGINE_NOTE}.")
 
 
 def fallback_notice(passed_over: Sequence[tuple[str, str]]) -> Notice:

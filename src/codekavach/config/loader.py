@@ -74,7 +74,7 @@ from codekavach.config.profiles import (
     select_profile_name,
 )
 from codekavach.config.provenance import Layer, Origin, compute_origins, origin_in
-from codekavach.config.toml_source import locate_key, read_toml
+from codekavach.config.toml_source import locate_key, parse_toml_bytes, read_toml
 from codekavach.config.trust import (
     POLICY_FORBIDS_TRUST_HINT,
     TrustStore,
@@ -99,6 +99,14 @@ TERMS_FILE_KEY_NAME = TERMS_FILE_KEY.rsplit(".", maxsplit=1)[1]
 
 
 @dataclass(frozen=True, slots=True)
+class ProjectText:
+    """A project file by its content, in place of the one on disk; ``raw`` is ``None`` for none."""
+
+    path: Path
+    raw: bytes | None
+
+
+@dataclass(frozen=True, slots=True)
 class LoadedConfig:
     """The validated settings of one invocation, with provenance."""
 
@@ -114,6 +122,9 @@ class LoadedConfig:
     project_trust: ProjectTrust = "not-needed"
     org_policies: tuple[LoadedOrgPolicy, ...] = ()
     locked_keys: frozenset[str] = field(default_factory=frozenset)
+    # In a scan of a change that alters the project file: whether what decides about its findings
+    # comes from the base (``config.of_base``).
+    base_settings: Literal["same", "used", "unusable"] = "same"
 
     def resolve_path(self, path: Path) -> Path:
         """An absolute path unchanged (after ``~`` expansion); a relative one under the root."""
@@ -622,8 +633,20 @@ def _read_layer(name: Literal["user", "project"], path: Path, confine_to: Path |
 
 
 def _project_layer(
-    target: Path, config_file: Path | None, project_root: Path
+    target: Path, config_file: Path | None, project_root: Path, text: ProjectText | None
 ) -> tuple[Layer | None, Path | None, ProjectTrust]:
+    if text is not None:
+        if text.raw is None:
+            return None, None, "not-needed"
+        document = parse_toml_bytes(text.raw, text.path)
+        layer = Layer(
+            name="project",
+            source=str(text.path),
+            data=document.data,
+            text=document.text,
+            sha256=document.sha256,
+        )
+        return layer, text.path, "not-needed"
     if config_file is not None:
         path = config_file.expanduser()
         if not path.is_file():
@@ -653,8 +676,11 @@ def load_settings(
     env: Mapping[str, str] | None = None,
     use_user_config: bool = True,
     trust_project_config: bool = False,
+    project_text: ProjectText | None = None,
 ) -> LoadedConfig:
     """Load, merge and validate the configuration of one invocation.
+
+    ``project_text`` stands for the project file, whatever ``config_file`` and the disk say.
 
     Raises:
         ConfigError: a file is missing, unsafe or unreadable (CK-CFG-005) or a check fails.
@@ -678,7 +704,9 @@ def load_settings(
             check_trusted_file(candidate, what="user configuration")
             layers.append(_read_layer("user", candidate, None))
             user_config = candidate
-    project, project_config, project_trust = _project_layer(target, config_file, project_root)
+    project, project_config, project_trust = _project_layer(
+        target, config_file, project_root, project_text
+    )
     if project is not None:
         layers.append(project)
 

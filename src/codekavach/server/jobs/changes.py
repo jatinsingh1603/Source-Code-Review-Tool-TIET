@@ -16,12 +16,14 @@ result on a page that says "diff".
 
 import hashlib
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
+from codekavach.config.loader import LoadedConfig
 from codekavach.config.models.ingest import IngestSettings
+from codekavach.config.of_base import with_base_settings
 from codekavach.core.models import ChangeSet, FileChange
 from codekavach.core.models.paths import normalise_repo_path
 from codekavach.ingest.base_tree import BaseTreeError, export_base
@@ -105,6 +107,29 @@ def since_scan(source: Path, base_source: Path | None, *, name: str) -> Changes:
             files=files,
             deleted=tuple(sorted(gone - renamed)),
         )
+    )
+
+
+def settings_of_change(
+    loaded: LoadedConfig,
+    ingest: Mapping[str, object],
+    source: Path,
+    load: Callable[..., LoadedConfig],
+) -> LoadedConfig:
+    """``loaded``, in a diff scan with what the base says of its scan and rating (ADR-0029)."""
+    change = IngestOptions.from_mapping(ingest).diff_change
+    if change is None or change.tree is None:
+        return loaded
+    tree, root = Path(change.tree), source.resolve()
+
+    def read(path: Path) -> bytes | None:
+        if not path.is_relative_to(root):
+            return None
+        before = tree / path.relative_to(root)
+        return None if before.is_symlink() or not before.is_file() else before.read_bytes()
+
+    return with_base_settings(
+        loaded, target=source, read=read, load=lambda text: load(project_text=text)
     )
 
 

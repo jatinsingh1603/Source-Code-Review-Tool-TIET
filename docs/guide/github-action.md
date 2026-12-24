@@ -77,6 +77,8 @@ old findings.
   inline marker or a baseline entry works once it is on the base branch. Until then the finding
   counts and the summary says that the change tries to suppress it. To accept a finding, merge the
   entry in a pull request of its own that somebody reviews.
+- The same holds for `codekavach.toml`: what is excluded, which analysers run and what counts follows
+  the file on the base branch. Privacy settings of the pull request apply at once.
 
 ## Step 2: review with a model and your own key
 

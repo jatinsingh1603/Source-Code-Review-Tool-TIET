@@ -34,7 +34,7 @@ from codekavach.core.models.payload import PLACEHOLDER_PATTERN
 from codekavach.core.models.scan import Scan
 from codekavach.core.models.summary import EgressTotals, ScanSummary
 from codekavach.core.models.timeutil import utc_now
-from codekavach.core.notices import MOCK_FALLBACK, NOT_REVIEWED, Notice, is_engine_notice
+from codekavach.core.notices import MOCK_FALLBACK, NOT_REVIEWED, Notice, is_coverage_notice
 from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.base import ArtefactError
@@ -482,7 +482,7 @@ def _limitations(
     items.extend(
         Limitation(
             id=f"L-{number}",
-            kind="coverage" if is_engine_notice(notice) or notice.code == NOT_REVIEWED else "model",
+            kind="coverage" if is_coverage_notice(notice) else "model",
             statement=notice.message,
         )
         for number, notice in enumerate(notices, len(items) + 1)

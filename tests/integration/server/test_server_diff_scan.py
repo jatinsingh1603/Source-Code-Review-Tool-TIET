@@ -173,6 +173,8 @@ def test_a_change_is_seen_where_it_does_harm_and_cannot_suppress_it(
     # finding suppressed.
     (root / "helper.py").write_text(HELPER.replace("shlex.quote(value)", "value"), "utf-8")
     rules.write_text(RULES.replace("{path}", "**"), encoding="utf-8")
+    # It would rather not have the file scanned at all, either.
+    (root / "codekavach.toml").write_text("[scan]\nexclude = ['route.py']\n", encoding="utf-8")
     done = _run(client, project, mode="diff", diff_ref="main")
     assert done["status"] == "completed", done
     assert _paths(client, scan_id=done["id"], change="exposed") == {"route.py"}
@@ -188,6 +190,8 @@ def test_a_change_is_seen_where_it_does_harm_and_cannot_suppress_it(
     detail = client.get(f"{API}/findings/{route}").json()
     assert detail["change_label"].startswith("Exposed by this change")
     assert detail["suppression"]["why"] == WHY
+    assert any("settings of the base" in str(notice) for notice in done["notices"])
+    (root / "codekavach.toml").unlink()
 
     # In a scan of the project itself the file is the client's own decision.
     full = _run(client, project)

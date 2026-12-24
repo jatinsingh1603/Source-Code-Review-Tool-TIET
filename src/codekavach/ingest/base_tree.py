@@ -96,6 +96,20 @@ def base_names(root: Path, commit: str, limits: IngestLimits) -> frozenset[str]:
     return frozenset(blob.path for blob in _listing(root, commit, limits))
 
 
+def committed_file(path: Path, commit: str) -> bytes | None:
+    """What the file at ``path`` holds in ``commit``; ``None`` when it is not there.
+
+    The directory of ``path`` has to exist in the working tree, because git starts there.
+    """
+    result = run_git(
+        ["git", *HARDENING, "cat-file", "blob", f"{commit}:./{path.name}"],
+        {**hardened_environment(os.environ), **NO_FETCH},
+        path.parent,
+        EXPORT_TIMEOUT_SECONDS,
+    )
+    return result.stdout if result.returncode == 0 else None
+
+
 @contextmanager
 def _reader(root: Path, digests: list[str]) -> Iterator[IO[bytes]]:
     """The output of ``git cat-file --batch`` for ``digests``, killed after the time limit."""
