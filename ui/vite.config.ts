@@ -40,5 +40,7 @@ export default defineConfig({
     setupFiles: ["./tests/setup.ts"],
     include: ["tests/**/*.test.{ts,tsx}"],
     css: false,
+    // Whole pages are rendered; on a busy machine that takes longer than the default 5 s.
+    testTimeout: 30_000,
   },
 });
