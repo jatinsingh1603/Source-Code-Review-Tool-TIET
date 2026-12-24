@@ -53,7 +53,7 @@ def test_the_default_follows_the_flow_and_states_no_policy(
 ) -> None:
     statements, findings = _statements(monkeypatch, tmp_path, {})
     assert findings == 1
-    assert not any("unknown_callee" in s or "left out" in s for s in statements)
+    assert not any("unknown_callee" in s or "function(s)" in s for s in statements)
 
 
 def test_reaching_the_cap_is_stated(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
