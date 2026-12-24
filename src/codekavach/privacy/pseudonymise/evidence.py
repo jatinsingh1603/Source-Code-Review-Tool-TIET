@@ -103,6 +103,8 @@ def _strings() -> _Strings:
 
 
 def _is_transformation(text: str, lists: tuple[frozenset[str], ...]) -> bool:
+    if "/" not in text:
+        return bool(lists) and text in lists[0]
     parts = text.split("/")
     return len(parts) <= len(lists) and all(
         part in known for part, known in zip(parts, lists, strict=False)

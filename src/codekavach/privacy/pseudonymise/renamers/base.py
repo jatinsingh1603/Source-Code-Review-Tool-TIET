@@ -30,13 +30,14 @@ plan raises ``PseudonymError``; no text is produced.
 """
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, ClassVar, Final, Protocol
 
-from tree_sitter import Node
+from tree_sitter import Node, QueryCursor
 
 from codekavach.core.models import Language, PrivacyLevel, RawCode
+from codekavach.parsing.queries import load_kind_query
 from codekavach.privacy.detect.mask import PLACEHOLDER_MASK_PATTERN
 from codekavach.privacy.errors import PseudonymError
 from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist
@@ -62,13 +63,14 @@ from codekavach.privacy.pseudonymise.plan import (
     RenamePlan,
     edits_around_placeholders,
 )
-from codekavach.privacy.pseudonymise.renamers.numbers import number_edits
-from codekavach.privacy.pseudonymise.residue import residue_edits
+from codekavach.privacy.pseudonymise.renamers.numbers import NUMBER_NODES, number_edits
+from codekavach.privacy.pseudonymise.residue import SPECIAL_LEAVES, residue_edits
 
 if TYPE_CHECKING:
     from codekavach.parsing.models import ParsedFile
 
 BLANK_MARKER: Final = "x"
+_LEAF_GROUPS: Final = {"number": NUMBER_NODES, "special": SPECIAL_LEAVES}
 _NAME_NOTES: Final = frozenset(
     {ClassificationNote.DYNAMIC_NAME, ClassificationNote.SERIALISATION_FIELD}
 )
@@ -152,10 +154,10 @@ class SourceFacts:
 class ByteOffsets:
     """1-based (line, code-point column) positions to UTF-8 byte offsets, for one text."""
 
-    __slots__ = ("_ascii", "_lines", "_starts", "all_ascii", "starts")
+    __slots__ = ("_all_ascii", "_ascii", "_lines", "_starts")
 
     def __init__(self, text: str) -> None:
-        self.all_ascii = text.isascii()
+        self._all_ascii = text.isascii()
         self._lines = text.split("\n")
         self._starts: list[int] = []
         self._ascii: list[bool] = []
@@ -165,7 +167,6 @@ class ByteOffsets:
             is_ascii = line.isascii()
             self._ascii.append(is_ascii)
             offset += (len(line) if is_ascii else len(line.encode("utf-8"))) + 1
-        self.starts = self._starts
 
     def at(self, line: int, column: int | None) -> int:
         """The byte offset of a position; raises ``PseudonymError`` for one outside the text."""
@@ -177,6 +178,22 @@ class ByteOffsets:
         if self._ascii[line - 1]:
             return self._starts[line - 1] + column - 1
         return self._starts[line - 1] + len(text[: column - 1].encode("utf-8"))
+
+    def ranges_of(self, decisions: Iterable[ClassificationDecision]) -> list[tuple[int, int]]:
+        """The byte range of the identifier of each decision, in their order."""
+        ranges: list[tuple[int, int]] = []
+        starts, last = self._starts, len(self._starts)
+        for decision in decisions:
+            name, where = decision.name, decision.location
+            line, column = where.start_line, where.start_col
+            if self._all_ascii and column is not None and column > 0 and 0 < line < last:
+                start = starts[line - 1] + column - 1
+                if start >= starts[line]:  # beyond the line: ``at`` says so
+                    start = self.at(line, column)
+            else:
+                start = self.at(line, column)
+            ranges.append((start, start + len(name if name.isascii() else name.encode("utf-8"))))
+        return ranges
 
 
 def _kind_of(kind: str) -> PseudonymKind:
@@ -203,15 +220,17 @@ def name_tokens(
     strongest: dict[str, str] = {}
     spellings: dict[str, set[str]] = {}
     public: set[str] = set()
-    for decision in classification.decisions:
-        if decision.classification is IdentifierClass.PUBLIC:
-            public.add(decision.name)
+    # The occurrences of a name repeat the same three facts; each is weighed once, in code order.
+    seen = dict.fromkeys((d.name, d.kind, d.classification) for d in classification.decisions)
+    for name, kind, classified in seen:
+        if classified is IdentifierClass.PUBLIC:
+            public.add(name)
             continue
-        key = canonical(decision.name)
-        spellings.setdefault(key, set()).add(decision.name)
+        key = canonical(name)
+        spellings.setdefault(key, set()).add(name)
         current = strongest.get(key)
-        if current is None or _RANK.get(decision.kind, 99) < _RANK.get(current, 99):
-            strongest[key] = decision.kind
+        if current is None or _RANK.get(kind, 99) < _RANK.get(current, 99):
+            strongest[key] = kind
     by_kind: dict[PseudonymKind, list[str]] = {}
     for name, kind in strongest.items():
         by_kind.setdefault(_kind_of(kind), []).append(name)
@@ -322,8 +341,9 @@ class BaseRenamer:
             for d in classification.decisions
             if d.classification is IdentifierClass.INTERNAL and d.notes & _NAME_NOTES
         }
+        decided = offsets.ranges_of(classification.decisions)
         identifiers, shorthand, kept = self._identifier_edits(
-            classification.decisions, tokens, facts, data, offsets
+            classification.decisions, decided, tokens, facts, data
         )
         literals, shaped, name_strings = self._literal_edits(
             parsed,
@@ -338,17 +358,18 @@ class BaseRenamer:
             offsets=offsets,
         )
         protected = _protected_ranges(parsed, text, offsets)
-        numbers = number_edits(parsed.tree.root_node, protected)
+        root = parsed.tree.root_node
+        leaves = QueryCursor(
+            load_kind_query(parsed.language, _LEAF_GROUPS, jsx=parsed.jsx)
+        ).captures(root)
+        numbers = number_edits(leaves.get("number", []), protected)
         comments = self._comment_edits(parsed, text, data, offsets)
         literals.extend(
             residue_edits(
-                parsed.tree.root_node,
+                root,
                 data,
-                [
-                    *protected,
-                    *_decided_ranges(parsed, classification, offsets),
-                    *((edit.start_byte, edit.end_byte) for edit in identifiers),
-                ],
+                [*protected, *decided, *_comment_ranges(parsed, offsets)],
+                special=leaves.get("special", []),
                 is_public=allowlist.is_public,
                 token_for=lambda word: (
                     tokens.get(word)
@@ -372,13 +393,12 @@ class BaseRenamer:
 
     def _identifier_edits(
         self,
-        decisions: Iterable[ClassificationDecision],
+        decisions: Sequence[ClassificationDecision],
+        ranges: Sequence[tuple[int, int]],
         tokens: dict[str, str],
         facts: SourceFacts,
         data: bytes,
-        offsets: ByteOffsets,
     ) -> tuple[list[RenameEdit], int, int]:
-        decisions = tuple(decisions)
         public_parameters = {
             d.name
             for d in decisions
@@ -389,29 +409,22 @@ class BaseRenamer:
         edits: list[RenameEdit] = []
         shorthand = kept = 0
         encoded: dict[str, bytes] = {}
-        line_starts = offsets.starts
-        known_lines = len(line_starts)
-        for decision in decisions:
+        for decision, (start, end) in zip(decisions, ranges, strict=True):
             if decision.classification is not IdentifierClass.INTERNAL:
                 continue
             name = decision.name
             if decision.rule is Rule.KEYWORD_OF_INTERNAL and name in public_parameters:
                 kept += 1  # the parameter it binds stays in clear, so the keyword must too
                 continue
-            where = decision.location
             name_bytes = encoded.get(name)
             if name_bytes is None:
                 name_bytes = encoded[name] = name.encode("utf-8")
-            column = where.start_col
-            if offsets.all_ascii and column is not None and 1 <= where.start_line <= known_lines:
-                start = line_starts[where.start_line - 1] + column - 1
-            else:
-                start = offsets.at(where.start_line, column)
-            end = start + len(name_bytes)
             if data[start:end] != name_bytes:
                 raise PseudonymError("an identifier does not sit where the classification says")
             made = self.identifier_edits(name, tokens[name], start, end, facts)
-            shorthand += sum(1 for edit in made if edit.reason is EditReason.SHORTHAND_KEY)
+            for edit in made:
+                if edit.reason is EditReason.SHORTHAND_KEY:
+                    shorthand += 1
             edits.extend(made)
         return edits, shorthand, kept
 
@@ -501,19 +514,12 @@ class BaseRenamer:
         return edits
 
 
-def _decided_ranges(
-    parsed: "ParsedFile", classification: ClassificationResult, offsets: ByteOffsets
-) -> list[tuple[int, int]]:
-    """Byte ranges of every identifier with a decision (renamed or public) and every comment."""
-    ranges = []
-    for decision in classification.decisions:
-        start = offsets.at(decision.location.start_line, decision.location.start_col)
-        ranges.append((start, start + len(decision.name.encode("utf-8"))))
-    ranges.extend(
+def _comment_ranges(parsed: "ParsedFile", offsets: ByteOffsets) -> list[tuple[int, int]]:
+    """The byte range of every comment."""
+    return [
         (offsets.at(at.start_line, at.start_col), offsets.at(at.end_line, at.end_col))
         for at in parsed.comments()
-    )
-    return ranges
+    ]
 
 
 def _protected_ranges(

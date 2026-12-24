@@ -5,17 +5,41 @@ parse queries cover, and the property holds for any word: the payload does not c
 """
 
 import re
+from pathlib import Path
+from typing import cast
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from tree_sitter import Node
 
 from codekavach.core.models import Language, PrivacyLevel
-from codekavach.parsing import parse
+from codekavach.parsing import REGISTRY, parse
+from codekavach.parsing.imports import DefaultImportResolver, attach_imports
+from codekavach.parsing.symbols import build_symbol_table
+from codekavach.privacy.pseudonymise import residue
+from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist
+from codekavach.privacy.pseudonymise.classify import classify_all
 from codekavach.privacy.pseudonymise.engine import Pseudonymiser
+from codekavach.privacy.pseudonymise.generator import PseudonymGenerator
+from codekavach.privacy.pseudonymise.plan import RenameEdit
+from codekavach.privacy.pseudonymise.renamers.registry import default_registry
 from tests.support.factories import SCAN_ID
 from tests.support.payload import SALT, segment, slice_of, unredacted
 
+SUFFIXES = {
+    ".py": Language.PYTHON,
+    ".js": Language.JAVASCRIPT,
+    ".ts": Language.TYPESCRIPT,
+    ".java": Language.JAVA,
+    ".go": Language.GO,
+    ".kt": Language.KOTLIN,
+    ".php": Language.PHP,
+    ".cs": Language.CSHARP,
+    ".rb": Language.RUBY,
+    ".c": Language.C,
+    ".cpp": Language.CPP,
+}
 # ``{w}`` is the client's word.
 PLACES = {
     "csharp-region": (Language.CSHARP, "#region {w} desk\nclass A {{ }}\n#endregion"),
@@ -95,3 +119,67 @@ def test_a_number_in_free_text_or_in_a_macro_is_not_kept(digits: str) -> None:
 def test_a_security_number_in_a_macro_is_judged_by_the_macros_name() -> None:
     text = payload(Language.C, "#define SERVER_PORT 8443\n#define LEDGER_TOTAL 8443\nint a;")
     assert text.count("8443") == 1
+
+
+FIXTURES = Path(__file__).parents[3] / "fixtures" / "pseudonymise" / "rename"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [path for path in sorted(FIXTURES.rglob("*")) if path.suffix in SUFFIXES],
+    ids=lambda path: path.name,
+)
+def test_skipping_the_decided_parts_of_a_tree_changes_no_edit(
+    path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def edits() -> tuple[RenameEdit, ...]:
+        language = SUFFIXES[path.suffix]
+        parsed = parse(path.name, language, path.read_text(encoding="utf-8"))
+        table = attach_imports(
+            build_symbol_table(parsed, REGISTRY.get(language)),
+            parsed,
+            DefaultImportResolver(language),
+            project_root=Path(),
+        )
+        allowlist = PublicAllowlist.bundled(language)
+        return (
+            default_registry()
+            .get(language)
+            .plan(
+                parsed,
+                classify_all(parsed, table, allowlist=allowlist),
+                PseudonymGenerator(SALT),
+                allowlist=allowlist,
+            )
+            .edits
+        )
+
+    pruned = edits()
+    monkeypatch.setattr(residue, "_open_words", lambda data, *_: b"\x01" * len(data))
+    assert edits() == pruned
+
+
+def test_a_file_whose_words_are_all_decided_costs_no_walk_of_its_tree() -> None:
+    source = b"if (left == right) { return left; }" * 400
+    names = [match.span() for match in re.finditer(rb"left|right", source)]
+    visited: list[int] = []
+
+    class Root:
+        type = "program"
+        start_byte = 0
+        end_byte = len(source)
+
+        @property
+        def children(self) -> list[object]:
+            visited.append(1)
+            return []
+
+    edits = residue.residue_edits(
+        cast(Node, Root()),
+        source,
+        names,
+        special=[],
+        is_public={"if", "return"}.__contains__,
+        token_for=str,
+    )
+    assert edits == [] and visited == []

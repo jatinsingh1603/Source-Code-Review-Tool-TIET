@@ -52,6 +52,9 @@ _ONE_CHARACTER: Final = frozenset(
 # C and C++: one or more ``character`` leaves; four or more spell a word (``'mari'``).
 _CHARACTERS: Final = "char_literal"
 _HEADER: Final = "system_lib_string"
+# The leaves with a rule of their own; the caller finds them in the tree for ``residue_edits``.
+SPECIAL_LEAVES: Final = _NAME_LEAVES | _FREE_TEXT | _ONE_CHARACTER | {_ESCAPED, _CHARACTERS}
+_BYTE_WORD: Final = re.compile(rb"[0-9A-Za-z_\x80-\xff]+")
 # Words of a grammar that its language specification does not list among the keywords.
 _GRAMMAR_WORDS: Final = frozenset(
     {
@@ -111,15 +114,58 @@ def _free_text(word: str) -> str:
     return "0" * len(word) if word.isdigit() else BLANK * len(word)
 
 
-class _Leaves:
-    """The leaves and the gaps between nodes of a tree, as ``(type, start, end)``."""
+def _open_words(
+    data: bytes, mask: bytearray, special: Iterable[Node], is_public: Callable[[str], bool]
+) -> bytes:
+    """A 1 for each byte outside ``mask`` that an edit could start from.
 
-    def __init__(self, root: Node) -> None:
+    That is every word that is not known to be public, and the whole of each special leaf, which
+    is read by another rule. A node without a 1 in its range holds nothing to do. A word after a
+    backslash is always marked: its first letter may belong to an escape sequence. So is one that
+    starts with a digit and is long enough to hide a name after it (``10_ledger`` in C++).
+    """
+    size = len(data)
+    # One integer operation over the whole file: the bytes that the mask covers become 0.
+    uncovered = int.from_bytes(mask, "big") ^ int.from_bytes(b"\x01" * size, "big")
+    visible = (int.from_bytes(data, "big") & (uncovered * 0xFF)).to_bytes(size, "big")
+    marks = bytearray(size)
+    known: dict[bytes, bool] = {}
+    for match in _BYTE_WORD.finditer(visible):
+        word = match.group()
+        kept = known.get(word)
+        if kept is None:
+            kept = known[word] = word.isascii() and _is_kept(word.decode(), is_public)
+        start = match.start()
+        if not kept or data[start - 1 : start] == b"\\":
+            marks[start : match.end()] = b"\x01" * len(word)
+    for node in special:
+        start, end = node.start_byte, node.end_byte
+        if mask.find(0, start, end) >= 0:
+            marks[start:end] = b"\x01" * (end - start)
+    return bytes(marks)
+
+
+def _is_kept(word: str, is_public: Callable[[str], bool]) -> bool:
+    """Whether no edit can come from ``word``, wherever in the code it stands."""
+    if word[0].isdigit():
+        return len(word) <= _MIN_WORD or word.isdigit()
+    return len(word) < _MIN_WORD or word in _GRAMMAR_WORDS or is_public(word)
+
+
+class _Leaves:
+    """The leaves and the gaps between nodes of a tree, as ``(type, start, end)``.
+
+    Only the nodes that hold a 1 in ``marks`` are visited: nearly all of a file is decided names,
+    strings, punctuation and keywords, and visiting every node of it costs more than the rest of
+    renaming together.
+    """
+
+    def __init__(self, root: Node, marks: bytes) -> None:
         self.found: list[tuple[str, int, int]] = []
         stack = [root]
         while stack:
             node = stack.pop()
-            if node.type in _SKIPPED:
+            if marks.find(1, node.start_byte, node.end_byte) < 0 or node.type in _SKIPPED:
                 continue
             if node.type in _ONE_CHARACTER:
                 self.found.append((_ESCAPED, node.start_byte, node.end_byte))
@@ -149,17 +195,21 @@ def residue_edits(
     data: bytes,
     covered: Iterable[tuple[int, int]],
     *,
+    special: Iterable[Node],
     is_public: Callable[[str], bool],
     token_for: Callable[[str], str],
 ) -> list[RenameEdit]:
     """One edit for each word outside ``covered`` that is not known to be public.
 
-    ``covered`` holds the byte ranges that another step decided on. ``is_public`` answers for the
-    language and its allowlist; ``token_for`` gives the token of a tag or label.
+    ``covered`` holds the byte ranges that another step decided on, and ``special`` the nodes of
+    the kinds ``SPECIAL_LEAVES``. ``is_public`` answers for the language and its allowlist;
+    ``token_for`` gives the token of a tag or label.
     """
     mask = bytearray(len(data))
     for start, end in covered:
         mask[start:end] = b"\x01" * (end - start)
+    del mask[len(data) :]
+    marks = _open_words(data, mask, special, is_public)
     edits: list[RenameEdit] = []
 
     def replace(start: int, word: str, new: str) -> None:
@@ -167,7 +217,7 @@ def residue_edits(
         if new != word and not any(mask[start:end]):
             edits.append(RenameEdit(start, end, new, EditReason.LITERAL))
 
-    for kind, begin, stop in _Leaves(root).found:
+    for kind, begin, stop in _Leaves(root, marks).found:
         piece = data[begin:stop]
         if all(mask[begin:stop]) or piece.isspace():
             continue

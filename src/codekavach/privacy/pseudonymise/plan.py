@@ -17,6 +17,8 @@ import zlib
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
+from operator import itemgetter
+from typing import NamedTuple, Self
 
 from codekavach.privacy.detect.mask import PLACEHOLDER_MASK_PATTERN
 from codekavach.privacy.errors import PseudonymError
@@ -33,22 +35,28 @@ class EditReason(StrEnum):
     NAME_STRING = "name_string"
 
 
-@dataclass(frozen=True, slots=True)
-class RenameEdit:
-    """Replace ``source[start_byte:end_byte]`` (UTF-8 bytes) by ``replacement``.
-
-    An insertion has ``start_byte == end_byte``. ``replacement`` is a token, a shaped literal or
-    blanks, never original code.
-    """
-
+class _Edit(NamedTuple):
     start_byte: int
     end_byte: int
     replacement: str
     reason: EditReason
 
-    def __post_init__(self) -> None:
-        if self.start_byte < 0 or self.end_byte < self.start_byte:
+
+class RenameEdit(_Edit):
+    """Replace ``source[start_byte:end_byte]`` (UTF-8 bytes) by ``replacement``.
+
+    An insertion has ``start_byte == end_byte``. ``replacement`` is a token, a shaped literal or
+    blanks, never original code. It is a tuple because a file has thousands of edits and a frozen
+    dataclass takes several times as long to make.
+    """
+
+    __slots__ = ()
+
+    def __new__(cls, start_byte: int, end_byte: int, replacement: str, reason: EditReason) -> Self:
+        """The edit, after the check that its range is one."""
+        if start_byte < 0 or end_byte < start_byte:
             raise PseudonymError("an edit has a negative or inverted byte range")
+        return tuple.__new__(cls, (start_byte, end_byte, replacement, reason))
 
 
 def placeholder_byte_ranges(source: bytes) -> tuple[tuple[int, int], ...]:
@@ -98,7 +106,7 @@ class RenamePlan:
         """
         merged = sorted(
             (*identifiers, *literals, *comments),
-            key=lambda edit: (edit.start_byte, edit.end_byte),
+            key=itemgetter(0, 1),  # start_byte, end_byte
         )
         plan = cls(tuple(merged))
         if source is not None:

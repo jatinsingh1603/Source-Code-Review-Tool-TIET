@@ -3,8 +3,8 @@
 Owning epic: E26. Issue E26-02 (wires the E09-03 number generaliser into code).
 
 ``generalise_number`` was only reached from SQL strings, so a business threshold written as code
-(``if amount > 50000``) went to the provider verbatim at L2 and L3. ``number_edits`` walks the
-parse tree once, finds every numeric literal, works out its site from the parent node (a
+(``if amount > 50000``) went to the provider verbatim at L2 and L3. ``number_edits``
+takes the numeric literals of the parse tree, works out its site from the parent node (a
 comparison, an argument of a call, an assignment or declaration, an index) and the name that
 goes with it, and returns one edit per literal that ``generalise_literal`` changes.
 
@@ -18,7 +18,9 @@ string shaper owns those bytes, and two edits on the same bytes would fail the p
 """
 
 import re
-from collections.abc import Iterable
+from bisect import bisect_left
+from collections.abc import Iterable, Iterator
+from itertools import accumulate
 from typing import Final
 
 from tree_sitter import Node
@@ -211,28 +213,44 @@ def _expression_context(child: Node, parent: Node) -> NumberContext:
     return NumberContext()
 
 
-def _inside(start: int, end: int, spans: Iterable[tuple[int, int]]) -> bool:
-    return any(start < span_end and span_start < end for span_start, span_end in spans)
+class _Spans:
+    """Byte ranges, asked many times whether a range overlaps one of them."""
+
+    __slots__ = ("_ends", "_starts")
+
+    def __init__(self, spans: Iterable[tuple[int, int]]) -> None:
+        ordered = sorted(spans)
+        self._starts = [start for start, _ in ordered]
+        self._ends = list(accumulate((end for _, end in ordered), max))  # the furthest end so far
+
+    def overlaps(self, start: int, end: int) -> bool:
+        before = bisect_left(self._starts, end)
+        return before > 0 and self._ends[before - 1] > start
 
 
-def number_edits(root: Node, protected: Iterable[tuple[int, int]]) -> list[RenameEdit]:
+def _outermost(nodes: Iterable[Node]) -> Iterator[Node]:
+    """``nodes`` in source order, without one that is part of another."""
+    reached = -1
+    for node in sorted(nodes, key=lambda node: (node.start_byte, -node.end_byte)):
+        if node.end_byte > reached:
+            reached = node.end_byte
+            yield node
+
+
+def number_edits(nodes: Iterable[Node], protected: Iterable[tuple[int, int]]) -> list[RenameEdit]:
     """One edit for each numeric literal that ``generalise_literal`` changes.
 
-    ``protected`` holds byte ranges (strings, placeholders) whose numbers are left alone.
+    ``nodes`` are the nodes of the kinds ``NUMBER_NODES``; ``protected`` holds byte ranges
+    (strings, placeholders) whose numbers are left alone.
     """
-    spans = tuple(protected)
+    spans = _Spans(protected)
     edits: list[RenameEdit] = []
-    stack = [root]
-    while stack:
-        node = stack.pop()
-        if node.type in NUMBER_NODES and node.is_named:
-            if not _inside(node.start_byte, node.end_byte, spans):
-                original = _text(node)
-                shaped = generalise_literal(original, number_context(node))
-                if shaped != original:
-                    edits.append(
-                        RenameEdit(node.start_byte, node.end_byte, shaped, EditReason.LITERAL)
-                    )
+    for node in _outermost(nodes):
+        start, end = node.start_byte, node.end_byte
+        if spans.overlaps(start, end):
             continue
-        stack.extend(node.children)
+        original = _text(node)
+        shaped = generalise_literal(original, number_context(node))
+        if shaped != original:
+            edits.append(RenameEdit(start, end, shaped, EditReason.LITERAL))
     return edits

@@ -15,7 +15,7 @@ directory (``tsx/``) for the nodes only the dialect has.
 """
 
 import importlib.resources
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from threading import Lock
 
 from tree_sitter import Query as TSQuery
@@ -53,6 +53,7 @@ class QueryNotFoundError(FileNotFoundError):
 _lock = Lock()
 _cache: dict[tuple[Language, str, str, bool], TSQuery] = {}
 _combined_cache: dict[tuple[Language, tuple[str, ...], str, bool], TSQuery] = {}
+_kind_cache: dict[tuple[Language, tuple[tuple[str, frozenset[str]], ...], str, bool], TSQuery] = {}
 
 
 def _read_query_source(language: Language, name: str, *, jsx: bool = False) -> str:
@@ -89,6 +90,36 @@ def load_query(language: Language, name: str, *, jsx: bool = False) -> TSQuery:
         except _TreeSitterQueryError as error:
             raise QueryError(language, name, version, str(error)) from error
         _cache[key] = query
+        return query
+
+
+def load_kind_query(
+    language: Language, groups: Mapping[str, frozenset[str]], *, jsx: bool = False
+) -> TSQuery:
+    """One compiled, cached query that captures the named nodes of each group of node kinds.
+
+    ``groups`` maps a capture name to the kinds it stands for. A kind that the grammar does not
+    have is left out. Finding nodes this way costs a fraction of visiting every node of the tree
+    from Python, and one query for several groups costs little more than one for a single group.
+    """
+    version = grammar_version(language)
+    jsx = jsx and language is Language.TYPESCRIPT
+    key = (language, tuple(sorted(groups.items())), version, jsx)
+    with _lock:
+        cached = _kind_cache.get(key)
+        if cached is not None:
+            return cached
+        grammar = load_language(language, jsx=jsx)
+        known = {
+            grammar.node_kind_for_id(number)
+            for number in range(grammar.node_kind_count)
+            if grammar.node_kind_is_named(number) and grammar.node_kind_is_visible(number)
+        }
+        patterns = [
+            f"({kind}) @{name}" for name, kinds in groups.items() for kind in sorted(kinds & known)
+        ]
+        query = TSQuery(grammar, "\n".join(patterns))
+        _kind_cache[key] = query
         return query
 
 

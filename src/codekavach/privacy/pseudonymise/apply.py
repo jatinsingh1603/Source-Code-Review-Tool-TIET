@@ -2,7 +2,8 @@
 
 Owning epic: E09. Issue E09-04. Normative layout: docs/ARCHITECTURE.md section 3.
 
-The edits are applied from the last to the first so that every earlier offset stays valid. The
+The edits are applied in one pass: every offset is one of the original text, and the time does not
+depend on the number of edits times the size of the text. The
 plan is validated against the source first; a plan that fails the check produces no text at all
 (I4). The result is a plain ``str``: the caller decides what it is (a sanitised payload segment).
 """
@@ -20,10 +21,14 @@ def apply_plan(source: RawCode, plan: RenamePlan) -> str:
     """
     data = source.expose().encode("utf-8", errors="surrogateescape")
     plan.validate(data)
-    pieces = bytearray(data)
-    for edit in reversed(plan.edits):
-        pieces[edit.start_byte : edit.end_byte] = edit.replacement.encode("utf-8")
+    pieces: list[bytes] = []
+    position = 0
+    for start, end, replacement, _ in plan.edits:
+        pieces.append(data[position:start])
+        pieces.append(replacement.encode("utf-8"))
+        position = end
+    pieces.append(data[position:])
     try:
-        return bytes(pieces).decode("utf-8")
+        return b"".join(pieces).decode("utf-8")
     except UnicodeDecodeError as error:
         raise PseudonymError("applying the plan produced invalid text") from error

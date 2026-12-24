@@ -7,7 +7,14 @@ from codekavach.parsing.queries.loader import (
     QueryError,
     QueryNotFoundError,
     load_combined_query,
+    load_kind_query,
     load_query,
 )
 
-__all__ = ["QueryError", "QueryNotFoundError", "load_combined_query", "load_query"]
+__all__ = [
+    "QueryError",
+    "QueryNotFoundError",
+    "load_combined_query",
+    "load_kind_query",
+    "load_query",
+]
