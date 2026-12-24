@@ -77,6 +77,24 @@ def test_a_payload_holds_no_word_of_the_client_wherever_the_grammar_puts_it(
     assert words.findall(text) == []
 
 
+@pytest.mark.parametrize("name", ["elided", "lines", "omitted"])
+@pytest.mark.parametrize("language", [Language.PYTHON, Language.JAVASCRIPT])
+def test_a_client_name_never_equals_a_word_of_the_line_that_stands_for_removed_code(
+    name: str, language: Language
+) -> None:
+    """The marker said ``elided``: a parameter called that made the payload fail its own check."""
+    shown = {
+        Language.PYTHON: ([f"def settle({name}):"], [f"    return run({name})"]),
+        Language.JAVASCRIPT: ([f"function settle({name}) {{"], [f"  return run({name});", "}"]),
+    }[language]
+    slice_ = slice_of(
+        segment("app.py", 1, shown[0]), segment("app.py", 9, shown[1]), language=language
+    )
+    text = run(slice_).payload.text.expose()
+    assert "[...]" in text and "param_1" in text
+    assert name not in re.findall(r"[a-z]+", text)
+
+
 # --- golden payloads and the shape of the result --------------------------------------------
 
 

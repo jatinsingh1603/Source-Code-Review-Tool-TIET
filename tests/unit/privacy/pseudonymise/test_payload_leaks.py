@@ -4,6 +4,8 @@ Each test builds a small synthetic slice, runs the whole pseudonymiser and asser
 client's words are absent from the payload. Every one of them failed before its fix.
 """
 
+import re
+
 import pytest
 
 from codekavach.core.models import Language, PrivacyLevel
@@ -52,7 +54,7 @@ def test_jsx_text_between_tags_is_shaped(word: str) -> None:
 
 def test_shaping_jsx_text_keeps_the_markup_and_the_expressions() -> None:
     text = payload_of(JSX, Language.JAVASCRIPT, "banner.jsx")
-    assert 'field_2="hdr">' in text or '="hdr">' in text
+    assert re.search(r'="const_\d+">', text)  # the class name, short as it is, is a client word
     assert "{var_" in text
     assert "</" in text
 

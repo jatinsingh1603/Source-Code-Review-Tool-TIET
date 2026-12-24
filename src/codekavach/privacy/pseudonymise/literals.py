@@ -48,6 +48,7 @@ from codekavach.privacy.pseudonymise.escapes import hide_escape, split_escapes
 from codekavach.privacy.pseudonymise.evidence import (
     is_public_address,
     is_public_scheme,
+    is_public_short_string,
     is_security_string,
 )
 from codekavach.privacy.pseudonymise.generator import (
@@ -170,8 +171,24 @@ def generalise_enum(value: str, *, generator: PseudonymGenerator) -> str:
     return generator.token(PseudonymKind.CONST, value)
 
 
+def _is_plain_short(text: str, ctx: _Context) -> bool:
+    """Whether a string of up to three characters holds no word that could be the client's.
+
+    ``"fee"`` or ``"KYC"`` names a business on its own, so a word of two characters or more stays
+    only when it is public: a file mode, a command, an HTTP method, an SQL keyword.
+    """
+    return is_public_short_string(text) or all(
+        len(word) == 1
+        or word.isdigit()
+        or word.upper() in SQL_KEYWORDS
+        or is_public_short_string(word)
+        or ctx.is_kept_word(word)
+        for word in _WORD.findall(text)
+    )
+
+
 def _shape_natural(text: str, ctx: _Context) -> str:
-    if len(text) < NATURAL_MIN_LENGTH:
+    if len(text) < NATURAL_MIN_LENGTH and _is_plain_short(text, ctx):
         ctx.keep()
         return text
     if _ENUM_VALUE.match(text) and not all(

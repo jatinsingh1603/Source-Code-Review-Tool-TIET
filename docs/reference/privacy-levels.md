@@ -48,4 +48,4 @@ Client text does not always look like text. At L2 and L3 these are replaced too:
 - a name between double underscores stays only when the language defines it (`__init__`, `__FILE__`); a header guard such as `__ACME_LEDGER_H__` is renamed;
 - the key of a Go struct tag stays only when it belongs to the standard library or a widely used public package (`json`, `gorm`, `validate`).
 
-Single characters (`'m'`) and strings of up to three characters are not replaced.
+A string of two or three characters is replaced like a longer one (`"fee"`, `"KYC"`, `"SB"` become `const` tokens), because such a word names a business on its own. It stays when it is a public word: a file mode (`"rb"`), a command (`"sh"`), an HTTP method, an SQL keyword, a file type or another entry of `src/codekavach/privacy/pseudonymise/data/short_strings.toml`, which gives the source of each group. Single characters (`'m'`), numbers of up to three digits in a string, and runs of up to three letters inside a regular expression are not replaced.

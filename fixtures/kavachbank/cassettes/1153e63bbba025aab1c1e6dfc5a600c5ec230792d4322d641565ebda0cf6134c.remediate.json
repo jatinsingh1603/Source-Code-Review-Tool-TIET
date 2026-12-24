@@ -1,0 +1,15 @@
+{
+  "body": {
+    "content": {
+      "analysis": "Mock analysis 1153e63bbba0: the root cause is unvalidated input at the sink.",
+      "defence_in_depth": [
+        "Apply least privilege to the account used."
+      ],
+      "guidance": "1. Validate the input against an allow-list.\n2. Use the safe API of the library instead of building the operation by hand.",
+      "secure_example": "result = safe_call(validated_input)  # mock example",
+      "secure_example_language": "python"
+    }
+  },
+  "payload_hash": "1153e63bbba025aab1c1e6dfc5a600c5ec230792d4322d641565ebda0cf6134c",
+  "status": 200
+}

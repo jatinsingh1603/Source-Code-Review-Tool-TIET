@@ -1,0 +1,1 @@
+Privacy: a string of two or three characters is now replaced at L2 and L3 unless it is a public word such as `"rb"`, `"GET"` or `"sh"`. Before this, a key such as `"fee"` was sent as written and could be enough to guess the client's sector.

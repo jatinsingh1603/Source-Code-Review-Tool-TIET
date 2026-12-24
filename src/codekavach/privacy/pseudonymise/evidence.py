@@ -5,8 +5,10 @@ Owning epic: E26. Issue E26-02. Decision record: docs/adr/0015.
 A reviewer cannot judge ``abort(403)``, a key size, a PBKDF2 count or ``Cipher.getInstance(
 "AES/ECB/PKCS5Padding")`` when the value was replaced, and these values are not the client's: they
 come from published standards. ``data/security_numbers.toml`` and ``data/security_strings.toml``
-list them with the source of each group. ``numbers`` and ``literals`` ask this module whether a
-value is in the list; where in the code a number has to stand to be kept is decided by ``numbers``.
+list them with the source of each group; ``data/short_strings.toml`` lists the public words of up
+to three characters, because every other short word is replaced. ``numbers`` and ``literals`` ask
+this module whether a value is in the list; where in the code a number has to stand to be kept is
+decided by ``numbers``.
 
 A string is evidence only as a whole literal. ``blank_security_strings`` hides such literals from a
 survival check, because a client function that is itself called ``sha256`` is renamed, and
@@ -25,6 +27,7 @@ from typing import Any, Final, Literal, get_args
 DATA_PACKAGE: Final = "codekavach.privacy.pseudonymise.data"
 NUMBERS_FILE: Final = "security_numbers.toml"
 STRINGS_FILE: Final = "security_strings.toml"
+SHORT_STRINGS_FILE: Final = "short_strings.toml"
 Where = Literal["any", "code", "unnamed", "network"]
 _MAX_PORT: Final = 65535
 _PORT_SUFFIX: Final = re.compile(r":(\d{1,5})$")
@@ -141,6 +144,18 @@ def is_security_string(text: str) -> bool:
         or _is_openssl_cipher(folded, known)
         or _is_address_with_port(folded, known)
     )
+
+
+@cache
+def _short_words() -> frozenset[str]:
+    return _folded(
+        [word for group in _load(SHORT_STRINGS_FILE)["group"] for word in group["words"]]
+    )
+
+
+def is_public_short_string(text: str) -> bool:
+    """Whether ``text``, of up to three characters, is a public word (``"rb"``, ``"id"``)."""
+    return text.casefold() in _short_words()
 
 
 def is_public_address(host: str) -> bool:

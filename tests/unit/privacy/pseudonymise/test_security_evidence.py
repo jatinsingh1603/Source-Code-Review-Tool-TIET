@@ -20,6 +20,7 @@ from codekavach.privacy.pseudonymise.engine import Pseudonymiser
 from codekavach.privacy.pseudonymise.evidence import (
     DATA_PACKAGE,
     NUMBERS_FILE,
+    SHORT_STRINGS_FILE,
     STRINGS_FILE,
     blank_security_strings,
     is_public_address,
@@ -146,13 +147,39 @@ def test_every_language_with_a_renamer_has_a_sample() -> None:
 # --- the data files ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("name", [NUMBERS_FILE, STRINGS_FILE])
+@pytest.mark.parametrize("name", [NUMBERS_FILE, STRINGS_FILE, SHORT_STRINGS_FILE])
 def test_every_group_names_its_source(name: str) -> None:
     data = tomllib.loads(resources.files(DATA_PACKAGE).joinpath(name).read_text("utf-8"))
     names = [group["name"] for group in data["group"]]
     assert len(set(names)) == len(names)
     assert all(len(group["source"]) > 20 for group in data["group"])
     assert data["version"] >= 1
+
+
+def test_the_short_words_are_short_and_name_no_business() -> None:
+    data = tomllib.loads(
+        resources.files(DATA_PACKAGE).joinpath(SHORT_STRINGS_FILE).read_text("utf-8")
+    )
+    words = [word.casefold() for group in data["group"] for word in group["words"]]
+    assert all(1 <= len(word) <= 3 for word in words)
+    assert len(set(words)) == len(words)
+    telling = {"fee", "emi", "kyc", "aml", "pan", "tan", "gst", "vat", "tax", "nav", "upi", "atm"}
+    telling |= {
+        "pos",
+        "ifs",
+        "sip",
+        "fd",
+        "rd",
+        "od",
+        "inr",
+        "usd",
+        "eur",
+        "icu",
+        "ehr",
+        "opd",
+        "sku",
+    }
+    assert telling.isdisjoint(words)
 
 
 def test_a_round_business_figure_is_in_no_group() -> None:

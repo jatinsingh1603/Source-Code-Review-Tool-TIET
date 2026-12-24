@@ -71,7 +71,7 @@ from codekavach.privacy.pseudonymise.validate import check_against, signature_of
 from codekavach.privacy.redact.redactor import RedactionResult
 from codekavach.privacy.slicing.elide import comment_prefix
 
-PSEUDONYMISE_VERSION: Final = "e09.4"
+PSEUDONYMISE_VERSION: Final = "e09.5"
 """The version of the transformation. A change here invalidates cached verdicts, because a
 cached answer refers to the payload that a given version produced."""
 

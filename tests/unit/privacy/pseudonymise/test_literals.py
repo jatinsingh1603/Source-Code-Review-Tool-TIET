@@ -286,9 +286,55 @@ def test_regex_character_class_loses_its_words() -> None:
 # ---- natural -----------------------------------------------------------------------------------
 
 
-def test_natural_shorter_than_four_characters_is_kept_verbatim() -> None:
-    assert shaped("ok", "natural") == "ok"
-    assert shaped("abc", "natural") == "abc"
+@pytest.mark.parametrize(
+    "text",
+    [
+        "ok",
+        "rb",
+        "GET",
+        "id",
+        "sh",
+        "-c",
+        ".py",
+        "or",
+        "AND",
+        "md5",
+        "DES",
+        "gi",
+        "12",
+        "0",
+        "m",
+        "a,b",
+        "",
+        " - ",
+        "₹",
+        "x=1",
+    ],
+)
+def test_a_public_short_string_is_kept_verbatim(text: str) -> None:
+    assert shaped(text, "natural") == text
+
+
+@pytest.mark.parametrize("text", ["fee", "KYC", "EMI", "SB", "NAV", "pan", "abc", "T1x"])
+def test_a_short_word_of_the_client_becomes_a_token(text: str) -> None:
+    """``"fee"`` alone was enough for a keyword classifier to name the sector of the sample."""
+    assert re.fullmatch(r"const_\d+", shaped(text, "natural"))
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"), [("Rs.", "xx."), ("\u0915\u0930", "xx"), (" OD", " xx")]
+)
+def test_a_short_piece_of_text_keeps_its_shape_and_loses_its_word(text: str, expected: str) -> None:
+    assert shaped(text, "natural") == expected
+
+
+def test_equal_short_strings_stay_equal_and_different_ones_differ() -> None:
+    generator = PseudonymGenerator(SALT)
+    first, again, other = (
+        shape_content(text, "natural", generator=generator, allowlist=Allow())[0]
+        for text in ("fee", "fee", "tax")
+    )
+    assert first == again != other
 
 
 def test_natural_long_string_becomes_a_same_length_filler() -> None:
@@ -384,7 +430,6 @@ def test_one_word_values_become_tokens(value: str) -> None:
     [
         ("premium account holder", "xxxxxxx xxxxxxx xxxxxx"),  # prose keeps its filler shape
         ("ledger.db", "xxxxxx.xx"),  # a dotted name keeps its shape, as a path would
-        ("ADM", "ADM"),  # under four characters, as before
         ("content-type", "content-type"),  # every part public: kept
     ],
 )

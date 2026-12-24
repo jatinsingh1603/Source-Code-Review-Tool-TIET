@@ -1,0 +1,88 @@
+# Public words of up to three characters that stay in clear when they are the whole of a string
+# literal (upper and lower case are equal).
+#
+# A short string is as telling as a long one: "fee", "KYC" or "EMI" names the client's sector on its
+# own, so any other word of two or three characters becomes a const token. Every entry here belongs
+# to a published standard, to a public tool or to the interface of a programming language; none is a
+# business word. The keywords of SQL and the words of security_strings.toml are kept as well and are
+# not repeated. Single characters and numbers are not replaced. Changing this file changes what leaves
+# the machine: raise the version and add a changelog fragment that starts with "Privacy:".
+version = 1
+
+[[group]]
+name = "http"
+source = "RFC 9110 (methods), RFC 3986 and RFC 8141 (URI, URL, URN), RFC 2606 and the root zone (generic domains)."
+words = ["GET", "PUT", "URI", "URL", "URN", "www", "com", "org", "net"]
+
+[[group]]
+name = "file_modes"
+source = "POSIX fopen(), Python open(), PHP fopen() and Node.js file system flags."
+words = [
+    "ab", "ab+", "a+", "a+b", "ax", "ax+", "as", "as+", "at", "a+t", "c+", "cb",
+    "ct", "rb", "rb+", "r+", "r+b", "rt", "r+t", "rU", "rw", "rwd", "rws", "wb", "wb+", "w+",
+    "w+b", "wt", "w+t", "wx", "wx+", "xb", "xb+", "x+", "x+b", "xt",
+]
+
+[[group]]
+name = "keys_and_certificates"
+source = "RFC 7468 (PEM), ITU-T X.690 (DER, BER, CER), RFC 7292 (PFX, P12), RFC 7517 to 7519 (JOSE parameters and registered claims), FIPS 186-5, RFC 6238 (OTP)."
+words = [
+    "alg", "aud", "BER", "cer", "crt", "csr", "DER", "DH", "EC", "enc", "exp", "iat", "iss", "IV",
+    "jku", "jti", "jwe", "jwk", "jws", "JWT", "key", "kid", "kty", "MAC", "nbf", "OKP", "OTP", "P12",
+    "PEM", "PFX", "sig", "sub", "typ", "x5c", "x5t", "x5u",
+]
+
+[[group]]
+name = "directory_attributes"
+source = "RFC 4519 (LDAP schema for user applications)."
+words = ["cn", "dc", "dn", "ou", "sn", "uid"]
+
+[[group]]
+name = "commands"
+source = "POSIX.1-2017 Shell and Utilities, and the names of the shells and tools that a command injection starts."
+words = [
+    "awk", "cat", "cmd", "cp", "cut", "dd", "df", "dig", "du", "env", "git", "id", "ksh", "ln", "ls",
+    "man", "mv", "nc", "npm", "php", "pip", "ps", "pwd", "rm", "scp", "sed", "sh", "ssh", "su", "tar",
+    "tee", "vi", "wc", "xxd", "zip", "zsh",
+]
+
+[[group]]
+name = "file_types"
+source = "IANA Media Types registry and the file types of the languages the scanner reads."
+words = [
+    "asp", "avi", "bak", "bat", "bin", "bmp", "bz2", "c", "cc", "cfg", "cpp", "cs", "css", "csv", "cxx",
+    "dll", "doc", "exe", "gif", "go", "gz", "htm", "ico", "ini", "jar", "jpg", "js", "jsp", "jsx",
+    "kt", "log", "lua", "md", "mjs", "mp3", "mp4", "msi", "pdf", "pl", "png", "ppt", "ps1", "py",
+    "pyc", "rar", "rst", "rtf", "so", "sql", "svg", "swf", "tgz", "tif", "tmp", "ts",
+    "tsx", "ttf", "txt", "vbs", "war", "wav", "xls", "xml", "xsd", "xsl", "xz", "yml",
+]
+
+[[group]]
+name = "markup"
+source = "HTML Living Standard, the indices of elements and attributes; XML 1.0."
+words = [
+    "alt", "br", "col", "dir", "div", "dl", "dt", "em", "for", "h1", "h2", "h3", "h4", "h5", "h6", "hr",
+    "img", "li", "ol", "pre", "rel", "row", "src", "td", "th", "tr", "ul", "wbr",
+]
+
+[[group]]
+name = "encodings_and_protocols"
+source = "RFC 4648 (base 16, 32 and 64), Unicode (UTF), and the acronyms of the IETF protocols and the W3C formats."
+words = [
+    "API", "B32", "B64", "CSP", "DNS", "DOM", "DTD", "FTP", "hex", "IP", "IP4", "IP6", "NFC", "NFD", "raw",
+    "RPC", "SAX", "SSO", "TCP", "TTL", "UDP", "UTC", "UTF", "WS", "WSS", "XHR", "XXE",
+]
+
+[[group]]
+name = "values_and_settings"
+source = "The literal values and the usual argument and environment names of the languages the scanner reads (true and false words of YAML 1.1; NaN and infinity of IEEE 754; Go nil; NODE_ENV)."
+words = [
+    "arg", "bit", "dev", "dst", "err", "gid", "inf", "int", "max", "min", "msg", "NaN", "new", "nil", "no",
+    "num", "off", "ok", "old", "opt", "pid", "ptr", "ref", "req", "res", "ret", "set", "sid", "std", "str",
+    "tag", "var", "yes",
+]
+
+[[group]]
+name = "pattern_flags"
+source = "ECMA-262 (RegExp flags) and the pattern modifiers of the PHP manual."
+words = ["gi", "gm", "gim", "gmi", "gs", "gu", "ig", "im", "is", "iu", "mg", "mi", "ms", "si", "siu", "ui"]
