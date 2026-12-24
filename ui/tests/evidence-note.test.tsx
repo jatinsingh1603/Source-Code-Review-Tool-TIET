@@ -47,7 +47,7 @@ describe("EvidenceNote", () => {
     const { container, rerender } = render(
       <EvidenceNote check={{ rationale: "supported", sanitiser: "shlex.quote" }} />,
     );
-    expect(container.textContent).toContain("fits this kind of flaw: shlex.quote");
+    expect(container.textContent).toContain("can reject a value: shlex.quote");
     rerender(<EvidenceNote check={{ rationale: "not_checked" }} />);
     expect(container.textContent).toBe("");
     rerender(<EvidenceNote check={null} />);

@@ -123,7 +123,10 @@ class EvidenceCheck(KavachModel):
                 )
             return f"Rationale not supported: {why}"
         if self.rationale == "supported" and self.sanitiser:
-            return "The check the model names is on the path and fits this kind of flaw"
+            return (
+                "The check the model names is on the path, and it is made for this kind of flaw or "
+                "can reject a value"
+            )
         if self.rationale == "supported":
             return "The lines the model cites are in the code it was shown"
         return ""

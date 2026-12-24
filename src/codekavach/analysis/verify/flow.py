@@ -8,10 +8,14 @@ questions from the control flow graph and the def-use chains of the taint engine
 * ``feeds(site)``: the result of ``site`` is part of what the target reads;
 * ``about(site)``: ``site`` reads a value the target reads too;
 * ``rejects(site)``: ``site`` decides a branch of which only one side leads to the target.
+
+A call that ends the function (``abort(400)``, ``sys.exit()``) leads nowhere. ``about`` can also be
+asked of parameters: ``value`` names those that hold the value of a function that only checks it.
 """
 
 from collections.abc import Iterable
 from functools import cached_property
+from typing import NamedTuple
 
 from codekavach.analysis.taint.defuse import (
     PARAM_INDEX,
@@ -20,18 +24,38 @@ from codekavach.analysis.taint.defuse import (
     analyse,
     reads_of,
 )
-from codekavach.analysis.taint.ir import Branch, Call, IRFunction, Place, Stmt
+from codekavach.analysis.taint.ir import Assign, Branch, Call, Expr, IRFunction, Place, Stmt
+from codekavach.analysis.verify.guards import leaves
+
+
+class Gate(NamedTuple):
+    """A branch only one side of which leads to the target; ``holds``: when its condition does."""
+
+    site: Site
+    branch: Branch
+    holds: bool
 
 
 class FunctionFlow:
     """What leads to ``targets``, the dangerous statements of one function."""
 
-    def __init__(self, function: IRFunction, targets: Iterable[Site]) -> None:
+    def __init__(
+        self, function: IRFunction, targets: Iterable[Site], *, value: Iterable[str] = ()
+    ) -> None:
         self.function = function
         self.targets = frozenset(targets)
         self._info = analyse(function)
         self._blocks = {block.id: block for block in function.blocks}
+        self._ends = {
+            block.id
+            for block in function.blocks
+            if any(isinstance(stmt, Call) and leaves(stmt) for stmt in block.stmts)
+        }
         self._sites, self._definitions, self._free = self._backward(self.targets)
+        wanted = frozenset(value)
+        if wanted:
+            self._definitions = {d for d in self._info.parameters if d.place.base in wanted}
+            self._free = set()
 
     def at(self, site: Site) -> Stmt:
         """The statement at ``site``."""
@@ -44,11 +68,11 @@ class FunctionFlow:
             stmt = stmt.model_copy(update={"receiver": None})
         return reads_of(stmt)
 
-    def _backward(self, start: Iterable[Site]) -> tuple[set[Site], set[Definition], set[str]]:
+    def _backward(self, start: Iterable[Site]) -> tuple[set[Site], set[Definition], set[Place]]:
         """The sites, the definitions and the undefined names that ``start`` depends on."""
         sites: set[Site] = set()
         definitions: set[Definition] = set()
-        free: set[str] = set()
+        free: set[Place] = set()
         pending = [(site, True) for site in start]
         while pending:
             site, first = pending.pop()
@@ -60,7 +84,7 @@ class FunctionFlow:
             for place in self._reads(site, target=first):
                 found = self._info.definitions(place, site.block, site.index)
                 if not found:
-                    free.add(place.base)
+                    free.add(place)
                 for definition in found:
                     definitions.add(definition)
                     pending.append((definition.site, False))
@@ -78,6 +102,8 @@ class FunctionFlow:
             if block in wanted:
                 return True
             seen.add(block)
+            if block in self._ends:
+                continue
             pending.extend(self._info.cfg.successors.get(block, ()))
         return False
 
@@ -98,11 +124,41 @@ class FunctionFlow:
 
     def about(self, site: Site) -> bool:
         """Whether ``site`` reads a value that a target reads too."""
-        for place in self._reads(site, target=False):
-            found = self._info.definitions(place, site.block, site.index)
-            if self._definitions.intersection(found) or (not found and place.base in self._free):
+        return any(self.is_value(place, site) for place in self._reads(site, target=False))
+
+    def is_value(self, place: Place, site: Site) -> bool:
+        """Whether ``place``, read at ``site``, is what a target reads too."""
+        found = self._info.definitions(place, site.block, site.index)
+        if found:
+            return bool(self._definitions.intersection(found))
+        return any(place.related(other) for other in self._free)
+
+    def reads_value(self, place: Place, site: Site) -> bool:
+        """Whether ``place``, read at ``site``, is that value or was made from it."""
+        seen: set[tuple[str, Site]] = set()
+        pending = [(place, site)]
+        while pending:
+            item, where = pending.pop()
+            if (item.text, where) in seen:
+                continue
+            seen.add((item.text, where))
+            if self.is_value(item, where):
                 return True
+            for definition in self._info.definitions(item, where.block, where.index):
+                if definition.site.index != PARAM_INDEX:
+                    made = self._reads(definition.site, target=False)
+                    pending.extend((read, definition.site) for read in made)
         return False
+
+    def defined(self, place: Place, site: Site) -> list[tuple[Expr | Call, Site]]:
+        """What ``place`` was given before ``site``; empty when one way to it is not known."""
+        given: list[tuple[Expr | Call, Site]] = []
+        for definition in self._info.definitions(place, site.block, site.index):
+            stmt = None if definition.site.index == PARAM_INDEX else self.at(definition.site)
+            if definition.place.text != place.text or not isinstance(stmt, Assign | Call):
+                return []
+            given.append((stmt if isinstance(stmt, Call) else stmt.value, definition.site))
+        return given
 
     def swallowed(self, site: Site) -> bool:
         """Whether an exception raised at ``site`` is caught and the target still reached."""
@@ -111,26 +167,25 @@ class FunctionFlow:
         return handler is not None and self._reaches(handler)
 
     @cached_property
-    def _gates(self) -> list[tuple[Site, set[Site]]]:
+    def gates(self) -> list[tuple[Gate, set[Site]]]:
         """The branches of which one side only leads to the target, with what decides them."""
-        found: list[tuple[Site, set[Site]]] = []
+        found: list[tuple[Gate, set[Site]]] = []
         for block in self.function.blocks:
             for index, stmt in enumerate(block.stmts):
                 site = Site(block.id, index)
                 if not isinstance(stmt, Branch) or not self.always(site):
                     continue
-                arms = [
+                then, other = (
                     self._reaches(arm, without=block.id)
                     for arm in (stmt.then_block, stmt.else_block)
-                ]
-                if arms[0] is not arms[1]:
-                    found.append((site, self._backward([site])[0]))
+                )
+                if then is not other:
+                    found.append((Gate(site, stmt, holds=then), self._backward([site])[0]))
         return found
 
-    def rejects(self, site: Site) -> list[Branch]:
+    def rejects(self, site: Site) -> list[Gate]:
         """The branches that ``site`` decides and that keep a value away from the target."""
-        kept = [gate for gate, decided_by in self._gates if site in decided_by]
-        return [stmt for gate in kept if isinstance(stmt := self.at(gate), Branch)]
+        return [gate for gate, decided_by in self.gates if site in decided_by]
 
 
-__all__ = ["FunctionFlow"]
+__all__ = ["FunctionFlow", "Gate"]

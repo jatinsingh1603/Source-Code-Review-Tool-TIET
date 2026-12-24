@@ -1,4 +1,4 @@
-"""``VerifyStage``: from ``verdicts.restored`` to ``verdicts.checks`` (issue 247, ADR-0022).
+"""``VerifyStage``: from ``verdicts.restored`` to ``verdicts.checks`` (issue 247, ADR-0024).
 
 Owning epic: E23. Runs between ``restore`` and ``rate`` and looks at every usable answer with
 ``evidence.py`` and ``example.py``. It changes no verdict: it publishes what it found, and the rate

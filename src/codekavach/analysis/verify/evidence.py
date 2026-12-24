@@ -8,7 +8,9 @@ the lines the model was shown. A sanitiser is good when all of this is true:
 2. it is on the way from the source to the dangerous call: the reported taint path runs through it,
    or every way to the call passes it and it is about the value the call receives;
 3. it is right for this flaw: a catalogue entry says it covers the context of the call, or it can
-   reject the value (it raises, or it decides a branch of which one side never gets to the call).
+   reject the value (it raises, or it decides a branch of which one side never gets to the call) by
+   something that says what the value is (``guards.py``). A test that the value is there, is text
+   or has some length rejects nothing that matters.
 
 A finding that says something is missing (``core.absence``) can be dismissed only by who saw the
 whole function: when a call in it, or a use of one of its parameters, was not among the lines the
@@ -20,17 +22,18 @@ against the answer names the first thing that was wrong.
 """
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Final, NamedTuple
 
 from codekavach.analysis.taint.catalogue import SINK_CLASSES, Binding
-from codekavach.analysis.taint.defuse import Site, reads_of
-from codekavach.analysis.taint.ir import Branch, Call, IRFunction, Raise, Return, Stmt
+from codekavach.analysis.taint.defuse import Site, places_in, reads_of
+from codekavach.analysis.taint.ir import Branch, Call, Const, Expr, IRFunction, Raise, Return, Stmt
 from codekavach.analysis.taint.project import FunctionKey, calls_of
 from codekavach.analysis.taint.stage import LANGUAGES, TAINT_ENGINE
 from codekavach.analysis.taint.strings import ANY_CONTEXT, NARROWING, last_segment
 from codekavach.analysis.verify.code import CodeFile, ScanCode
-from codekavach.analysis.verify.flow import FunctionFlow
+from codekavach.analysis.verify.flow import FunctionFlow, Gate
+from codekavach.analysis.verify.guards import Reader, receiving
 from codekavach.core.absence import handler_of, rests_on_absence
 from codekavach.core.models import Candidate, Location
 from codekavach.core.models.check import RationaleProblem, RationaleStatus
@@ -230,9 +233,8 @@ class PathView:
         self._steps = candidate.taint_path.steps if candidate.taint_path is not None else ()
         properties = dict(candidate.properties)
         self._guards = {int(n) for n in properties.get("taint.guards", "").split(",") if n}
-        # a path that was cut, or that crosses functions, does not list every guard on it
+        # a path that was cut does not list every step on it
         self._partial = not self._steps or "taint.path_trimmed" in properties
-        self._crosses = "taint.interprocedural" in properties
         spots = list(spots)
         self._index = code.index(
             [
@@ -389,29 +391,61 @@ class PathView:
         cleans: bool | None = None,
     ) -> _Judged:
         """Whether one statement of a function on the path keeps the value from doing harm."""
-        if any(self._counts(branch, flow, site) for branch in flow.rejects(site)):
-            return _GOOD
-        if not isinstance(stmt, Call):
-            return _OFF_PATH
-        body = self._body(path, flow.function, stmt)
-        if (
-            body is not None
-            and _raises(body[1])
-            and flow.about(site)
-            and flow.always(site)
-            and not flow.swallowed(site)
+        gates = [gate for gate in flow.rejects(site) if self._counts(gate, flow)]
+        words = self._binding(path).words
+        if any(
+            Reader(words, flow, gate.site).tells(gate.branch.condition, holds=gate.holds)
+            for gate in gates
         ):
             return _GOOD
+        otherwise = _UNPROVEN if gates else _OFF_PATH
+        if not isinstance(stmt, Call):
+            return otherwise
+        body = self._body(path, flow.function, stmt)
+        names = frozenset[str]() if body is None else receiving(stmt, body[1], _asks(flow, site))
+        heeded = flow.about(site) and flow.always(site) and not flow.swallowed(site)
+        if body is not None and heeded and _raises(body[1]):
+            if self._refuses(*body, names, by_nothing=False):
+                return _GOOD
+            otherwise = _UNPROVEN
         if not self._passed(flow, site, stmt):
-            return _OFF_PATH
+            return otherwise
         if cleans is None:
             cleans = self._listed(path, stmt)
         if cleans is None and body is not None:
             cleans = self._any_cleans(body[0], list(calls_of(body[1])))
-            cleans = True if _gives_up(body[1]) else cleans
+            cleans = True if self._refuses(*body, names, by_nothing=True) else cleans
         if cleans is None:
             return _UNPROVEN
         return _GOOD if cleans else _WRONG_KIND
+
+    def _refuses(
+        self, path: str, body: IRFunction, names: frozenset[str], *, by_nothing: bool
+    ) -> bool:
+        """Whether ``body`` can refuse the value in its parameters ``names`` for what it is.
+
+        It refuses by raising and, with ``by_nothing``, also by returning nothing or a constant,
+        which counts only where the value that is used is the one it returns.
+        """
+        returns = [
+            (Site(block.id, index), stmt)
+            for block in body.blocks
+            for index, stmt in enumerate(block.stmts)
+            if isinstance(stmt, Return)
+        ]
+        ends = [
+            site
+            for site, stmt in returns
+            if not by_nothing or not (stmt.value is None or isinstance(stmt.value, Const))
+        ]
+        if not ends or not names:
+            return False
+        flow = FunctionFlow(body, ends, value=names)
+        words = self._binding(path).words
+        return any(
+            Reader(words, flow, gate.site).tells(gate.branch.condition, holds=gate.holds)
+            for gate, _ in flow.gates
+        )
 
     def _passed(self, flow: FunctionFlow, site: Site, call: Call) -> bool:
         """Whether the value goes through ``call`` on its way to the dangerous one."""
@@ -419,11 +453,13 @@ class PathView:
             return True
         return self._partial and flow.feeds(site) and flow.always(site)
 
-    def _counts(self, branch: Branch, flow: FunctionFlow, site: Site) -> bool:
-        """Whether a guard is about the value: the taint engine saw it, or the reads agree."""
-        if branch.location is not None and branch.location.start_line in self._guards:
+    def _counts(self, gate: Gate, flow: FunctionFlow) -> bool:
+        """Whether a guard is about the value: the taint engine saw it, or it reads the value."""
+        place = gate.branch.location
+        if place is not None and place.start_line in self._guards:
             return True
-        return (self._partial or self._crosses) and flow.about(site)
+        # the answer of ``is_safe(value)`` holds no taint, so the engine does not list that guard
+        return any(flow.reads_value(read, gate.site) for read in reads_of(gate.branch))
 
     def _listed(self, path: str, call: Call) -> bool | None:
         """Whether a catalogue says ``call`` covers the sink; ``None`` when none lists it."""
@@ -482,23 +518,18 @@ def _same(one: Location, other: Location) -> bool:
     )
 
 
+def _asks(flow: FunctionFlow, site: Site) -> Callable[[Expr], bool]:
+    """Whether an argument of the call at ``site`` holds the value."""
+    return lambda expr: any(flow.reads_value(place, site) for place in places_in(expr))
+
+
 def _raises(function: IRFunction) -> bool:
-    """Whether the function can refuse a value by raising."""
+    """Whether the function has a ``raise`` of its own that leaves it."""
     return any(
         isinstance(stmt, Raise) and stmt.handler is None
         for block in function.blocks
         for stmt in block.stmts
     )
-
-
-def _gives_up(function: IRFunction) -> bool:
-    """Whether the function can refuse a value by raising or by returning nothing for it."""
-    empty = any(
-        isinstance(stmt, Return) and stmt.value is None and not stmt.implicit
-        for block in function.blocks
-        for stmt in block.stmts
-    )
-    return empty or _raises(function)
 
 
 __all__ = ["PathView", "Rationale", "Shown", "check_rationale", "in_code", "kinds_of", "names_in"]

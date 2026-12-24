@@ -178,7 +178,7 @@
   "evidenceNote.sanitiser_unproven": "Nothing shows that the check it names makes the value safe or rejects a bad one:",
   "evidenceNote.operation_not_shown": "The flaw is something missing, and the model was not shown every step of the function that goes on without it. The first step it did not see:",
   "evidenceNote.check_failed": "It could not be checked because of an error.",
-  "evidenceNote.sanitiser_holds": "The check the model names is on the path and fits this kind of flaw:",
+  "evidenceNote.sanitiser_holds": "The check the model names is on the path, and it is made for this kind of flaw or can reject a value:",
   "evidenceNote.lines_hold": "The lines the model cites are in the code it was shown.",
   "injectionNote.title": "Possible prompt injection.",
   "injectionNote.body": "The code that was sent holds text that addresses the model, or hidden characters. The answer below may have been steered: read the code yourself.",
