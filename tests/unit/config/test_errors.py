@@ -76,7 +76,7 @@ def issue(code: ConfigErrorCode, severity: str = "error", **kwargs: object) -> C
 
 def test_golden_codes() -> None:
     assert [code.value for code in ConfigErrorCode] == GOLDEN_CODES
-    assert len(GOLDEN_CODES) == 38
+    assert len(GOLDEN_CODES) == 39
     for code in ConfigErrorCode:
         assert re.fullmatch(r"CK-CFG-\d{3}", code.value)
         assert code.name == code.value.replace("-", "_")

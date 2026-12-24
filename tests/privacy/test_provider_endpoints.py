@@ -4,7 +4,6 @@ The guard and the transport read one rule (``codekavach.config.endpoints``), so 
 a ``base_url`` is judged by the host its adapter really contacts. Offline: ``httpx.MockTransport``.
 """
 
-import json
 import re
 import tomllib
 from collections.abc import Callable, Sequence
@@ -16,11 +15,8 @@ import httpx
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
-from typer.testing import CliRunner
 
 import codekavach.llm.providers.probe as probe_module
-import codekavach.privacy.egress.session as session_module
-from codekavach.cli.app import app
 from codekavach.cli.providers import probe_data
 from codekavach.config import Settings
 from codekavach.config.merge import deep_merge
@@ -37,6 +33,7 @@ from codekavach.privacy.egress.models import EgressMeta
 from codekavach.privacy.egress.session import EgressSession
 from codekavach.privacy.egress.sign_ins import SignInLog, sign_in_log
 from codekavach.privacy.egress.transport import Transport
+from tests.support.cli import CliResult, run_cli
 from tests.support.factories import make_payload
 from tests.unit.privacy.test_egress_transport import Clean
 
@@ -255,6 +252,12 @@ AZURE = {
     "identity": {"method": "client_secret", "tenant_id": "t-1", "client_id": "c-1"},
 }
 
+KEYED_CLI = {
+    "LEDGER_PASSPHRASE": "synthetic passphrase for tests only",
+    "CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE": "passphrase",
+    "CODEKAVACH_PRIVACY__VAULT__PASSPHRASE": "env:LEDGER_PASSPHRASE",
+}
+
 
 @pytest.fixture
 def cloud(
@@ -280,8 +283,9 @@ def cloud(
 
         fake = partial(EgressSession, http_transport=httpx.MockTransport(wire))
         monkeypatch.setattr(probe_module, "EgressSession", fake)
-        public = partial(Transport, resolver=lambda _host: ["93.184.216.34"])
-        monkeypatch.setattr(session_module, "Transport", public)
+        # the name of the made-up resource would not resolve
+        defaults: dict[str, Any] = Transport.__init__.__kwdefaults__ or {}
+        monkeypatch.setitem(defaults, "resolver", lambda _host: ["93.184.216.34"])
         monkeypatch.setenv("CODEKAVACH_HOME", str(tmp_path))
         outcome = probe_provider("p", settings, consent=consent, state_dir=state_dir)
         kind = settings.llm.providers["p"].kind.value
@@ -290,24 +294,34 @@ def cloud(
     return run
 
 
-def _sign_ins(state: Path) -> SignInLog:
+def _sign_ins(state: Path, settings: Settings) -> SignInLog:
     layout = StateLayout(state)
-    return sign_in_log(layout, open_reader(layout))
+    return sign_in_log(layout, open_reader(layout, settings=settings))
+
+
+@pytest.fixture
+def signed_in(monkeypatch: pytest.MonkeyPatch) -> Settings:
+    """The Azure entry with its host allowed, and a ledger key that needs no keyring."""
+    settings = configured(AZURE, "res.openai.azure.com")
+    monkeypatch.setenv("LEDGER_PASSPHRASE", KEYED_CLI["LEDGER_PASSPHRASE"])
+    keyed = {"vault": {"key_source": "passphrase", "passphrase": "env:LEDGER_PASSPHRASE"}}
+    values = settings.model_dump(mode="json", exclude_unset=True)
+    return Settings.model_validate(deep_merge(values, {"privacy": keyed}))
 
 
 def test_a_signed_in_provider_gets_the_token_and_never_the_secret(
-    cloud: Callable[..., Any], tmp_path: Path
+    cloud: Callable[..., Any], signed_in: Settings, tmp_path: Path
 ) -> None:
-    _, seen = cloud(configured(AZURE, "res.openai.azure.com"))
+    _, seen = cloud(signed_in)
     sign_in, request = seen
     assert sign_in.url.host == "login.microsoftonline.com"
     assert request.headers["authorization"] == "Bearer short-lived-token"
     assert "api-key" not in request.headers and "synthetic-value" not in str(request.headers)
     assert b"request.args" not in sign_in.content  # no payload goes to the sign-in service
-    log = _sign_ins(tmp_path / "state")
+    log = _sign_ins(tmp_path / "state", signed_in)
     (entry,) = log.entries()
     assert (entry.provider, entry.host) == ("p", "login.microsoftonline.com")
-    assert log.verify().ok
+    assert log.verify().ok and log.verify().seal == "keyed"
     for file in (tmp_path / "state").rglob("*"):
         assert file.is_dir() or b"short-lived-token" not in file.read_bytes()
 
@@ -325,18 +339,23 @@ def test_nobody_signs_in_for_a_request_that_may_not_go(cloud: Callable[..., Any]
 
 
 def test_the_ledger_commands_show_and_check_the_sign_ins(
-    cloud: Callable[..., Any], tmp_path: Path
+    cloud: Callable[..., Any], signed_in: Settings, tmp_path: Path
 ) -> None:
     state = tmp_path / ".codekavach"
-    cloud(configured(AZURE, "res.openai.azure.com"), state_dir=state)
-    ledger = ["privacy", "ledger"]
-    shown = CliRunner().invoke(app, ["--json", *ledger, "show", str(tmp_path), "--scan", "all"])
-    (entry,) = json.loads(shown.stdout)["data"]["sign_ins"]
+    cloud(signed_in, state_dir=state)
+
+    def ledger(*args: str) -> CliResult:
+        return run_cli(["privacy", "ledger", *args, "--json"], env=KEYED_CLI, cwd=tmp_path)
+
+    shown = ledger("show", "--scan", "all")
+    assert shown.exit_code == 0, shown.stderr
+    (entry,) = shown.json["data"]["sign_ins"]
     assert (entry["method"], entry["host"]) == ("client_secret", "login.microsoftonline.com")
-    checked = CliRunner().invoke(app, ["--json", *ledger, "verify", str(tmp_path)])
-    assert json.loads(checked.stdout)["data"]["sign_ins"]["entries"] == 1
+    checked = ledger("verify")
+    assert checked.exit_code == 0, checked.stderr
+    assert checked.json["data"]["sign_ins"]["entries"] == 1
 
     file = state / "ledger" / "sign-ins.ndjson"
     file.write_text(file.read_text("utf-8").replace("login.", "other."), encoding="utf-8")
-    broken = CliRunner().invoke(app, ["--json", *ledger, "verify", str(tmp_path)])
-    assert broken.exit_code == 3 and "sign_ins_broken" in broken.stdout
+    broken = ledger("verify")
+    assert broken.exit_code == 3 and "sign_ins_broken" in broken.stdout + broken.stderr
