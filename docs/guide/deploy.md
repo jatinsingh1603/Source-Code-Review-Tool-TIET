@@ -129,7 +129,7 @@ $ docker run --rm -v codekavach_codekavach-data:/data -v "$PWD":/backup busybox 
 $ git pull && docker compose up -d --build     # the volume is kept
 ```
 
-The backup holds vaults, ledgers and reports, which contain client code: store it with the classification of that code.
+The backup holds vaults, ledgers and reports, which contain client code: store it with the classification of that code. It also holds the key that signs reports (`report-signing.key`); if that file is lost, the server makes another key and recipients need the new public key.
 
 ## Google sign-in
 

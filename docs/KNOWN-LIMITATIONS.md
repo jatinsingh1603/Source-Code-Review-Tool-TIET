@@ -119,11 +119,13 @@ Not fixed:
   consistent. The last is found by an entry hash kept elsewhere: the server compares with the
   entry its database recorded when the scan finished, and `--expect-head` compares with one from a
   report. Where the key is not available, the check runs without it and says so.
-- **The attestation digest and the report manifest are unkeyed (medium).** `Attestation.digest()`
-  is SHA-256 of the attestation and `report.manifest.json` / `SHA256SUMS` are SHA-256 of the report
-  files. They show accidental change and let a recipient compare against a copy received by
-  another route; anyone who alters a report can regenerate both. `Attestation.sign()` (HMAC)
-  exists but nothing calls it, and no command verifies a signature.
+- **A signature proves possession of a key, not honesty (low).** The integrity manifest and the
+  attestation that the server hands out carry an Ed25519 signature, and `codekavach verify` checks
+  it. A server without `reporting.integrity.signing_key_ref` signs with a key it made
+  (`<data_dir>/report-signing.key`, mode 0600), so whoever can read the data directory can sign
+  too; name a key from a secret store to separate the two. The reader must get the public key by
+  another route than the report. Reports rendered on the command line are not signed until a key
+  is configured, and the attestation inside a PDF is covered only through the manifest.
 - **The server keeps the vault passphrase in a file next to the data (medium).** Without
   `CODEKAVACH_VAULT_PASSPHRASE` in the environment, the server writes a random passphrase to
   `<data_dir>/vault.passphrase` (mode 0600). A copy of the whole data directory therefore includes

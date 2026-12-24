@@ -7,17 +7,18 @@ the ledger solely to count placeholders and to run the verbatim residual-term se
 holds no path, pattern, identifier or code. A scan id that left neither records nor ledger entries
 is refused (``UnknownScanError``), and a scan with no ledger entry to verify is attested as
 ``not_checked`` without a score. ``Attestation.to_api()`` is the REST shape;
-``Attestation.digest()`` and ``sign()`` make it tamper-evident.
+``Attestation.digest()`` can be recomputed from it; the server signs what it hands out
+(``codekavach.report.signature``).
 """
 
 from __future__ import annotations
 
 import hashlib
-import hmac
 import json
 from collections import Counter
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -43,6 +44,8 @@ from codekavach.privacy.levels import plan_for
 from codekavach.privacy.policy.records import PolicyDecisionRow
 
 _log = get_logger(__name__)
+
+ATTESTATION_SCHEMA: Final = "codekavach.attestation/v1"
 
 
 class UnknownScanError(LookupError):
@@ -143,13 +146,14 @@ class Attestation(BaseModel):
         }
 
     def digest(self) -> str:
-        """SHA-256 of the canonical JSON of the attestation."""
-        blob = json.dumps(self.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
-        return hashlib.sha256(blob.encode()).hexdigest()
+        """SHA-256 of the canonical JSON of ``to_api()``, so a reader of it can recompute it."""
+        return api_digest(self.to_api())
 
-    def sign(self, key: bytes) -> str:
-        """HMAC-SHA256 over ``digest()``; a verifier with the same key recomputes it."""
-        return hmac.new(key, self.digest().encode(), hashlib.sha256).hexdigest()
+
+def api_digest(attestation: Mapping[str, Any]) -> str:
+    """The digest of an attestation in its REST shape (``Attestation.digest``)."""
+    blob = json.dumps(attestation, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(blob.encode()).hexdigest()
 
 
 def _terms(settings: Settings) -> tuple[str, ...]:

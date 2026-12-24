@@ -233,6 +233,8 @@ LAZY_COMMANDS: tuple[LazyEntry, ...] = (
               "Find hard-coded credentials; values are always masked."),
     LazyEntry("diff", "codekavach.cli.diff:diff_command", "command",
               "Show the findings that are new, fixed and unchanged between two stored scans."),
+    LazyEntry("verify", "codekavach.cli.verify:verify_command", "command",
+              "Check the files and the signature of a report or an attestation you received."),
 )  # fmt: skip
 
 

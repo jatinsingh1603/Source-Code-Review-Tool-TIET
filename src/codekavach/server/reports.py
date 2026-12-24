@@ -29,6 +29,7 @@ from codekavach.core.log import get_logger
 if TYPE_CHECKING:
     from codekavach.config import Settings
     from codekavach.core.models.finding import Finding
+    from codekavach.report.signature import ReportSigner
 
 _log = get_logger("codekavach.server.reports")
 
@@ -254,6 +255,7 @@ def render_manifest(
     files: "Sequence[Path]",
     project_name: str | None = None,
     changed_at: datetime | None = None,
+    signer: "ReportSigner | None" = None,
 ) -> Path:
     """Write ``report.manifest.json`` (SHA-256 and size of every report file) into ``out_dir``."""
     from codekavach.core.models.scan import Scan  # noqa: PLC0415
@@ -272,7 +274,7 @@ def render_manifest(
         project_name=project_name,
         scan_reference=scan_label(scan_json.parent.name),
     )
-    manifest, _sums = write_manifest(files, out_dir, doc=document)
+    manifest, _sums = write_manifest(files, out_dir, doc=document, signer=signer)
     if changed_at is not None:
         os.utime(manifest, ns=(_stamp(changed_at), _stamp(changed_at)))
     return manifest

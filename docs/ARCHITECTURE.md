@@ -100,6 +100,7 @@ src/codekavach/
     narrative/         executive summary, methodology, impact narratives
     render/            html, pdf, docx, sarif, json, csv, xlsx, markdown
     templates/
+    signature.py       Ed25519 signatures of the integrity manifest and the attestation
   integrations/
     github/            REST and GraphQL client, issue sync, Projects v2 sync, checks, SARIF upload, App webhooks
     mcp/               MCP server

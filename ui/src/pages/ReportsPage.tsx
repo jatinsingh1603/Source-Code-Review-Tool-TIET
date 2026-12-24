@@ -6,7 +6,7 @@ import { useCurrentProject } from "@/app/project-context";
 import { useFollowScanProject } from "@/app/useSelectedScan";
 import { useQueryClient } from "@tanstack/react-query";
 import { qk, useFindings, usePrivacy, useReports, useScan, useScans, useSettings } from "@/api/queries";
-import { downloadApiFile, fetchReport, saveBlob, type Audience } from "@/api/endpoints";
+import { downloadApiFile, endpoints, fetchReport, saveBlob, type Audience } from "@/api/endpoints";
 import { formatName, progressText } from "@/lib/reportProgress";
 import type { Finding, Scan, Severity } from "@/api/types";
 import { isFullScan, isOpen, sevCounts, sortScans } from "@/lib/domain";
@@ -135,6 +135,16 @@ export default function ReportsPage() {
     }
   };
 
+  const downloadPublicKey = async () => {
+    try {
+      const key = await endpoints.reportSigningKey();
+      saveBlob(new Blob([key.public_key], { type: "application/x-pem-file" }), "codekavach-report-signing.pub");
+      toast.success(t("reportsPage.public_key_done"), t("reportsPage.public_key_id", { id: key.key_id }));
+    } catch (e) {
+      toast.error(t("reportsPage.public_key_failed"), e instanceof Error ? e.message : undefined);
+    }
+  };
+
   const [preview, setPreview] = useState<string | null>(null);
   const openHtml = async () => {
     if (!scanId) return;
@@ -155,6 +165,10 @@ export default function ReportsPage() {
         crumbs={[{ label: current?.name ?? "Project", to: "/" }, { label: "Reports" }]}
         title={t("reportsPage.reports")}
         actions={
+          <>
+          <Button title={t("reportsPage.public_key_help")} onClick={() => void downloadPublicKey()}>
+            {t("reportsPage.public_key")}
+          </Button>
           <Button
             variant="primary"
             onClick={() => {
@@ -164,6 +178,7 @@ export default function ReportsPage() {
           >
             New report
           </Button>
+          </>
         }
       />
 

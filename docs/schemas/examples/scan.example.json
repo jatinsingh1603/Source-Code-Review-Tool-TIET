@@ -150,7 +150,9 @@
           "L0",
           0
         ]
-      ]
+      ],
+      "last_seq": 3,
+      "last_entry_hash": "631d58e1f0d77a8ea92b979182a760d545188dd0ddb436d85d957973f884373b"
     },
     "duration_seconds": 4.0
   }

@@ -432,6 +432,7 @@
       },
       "integrity": {
         "write_manifest": true,
+        "signing_key_ref": null,
         "sign_pdf": false,
         "certificate_ref": null
       }
@@ -1856,6 +1857,12 @@
       "contributors": []
     },
     "reporting.integrity.sign_pdf": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.integrity.signing_key_ref": {
       "layer": "default",
       "source": null,
       "line": null,

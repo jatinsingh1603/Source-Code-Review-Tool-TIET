@@ -386,6 +386,7 @@
     "integrity": {
       "certificate_ref": null,
       "sign_pdf": false,
+      "signing_key_ref": null,
       "write_manifest": true
     },
     "logo": null,

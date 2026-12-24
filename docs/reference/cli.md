@@ -90,6 +90,7 @@ Every command accepts `--help` / `-h`. The global options below are accepted bef
 - [codekavach vault destroy](#codekavach-vault-destroy)
 - [codekavach vault rotate](#codekavach-vault-rotate)
 - [codekavach vault status](#codekavach-vault-status)
+- [codekavach verify](#codekavach-verify)
 - [codekavach version](#codekavach-version)
 
 ## Global options
@@ -1719,6 +1720,28 @@ Usage: codekavach vault status [OPTIONS] [target]
 | Option | Type or choices | Default | Description |
 |---|---|---|---|
 | `--unlock` | flag | off | Unlock the vault to count its entries. |
+
+Global options apply.
+
+## codekavach verify
+
+Check the files and the signature of a report or an attestation you received.
+
+```text
+Usage: codekavach verify [OPTIONS] {target}
+```
+
+**Arguments**
+
+| Argument | Type | Default | Description |
+|---|---|---|---|
+| `TARGET` | PATH | required | Report folder, report.manifest.json or attestation.json. |
+
+**Options**
+
+| Option | Type or choices | Default | Description |
+|---|---|---|---|
+| `--public-key` | PATH |  | Ed25519 public key (PEM) of the signer, received by another route than the report; the check then fails for any other key and for an unsigned document. |
 
 Global options apply.
 

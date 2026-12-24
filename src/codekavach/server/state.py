@@ -63,6 +63,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from codekavach.config import Settings
+    from codekavach.report.signature import ReportSigner
 
 _log = get_logger("codekavach.server.state")
 
@@ -421,6 +422,7 @@ class ServerState:
         """Create what the first start needs (see the module text); recover orphaned scans."""
         seeded: dict[str, Any] = {"admin_created": False, "sample_created": False}
         self.server_key()  # creates server.key on first start, so sealing never fails later
+        self.own_report_signer()  # and the key that signs manifests and attestations
         with self.db.transaction() as session:
             ensure_default_tenant(session)
             users = session.scalar(select(func.count()).select_from(User)) or 0
@@ -500,6 +502,22 @@ class ServerState:
     def server_key(self) -> bytes:
         """The key that wraps every tenant's data key (environment, else ``server.key``)."""
         return load_server_key(self.config.secret_file)
+
+    def own_report_signer(self) -> "ReportSigner":
+        """The signer with the key this server made for itself (``report-signing.key``)."""
+        from codekavach.report.signature import new_private_key, signer_from_pem  # noqa: PLC0415
+
+        return signer_from_pem(self.config.secret_file("report-signing.key", make=new_private_key))
+
+    def report_signer(self, settings: "Settings") -> "ReportSigner":
+        """Who signs manifests and attestations: the operator's key, or else the server's own.
+
+        Raises:
+            SigningKeyError: the operator named a key that cannot be used.
+        """
+        from codekavach.report.signature import configured_signer  # noqa: PLC0415
+
+        return configured_signer(settings) or self.own_report_signer()
 
     def sweep_retention(self) -> dict[str, int]:
         """Delete audit events and report records past retention; reopen expired accepted risks."""

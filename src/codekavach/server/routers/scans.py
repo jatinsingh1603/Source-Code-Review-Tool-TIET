@@ -959,6 +959,7 @@ def download_attestation(
         raise ApiError(404, "format_unavailable", "the attestation is available as json or pdf")
     from codekavach.core.models.enums import PrivacyLevel  # noqa: PLC0415
     from codekavach.privacy.attestation import (  # noqa: PLC0415
+        ATTESTATION_SCHEMA,
         UnknownScanError,
         build_attestation,
     )
@@ -988,7 +989,8 @@ def download_attestation(
         levels[str(record.level.value)] = levels.get(str(record.level.value), 0) + 1
     privacy_extras(state, row)
     stored = row.privacy or {}
-    body = {
+    body: dict[str, Any] = {
+        "schema": ATTESTATION_SCHEMA,
         "attestation": attestation.to_api(),
         "scan_id": scan_id,
         "scan_reference": scan_label(scan_id),
@@ -999,18 +1001,37 @@ def download_attestation(
         "ledger_head_hash": records[-1].entry_hash if records else None,
         "generated_at": utcnow(),
         "digest": attestation.digest(),
-        "digest_algorithm": "sha256 over the canonical JSON of the attestation",
-        "signature": None,
-        "signature_note": "the server holds no signing key; verify with the digest and the "
-        "ledger head hash",
+        "digest_algorithm": "sha256 over the canonical JSON of the attestation member",
     }
+    from codekavach.report.signature import SigningKeyError  # noqa: PLC0415
+
+    try:
+        body = state.report_signer(settings).sign(json.loads(json.dumps(body, default=str)))
+    except SigningKeyError as error:
+        raise ApiError(503, "signing_key_unusable", str(error)) from None
     audit.record(state.db, actor=principal.username, action="privacy.attestation",
                  resource=scan_id, client=client_of(request))  # fmt: skip
     return Response(
-        json.dumps(body, default=str, indent=2, sort_keys=True) + "\n",
+        json.dumps(body, indent=2, sort_keys=True) + "\n",
         media_type="application/json",
         headers={"Content-Disposition": f'attachment; filename="attestation-{scan_id}.json"'},
     )
+
+
+@router.get("/report-signing-key", dependencies=[ReportDep])
+def report_signing_key(state: StateDep) -> dict[str, str]:
+    """The public key of the signatures on integrity manifests and attestations.
+
+    Hand it to a client by another route than the report itself.
+    """
+    from codekavach.report.signature import ALGORITHM, SigningKeyError  # noqa: PLC0415
+    from codekavach.server.routers.platform import server_settings  # noqa: PLC0415
+
+    try:
+        signer = state.report_signer(server_settings(state))
+    except SigningKeyError as error:
+        raise ApiError(503, "signing_key_unusable", str(error)) from None
+    return {"algorithm": ALGORITHM, "key_id": signer.key_id, "public_key": signer.public_pem()}
 
 
 @router.get("/scans/{scan_id}/reports", dependencies=[ReportDep])
@@ -1198,7 +1219,7 @@ def _report_target(
     target = source.folder / MANIFEST if fmt == "manifest" else source.file(fmt)
 
     def ready() -> bool:
-        return _manifest_current(source, formats) if fmt == "manifest" else source.fresh(fmt)
+        return _manifest_current(state, source, formats) if fmt == "manifest" else source.fresh(fmt)
 
     def work(task: ReportTask) -> Path:
         if fmt == "manifest":
@@ -1377,23 +1398,28 @@ def _render_manifest(
         files=files,
         project_name=source.project_name,
         changed_at=source.changed or source.finished,
+        signer=state.report_signer(source.settings),
     )
 
 
-def _manifest_current(source: _ReportSource, formats: list[str]) -> bool:
-    """Whether the manifest lists exactly the fresh reports, each with the bytes it has now.
+def _manifest_current(state: ServerState, source: _ReportSource, formats: list[str]) -> bool:
+    """Whether the signed manifest lists exactly the fresh reports, each with its present bytes.
 
     The manifest is then served as it is, so an auditor's earlier download keeps matching its hash.
+    One from an earlier release, or signed with a key no longer in use, is written again.
     """
+    from codekavach.report.signature import SigningKeyError, check  # noqa: PLC0415
+
     manifest = source.folder / MANIFEST
     if not is_fresh(manifest, source.changed):
         return False
     try:
-        listed = {
-            item["file"]: item["sha256"]
-            for item in json.loads(manifest.read_text("utf-8"))["files"]
-        }
-    except (OSError, ValueError, KeyError, TypeError):
+        document = json.loads(manifest.read_text("utf-8"))
+        listed = {item["file"]: item["sha256"] for item in document["files"]}
+        signer = state.report_signer(source.settings)
+    except (OSError, ValueError, KeyError, TypeError, SigningKeyError):
+        return False
+    if check(document, signer.public_bytes).state != "confirmed":
         return False
     present = {source.file(fmt) for fmt in formats if source.fresh(fmt)}
     return listed.keys() == {path.name for path in present} and all(

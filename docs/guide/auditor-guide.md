@@ -72,7 +72,8 @@ The model's text is advice. The code, the path and the engine are the evidence.
 
 ## 3. Verifying what the report says about itself
 
-- **Integrity manifest.** The report bundle includes `report.manifest.json` and `SHA256SUMS`. Verify with `sha256sum -c SHA256SUMS` in the report directory. This detects a file altered after generation. The manifest also names the scan, the repository commit, the CodeKavach version, the rule packs and engines, the privacy level, the model, the prompt template hashes, the ledger head hash and any format that was not written, with its reason. Neither file is signed, so a sender who alters a report can rewrite both: compare the hash against a copy received by another route.
+- **Integrity manifest.** The report bundle includes `report.manifest.json` and `SHA256SUMS`. Verify with `sha256sum -c SHA256SUMS` in the report directory. This detects a file altered after generation. The manifest also names the scan, the repository commit, the CodeKavach version, the rule packs and engines, the privacy level, the model, the prompt template hashes, the ledger head hash and any format that was not written, with its reason. Hashes alone do not stop a sender who alters a report and rewrites both files; the signature in the manifest does.
+- **Signature.** `codekavach verify FOLDER --public-key signer.pub` checks every listed file and the Ed25519 signature of the manifest. It needs no project and no network. Get the public key by another route than the report: an administrator downloads it from the server (**Reports, Public key**, or `GET /api/v1/report-signing-key`). Without `--public-key` the command says only that the document is unchanged since *somebody* signed it and prints the key id for you to compare. The same command checks a downloaded `attestation.json`. A report rendered on the command line is signed when `reporting.integrity.signing_key_ref` names a key; otherwise the command reports *not signed*. Files that lie in the folder and are not in the manifest are named.
 - **Reproducibility.** The scan records the version, the settings fingerprint and the rule set. A retest with the same inputs on the same version produces the same candidates.
 - **Triage trail.** Status changes are stored with user and time and are visible in a finding's history.
 
@@ -130,5 +131,5 @@ Two cases remain: an older copy of the whole state directory put back in place, 
 4. Blocked payloads were reviewed: each is a candidate the model did not see.
 5. Every critical and high finding is confirmed, rejected or accepted with a written reason.
 6. Model-only findings were reproduced before being reported as confirmed.
-7. The report files match the manifest.
+7. `codekavach verify` with the signer's public key passes for the report folder and the attestation.
 8. The whitepaper's known limits were read and the residual disclosure is acceptable to the client.

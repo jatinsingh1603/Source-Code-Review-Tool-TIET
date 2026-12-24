@@ -6,7 +6,8 @@ Owning epic: E31 (E31-04).
 needs to tie them to one scan (scan id, repository commit, generator, rule pack and engine
 versions, privacy level, model, prompt template hashes, ledger head) as ``report.manifest.json``,
 and the same hashes as a ``sha256sum -c`` compatible ``SHA256SUMS``. A format that failed is
-listed with its reason code, so a reader knows it is missing on purpose and not lost.
+listed with its reason code, so a reader knows it is missing on purpose and not lost. With a signer
+the manifest carries an Ed25519 signature (``report.signature``), which covers every listed file.
 
 ``generated_at`` honours ``SOURCE_DATE_EPOCH``, so two runs over the same document give the same
 bytes. The pipeline's own ``scan.manifest`` artefact (E04-24) is a different file and is never
@@ -28,6 +29,7 @@ from pydantic import Field
 from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.timeutil import utc_now
 from codekavach.report.model.document import ReportDocument
+from codekavach.report.signature import ReportSigner
 
 MANIFEST_NAME: Final = "report.manifest.json"
 LEGACY_MANIFEST_NAME: Final = "manifest.json"
@@ -86,10 +88,12 @@ class IntegrityManifest(KavachModel):
     files: tuple[ArtefactHash, ...] = ()
     failed: tuple[FailedFormat, ...] = ()
 
-    def to_json(self) -> str:
-        """The manifest as JSON with its schema tag first and keys in a stable order."""
+    def to_json(self, signer: ReportSigner | None = None) -> str:
+        """The manifest as JSON with its schema tag first, keys in a stable order, and signed."""
         data: dict[str, Any] = {"schema": MANIFEST_SCHEMA}
         data.update(self.model_dump(mode="json"))
+        if signer is not None:
+            data = signer.sign(data)
         return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
@@ -207,6 +211,7 @@ def write_manifest(
     formats: Mapping[str, str] | None = None,
     failed: Mapping[str, str] | None = None,
     environ: Mapping[str, str] | None = None,
+    signer: ReportSigner | None = None,
 ) -> tuple[Path, Path]:
     """Write ``report.manifest.json`` and ``SHA256SUMS`` into ``out_dir``; return both paths.
 
@@ -215,7 +220,7 @@ def write_manifest(
     manifest = build_manifest(files, doc, formats=formats, failed=failed, environ=environ)
     out_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = out_dir / MANIFEST_NAME
-    _write(manifest_path, manifest.to_json())
+    _write(manifest_path, manifest.to_json(signer))
     lines = [f"{item.sha256}  {item.file}" for item in manifest.files]
     lines.append(f"{sha256_file(manifest_path)}  {MANIFEST_NAME}")
     sums = out_dir / SUMS_NAME
@@ -228,15 +233,28 @@ def verify_manifest(out_dir: Path) -> list[str]:
 
     A bundle written before v2 has ``manifest.json`` instead, with the same ``files`` list.
     """
+    return changed_files(out_dir, json.loads(find_manifest(out_dir).read_text(encoding="utf-8")))
+
+
+def find_manifest(out_dir: Path) -> Path:
+    """The manifest of the bundle in ``out_dir``, under its name or the one before v2."""
     path = out_dir / MANIFEST_NAME
-    if not path.is_file() and (out_dir / LEGACY_MANIFEST_NAME).is_file():
-        path = out_dir / LEGACY_MANIFEST_NAME
-    data = json.loads(path.read_text(encoding="utf-8"))
+    legacy = out_dir / LEGACY_MANIFEST_NAME
+    return legacy if not path.is_file() and legacy.is_file() else path
+
+
+def changed_files(out_dir: Path, manifest: Mapping[str, Any]) -> list[str]:
+    """The files listed in ``manifest`` that ``out_dir`` lacks or holds with another hash.
+
+    A name that is not a plain file name counts as changed: the manifest may come from anybody.
+    """
     bad = []
-    for item in data["files"]:
-        path = out_dir / item["file"]
-        if not path.is_file() or sha256_file(path) != item["sha256"]:
-            bad.append(item["file"])
+    for item in manifest["files"]:
+        name = str(item["file"])
+        path = out_dir / name
+        plain = name not in {"", ".", ".."} and not set(name) & {"/", "\\", "\x00"}
+        if not plain or not path.is_file() or sha256_file(path) != item["sha256"]:
+            bad.append(name)
     return bad
 
 
@@ -249,7 +267,9 @@ __all__ = [
     "FailedFormat",
     "IntegrityManifest",
     "build_manifest",
+    "changed_files",
     "document_content_hash",
+    "find_manifest",
     "generation_time",
     "sha256_file",
     "verify_manifest",

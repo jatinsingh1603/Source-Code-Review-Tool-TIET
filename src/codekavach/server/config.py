@@ -11,6 +11,7 @@ pipeline at use time.
 
 import os
 import secrets
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final
@@ -220,12 +221,17 @@ class ServerConfig:
             if os.name != "nt":
                 path.chmod(DIR_MODE)
 
-    def secret_file(self, name: str, *, size: int = 32) -> str:
-        """A random hex secret kept in ``data_dir/<name>`` (created on first use, mode 0600)."""
+    def secret_file(
+        self, name: str, *, size: int = 32, make: Callable[[], str] | None = None
+    ) -> str:
+        """A secret kept in ``data_dir/<name>`` (created on first use, mode 0600).
+
+        It is ``size`` random bytes in hex, or what ``make`` returns.
+        """
         path = self.data_dir / name
         if path.is_file():
             return path.read_text(encoding="utf-8").strip()
-        value = secrets.token_hex(size)
+        value = secrets.token_hex(size) if make is None else make()
         path.parent.mkdir(parents=True, exist_ok=True)
         descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, FILE_MODE)
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:

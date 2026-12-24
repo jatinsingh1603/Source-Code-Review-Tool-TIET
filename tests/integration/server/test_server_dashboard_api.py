@@ -21,8 +21,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from codekavach.analysis.taint.stage import LANGUAGES as TAINT_LANGUAGES
+from codekavach.cli.verify import verify_path
 from codekavach.core.models import Language
 from codekavach.integrations.github import sync as sync_module
+from codekavach.report.signature import check, load_public_key
 from codekavach.server import audit
 from codekavach.server.app import create_app
 from codekavach.server.config import ServerConfig
@@ -261,6 +263,48 @@ def test_attestation_json(
     assert client.get(f"{API}/scans/{scan['id']}/privacy/attestation.xml",
                       headers=admin).status_code == 404  # fmt: skip
     audit.flush(state.db)
+
+
+def test_manifest_and_attestation_verify_with_the_public_key_the_server_hands_out(
+    server: tuple[TestClient, Any],
+    admin: dict[str, str],
+    scan: dict[str, Any],
+    tmp_path: Path,
+) -> None:
+    client, state = server
+    key = client.get(f"{API}/report-signing-key", headers=admin).json()
+    assert client.get(f"{API}/report-signing-key").status_code == 401
+    public = tmp_path / "signer.pub"
+    public.write_text(key["public_key"], encoding="ascii")
+    assert "PRIVATE" not in json.dumps(key)
+    private = state.config.data_dir / "report-signing.key"
+    assert private.stat().st_mode & 0o077 == 0
+
+    attestation = client.get(f"{API}/scans/{scan['id']}/privacy/attestation.json", headers=admin)
+    path = tmp_path / "attestation.json"
+    path.write_bytes(attestation.content)
+    raw = load_public_key(public)
+    found = verify_path(path, raw)
+    assert (found.signature.state, found.digest_ok) == ("confirmed", True)
+    assert found.signature.key_id == key["key_id"]
+    path.write_bytes(attestation.content.replace(b'"chain_ok": true', b'"chain_ok": null'))
+    assert verify_path(path, raw).signature.state == "invalid"
+
+    url = f"{API}/scans/{scan['id']}/reports/manifest"
+    response = client.get(url, headers=admin)
+    while response.status_code == 202:  # each request waits for the render up to twenty seconds
+        response = client.get(url, headers=admin)
+    assert response.status_code == 200, response.text
+    assert check(response.json(), raw).state == "confirmed"
+    with state.db.session() as session:
+        stored = Path(session.get(ScanRow, scan["id"]).workspace)
+    (on_disk,) = stored.rglob("report.manifest.json")
+    assert verify_path(on_disk.parent, raw).changed == []
+    # A manifest of an earlier release has no signature and is written again when asked for.
+    document = json.loads(on_disk.read_bytes())
+    del document["signature"]
+    on_disk.write_text(json.dumps(document), encoding="utf-8")
+    assert check(client.get(url, headers=admin).json(), raw).state == "confirmed"
 
 
 def test_a_deleted_ledger_is_reported_as_broken_never_as_verified(

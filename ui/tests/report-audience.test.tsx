@@ -38,3 +38,17 @@ describe("the audience of a report", () => {
     await waitFor(() => expect(files).toEqual([{ audience: "executive" }]));
   });
 });
+
+describe("the public key of the signatures", () => {
+  it("is downloaded as a file, and its id is shown for comparison", async () => {
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const saved: Blob[] = [];
+    vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => (saved.push(blob as Blob), "blob:x"));
+    const pem = "-----BEGIN PUBLIC KEY-----\nabc\n-----END PUBLIC KEY-----\n";
+    await serveApi({ "GET /report-signing-key": { algorithm: "ed25519", key_id: "ab12", public_key: pem } });
+    renderPage(<ReportsPage />, "/reports");
+    fireEvent.click(await screen.findByRole("button", { name: "Public key" }));
+    expect(await screen.findByText("Key id ab12")).toBeTruthy();
+    expect(saved.map((blob) => blob.size)).toEqual([pem.length]);
+  });
+});

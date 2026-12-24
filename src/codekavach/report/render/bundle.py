@@ -24,6 +24,7 @@ from codekavach.report.render.manifest import (
     write_manifest,
 )
 from codekavach.report.render.theme import Theme
+from codekavach.report.signature import ReportSigner
 
 
 class ComplianceRenderer(ComplianceAnnexRenderer):
@@ -57,6 +58,7 @@ def render_bundle(
     stem: str = "report",
     theme: Theme | None = None,
     manifest: bool = True,
+    signer: ReportSigner | None = None,
 ) -> tuple[dict[str, Path], dict[str, str]]:
     """Render ``formats`` of ``doc`` into ``out_dir`` and write the integrity manifest.
 
@@ -91,6 +93,7 @@ def render_bundle(
             doc=doc,
             formats={path.name: name for name, path in written.items()},
             failed=failed,
+            signer=signer,
         )
         written["manifest"] = manifest_path
         written["sha256sums"] = sums

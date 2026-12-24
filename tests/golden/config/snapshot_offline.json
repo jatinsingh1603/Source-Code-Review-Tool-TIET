@@ -1322,6 +1322,12 @@
       "line": null,
       "source": null
     },
+    "reporting.integrity.signing_key_ref": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "reporting.integrity.write_manifest": {
       "contributors": [],
       "layer": "default",
@@ -2125,6 +2131,7 @@
       "integrity": {
         "certificate_ref": null,
         "sign_pdf": false,
+        "signing_key_ref": null,
         "write_manifest": true
       },
       "logo": null,

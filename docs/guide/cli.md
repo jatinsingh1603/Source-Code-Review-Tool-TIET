@@ -253,6 +253,18 @@ $ codekavach report --scan latest --format html --format sarif --output-dir code
 
 A report holds code snippets as evidence. Keep the report directory out of version control and give it the access of the code itself; `codekavach init --update-gitignore` adds it to `.gitignore`.
 
+### Signing a report, and checking one you received
+
+```console
+$ openssl genpkey -algorithm ed25519 -out ~/keys/report-signing.pem && chmod 600 ~/keys/report-signing.pem
+$ openssl pkey -in ~/keys/report-signing.pem -pubout -out report-signing.pub
+$ export CODEKAVACH_REPORTING__INTEGRITY__SIGNING_KEY_REF=file:$HOME/keys/report-signing.pem
+$ codekavach report --scan latest --format html,pdf
+$ codekavach verify codekavach-report --public-key report-signing.pub
+```
+
+With a signing key, `report.manifest.json` carries an Ed25519 signature, which covers every report file through its hash. Give `report-signing.pub` to the recipient by another route than the report. `verify` takes a report folder, a manifest or a downloaded `attestation.json` and exits 3 when a file is missing or changed, the digest does not recompute, or the signature does not fit. With `--public-key` it also fails for another signer and for an unsigned document; without it, it warns that the signer is not confirmed. The key is a secret reference (`env:`, `keyring:` or `file:`), an untrusted project configuration cannot set it, and a key that cannot be used stops `report` before anything is written.
+
 ### Findings of a stored scan, and scans of a sub-directory
 
 ```console

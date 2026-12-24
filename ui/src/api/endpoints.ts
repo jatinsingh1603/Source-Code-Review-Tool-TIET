@@ -33,6 +33,7 @@ import type {
   ProviderSelection,
   ProviderTestResult,
   ReportFormat,
+  ReportSigningKey,
   SarifImport,
   Scan,
   ScanCreate,
@@ -226,6 +227,9 @@ export const endpoints = {
     const listing = await api.get<unknown>(`/scans/${enc(scanId)}/reports`, forAudience(audience));
     return { formats: normaliseFormats(listing), sections: (listing as { sections?: string[] }).sections ?? [] };
   },
+
+  /** The public key of the signatures on integrity manifests and attestations. */
+  reportSigningKey: () => api.get<ReportSigningKey>("/report-signing-key"),
 
   // providers & settings
   providers: async () => unwrapList<ProviderInfo>(await api.get("/providers"), "providers"),

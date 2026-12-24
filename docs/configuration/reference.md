@@ -371,6 +371,7 @@ Which reports are written and how.
 | `reporting.narrative.sla_days` | table | `{}` | `CODEKAVACH_REPORTING__NARRATIVE__SLA_DAYS` |  | Days to fix by severity under the client's SLA; empty leaves the SLA column out of the roadmap rather than showing a default. |
 | `reporting.delta.previous_scan` | str \| unset | unset | `CODEKAVACH_REPORTING__DELTA__PREVIOUS_SCAN` | volatile | Scan id of the earlier scan the delta compares against; --baseline overrides it. |
 | `reporting.integrity.write_manifest` | bool | `true` | `CODEKAVACH_REPORTING__INTEGRITY__WRITE_MANIFEST` |  | Write report.manifest.json and SHA256SUMS over every rendered file. |
+| `reporting.integrity.signing_key_ref` | secret reference \| unset | unset | `CODEKAVACH_REPORTING__INTEGRITY__SIGNING_KEY_REF` | restricted | Secret reference to the Ed25519 private key (PEM PKCS#8, no passphrase) that signs the integrity manifest and the privacy attestation; a server without one uses a key it made for itself. |
 | `reporting.integrity.sign_pdf` | bool | `false` | `CODEKAVACH_REPORTING__INTEGRITY__SIGN_PDF` | restricted | Sign the PDF report through the optional report-signing extra; needs certificate_ref. |
 | `reporting.integrity.certificate_ref` | secret reference \| unset | unset | `CODEKAVACH_REPORTING__INTEGRITY__CERTIFICATE_REF` | restricted | Secret reference to the signing certificate bundle (PKCS#12), never a path. |
 

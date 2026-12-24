@@ -91,6 +91,8 @@ Rules of thumb:
 
 **Settings** holds the organisation name printed on reports, default provider, model and privacy level for new scans. Reports are rendered on the server (HTML, PDF, DOCX, SARIF, JSON, CSV, XLSX, Markdown). The PDF renderer needs the report libraries that the image includes; a checkout needs `--extra reports`.
 
+**Signatures.** The server signs every integrity manifest and downloaded attestation with an Ed25519 key. It makes the key at its first start (`report-signing.key` in the data directory, mode 0600). To keep the key apart from the data, set `CODEKAVACH_REPORTING__INTEGRITY__SIGNING_KEY_REF` in the server's environment (with Docker Compose in `.env.providers`) to a secret reference: `file:/run/secrets/report-signing.pem` for a mounted secret or `env:NAME`. Download the public key on the **Reports** page and send it to the recipients of reports by another route than the reports themselves; they check what they receive with `codekavach verify`.
+
 ## 6. GitHub integration
 
 A scan's findings can be synced to issues in the client's repository: `POST /api/v1/scans/{id}/sync/github` with `{repo, token_ref, dry_run}` (the dashboard has a dialog for it). The token is passed as a reference, never stored. Run with `dry_run` first: it returns the issues that would be created, updated and closed. The repository also ships a GitHub Action and a review workflow that uploads SARIF.

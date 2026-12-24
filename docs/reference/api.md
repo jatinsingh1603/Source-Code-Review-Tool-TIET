@@ -154,16 +154,27 @@ task, outcome, block code), `outcome` (comma list), `provider`, `finding_id`, `o
 `hashes_ok`, `hashes_mismatched`, `payloads_missing`, `blocked`, `terms_checked`, `terms_found`
 and `head_hash`. `ok` is `true`, `false`, or `null` when the ledger has no entry, so that nothing
 was verified; `chain_ok`, `chain_status` and `chain_reason` are as in the privacy summary.
+`chain_guarantee` says in words what a verified chain was checked against and `chain_seal` is
+`keyed`, `not_run` or `none`; `payloads_orphaned` counts stored payloads that no entry names. The
+chain must hold `recorded_head`, the last entry the database recorded when the scan finished, and
+with `?expect_head=HASH` also that entry (64 hexadecimal characters, else
+`422 expect_head_invalid`).
 
 `GET /scans/{id}/ledger-verification?format=json|txt` (L): the same verification as a download.
 
 `GET /scans/{id}/privacy/attestation.json` (R, `report:read`): `{attestation, scan_id,
 core_scan_id, levels_used, bytes_sent, lines_sent, ledger_head_hash, generated_at, digest,
-digest_algorithm, signature, signature_note}`, built by
-`codekavach.privacy.attestation.build_attestation`. `signature` is `null`: the server has no
-signing key; the digest and the ledger head hash are the verifiable parts. A scan whose stored
+digest_algorithm, schema, signature}`, built by
+`codekavach.privacy.attestation.build_attestation`. `digest` is the SHA-256 of the canonical JSON
+of `attestation`. `signature` is `{algorithm: "ed25519", covers, key_id, public_key, value}` over
+the canonical JSON of every other member; the integrity manifest (`reports/manifest`) carries the
+same member, and `codekavach verify` checks both. A scan whose stored
 records and ledger entries are gone answers `409 scan_records_missing`.
 `attestation.pdf` returns the PDF report, which carries the attestation (needs the PDF renderer).
+
+`GET /report-signing-key` (R, `report:read`): `{algorithm, key_id, public_key}`, the public key (PEM)
+of these signatures: that of `reporting.integrity.signing_key_ref`, or else of the key the server
+made for itself. `503 signing_key_unusable` when the configured key cannot be read.
 
 ## Statistics
 

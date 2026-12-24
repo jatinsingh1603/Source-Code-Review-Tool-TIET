@@ -67,6 +67,7 @@
 │ suppress    List the suppressions of a project.                                                  │
 │ secrets     Find hard-coded credentials; values are always masked.                               │
 │ diff        Show the findings that are new, fixed and unchanged between two stored scans.        │
+│ verify      Check the files and the signature of a report or an attestation you received.        │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 
  Exit codes:

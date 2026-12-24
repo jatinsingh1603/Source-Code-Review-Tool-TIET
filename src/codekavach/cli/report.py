@@ -298,7 +298,7 @@ def _render_delta(
 
 
 def _write_manifest(
-    document: Any, files: Sequence[RenderedFile], destination: Path
+    document: Any, files: Sequence[RenderedFile], destination: Path, signer: Any
 ) -> list[RenderedFile]:
     """Write the integrity manifest over every written file, naming the formats that failed."""
     write = load_backend(
@@ -315,8 +315,22 @@ def _write_manifest(
             for item in files
             if item.status != "written"
         },
+        signer=signer,
     )
     return [_written("manifest", Path(manifest_path)), _written("sha256sums", Path(sums))]
+
+
+def _signer(settings: Any, project_root: Path) -> Any:
+    """The configured report signer; a key that cannot be used stops the command."""
+    from codekavach.report.signature import (  # noqa: PLC0415
+        SigningKeyError,
+        configured_signer,
+    )
+
+    try:
+        return configured_signer(settings, project_root)
+    except SigningKeyError as error:
+        raise UsageError(str(error), code="signing_key_unusable") from None
 
 
 def _zero_leak(state_dir: Path, settings: Any, terms_file: Path) -> object | None:
@@ -484,6 +498,7 @@ def report_command(  # noqa: PLR0915, PLR0917 - Typer maps each parameter to one
     from codekavach.core.store.written import record_reports  # noqa: PLC0415
 
     state_dir = resolve_state_dir(loaded.project_root, settings.project.state_dir)
+    signer = _signer(settings, loaded.project_root)
     destination = check_output_dir(
         loaded.resolve_path(output_dir or settings.reporting.output_dir), state_dir
     )
@@ -562,7 +577,7 @@ def report_command(  # noqa: PLR0915, PLR0917 - Typer maps each parameter to one
         manifest = settings.reporting.integrity.write_manifest
     if manifest and any(item.status == "written" for item in files):
         data["manifest"] = [
-            item.to_json() for item in _write_manifest(document, files, destination)
+            item.to_json() for item in _write_manifest(document, files, destination, signer)
         ]
     # The next scan leaves these files out, wherever --output-dir put them.
     entries = (*data["files"], *data.get("manifest", ()))

@@ -699,6 +699,14 @@ export interface LedgerVerifyResult {
   head_hash?: string;
 }
 
+export interface ReportSigningKey {
+  algorithm: string;
+  /** SHA-256 of the public key, as `codekavach verify` prints it. */
+  key_id: string;
+  /** PEM. */
+  public_key: string;
+}
+
 export interface ReportFormat {
   format: string;
   label?: string;

@@ -639,6 +639,8 @@ level = "L3"
 [reporting.integrity]
 #~ Write report.manifest.json and SHA256SUMS over every rendered file.
 # write_manifest = true
+#~ Secret reference to the Ed25519 private key (PEM PKCS#8, no passphrase) that signs the integrity manifest and the privacy attestation; a server without one uses a key it made for itself.
+#? signing_key_ref = ""
 #~ Sign the PDF report through the optional report-signing extra; needs certificate_ref.
 # sign_pdf = false
 #~ Secret reference to the signing certificate bundle (PKCS#12), never a path.
