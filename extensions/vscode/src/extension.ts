@@ -1,11 +1,19 @@
-import * as vscode from "vscode";
 import * as path from "path";
-import { Finding, ScanData, Settings, Severity, load, scan } from "./findings";
-import { DEFAULT_LEVEL, LEVELS, PLACEHOLDER } from "./levels";
-import { incompleteMessage } from "./result";
-import { showFinding } from "./webview";
+import * as vscode from "vscode";
+import { Cancelled, load, scan } from "./findings.ts";
+import type { Finding, ScanData, Settings, Where } from "./findings.ts";
+import { DEFAULT_LEVEL, LEVELS, PLACEHOLDER } from "./levels.ts";
+import { problemsByFile, totals } from "./problems.ts";
+import type { Problem } from "./problems.ts";
+import { incompleteMessage } from "./result.ts";
+import { FindingsTree } from "./tree.ts";
+import { showFinding } from "./webview.ts";
 
-const ORDER: Severity[] = ["critical", "high", "medium", "low", "info"];
+const LEVEL: Record<Problem["level"], vscode.DiagnosticSeverity> = {
+  error: vscode.DiagnosticSeverity.Error,
+  warning: vscode.DiagnosticSeverity.Warning,
+  information: vscode.DiagnosticSeverity.Information,
+};
 
 function settings(): Settings {
   const c = vscode.workspace.getConfiguration("codekavach");
@@ -16,122 +24,120 @@ function settings(): Settings {
   };
 }
 
-function diagSeverity(s: Severity): vscode.DiagnosticSeverity {
-  if (s === "critical" || s === "high") return vscode.DiagnosticSeverity.Error;
-  if (s === "medium") return vscode.DiagnosticSeverity.Warning;
-  return vscode.DiagnosticSeverity.Information;
+/** The folders of the workspace on this machine; the command cannot read any other. */
+function folders(): string[] {
+  return (vscode.workspace.workspaceFolders ?? []).filter((f) => f.uri.scheme === "file").map((f) => f.uri.fsPath);
 }
 
-type Node = { kind: "severity"; severity: Severity; items: Finding[] } | { kind: "finding"; finding: Finding };
-
-class FindingsTree implements vscode.TreeDataProvider<Node> {
-  private emitter = new vscode.EventEmitter<void>();
-  readonly onDidChangeTreeData = this.emitter.event;
-  data: ScanData | undefined;
-
-  set(data: ScanData | undefined): void {
-    this.data = data;
-    this.emitter.fire();
-  }
-
-  getChildren(node?: Node): Node[] {
-    if (!this.data) return [];
-    if (!node) {
-      return ORDER.map((severity) => ({
-        kind: "severity" as const,
-        severity,
-        items: this.data!.findings.filter((f) => f.severity === severity),
-      })).filter((n) => n.items.length > 0);
-    }
-    return node.kind === "severity" ? node.items.map((finding) => ({ kind: "finding" as const, finding })) : [];
-  }
-
-  getTreeItem(node: Node): vscode.TreeItem {
-    if (node.kind === "severity") {
-      const item = new vscode.TreeItem(`${node.severity} (${node.items.length})`, vscode.TreeItemCollapsibleState.Expanded);
-      item.iconPath = new vscode.ThemeIcon(
-        node.severity === "critical" || node.severity === "high" ? "error" : node.severity === "medium" ? "warning" : "info",
-      );
-      return item;
-    }
-    const f = node.finding;
-    const loc = f.locations[0];
-    const item = new vscode.TreeItem(f.title, vscode.TreeItemCollapsibleState.None);
-    item.description = `${path.basename(loc.path)}:${loc.start_line}`;
-    item.tooltip = `${f.severity}: ${f.title}\n${loc.path}:${loc.start_line}`;
-    item.command = { command: "codekavach.showFinding", title: "Show", arguments: [f] };
-    return item;
-  }
+function diagnostic(problem: Problem): vscode.Diagnostic {
+  const range = new vscode.Range(...problem.start, ...problem.end);
+  const d = new vscode.Diagnostic(range, problem.message, LEVEL[problem.level]);
+  d.source = "CodeKavach";
+  d.code = problem.code;
+  return d;
 }
 
 export function activate(context: vscode.ExtensionContext): void {
   const diagnostics = vscode.languages.createDiagnosticCollection("codekavach");
+  const output = vscode.window.createOutputChannel("CodeKavach");
   const tree = new FindingsTree();
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 10);
   status.command = "codekavach.scan";
   status.text = "$(shield) CodeKavach";
   status.show();
-  context.subscriptions.push(diagnostics, status, vscode.window.registerTreeDataProvider("codekavach.findings", tree));
+  const scans = new Map<string, ScanData>();
+  let running: AbortController | undefined;
 
-  const root = (): string | undefined => vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-
-  const publish = (root_: string, data: ScanData): void => {
+  const publish = (): void => {
     diagnostics.clear();
-    const byFile = new Map<string, vscode.Diagnostic[]>();
-    for (const f of data.findings) {
-      const loc = f.locations[0];
-      if (!loc) continue;
-      const range = new vscode.Range(
-        Math.max(0, loc.start_line - 1),
-        Math.max(0, (loc.start_col ?? 1) - 1),
-        Math.max(0, loc.end_line - 1),
-        loc.end_col ? loc.end_col - 1 : Number.MAX_SAFE_INTEGER,
-      );
-      const d = new vscode.Diagnostic(range, `${f.title} [${f.severity}]`, diagSeverity(f.severity));
-      d.source = "CodeKavach";
-      d.code = f.cwe.length ? `CWE-${f.cwe[0]}` : (f.provenance?.engines?.[0]?.rule_id ?? f.id);
-      const file = path.join(root_, loc.path);
-      byFile.set(file, [...(byFile.get(file) ?? []), d]);
+    for (const [file, problems] of problemsByFile(scans)) {
+      diagnostics.set(vscode.Uri.file(file), problems.map(diagnostic));
     }
-    for (const [file, list] of byFile) diagnostics.set(vscode.Uri.file(file), list);
-    tree.set(data);
-    const s = data.summary.by_severity;
-    status.text = `$(shield) CodeKavach: ${data.summary.findings_total} (${s.critical ?? 0}C ${s.high ?? 0}H)`;
+    tree.set(new Map(scans));
+    const sum = totals(scans);
+    status.text = scans.size ? `$(shield) CodeKavach: ${sum.all} (${sum.critical}C ${sum.high}H)` : "$(shield) CodeKavach";
   };
 
-  const guarded = async (fn: (r: string) => Promise<void>): Promise<void> => {
-    const r = root();
-    if (!r) {
-      void vscode.window.showWarningMessage("Open a folder to use CodeKavach.");
-      return;
+  /** Run `each` for every folder and publish; the failure of one folder does not stop the others. */
+  const forEveryFolder = async (each: (where: Where, index: number) => Promise<ScanData>, signal?: AbortSignal): Promise<string[]> => {
+    const workspace = folders();
+    const problems: string[] = [];
+    for (const [index, folder] of workspace.entries()) {
+      try {
+        scans.set(folder, await each({ folder, workspace, signal }, index));
+      } catch (e) {
+        if (e instanceof Cancelled) throw e;
+        const name = workspace.length > 1 ? `${path.basename(folder)}: ` : "";
+        problems.push(name + (e as Error).message);
+      } finally {
+        publish();
+      }
     }
+    return problems;
+  };
+
+  const scanAll = async (progress: vscode.Progress<{ message?: string }>, token: vscode.CancellationToken): Promise<void> => {
+    const controller = new AbortController();
+    running = controller;
+    token.onCancellationRequested(() => controller.abort());
+    const names = folders().map((folder) => path.basename(folder));
     try {
-      await fn(r);
+      const failed = await forEveryFolder((where, index) => {
+        if (names.length > 1) progress.report({ message: `${names[index]} (${index + 1} of ${names.length})` });
+        return scan(settings(), where);
+      }, controller.signal);
+      void report(failed);
     } catch (e) {
-      void vscode.window.showErrorMessage(String((e as Error).message));
+      void vscode.window.showInformationMessage(`CodeKavach: ${(e as Error).message}`);
+    } finally {
+      running = undefined;
     }
+  };
+
+  const report = async (failed: string[]): Promise<void> => {
+    const notes = [...scans.values()].flatMap((data) => [incompleteMessage(data), ...(data.warnings ?? [])]).filter((n) => n !== undefined);
+    for (const line of [...failed, ...notes]) output.appendLine(line);
+    const details = notes.length + failed.length > 0 ? ["Details"] : [];
+    const incomplete = [...scans.values()].map(incompleteMessage).find((m) => m !== undefined);
+    const picked = failed.length
+      ? await vscode.window.showErrorMessage(`CodeKavach: ${failed.join(" ")}`, ...details)
+      : incomplete
+        ? await vscode.window.showWarningMessage(incomplete, ...details)
+        : await vscode.window.showInformationMessage(
+            `CodeKavach: ${totals(scans).all} open findings.${notes.length ? " The scan has notes." : ""}`,
+            ...details,
+          );
+    if (picked === "Details") output.show(true);
+  };
+
+  const hasFolder = (): boolean => {
+    if (folders().length > 0) return true;
+    void vscode.window.showWarningMessage("Open a folder on this machine to use CodeKavach.");
+    return false;
   };
 
   context.subscriptions.push(
-    vscode.commands.registerCommand("codekavach.scan", () =>
-      guarded((r) =>
-        Promise.resolve(
-          vscode.window.withProgress(
-            { location: vscode.ProgressLocation.Notification, title: "CodeKavach: scanning workspace" },
-            async () => {
-              const data = await scan(settings(), r);
-              publish(r, data);
-              const incomplete = incompleteMessage(data);
-              if (incomplete) void vscode.window.showWarningMessage(incomplete);
-              else void vscode.window.showInformationMessage(`CodeKavach: ${data.summary.findings_total} open findings.`);
-            },
-          ),
-        ),
-      ),
-    ),
-    vscode.commands.registerCommand("codekavach.refresh", () =>
-      guarded(async (r) => publish(r, await load(settings(), r))),
-    ),
+    diagnostics,
+    output,
+    status,
+    vscode.window.registerTreeDataProvider("codekavach.findings", tree),
+    { dispose: () => running?.abort() },
+    vscode.commands.registerCommand("codekavach.scan", async () => {
+      if (!hasFolder()) return;
+      if (running) {
+        void vscode.window.showInformationMessage("CodeKavach is scanning already. Cancel that scan in its notification to start again.");
+        return;
+      }
+      await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: "CodeKavach: scanning workspace", cancellable: true },
+        scanAll,
+      );
+    }),
+    vscode.commands.registerCommand("codekavach.refresh", async () => {
+      if (!hasFolder()) return;
+      const failed = await forEveryFolder((where) => load(settings(), where));
+      if (failed.length) void vscode.window.showErrorMessage(`CodeKavach: ${failed.join(" ")}`);
+    }),
     vscode.commands.registerCommand("codekavach.showFinding", (f?: Finding) => {
       if (f) showFinding(f);
     }),
@@ -153,11 +159,15 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
   );
 
-  // Show the last stored scan without re-scanning; silent when there is none.
-  const r = root();
-  if (r) {
-    load(settings(), r).then((data) => publish(r, data), () => undefined);
-  }
+  // Show the stored scans without scanning; silent where there is none.
+  const showStored = (): void => void forEveryFolder((where) => load(settings(), where));
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeWorkspaceFolders(() => {
+      for (const folder of scans.keys()) if (!folders().includes(folder)) scans.delete(folder);
+      showStored();
+    }),
+  );
+  showStored();
 }
 
 export function deactivate(): void {}

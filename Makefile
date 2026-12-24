@@ -15,7 +15,7 @@
 PYTEST_ARGS ?=
 
 .PHONY: help setup fmt fmt-check lint type contracts test test-unit test-integration test-e2e \
-	test-privacy test-security test-fuzz fuzz hostile privacy privacy-nightly privacy-record release-tag cov cov-privacy perf check lock-check build adr clean hooks hooks-update schemas schemas-check licences telemetry-check \
+	test-privacy test-security test-fuzz fuzz hostile privacy privacy-nightly privacy-record release-tag cov cov-privacy perf vscode-check check lock-check build adr clean hooks hooks-update schemas schemas-check licences telemetry-check \
 	security security-offline security-snapshot security-tools notices \
 	release-environment release-prepare release-check release-dashboard release-artefacts release-dry-run \
 	changelog-draft changelog-check docs-check docs docs-serve claims prepush
@@ -96,6 +96,9 @@ cov-privacy: ## Check the 95 per cent floor of codekavach.privacy in the coverag
 # well past the factor of 3. CI runs this after the coverage step, which deselects perf.
 perf: ## Run the performance budget tests without coverage (factor 3.0 unless one is set)
 	CODEKAVACH_PERF_FACTOR=$${CODEKAVACH_PERF_FACTOR:-3.0} uv run pytest -m "perf and not network" $(PYTEST_ARGS)
+
+vscode-check: ## Install, type-check, build and test the VS Code extension (needs Node 22)
+	cd extensions/vscode && npm ci --no-audit --no-fund && npm run typecheck && npm run build && npm test
 
 check: fmt-check lint type contracts test ## Run every gate CI runs, stopping at the first failure
 

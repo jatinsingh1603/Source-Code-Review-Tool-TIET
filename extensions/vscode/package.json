@@ -80,7 +80,7 @@
   "scripts": {
     "build": "node esbuild.mjs",
     "watch": "node esbuild.mjs --watch",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc",
     "test": "node --experimental-strip-types --no-warnings --test test/*.test.ts",
     "vscode:prepublish": "npm run build",
     "package": "vsce package --no-dependencies"

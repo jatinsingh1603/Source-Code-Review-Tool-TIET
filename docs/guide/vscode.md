@@ -7,8 +7,8 @@ The extension runs the review from the editor. It calls the `codekavach` command
 You need the `codekavach` command ([Installation](install.md)) and VS Code 1.85 or newer. The extension is not on the Marketplace: build it from a checkout.
 
 ```console
-$ cd extensions/vscode && npm ci && npm run build
-$ npx @vscode/vsce package --no-dependencies      # writes codekavach-0.1.0.vsix
+$ cd extensions/vscode && npm ci
+$ npm run package                                 # writes codekavach-0.1.0.vsix
 $ code --install-extension codekavach-0.1.0.vsix
 ```
 
@@ -27,14 +27,14 @@ They are read from your user settings only, so a repository you open cannot chan
 
 ## Use
 
-1. Run **CodeKavach: Scan Workspace** from the command palette. The findings appear in the tree by severity and in the Problems panel by file. The scan writes its state next to the project, so the folder must be writable.
+1. Run **CodeKavach: Scan Workspace** from the command palette. The findings appear in the tree by severity and in the Problems panel by file. The scan writes its state next to the project, so the folder must be writable. A workspace with several folders is scanned folder by folder, and the tree then groups the findings by folder. **Cancel** in the notification stops the scan and its engines. When the scan left something out, **Details** in the message at the end shows what and why.
 2. Click a finding for its code, its CWE and OWASP references and the remediation.
 3. After a scan in a terminal, run **CodeKavach: Reload Findings From Last Scan**.
 
 ## Limits
 
-- It works through the command line. It does not connect to a CodeKavach server; the dashboard address is only opened in the browser.
-- It has no quick fixes.
+- It works through the command line and scans folders of the machine it runs on. It does not connect to a CodeKavach server; the dashboard address is only opened in the browser.
+- It shows findings and does not change code.
 
 | Problem | What to do |
 |---------|------------|

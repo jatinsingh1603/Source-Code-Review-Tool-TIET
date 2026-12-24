@@ -33,6 +33,13 @@ test("PATH entries inside the workspace are skipped", () => {
   assert.throws(() => resolveExecutable("codekavach", ws, { PATH: ws }, "linux"), /Cannot find/);
 });
 
+test("no folder of a workspace with several may hold the command", () => {
+  const { ws, bin } = tree();
+  const other = path.dirname(bin);
+  assert.throws(() => resolveExecutable("codekavach", [path.join(ws, "tools"), bin], { PATH: bin }, "linux"), /Cannot find/);
+  assert.throws(() => resolveExecutable(path.join(bin, "codekavach"), [ws, other], { PATH: "" }, "linux"), /inside the workspace/);
+});
+
 test("relative executable paths are refused", () => {
   const { ws, bin } = tree();
   assert.throws(() => resolveExecutable("./tools/x.sh", ws, { PATH: bin }, "linux"), /relative paths/);

@@ -19,6 +19,7 @@ What the pipeline checks on every push to `main`, so that a green badge can be r
 | `selftest` | `codekavach selftest --out selftest-out` (budget 3 minutes) | The sample project end to end on the mock provider: the scan, the ledger verification, the zero-leak check and the PDF report. The run fails if a listed term occurs in any ledger payload. The pages are kept as the `selftest-output` artefact. |
 | `detector-eval` | `tools/detector_eval.py --check` | Recall of every HIGH-confidence secret/PII detector subtype on the labelled corpus is 1.0; the table is in the job summary. |
 | `ui` | `npm ci && npm run build && npm test` in `ui/` | The web dashboard type-checks, builds and passes its unit tests. Green and skipped when `ui/package.json` is absent. |
+| `vscode` | `make vscode-check` | The VS Code extension type-checks, builds and passes its tests. |
 | `docker` | `docker buildx build -f deploy/docker/Dockerfile.server` (no push) | The server image (API, dashboard and CLI) builds from a clean checkout. Publishing is the separate Images workflow. |
 | `setup-scripts` | `./setup.sh --local`, `./setup.ps1 -Local`, `./setup.sh --docker`, each followed by `--check` and `--uninstall --purge` | A new user's first command works on a clean Linux runner, and the removal leaves nothing behind. PowerShell runs on Linux here, not on Windows. |
 | `privacy-suite` | `make privacy` | The tests of the invariants I1 to I6 on their own, so that a broken invariant is named in the list of checks. |

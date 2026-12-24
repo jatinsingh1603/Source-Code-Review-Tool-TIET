@@ -1,6 +1,6 @@
 import { execFile } from "child_process";
-import { resolveExecutable } from "./executable";
-import { openOnly } from "./result";
+import { resolveExecutable } from "./executable.ts";
+import { openOnly } from "./result.ts";
 
 export type Severity = "info" | "low" | "medium" | "high" | "critical";
 
@@ -25,6 +25,8 @@ export interface ScanData {
   summary: { findings_total: number; by_severity: Record<string, number> };
   findings: Finding[];
   failed_stages?: string[];
+  /** What the scan said it did not do; absent for a stored scan. */
+  warnings?: string[];
 }
 
 export interface Settings {
@@ -33,34 +35,84 @@ export interface Settings {
   provider: string;
 }
 
+/** Where one call of the command runs. */
+export interface Where {
+  /** The folder to scan. */
+  folder: string;
+  /** Every folder of the workspace: the command may lie in none of them. */
+  workspace: readonly string[];
+  /** Stops the command when it is aborted. */
+  signal?: AbortSignal;
+}
+
+/** The user stopped the command; nothing went wrong. */
+export class Cancelled extends Error {
+  constructor() {
+    super("The scan was cancelled.");
+  }
+}
+
+interface Notice {
+  code: string;
+  message: string;
+  hint?: string | null;
+}
+
 interface Envelope<T> {
   ok: boolean;
   data?: T;
-  errors?: { code: string; message: string; hint?: string | null }[];
+  errors?: Notice[];
+  warnings?: Notice[];
 }
 
-function run(configured: string, args: string[], cwd: string): Promise<{ stdout: string; code: number }> {
+const TIMEOUT = 60 * 60 * 1000;
+/** What a scan gets to end by itself, so that it can stop its engines and close its records. */
+const GRACE = 10 * 1000;
+
+function run(configured: string, args: string[], where: Where): Promise<string> {
+  const { folder: cwd, workspace, signal } = where;
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Cancelled());
+      return;
+    }
     let executable: string;
     try {
-      executable = resolveExecutable(configured, cwd);
+      executable = resolveExecutable(configured, [cwd, ...workspace]);
     } catch (e) {
       reject(e);
       return;
     }
-    execFile(executable, args, { cwd, maxBuffer: 256 * 1024 * 1024, timeout: 30 * 60 * 1000 }, (err, stdout) => {
-      if (err && (err as NodeJS.ErrnoException).code === "ENOENT") {
+    let late = false;
+    let force: NodeJS.Timeout | undefined;
+    const child = execFile(executable, args, { cwd, maxBuffer: 256 * 1024 * 1024 }, (err, stdout) => {
+      clearTimeout(limit);
+      clearTimeout(force);
+      signal?.removeEventListener("abort", stop);
+      if (signal?.aborted) {
+        reject(new Cancelled());
+      } else if (late) {
+        reject(new Error("CodeKavach ran for more than an hour and was stopped. Scan a smaller folder."));
+      } else if (err && (err as NodeJS.ErrnoException).code === "ENOENT") {
         reject(new Error(`Cannot run '${executable}'. Install CodeKavach or set codekavach.executable.`));
-        return;
+      } else {
+        resolve(stdout);
       }
-      const code = err && typeof (err as { code?: unknown }).code === "number" ? ((err as { code: number }).code) : 0;
-      resolve({ stdout, code });
     });
+    function stop(): void {
+      child.kill("SIGTERM");
+      force = setTimeout(() => child.kill("SIGKILL"), GRACE);
+    }
+    const limit = setTimeout(() => {
+      late = true;
+      stop();
+    }, TIMEOUT);
+    signal?.addEventListener("abort", stop, { once: true });
   });
 }
 
-async function json<T>(settings: Settings, args: string[], cwd: string): Promise<Envelope<T>> {
-  const { stdout } = await run(settings.executable, ["--json", ...args], cwd);
+async function json<T>(settings: Settings, args: string[], where: Where): Promise<Envelope<T>> {
+  const stdout = await run(settings.executable, ["--json", ...args], where);
   try {
     return JSON.parse(stdout) as Envelope<T>;
   } catch {
@@ -68,27 +120,28 @@ async function json<T>(settings: Settings, args: string[], cwd: string): Promise
   }
 }
 
-/** Run a scan (exit code 1 only means findings exceeded the threshold) and load the findings. */
-export async function scan(settings: Settings, cwd: string): Promise<ScanData> {
-  const args = ["scan", cwd, "--privacy-level", settings.privacyLevel, "--fail-on", "critical"];
-  if (settings.provider) {
-    args.push("--provider", settings.provider);
-  } else {
-    args.push("--no-llm");
-  }
-  const result = await json<unknown>(settings, args, cwd);
-  const fatal = result.errors?.find((e) => e.code !== "threshold_exceeded");
-  if (fatal) {
-    throw new Error(`${fatal.message}${fatal.hint ? " (" + fatal.hint + ")" : ""}`);
-  }
-  return load(settings, cwd);
+function text(notice: Notice): string {
+  return `${notice.message}${notice.hint ? ` (${notice.hint})` : ""}`;
 }
 
-/** Load the open findings of the latest stored scan. */
-export async function load(settings: Settings, cwd: string): Promise<ScanData> {
-  const result = await json<ScanData>(settings, ["findings", cwd], cwd);
+/** Scan the folder, then load the findings of that scan with what the scan warned about. */
+export async function scan(settings: Settings, where: Where): Promise<ScanData> {
+  // The editor shows every finding, so no severity may turn the result into an error.
+  const args = ["scan", where.folder, "--privacy-level", settings.privacyLevel, "--fail-on", "none"];
+  args.push(...(settings.provider ? ["--provider", settings.provider] : ["--no-llm"]));
+  const result = await json<{ scan_id: string }>(settings, args, where);
   if (!result.ok || !result.data) {
-    throw new Error(result.errors?.[0]?.message ?? "No stored scan. Run a scan first.");
+    throw new Error(result.errors?.map(text).join(" ") || "The scan failed. Run 'codekavach scan' in a terminal.");
+  }
+  const data = await load(settings, where, result.data.scan_id);
+  return { ...data, warnings: (result.warnings ?? []).map(text) };
+}
+
+/** Load the open findings of one stored scan of the folder, by default the latest. */
+export async function load(settings: Settings, where: Where, scanId = "latest"): Promise<ScanData> {
+  const result = await json<ScanData>(settings, ["findings", where.folder, "--scan", scanId], where);
+  if (!result.ok || !result.data) {
+    throw new Error(result.errors?.map(text).join(" ") || "No stored scan. Run a scan first.");
   }
   return openOnly(result.data);
 }

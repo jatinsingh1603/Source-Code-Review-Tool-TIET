@@ -1,0 +1,1 @@
+VS Code extension: a scan can be cancelled, every folder of a workspace is scanned, only the findings of that scan are shown, and what the scan left out is listed under *Details*. `make vscode-check` runs its type check, build and tests, and CI does too.

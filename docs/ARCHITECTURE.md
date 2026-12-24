@@ -274,7 +274,7 @@ The report model follows the structure used by professional audit firms: cover a
 
 `integrations.github` offers: SARIF upload to code scanning, check runs and pull-request annotations, **issue sync** (one issue per finding, fingerprint marker for idempotency, labels for severity and CWE, closed automatically when a later scan no longer reports it) and **Projects v2 sync** (add items, set Status, Severity and Sprint fields). Issue creation is rate-limited and resumable. There is no automatic code fixing.
 
-The GitHub Action wraps the CLI in a container. The GitHub App adds webhooks, installation authentication and scheduled scans. The VS Code extension and the MCP server call the same core through the CLI or the REST API.
+The GitHub Action wraps the CLI in a container. The GitHub App adds webhooks, installation authentication and scheduled scans. The VS Code extension and the MCP server call the CLI on the same machine.
 
 ### 9.1 Command line contract
 
