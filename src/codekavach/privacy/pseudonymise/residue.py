@@ -12,7 +12,9 @@ the word belongs to the language, to its public library or to a small public voc
 
 * A **tag or label** is a name: it takes a token like any other name, so its two ends still
   agree and two labels stay apart. A common heredoc tag (``SQL``, ``HTML``, ``EOF``) stays.
-* An **``#include <...>``** stays when it names a standard or well-known public header.
+* An **``#include <...>``** stays when it names a standard or well-known public header; in any
+  other, every word that is not public is blanked, however short, and a file ending
+  of up to three letters stays.
 * In **free text** (a page, a data section, a directive's message) every word is blanked, however
   short, and every digit becomes ``0``; HTML element and attribute names stay, because they are
   what makes a cross-site scripting finding readable.
@@ -22,6 +24,10 @@ the word belongs to the language, to its public library or to a small public voc
 
 Blanking keeps the length, and the check that the payload parses to the same tree runs after it,
 so a word that carried syntax makes the candidate fail and is not sent (I4).
+
+**Where a placeholder cannot stand.** A tag, a label and the path of an ``#include <...>`` are
+syntax: ``continue@<TERM:domain:3>`` is not code. ``syntax_ranges`` says which of their words this
+module replaces, so that ``privacy.sanitise`` leaves a business term there to it.
 """
 
 import re
@@ -53,7 +59,12 @@ _ONE_CHARACTER: Final = frozenset(
 _CHARACTERS: Final = "char_literal"
 _HEADER: Final = "system_lib_string"
 # The leaves with a rule of their own; the caller finds them in the tree for ``residue_edits``.
-SPECIAL_LEAVES: Final = _NAME_LEAVES | _FREE_TEXT | _ONE_CHARACTER | {_ESCAPED, _CHARACTERS}
+SPECIAL_LEAVES: Final = (
+    _NAME_LEAVES | _FREE_TEXT | _ONE_CHARACTER | {_ESCAPED, _CHARACTERS, _HEADER}
+)
+# The leaves whose words are syntax, for ``syntax_ranges``.
+SYNTAX_LEAVES: Final = _NAME_LEAVES | {_HEADER}
+_ENDING: Final = re.compile(r"\.\w{1,3}(?=\s*>?\s*$)")
 _BYTE_WORD: Final = re.compile(rb"[0-9A-Za-z_\x80-\xff]+")
 # Words of a grammar that its language specification does not list among the keywords.
 _GRAMMAR_WORDS: Final = frozenset(
@@ -106,6 +117,51 @@ def _is_public_header(path: str) -> bool:
         or path in cpp_header_names()
         or path.split("/", 1)[0] in _PUBLIC_HEADERS
     )
+
+
+def _syntax_words(
+    kind: str, text: str, is_public: Callable[[str], bool], hidden: frozenset[str] | None
+) -> list[re.Match[str]]:
+    """The words of a tag, a label or a header path that are replaced; all with ``None``."""
+    if kind == _HEADER:
+        if (
+            hidden is not None
+            and _is_public_header(text.strip("<> "))
+            and hidden.isdisjoint(_FREE_WORD.findall(text))
+        ):
+            return []
+        ending = _ENDING.search(text)
+        text = text[: ending.start()] if ending else text
+        words, public = _FREE_WORD, frozenset[str]()
+    else:
+        words, public = _WORD, _PUBLIC_TAGS
+    return [
+        match
+        for match in words.finditer(text)
+        if hidden is None
+        or (word := match.group(0)) in hidden
+        or not (word in public or is_public(word))
+    ]
+
+
+def syntax_ranges(
+    leaves: Iterable[Node], is_public: Callable[[str], bool], hidden: frozenset[str] | None
+) -> list[tuple[int, int, str]]:
+    """The byte range and the text of each word of ``leaves`` that ``residue_edits`` replaces.
+
+    ``leaves`` are of the kinds ``SYNTAX_LEAVES``. With ``None`` for ``hidden`` every word of them
+    is given, replaced or not.
+    """
+    ranges: list[tuple[int, int, str]] = []
+    for node in leaves:
+        text = (node.text or b"").decode("utf-8", errors="surrogateescape")
+        for match in _syntax_words(node.type, text, is_public, hidden):
+            start = node.start_byte + len(
+                text[: match.start()].encode("utf-8", errors="surrogateescape")
+            )
+            size = len(match.group(0).encode("utf-8", errors="surrogateescape"))
+            ranges.append((start, start + size, match.group(0)))
+    return ranges
 
 
 def _free_text(word: str) -> str:
@@ -198,12 +254,14 @@ def residue_edits(
     special: Iterable[Node],
     is_public: Callable[[str], bool],
     token_for: Callable[[str], str],
+    hidden: frozenset[str] = frozenset(),
 ) -> list[RenameEdit]:
     """One edit for each word outside ``covered`` that is not known to be public.
 
     ``covered`` holds the byte ranges that another step decided on, and ``special`` the nodes of
     the kinds ``SPECIAL_LEAVES``. ``is_public`` answers for the language and its allowlist;
-    ``token_for`` gives the token of a tag or label.
+    ``token_for`` gives the token of a tag or label. A tag, label or header word in ``hidden`` is
+    replaced although it is public.
     """
     mask = bytearray(len(data))
     for start, end in covered:
@@ -223,8 +281,6 @@ def residue_edits(
             continue
         # A leaf can end inside a character (an invisible one); its bytes stay in place.
         text = piece.decode("utf-8", errors="surrogateescape")
-        if kind == _HEADER and _is_public_header(text.strip("<> ")):
-            continue
         if kind in (_ESCAPED, _CHARACTERS):
             shown = hide_escapes(text)
             if kind == _CHARACTERS and text.isalnum():
@@ -232,15 +288,18 @@ def residue_edits(
             if shown != text:
                 replace(begin, text, shown)
             continue
-        free = kind in _FREE_TEXT
-        for match in (_FREE_WORD if free else _WORD).finditer(text):
+        free, syntax = kind in _FREE_TEXT, kind in SYNTAX_LEAVES
+        for match in (
+            _syntax_words(kind, text, is_public, hidden)
+            if syntax
+            else (_FREE_WORD if free else _WORD).finditer(text)
+        ):
             word = match.group(0)
             at = begin + len(text[: match.start()].encode("utf-8", errors="surrogateescape"))
             if free:
                 replace(at, word, _free_text(word))
-            elif kind in _NAME_LEAVES:
-                if word not in _PUBLIC_TAGS and not is_public(word):
-                    replace(at, word, token_for(word))
+            elif syntax:
+                replace(at, word, BLANK * len(word) if kind == _HEADER else token_for(word))
             elif len(word) >= _MIN_WORD and word not in _GRAMMAR_WORDS and not is_public(word):
                 replace(at, word, BLANK * len(word))
     return edits

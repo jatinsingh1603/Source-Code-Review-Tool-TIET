@@ -4,7 +4,10 @@
 synthetic client text in every place its grammar has for it. The default rule pack finds them. The
 scan runs through the real stages with the mock provider and refuses sockets. For each language and
 level the model must return a verdict, and the ledger, which holds exactly what was sent, must hold
-none of the text.
+none of the text. L1 keeps names in clear by definition, so there only the secret must be gone.
+
+Where code cannot be made safe to send, nothing of it is sent and the scan says so: every code
+finding has a payload or a reason that the command line and the report print.
 """
 
 import re
@@ -16,7 +19,8 @@ from pathlib import Path
 
 import pytest
 
-from codekavach.config import Settings, load_settings
+from codekavach.cli.scan import to_cli_result
+from codekavach.config import LoadedConfig, Settings, load_settings
 from codekavach.core.models import Candidate, CandidateKind, Language, PrivacyLevel
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.verdict import CandidateVerdict
@@ -27,9 +31,11 @@ from codekavach.core.pipeline.salt import ScanSalt
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
 from codekavach.parsing import parse
+from codekavach.privacy.detect.mask import blank_own_placeholders
 from codekavach.privacy.egress.ledger import open_reader
 from codekavach.privacy.slicing.languages import SHAPES
 from codekavach.privacy.stages import PrivacyPrepareStage
+from codekavach.report.model.scope import NOT_REVIEWED_LABELS
 from tests.support.ingest import SALT_HEX, stages_registry
 from tests.support.ledger_terms import assert_no_terms_in_ledger
 
@@ -55,6 +61,7 @@ class Reviewed:
     """What one scan sent and what came back."""
 
     def __init__(self, level: PrivacyLevel) -> None:
+        self.loaded: LoadedConfig
         self.level = level
         self.outcome: ScanOutcome
         self.settings: Settings
@@ -63,11 +70,29 @@ class Reviewed:
         self.verdicts: list[CandidateVerdict] = []
 
 
-@pytest.fixture(scope="module", params=[PrivacyLevel.L2, PrivacyLevel.L3, PrivacyLevel.L4], ids=str)
+LEVELS = (PrivacyLevel.L1, PrivacyLevel.L2, PrivacyLevel.L3, PrivacyLevel.L4)
+# One listed term for each language that is a keyword of its grammar, so nothing can replace it.
+KEYWORDS = ("return", "import")
+
+
+@pytest.fixture(scope="module", params=LEVELS, ids=str)
 def reviewed(
     request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
 ) -> Iterator[Reviewed]:
-    level: PrivacyLevel = request.param
+    yield from _review(tmp_path_factory, request.param, ())
+
+
+@pytest.fixture(scope="module", params=LEVELS, ids=str)
+def refused(
+    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
+) -> Iterator[Reviewed]:
+    """The same scan with listed terms that no level with code can hide."""
+    yield from _review(tmp_path_factory, request.param, KEYWORDS)
+
+
+def _review(
+    tmp_path_factory: pytest.TempPathFactory, level: PrivacyLevel, terms: tuple[str, ...]
+) -> Iterator[Reviewed]:
     base = tmp_path_factory.mktemp(f"languages-{level.value}")
     root = base / "project"
     shutil.copytree(PROJECT / "src", root / "src")
@@ -99,10 +124,10 @@ def reviewed(
             },
             cli_overrides={
                 "llm": {"tasks": ["triage"]},
-                "privacy": {"level": level.value},
+                "privacy": {"level": level.value, "domain_terms": list(terms)},
             },
         )
-        result.settings = loaded.settings
+        result.loaded, result.settings = loaded, loaded.settings
         result.outcome = run_scan(
             loaded,
             str(root),
@@ -136,6 +161,28 @@ def test_every_code_finding_is_sent(reviewed: Reviewed) -> None:
     assert {str(p.candidate_id) for p in reviewed.payloads} == code
 
 
+def test_a_code_finding_that_is_not_sent_is_reported_with_its_reason(refused: Reviewed) -> None:
+    result = refused.outcome.result
+    failures = {
+        str(item.item_id): item.error_code
+        for item in result.item_failures
+        if item.stage == "privacy-prepare"
+    }
+    code = {key for key, c in refused.candidates.items() if c.kind is not CandidateKind.SECRET}
+    sent = {str(payload.candidate_id) for payload in refused.payloads}
+    assert code <= sent | set(failures)
+    assert not sent & set(failures)
+    withheld = Counter(failures[key] for key in code - sent)
+    if refused.level in (PrivacyLevel.L2, PrivacyLevel.L3):
+        assert withheld  # ``return`` is a keyword of these languages, and code that has it stays
+    assert set(withheld) <= set(NOT_REVIEWED_LABELS)  # the report has words for the reason
+    assert to_cli_result(refused.outcome).not_prepared == dict(withheld)
+    for payload in refused.payloads:
+        text = blank_own_placeholders(payload.text.expose())
+        if refused.level is not PrivacyLevel.L4:  # closed vocabularies only: none is the client's
+            assert not re.search(r"return|import", text, re.IGNORECASE)
+
+
 def test_no_planted_text_is_in_the_ledger(reviewed: Reviewed) -> None:
     layout = StateLayout(reviewed.outcome.state_dir)
     reader = open_reader(layout, settings=reviewed.settings)
@@ -145,6 +192,9 @@ def test_no_planted_text_is_in_the_ledger(reviewed: Reviewed) -> None:
         if (text := reader.payload_text(record.payload_hash)) is not None
     ]
     assert len(sent) >= len(SHAPES)
+    if reviewed.level is PrivacyLevel.L1:
+        assert_no_terms_in_ledger(reader, PLANTED[-1:])
+        return
     assert_no_terms_in_ledger(reader, PLANTED)
     assert not [body for body in sent if _OWN_NUMBER.search(body)]
 
@@ -152,8 +202,8 @@ def test_no_planted_text_is_in_the_ledger(reviewed: Reviewed) -> None:
 def test_every_payload_is_code_that_parses(reviewed: Reviewed) -> None:
     levels = {p.level for p in reviewed.payloads}
     assert levels == {reviewed.level}
-    if reviewed.level is PrivacyLevel.L4:
-        return  # facts and a question, no code
+    if reviewed.level in (PrivacyLevel.L1, PrivacyLevel.L4):
+        return  # code with placeholders where a value was, or facts and a question
     for payload in reviewed.payloads:
         language: Language = reviewed.candidates[str(payload.candidate_id)].language
         parsed = parse("payload", language, payload.text.expose())

@@ -614,9 +614,10 @@ def terms_check_command(
 ) -> None:
     """Name the listed domain terms that are also public names.
 
-    A term such as "request" is also the name of a library object that stays in clear, so code
-    that uses it cannot be made safe to send and is not reviewed by the model. The terminal names
-    such terms; the JSON output carries their positions in the effective list, never a word.
+    A term such as "request" is also the name of a library object. It is replaced like a name of
+    yours, so the model no longer sees which library the code calls. A term that is a word of the
+    language, such as "return", cannot be replaced: code that uses it is not sent. The terminal
+    names such terms; the JSON output carries their positions in the effective list, never a word.
     """
     path = Path(target)
     if not path.is_dir():
@@ -642,8 +643,9 @@ def terms_check_command(
             console.print(f"  {term}", markup=False)
         if found:
             console.print(
-                "Code that uses these names is not sent, so the model does not review it. Remove "
-                "each one from privacy.domain_terms, or list the longer name that is yours.",
+                "The model does not see the library names among them, and code that uses a "
+                "language keyword among them is not sent, so it is not reviewed. Remove each one "
+                "from privacy.domain_terms, or list the longer name that is yours.",
                 markup=False,
             )
 

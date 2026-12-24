@@ -66,6 +66,10 @@ their occurrences carry ``DYNAMIC_CODE`` so that a file containing one is treate
 schema is INTERNAL with ``SERIALISATION_FIELD``, so that E09-04 renames the definition and its
 string form together. JSON keys written as string literals are E09-03's concern.
 
+**A public name that holds a business word.** A client may list ``ledger`` while the code calls a
+library's ``ledger_entries``. A placeholder inside the name is not code and the name in clear is
+refused by the guard, so the caller passes such names as ``hidden`` and they are renamed.
+
 **The allowlist is a disclosure.** ``kept_public_names()`` lists every name that leaves in clear,
 and the allowlist version is recorded with it, so the leakage harness can count the stack that the
 allowlist discloses (docs/research/INSIGHTS.md section 3.3 item 1). Nothing here claims to hide
@@ -82,6 +86,7 @@ default the table does not support.
 """
 
 import re
+from collections.abc import Collection
 from enum import StrEnum
 from typing import TYPE_CHECKING, Final, NamedTuple
 
@@ -146,6 +151,7 @@ class Rule(StrEnum):
     KEYWORD_OF_INTERNAL = "keyword_of_internal"
     INCOMPLETE_TABLE = "incomplete_table"
     CLIENT_ALIAS = "client_alias"
+    HIDDEN_TERM = "hidden_term"
     DEFAULT_INTERNAL = "default_internal"
 
 
@@ -193,13 +199,29 @@ class ConservativeCounts(NamedTuple):
 class ClassificationResult(NamedTuple):
     """Every decision of one file, in source order, with the provenance the payload records.
 
-    ``dynamic_only`` holds the dynamic names that no identifier of the file spells.
+    ``dynamic_only`` holds the dynamic names that no identifier of the file spells, and
+    ``hidden`` the names that are renamed wherever they stand (``classify_all``).
     """
 
     decisions: tuple[ClassificationDecision, ...]
     counts: ConservativeCounts
     allowlist_version: str
     dynamic_only: frozenset[str]
+    hidden: frozenset[str] = frozenset()
+
+    def hiding(self, names: Collection[str]) -> "ClassificationResult":
+        """This result with every occurrence of ``names`` INTERNAL, whatever decided it."""
+        if not names:
+            return self
+        return self._replace(
+            decisions=tuple(
+                d._replace(classification=IdentifierClass.INTERNAL, rule=Rule.HIDDEN_TERM)
+                if d.classification is IdentifierClass.PUBLIC and d.name in names
+                else d
+                for d in self.decisions
+            ),
+            hidden=self.hidden | frozenset(names),
+        )
 
     def kept_public_names(self) -> tuple[str, ...]:
         """The distinct names that leave in clear: those of every PUBLIC occurrence.
@@ -1162,11 +1184,13 @@ def classify_all(
     *,
     allowlist: PublicAllowlist | None = None,
     imports: ImportResolver | None = None,
+    hidden: Collection[str] = (),
 ) -> ClassificationResult:
     """Classify every identifier occurrence of ``parsed``, whose symbol table is ``symbols``.
 
     ``allowlist`` defaults to the bundled allowlist of the file's language; pass one built with
-    ``PublicAllowlist.from_settings`` to apply ``privacy.public_allowlist_extra``.
+    ``PublicAllowlist.from_settings`` to apply ``privacy.public_allowlist_extra``. A name in
+    ``hidden`` is INTERNAL even when it is public: it holds a business word of the client.
 
     Raises:
         NoAllowlistError: no allowlist is bundled for the file's language.
@@ -1175,7 +1199,7 @@ def classify_all(
     resolver = imports or DefaultImportResolver(parsed.language)
     classifier = IdentifierClassifier(symbols, resolver, resolved)
     classifier.attach(parsed)
-    return classifier.classify_file()
+    return classifier.classify_file().hiding(hidden)
 
 
 __all__ = [

@@ -573,8 +573,8 @@ def _public_domain_terms(ctx: CliContext) -> Outcome:
         return Outcome(CheckStatus.PASS, f"{listed} listed, none of them public", details)
     return Outcome(
         CheckStatus.WARN,
-        f"{len(found)} of {listed} listed also name a public library or language feature: code "
-        "that uses them is not reviewed by the model",
+        f"{len(found)} of {listed} listed also name a public library or language feature: the "
+        "model does not see such a library name, and code with such a keyword is not sent",
         details,
     )
 

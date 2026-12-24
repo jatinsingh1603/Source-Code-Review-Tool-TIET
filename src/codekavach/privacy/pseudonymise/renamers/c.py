@@ -15,6 +15,7 @@ generalised as one assigned to the macro's name would be (``#define MAX_PORT 808
 """
 
 import re
+from collections.abc import Collection
 from functools import lru_cache
 
 from tree_sitter import Node, Query, QueryCursor
@@ -23,18 +24,23 @@ from codekavach.core.models import Language
 from codekavach.parsing.loader import load_language
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.specs.c_family import C_BUILTINS, C_KEYWORDS
+from codekavach.privacy.detect.mask import PLACEHOLDER_MASK_PATTERN
 from codekavach.privacy.errors import PseudonymError
 from codekavach.privacy.pseudonymise.numbers import (
     NumberContext,
     NumberSite,
     generalise_literal,
 )
-from codekavach.privacy.pseudonymise.plan import EditReason, RenameEdit
+from codekavach.privacy.pseudonymise.plan import (
+    EditReason,
+    RenameEdit,
+    edits_around_placeholders,
+)
 from codekavach.privacy.pseudonymise.renamers.base import BaseRenamer, SourceFacts
 
 _MACRO_QUERY = "(preproc_arg) @macro"
 _PIECE = re.compile(
-    r"\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'|[A-Za-z_]\w*"
+    PLACEHOLDER_MASK_PATTERN.pattern + r"|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'|[A-Za-z_]\w*"
     r"|\.?\d(?:[eEpP][+-]|'(?=\w)|[\w.])*|\s+|.",
     re.DOTALL,
 )
@@ -54,7 +60,17 @@ def _macro_query(language: Language) -> Query:
 
 
 def _blank(text: str) -> str:
-    return "".join(ch if ch.isspace() else "x" for ch in text)
+    """``text`` with every character but spaces and placeholders as ``x``."""
+    out: list[str] = []
+    position = 0
+    for match in PLACEHOLDER_MASK_PATTERN.finditer(text):
+        out += ["".join(_shown(text[position : match.start()])), match.group()]
+        position = match.end()
+    return "".join([*out, *_shown(text[position:])])
+
+
+def _shown(text: str) -> list[str]:
+    return [ch if ch.isspace() else "x" for ch in text]
 
 
 def rewrite_macro(
@@ -72,6 +88,8 @@ def rewrite_macro(
     edits: list[RenameEdit] = []
     for match in _PIECE.finditer(original):
         piece = match.group(0)
+        if PLACEHOLDER_MASK_PATTERN.fullmatch(piece):
+            continue
         if piece[0] in "\"'" and len(piece) >= 2 and piece[-1] == piece[0]:
             new = piece[0] + _blank(piece[1:-1]) + piece[-1]
         elif _WORD.fullmatch(piece):
@@ -87,8 +105,7 @@ def rewrite_macro(
             continue
         if new != piece:
             offset = start + len(original[: match.start()].encode("utf-8"))
-            width = len(piece.encode("utf-8"))
-            edits.append(RenameEdit(offset, offset + width, new, EditReason.LITERAL))
+            edits.extend(edits_around_placeholders(offset, piece, new, EditReason.LITERAL))
     return edits
 
 
@@ -102,10 +119,30 @@ class CRenamer(BaseRenamer):
         """The start offsets of the macro bodies."""
         if parsed.tree is None:
             raise PseudonymError("a file without a syntax tree is not renamed")
-        captures = QueryCursor(_macro_query(self.language)).captures(parsed.tree.root_node)
         return SourceFacts(
-            macros=tuple((node.start_byte, _macro_name(node)) for node in captures.get("macro", []))
+            macros=tuple((node.start_byte, _macro_name(node)) for node in self._macros(parsed))
         )
+
+    def _macros(self, parsed: ParsedFile) -> list[Node]:
+        if parsed.tree is None:
+            return []
+        captures = QueryCursor(_macro_query(self.language)).captures(parsed.tree.root_node)
+        return captures.get("macro", [])
+
+    def replaced_literals(
+        self, parsed: ParsedFile, renamed: Collection[str]
+    ) -> list[tuple[int, int]]:
+        """The words of the macro bodies: each is renamed or blanked but for the public ones."""
+        data = parsed.source.expose().encode("utf-8")
+        ranges: list[tuple[int, int]] = []
+        for start, end in ((node.start_byte, node.end_byte) for node in self._macros(parsed)):
+            body = data[start:end].decode("utf-8")
+            for match in _PIECE.finditer(body):
+                word = match.group(0)
+                if _WORD.fullmatch(word) and (word in renamed or word not in self.keep):
+                    at = start + len(body[: match.start()].encode("utf-8"))
+                    ranges.append((at, at + len(word)))
+        return ranges
 
     def literal_edits(
         self, original: str, start: int, end: int, tokens: dict[str, str], facts: SourceFacts

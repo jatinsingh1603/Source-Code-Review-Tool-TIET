@@ -14,8 +14,10 @@ caller stores it before the payload may be sent.
 
 **A listed term inside a name.** ``harvest_quota`` with ``quota`` listed cannot become
 ``harvest_<TERM:domain:1>``: that is no longer code, so the slice could not be renamed and the
-candidate was never reviewed. Where the pseudonymiser replaces the whole name, the term is left to
-it; anywhere else (a string, a public name, a slice that does not parse) the placeholder is
+candidate was never reviewed. The same holds where a word is syntax and no name: a loop label, the
+tag of a heredoc, the path of an ``#include <...>``. Where the pseudonymiser replaces the whole
+word, the term is left to it, and a public name that holds a term is renamed like a name of the
+client; anywhere else (a string, a comment, a slice that does not parse) the placeholder is
 written as before. The egress guard searches the finished payload for every term, so a name that
 was not replaced after all blocks the request.
 
@@ -151,15 +153,20 @@ class Sanitiser:
         level: PrivacyLevel,
         text: str,
         spans: tuple[TypedSpan, ...],
-    ) -> tuple[TypedSpan, ...]:
-        """``spans`` without the terms that lie wholly in names the pseudonymiser replaces."""
+    ) -> tuple[tuple[TypedSpan, ...], frozenset[str]]:
+        """``spans`` without the terms in names and tags the pseudonymiser replaces.
+
+        The second value holds the public names it must replace for that.
+        """
         terms = [span for span in spans if span.kind is PlaceholderKind.TERM]
         if not terms or level not in _RENAMED:
-            return spans
-        names = self.engine.renamed_names(slice_, text)
+            return spans, frozenset()
+        names, hidden = self.engine.renamed_names(
+            slice_, text, [(span.start_byte, span.end_byte) for span in terms]
+        )
         data = text.encode("utf-8")
         replaced = {span for span in terms if _in_names(data, span, names)}
-        return tuple(span for span in spans if span not in replaced)
+        return tuple(span for span in spans if span not in replaced), hidden
 
     def run(
         self,
@@ -185,7 +192,7 @@ class Sanitiser:
                 registry=self.registry,
             )
             spans = _in_client_text(layout, spans)
-            spans = self._without_renamed_terms(slice_, level, layout.text, spans)
+            spans, hidden = self._without_renamed_terms(slice_, level, layout.text, spans)
             redaction = Redactor().redact(
                 layout.text, spans, numbering=self.numbering, coarse=self.coarse
             )
@@ -201,6 +208,7 @@ class Sanitiser:
                 level=level,
                 scan_id=self.scan_id,
                 generator=generator,
+                hidden=hidden,
             )
         except (PseudonymError, NotImplementedError):
             raise SanitiseError(PRIVACY_PSEUDONYMISE_FAILED) from None

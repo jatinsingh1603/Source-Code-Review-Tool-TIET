@@ -74,7 +74,14 @@ NOT_REVIEWED_LABELS: dict[str, str] = {
     "privacy_detector_unavailable": (
         "a detector that privacy.detect requires is not available on this host, so nothing was sent"
     ),
-    "privacy_pseudonymise_failed": "pseudonymisation failed, so nothing was sent (fail closed)",
+    "privacy_pseudonymise_failed": (
+        "the names in the code could not all be replaced (code with syntax errors, or a listed "
+        "domain term that is a keyword of the language), so nothing was sent"
+    ),
+    "privacy_redaction_failed": (
+        "the secrets and terms in the code could not all be replaced, so nothing was sent"
+    ),
+    "privacy_validation_failed": "the prepared code failed its last check, so nothing was sent",
     "existed_before_change": "not reviewed: existed before this change",
     "finding_suppressed": "not reviewed: suppressed, with the justification given in the report",
     "finding_in_baseline": "not reviewed: accepted as known in the baseline",

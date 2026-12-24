@@ -128,8 +128,17 @@ ITEM_FAILURE_WORDS: Final = {
         "warning",
     ),
     "privacy_pseudonymise_failed": (
-        "pseudonymisation did not succeed, so the request was aborted (fail closed, I4)",
-        "info",
+        "the names in the code could not all be replaced (code with syntax errors, or a listed "
+        "domain term that is a keyword of the language), so nothing was sent",
+        "warning",
+    ),
+    "privacy_redaction_failed": (
+        "the secrets and terms in the code could not all be replaced, so nothing was sent",
+        "warning",
+    ),
+    "privacy_validation_failed": (
+        "the prepared code failed its last check, so nothing was sent",
+        "warning",
     ),
     "existed_before_change": (
         "the base of the change has the finding too, so it was not reviewed again",

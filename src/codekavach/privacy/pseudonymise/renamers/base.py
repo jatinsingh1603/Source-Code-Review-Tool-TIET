@@ -30,7 +30,7 @@ plan raises ``PseudonymError``; no text is produced.
 """
 
 import re
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, ClassVar, Final, Protocol
 
@@ -64,13 +64,19 @@ from codekavach.privacy.pseudonymise.plan import (
     edits_around_placeholders,
 )
 from codekavach.privacy.pseudonymise.renamers.numbers import NUMBER_NODES, number_edits
-from codekavach.privacy.pseudonymise.residue import SPECIAL_LEAVES, residue_edits
+from codekavach.privacy.pseudonymise.residue import (
+    SPECIAL_LEAVES,
+    SYNTAX_LEAVES,
+    residue_edits,
+    syntax_ranges,
+)
 
 if TYPE_CHECKING:
     from codekavach.parsing.models import ParsedFile
 
 BLANK_MARKER: Final = "x"
 _LEAF_GROUPS: Final = {"number": NUMBER_NODES, "special": SPECIAL_LEAVES}
+_SYNTAX_GROUPS: Final = {"syntax": SYNTAX_LEAVES, "number": NUMBER_NODES}
 _NAME_NOTES: Final = frozenset(
     {ClassificationNote.DYNAMIC_NAME, ClassificationNote.SERIALISATION_FIELD}
 )
@@ -276,6 +282,15 @@ class BaseRenamer:
         """The public host an import path starts with, which stays in clear (Go), or nothing."""
         return ""
 
+    def replaced_literals(
+        self, parsed: "ParsedFile", renamed: Collection[str]
+    ) -> list[tuple[int, int]]:
+        """The byte ranges of the strings that ``literal_edits`` replaces as a whole.
+
+        ``renamed`` holds the names that this renamer gives a token.
+        """
+        return []
+
     def literal_edits(
         self, original: str, start: int, end: int, tokens: dict[str, str], facts: SourceFacts
     ) -> list[RenameEdit] | None:
@@ -284,6 +299,70 @@ class BaseRenamer:
         ``None`` leaves the string to the common path. An empty list keeps the string as written.
         """
         return None
+
+    @staticmethod
+    def _syntax_leaves(parsed: "ParsedFile") -> dict[str, list[Node]]:
+        if parsed.tree is None:
+            return {}
+        query = load_kind_query(parsed.language, _SYNTAX_GROUPS, jsx=parsed.jsx)
+        return QueryCursor(query).captures(parsed.tree.root_node)
+
+    def public_names_at(
+        self,
+        parsed: "ParsedFile",
+        classification: ClassificationResult,
+        words: Sequence[tuple[int, int]],
+    ) -> frozenset[str]:
+        """The public names, tags and header words with an occurrence that holds one of ``words``.
+
+        ``words`` are byte ranges. Given to ``ClassificationResult.hiding``, these names are
+        replaced like the client's own.
+        """
+        if not words:
+            return frozenset()
+        public = [d for d in classification.decisions if d.classification is IdentifierClass.PUBLIC]
+        ranges = ByteOffsets(parsed.source.expose()).ranges_of(public)
+        standing = [
+            *((start, end, d.name) for d, (start, end) in zip(public, ranges, strict=True)),
+            *syntax_ranges(self._syntax_leaves(parsed).get("syntax", []), lambda _: False, None),
+        ]
+        return frozenset(
+            name
+            for start, end, name in standing
+            if any(start <= first and last <= end for first, last in words)
+        )
+
+    def replaced_ranges(
+        self,
+        parsed: "ParsedFile",
+        classification: ClassificationResult,
+        allowlist: PublicAllowlist,
+    ) -> list[tuple[int, int]]:
+        """The byte ranges, in order, whose text ``plan`` replaces with something of ours.
+
+        The renamed identifiers, the numbers that are rounded, and the words that are syntax and
+        no identifier: a tag, a label, the path of an ``#include <...>``. A placeholder in one of
+        them is not code, so whoever redacts the text first leaves these to the renamer. Empty for
+        a text that does not parse.
+        """
+        if parsed.error_count or parsed.tree is None:
+            return []
+        renamed = [
+            d for d in classification.decisions if d.classification is IdentifierClass.INTERNAL
+        ]
+        ranges = set(ByteOffsets(parsed.source.expose()).ranges_of(renamed))
+        leaves = self._syntax_leaves(parsed)
+        ranges.update(
+            (start, end)
+            for start, end, _ in syntax_ranges(
+                leaves.get("syntax", []), allowlist.is_public, classification.hidden
+            )
+        )
+        ranges.update(
+            (edit.start_byte, edit.end_byte) for edit in number_edits(leaves.get("number", []), [])
+        )
+        ranges.update(self.replaced_literals(parsed, {d.name for d in renamed}))
+        return sorted(ranges)
 
     # --- the contract ---------------------------------------------------------------------
 
@@ -375,6 +454,7 @@ class BaseRenamer:
                     tokens.get(word)
                     or generator.token(PseudonymKind.VAR, self.canonical_name(word))
                 ),
+                hidden=classification.hidden,
             )
         )
         plan = RenamePlan.build(identifiers, [*literals, *numbers], comments, source=data)

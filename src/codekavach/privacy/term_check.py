@@ -3,14 +3,15 @@
 Owning epic: E08.
 
 At L2 and L3 a public name (Flask's ``request``, the keyword ``return``) stays in clear, because the
-model needs it and it identifies nobody. A domain term with the same spelling cannot be replaced
-there: a placeholder in the place of a library name is no longer code, so every slice that uses
-the name fails closed and is not reviewed. That is safe and easy to miss, so ``codekavach doctor``
+model needs it and it identifies nobody. A domain term with the same spelling costs something
+there. A library name is renamed like a name of the client, so the model no longer sees what is
+called. A keyword cannot be renamed and a placeholder in its place is not code, so every slice that
+uses it fails closed and is not reviewed. That is safe and easy to miss, so ``codekavach doctor``
 counts such terms and ``codekavach privacy terms check`` names them.
 
 A term is compared the way the detector matches it (``fold``): ``Http-Client`` is ``httpclient``.
 Only a term equal to a public name is reported. One that is a part of a public name (``quest`` in
-``request``) can fail a slice as well, but it is far more often a word of the business.
+``request``) hides that name as well, but it is far more often a word of the business.
 """
 
 from typing import Final

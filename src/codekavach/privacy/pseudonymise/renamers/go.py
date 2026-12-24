@@ -22,6 +22,7 @@ repository, are shaped; a host that is not public (``gitlab.examplebank.in``) is
 """
 
 import re
+from collections.abc import Collection
 from functools import lru_cache
 from typing import Final
 
@@ -30,9 +31,14 @@ from tree_sitter import Query, QueryCursor
 from codekavach.core.models import Language
 from codekavach.parsing.loader import load_language
 from codekavach.parsing.models import ParsedFile
+from codekavach.privacy.detect.mask import PLACEHOLDER_MASK_PATTERN
 from codekavach.privacy.errors import PseudonymError
 from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist, public_hosts
-from codekavach.privacy.pseudonymise.plan import EditReason, RenameEdit
+from codekavach.privacy.pseudonymise.plan import (
+    EditReason,
+    RenameEdit,
+    edits_around_placeholders,
+)
 from codekavach.privacy.pseudonymise.renamers.base import BaseRenamer, SourceFacts
 
 _QUERY = """
@@ -88,6 +94,7 @@ SAFE_RULES: Final = frozenset(
 )  # fmt: skip
 _PAIR: Final = re.compile(r'(?<![\w.-])([\w.-]++):"((?:[^"\\]|\\.)*)"')
 _NUMBER: Final = re.compile(r"-?[0-9.]+")
+_WORD: Final = re.compile(r"\w+")
 
 
 @lru_cache(maxsize=1)
@@ -95,8 +102,23 @@ def _query() -> Query:
     return Query(load_language(Language.GO), _QUERY)
 
 
+def _around_placeholders(text: str) -> str:
+    """``text`` with its placeholders as they are and every other word blanked."""
+    out: list[str] = []
+    position = 0
+    for match in PLACEHOLDER_MASK_PATTERN.finditer(text):
+        out.append(_WORD.sub(lambda word: "x" * len(word.group()), text[position : match.start()]))
+        out.append(match.group())
+        position = match.end()
+    out.append(_WORD.sub(lambda word: "x" * len(word.group()), text[position:]))
+    return "".join(out)
+
+
 def rewrite_tag(tag: str, token: str) -> str:
-    """``tag`` with every name replaced by ``token``; the public keys and the grammar stay."""
+    """``tag`` with every name replaced by ``token``; the public keys and the grammar stay.
+
+    A placeholder that the redactor wrote (a secret in ``default:"..."``) stays as well.
+    """
     out: list[str] = []
     position = 0
     for match in _PAIR.finditer(tag):
@@ -107,12 +129,16 @@ def rewrite_tag(tag: str, token: str) -> str:
         position = match.end()
     rest = tag[position:]
     if rest.strip():
+        if PLACEHOLDER_MASK_PATTERN.search(tag):
+            return _around_placeholders(tag)
         return token  # not the key:"value" form: nothing in it can be told from a name
     out.append(rest)
     return "".join(out)
 
 
 def _value(key: str, value: str, token: str) -> str:
+    if PLACEHOLDER_MASK_PATTERN.search(value):
+        return _around_placeholders(value)
     if key in NAME_KEYS:
         head, *options = value.split(",")
         kept = [option for option in options if option in SAFE_OPTIONS]
@@ -176,6 +202,24 @@ class GoRenamer(BaseRenamer):
         host, found, _ = content.partition("/")
         return host if found and host in public_hosts(allowlist.package_names()) else ""
 
+    def replaced_literals(
+        self, parsed: ParsedFile, renamed: Collection[str]
+    ) -> list[tuple[int, int]]:
+        """The words of the tags of renamed fields that ``rewrite_tag`` does not keep."""
+        data = parsed.source.expose().encode("utf-8")
+        ranges: list[tuple[int, int]] = []
+        for start, field in self.facts(parsed).tag_fields:
+            if field not in renamed:
+                continue
+            end = data.index(data[start - 1 : start], start)
+            tag = data[start:end].decode("utf-8")
+            kept = set(_WORD.findall(rewrite_tag(tag, "")))
+            for word in _WORD.finditer(tag):
+                if word.group() not in kept:
+                    at = start + len(tag[: word.start()].encode("utf-8"))
+                    ranges.append((at, at + len(word.group().encode("utf-8"))))
+        return ranges
+
     def literal_edits(
         self, original: str, start: int, end: int, tokens: dict[str, str], facts: SourceFacts
     ) -> list[RenameEdit] | None:
@@ -187,5 +231,5 @@ class GoRenamer(BaseRenamer):
             if token is None:
                 return None  # the field stays in clear, so its tag is shaped like any text
             new = rewrite_tag(original, token)
-            return [] if new == original else [RenameEdit(start, end, new, EditReason.NAME_STRING)]
+            return edits_around_placeholders(start, original, new, EditReason.NAME_STRING)
         return None
