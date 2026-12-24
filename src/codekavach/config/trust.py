@@ -253,7 +253,13 @@ def check_restricted(
 # --- tighten-only keys (E03-26) ----------------------------------------------------------------
 
 Comparator = Callable[[Any, Any], bool]
-PROTECTED_STAGES: tuple[str, ...] = ("privacy-prepare", "restore", "aggregate", "rate")
+PROTECTED_STAGES: tuple[str, ...] = (
+    "privacy-prepare",
+    "restore",
+    "verify",
+    "aggregate",
+    "rate",
+)
 _DROPPED_RULE = "drops a stricter path rule from the user configuration"
 
 

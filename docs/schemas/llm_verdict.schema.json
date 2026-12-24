@@ -1,5 +1,30 @@
 {
   "$defs": {
+    "ClaimedSanitiser": {
+      "additionalProperties": false,
+      "description": "The one check or sanitiser a dismissal rests on, and the payload line that applies it.",
+      "properties": {
+        "line": {
+          "description": "0 when the model named no line.",
+          "maximum": 100000,
+          "minimum": 0,
+          "title": "Line",
+          "type": "integer"
+        },
+        "name": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "line"
+      ],
+      "title": "ClaimedSanitiser",
+      "type": "object"
+    },
     "Confidence": {
       "description": "Confidence in a candidate or verdict, in ascending order.",
       "enum": [
@@ -51,6 +76,30 @@
       ],
       "title": "ContextRequest",
       "type": "object"
+    },
+    "SecureExample": {
+      "additionalProperties": false,
+      "description": "The corrected code a model proposes: advice, checked on this machine and never applied.",
+      "properties": {
+        "code": {
+          "maxLength": 2500,
+          "minLength": 1,
+          "title": "Code",
+          "type": "string"
+        },
+        "language": {
+          "default": "",
+          "description": "The language as the model named it; may be empty.",
+          "maxLength": 32,
+          "title": "Language",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "title": "SecureExample",
+      "type": "object"
     }
   },
   "$id": "urn:codekavach:schema:llm_verdict:1",
@@ -69,6 +118,18 @@
       "maxItems": 20,
       "title": "Cited Lines",
       "type": "array"
+    },
+    "claimed_sanitiser": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ClaimedSanitiser"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "What a dismissal says makes the value safe, when it named one."
     },
     "confidence": {
       "$ref": "#/$defs/Confidence",
@@ -132,6 +193,18 @@
       "default": 1,
       "title": "Schema Version",
       "type": "integer"
+    },
+    "secure_example": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SecureExample"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The corrected code of a confirmed finding, when one was written."
     }
   },
   "required": [

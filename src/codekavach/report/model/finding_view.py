@@ -21,6 +21,7 @@ from typing import Any, ClassVar, Final, Literal
 from pydantic import Field
 
 from codekavach.core.models.base import DataClassification, KavachModel
+from codekavach.core.models.discovery import DiscoveryResults
 from codekavach.core.models.enums import ContextKind, Severity
 from codekavach.core.models.finding import Finding, LLMReviewRef, ModelDiscovery
 from codekavach.core.models.taxonomy import TaxonomyRef
@@ -305,6 +306,25 @@ class DiscoveryView(KavachModel):
         )
 
 
+def discoveries_dropped(findings: Iterable[Finding], results: DiscoveryResults) -> int:
+    """The suggestions left out because their line or a name was not in the code the model saw."""
+    beside = sum(
+        review.check.discoveries_dropped
+        for finding in findings
+        for review in finding.provenance.llm_reviews
+        if review.check is not None
+    )
+    return beside + results.dropped
+
+
+def dropped_sentence(count: int) -> str:
+    """How many suggestions were left out, as a sentence; empty when none was."""
+    if not count:
+        return ""
+    these = "1 further suggestion was" if count == 1 else f"{count} further suggestions were"
+    return f"{these} left out: the line or a name was not in the code the model was shown."
+
+
 # What a model asked for, as the start of a sentence part: "the callers of `load_account`".
 _NEED_WORDS: Final = {
     ContextKind.CALLEE_BODY: "the body of",
@@ -336,6 +356,15 @@ class VerdictView(KavachModel):
     )
     needs: tuple[str, ...] = Field(
         default=(), description="What an undecided model still needed to see, in words."
+    )
+    evidence: str = Field(
+        default="", description="What this machine could confirm of the answer, in words."
+    )
+    rationale: str = Field(
+        default="", description="``supported``, ``unsupported`` or ``not_checked``; else empty."
+    )
+    example_check: str = Field(
+        default="", description="What the reporting rule says about the corrected code, in words."
     )
 
     @property
@@ -671,6 +700,9 @@ def _verdict(finding: Finding) -> VerdictView | None:
         context_rounds=review.context_rounds,
         votes=_votes(review.consensus),
         needs=_needs(review),
+        evidence=review.check.rationale_text if review.check is not None else "",
+        rationale=review.check.rationale if review.check is not None else "",
+        example_check=review.check.example_text if review.check is not None else "",
     )
 
 

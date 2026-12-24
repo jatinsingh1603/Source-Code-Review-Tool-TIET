@@ -149,8 +149,9 @@ says nothing about them. Their evidence is the precision of the rule plus 0.25 t
 
 **Model consistency.** A "vulnerable" verdict counts high 1.0, medium 0.7, low 0.4; a "not
 vulnerable" verdict counts one minus that. When the model answered more than once, the value is
-first multiplied by the share of the deciding answers that agree. An abstention, a tie and a
-dismissal that cites no line of a finding the engine was sure of add nothing.
+first multiplied by the share of the deciding answers that agree. An abstention, a tie, a
+dismissal that cites no line of a finding the engine was sure of and a dismissal whose reason did
+not hold when it was checked on this machine add nothing.
 
 The model's share of the score is `risk.confidence.llm_weight` (0.4 by default, at most 0.5, 0 to
 ignore the model); the evidence has the rest, or everything when there is no verdict. A "not

@@ -16,7 +16,7 @@ from typing import Any, Final
 
 from codekavach.config.models.reporting import ReportingSettings
 from codekavach.report.model.document import ReportDocument
-from codekavach.report.model.finding_view import DISCOVERY_NOTE
+from codekavach.report.model.finding_view import DISCOVERY_NOTE, dropped_sentence
 from codekavach.report.render.theme import Theme
 
 MARKDOWN_LIMIT: Final = 60_000
@@ -173,13 +173,13 @@ def _roadmap_lines(doc: ReportDocument) -> list[str]:
 
 def _discovery_lines(doc: ReportDocument) -> list[str]:
     """Issues the discover task suggested: unconfirmed, apart from the findings (E23-02)."""
+    head = ["## Issues suggested by the model (unconfirmed)", "", DISCOVERY_NOTE, ""]
+    if doc.discoveries_dropped:
+        head += [dropped_sentence(doc.discoveries_dropped), ""]
     if not doc.discoveries:
-        return []
+        return head if doc.discoveries_dropped else []
     return [
-        "## Issues suggested by the model (unconfirmed)",
-        "",
-        DISCOVERY_NOTE,
-        "",
+        *head,
         "| Near | Suggested issue | Status | CWE | Location |",
         "|---|---|---|---|---|",
         *(
@@ -211,6 +211,8 @@ def _detail_chunks(doc: ReportDocument) -> list[str]:
             entry.append(f"- **Model assessment:** {md(v.verdict.label)} ({md(source)})")
             if v.verdict.votes:
                 entry.append(f"- **How the model voted:** {md(v.verdict.votes)}")
+            if v.verdict.evidence:
+                entry.append(f"- **Evidence check:** {md(v.verdict.evidence)}")
             if v.verdict.needs:
                 entry.append(f"- **The model still needed:** {md('; '.join(v.verdict.needs))}")
         chunks.append("\n".join(entry) + "\n")

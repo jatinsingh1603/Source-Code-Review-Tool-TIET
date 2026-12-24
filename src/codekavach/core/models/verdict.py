@@ -78,11 +78,36 @@ class ContextRequest(KavachModel):
     )
 
 
+MAX_EXAMPLE_CHARS = 2500
+
+
+class SecureExample(KavachModel):
+    """The corrected code a model proposes: advice, checked on this machine and never applied."""
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.UNTRUSTED
+
+    code: UntrustedText = Field(min_length=1, max_length=MAX_EXAMPLE_CHARS)
+    language: UntrustedText = Field(
+        default="", max_length=32, description="The language as the model named it; may be empty."
+    )
+
+
+class ClaimedSanitiser(KavachModel):
+    """The one check or sanitiser a dismissal rests on, and the payload line that applies it."""
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.UNTRUSTED
+
+    name: UntrustedText = Field(min_length=1, max_length=128)
+    line: int = Field(ge=0, le=MAX_LINE, description="0 when the model named no line.")
+
+
 class LLMVerdict(VersionedModel):
     """The model's structured answer for one candidate, in pseudonym space."""
 
     DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.UNTRUSTED
     SCHEMA_VERSION: ClassVar[int] = 1
+    # Fields the review flow fills from the wire answer of a task; never asked for by this schema.
+    NOT_ASKED: ClassVar[tuple[str, ...]] = ("secure_example", "claimed_sanitiser")
 
     is_vulnerable: bool | None = Field(
         description=(
@@ -124,6 +149,12 @@ class LLMVerdict(VersionedModel):
         max_length=MAX_CITED_LINES,
         description="List the line numbers of the given code that your answer relies on.",
     )
+    secure_example: SecureExample | None = Field(
+        default=None, description="The corrected code of a confirmed finding, when one was written."
+    )
+    claimed_sanitiser: ClaimedSanitiser | None = Field(
+        default=None, description="What a dismissal says makes the value safe, when it named one."
+    )
 
     @field_validator("cited_lines", mode="before")
     @classmethod
@@ -149,8 +180,11 @@ class LLMVerdict(VersionedModel):
         """
         schema: dict[str, Any] = copy.deepcopy(cls.model_json_schema(mode="validation"))
         schema.pop("x-schema-version", None)
-        schema["properties"].pop("schema_version", None)
+        for name in ("schema_version", *cls.NOT_ASKED):
+            schema["properties"].pop(name, None)
         definitions: dict[str, Any] = schema.get("$defs", {})
+        for name in ("SecureExample", "ClaimedSanitiser"):
+            definitions.pop(name, None)
         offer_supported_context(definitions)
         if inline_refs:
             schema = _inline(schema, definitions)

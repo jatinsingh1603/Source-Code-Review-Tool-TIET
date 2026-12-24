@@ -57,7 +57,11 @@ from codekavach.report.model.document import (
     ZeroLeak,
     compute_content_hash,
 )
-from codekavach.report.model.finding_view import DiscoveryView, FindingView
+from codekavach.report.model.finding_view import (
+    DiscoveryView,
+    FindingView,
+    discoveries_dropped,
+)
 from codekavach.report.model.ids import ReportIdScheme, assign_report_ids
 from codekavach.report.model.method import (
     Methodology,
@@ -758,6 +762,9 @@ def build_report_document(
         )
         + tuple(
             DiscoveryView.of(item) for item in (ledger_summary or LedgerSummary()).discovery.issues
+        ),
+        discoveries_dropped=discoveries_dropped(
+            ordered, (ledger_summary or LedgerSummary()).discovery
         ),
         facts=facts,
         executive=executive,

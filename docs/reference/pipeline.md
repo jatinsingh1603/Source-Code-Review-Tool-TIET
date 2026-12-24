@@ -23,7 +23,7 @@ A scan is an ordered list of **stages**. A stage declares which artefact keys it
 - Plugins are discovered through entry points and loaded lazily. The `[plugins]` allow-list and disable-list are applied before anything is imported (`codekavach.core.plugins.policy`).
 - `build_plan` or `plan_from_stages` turns stages into a `RunPlan`: the resolved order, the waves (stages of one wave do not depend on each other) and the stages that were left out, with the reason.
 - `Orchestrator.run` executes a plan. `run_scan` (`codekavach.core.pipeline.runner`) wraps it with the state directory, the stage cache, the manifest, the checkpoint and the local database.
-- A scan's stage names, artefact keys and the order of the default pipeline are: `ingest`, `parse`, `analyse`, `aggregate`, `privacy-prepare`, `llm-review`, `restore`, `rate`, `report`, `sync`.
+- A scan's stage names, artefact keys and the order of the default pipeline are: `ingest`, `parse`, `analyse`, `aggregate`, `privacy-prepare`, `llm-review`, `restore`, `verify`, `rate`, `report`, `sync`.
 
 ## The Stage protocol and its metadata
 
@@ -67,6 +67,7 @@ The defaults by category (`CATEGORY_DEFAULTS`):
 | `privacy-prepare` | `fail_closed` | no | yes |
 | `llm-review` | `fail_closed` | no | yes |
 | `restore` | `fail_closed` | no | yes |
+| `verify` | `degrade` | no | yes |
 | `rate` | `degrade` | yes | no |
 | `report` | `degrade` | no | no |
 | `sync` | `degrade` | no | no |
@@ -133,6 +134,7 @@ Stages are wired together by key. A key matches `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9
 | `privacy.context` | `privacy-prepare` | Transient; raw code. The service that answers context requests. An LLM stage may not read it. |
 | `verdicts.raw` | `llm-review` | In pseudonym space. |
 | `verdicts.restored` | `restore` | |
+| `verdicts.checks` | `verify` | Raw code: whether the reason of each answer holds and what the reporting rule says about its corrected code. |
 | `slices.expanded` | `restore` | Raw code: the wider slice of each context round. |
 | `payloads.expanded` | `restore` | Each payload of a context round, without its text. |
 | `rules.coverage` | `analyse-rules` | The languages of the scan at least one pattern rule looked at. |

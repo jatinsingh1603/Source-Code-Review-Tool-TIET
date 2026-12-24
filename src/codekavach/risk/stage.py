@@ -32,6 +32,7 @@ from codekavach.config.models.root import Settings
 from codekavach.core.log import get_logger
 from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.canonical import sha256_hex
+from codekavach.core.models.check import EvidenceCheck, VerdictCheck
 from codekavach.core.models.disclosure import DisclosureRows
 from codekavach.core.models.discovery import DiscoveryResults
 from codekavach.core.models.enums import (
@@ -88,6 +89,7 @@ from codekavach.risk.taxonomy.mapper import EMPTY, Annotations, StandardsAnnotat
 _log = get_logger(__name__)
 
 RATE_FAILED: Final = "rate_failed"
+MAX_SHOWN_EXAMPLE: Final = 3500  # with the longest guidance it still fits a finding's remediation
 
 
 def _restored(ctx: RunContext) -> dict[str, RestoredVerdict]:
@@ -105,7 +107,37 @@ def _restored(ctx: RunContext) -> dict[str, RestoredVerdict]:
     return {str(item.candidate_id): item for item in items}
 
 
-def _review_ref(usable: RestoredVerdict) -> LLMReviewRef | None:
+def _checks(ctx: RunContext) -> dict[str, EvidenceCheck]:
+    """What the verify stage found, by candidate; empty when it did not run."""
+    if not ctx.artefacts.has(keys.VERDICT_CHECKS):
+        return {}
+    items = ctx.artefacts.get_list(keys.VERDICT_CHECKS, VerdictCheck)
+    return {str(item.candidate_id): item.check for item in items}
+
+
+def remediation_text(verdict: RestoredVerdict, check: EvidenceCheck | None) -> str:
+    """The model's guidance and its corrected code, with what the check says about the code.
+
+    Code in which the same flaw was found again is left out: only the guidance is shown.
+    """
+    parts = [verdict.remediation.strip()]
+    example = verdict.secure_example
+    if example is not None and len(example.code) > MAX_SHOWN_EXAMPLE:
+        parts.append("The model also wrote a corrected example. It is too long to show here.")
+    elif example is not None and check is not None and check.example == "still_present":
+        parts.append(
+            "The model also wrote a corrected example. It is left out, because "
+            f"{check.example_text}."
+        )
+    elif example is not None:
+        language = "".join(ch for ch in example.language.lower() if ch.isascii() and ch.isalnum())
+        code = example.code.replace("```", "'''")
+        said = (check.example_text if check is not None else "") or "could not be checked"
+        parts.append(f"Secure example:\n```{language}\n{code}\n```\nCheck of this example: {said}.")
+    return "\n\n".join(part for part in parts if part)
+
+
+def _review_ref(usable: RestoredVerdict, check: EvidenceCheck | None = None) -> LLMReviewRef | None:
     """The review of a finding, from the request that produced the verdict; never guessed."""
     source = usable.provenance
     if source is None:
@@ -139,6 +171,7 @@ def _review_ref(usable: RestoredVerdict) -> LLMReviewRef | None:
             for item in asked[:3]
         ),
         discovered=usable.discovered[:5],
+        check=check,
     )
 
 
@@ -417,10 +450,16 @@ def build_finding(
     *,
     cache: dict[str, RawCode | None],
     rater: Rater | None = None,
+    check: EvidenceCheck | None = None,
 ) -> Finding:
-    """One finding from ``candidate`` and, when it has a usable answer, its restored verdict."""
+    """One finding from ``candidate`` and, when it has a usable answer, its restored verdict.
+
+    A dismissal that ``check`` set aside counts as an answer without a verdict.
+    """
     rater = rater or Rater(ctx.config)
     usable = verdict if verdict is not None and not verdict.verdict_dropped else None
+    if usable is not None and check is not None and check.dismissal_set_aside:
+        usable = usable.evolve(is_vulnerable=None)
     cwe = candidate.cwe or (usable.cwe if usable else ())
     signals = rater.signals(candidate)
     context = _context(ctx, candidate, tuple(cwe), rater, signals)
@@ -447,7 +486,7 @@ def build_finding(
     severity = rating.severity
     emit_v31 = ctx.config.risk.cvss.emit_v31
     notes = rater.annotations(tuple(cwe))
-    review = _review_ref(usable) if usable is not None else None
+    review = _review_ref(usable, check) if usable is not None else None
     impact_narrative = (usable.impact if usable else "") or (
         f"CVSS v4.0 {rating.cvss4_score} ({rating.nomenclature}); "
         f"OWASP impact {rating.owasp.impact_band}"
@@ -481,7 +520,9 @@ def build_finding(
                 rating.owasp.likelihood_band, context.has_taint_path, context.entry_point
             )[:2000],
         ),
-        remediation=((usable.remediation if usable else "") or notes.remediation)[:8000],
+        remediation=((remediation_text(usable, check) if usable else "") or notes.remediation)[
+            :8000
+        ],
         status=FindingStatus.OPEN,
         provenance=Provenance(
             origin=DetectionOrigin.DETERMINISTIC,
@@ -514,11 +555,12 @@ class RateStage:
     """Turns candidates and their restored verdicts into rated findings and a scan summary."""
 
     name = "rate"
-    version = "3"
+    version = "4"
     requires = frozenset({keys.CANDIDATES})
     optional_requires = frozenset(
         {
             keys.VERDICTS_RESTORED,
+            keys.VERDICT_CHECKS,
             keys.FILES,
             keys.DISCLOSED,
             keys.DISCOVERY,
@@ -534,6 +576,7 @@ class RateStage:
         """Publish a finding per candidate that could be built, and a summary of them."""
         candidates = ctx.artefacts.get_list(keys.CANDIDATES, Candidate)
         verdicts = _restored(ctx)
+        checks = _checks(ctx)
         cache: dict[str, RawCode | None] = {}
         rater = Rater(ctx.config)
         findings: list[Finding] = []
@@ -547,6 +590,7 @@ class RateStage:
                         verdicts.get(str(candidate.id)),
                         cache=cache,
                         rater=rater,
+                        check=checks.get(str(candidate.id)),
                     )
                 )
         findings.sort(key=Finding.sort_key)

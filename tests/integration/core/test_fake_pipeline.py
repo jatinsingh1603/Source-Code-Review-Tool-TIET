@@ -130,6 +130,12 @@ def test_fake_stages_match_the_contract_table() -> None:
         ),
         "llm-review": (StageCategory.LLM, {k.PAYLOADS_SANITISED}, set(), {k.VERDICTS_RAW}),
         "restore": (StageCategory.RESTORE, {k.VERDICTS_RAW}, set(), {k.VERDICTS_RESTORED}),
+        "verify": (
+            StageCategory.VERIFY,
+            {k.CANDIDATES},
+            {k.VERDICTS_RESTORED},
+            {k.VERDICT_CHECKS},
+        ),
         "rate": (
             StageCategory.RATE,
             {k.CANDIDATES},
@@ -231,7 +237,7 @@ def test_llm_disabled_excludes_the_egress_path(fake_site: Path, repo: Path) -> N
     outcome = scan(repo, persist=False)
     assert outcome.result.status is ScanStatus.COMPLETED
     assert {(item.name, item.reason_code) for item in outcome.result.excluded} == {
-        (name, "llm_disabled") for name in EGRESS_PATH
+        (name, "llm_disabled") for name in {*EGRESS_PATH, "verify"}
     }
     assert not EGRESS_PATH & set(fake_pipeline.CALLS)
     store = store_of(outcome)

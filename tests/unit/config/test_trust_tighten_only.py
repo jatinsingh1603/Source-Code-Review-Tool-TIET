@@ -175,7 +175,7 @@ def test_matrix(
     assert keys(tighter, baseline(**base), prefix) == []
 
 
-@pytest.mark.parametrize("stage", ["privacy-prepare", "restore", "aggregate", "rate"])
+@pytest.mark.parametrize("stage", ["privacy-prepare", "restore", "verify", "aggregate", "rate"])
 def test_each_protected_stage(stage: str) -> None:
     assert keys({"scan": {"skip_stages": [stage]}}, baseline()) == ["scan.skip_stages"]
     already = baseline(scan={"skip_stages": [stage]})

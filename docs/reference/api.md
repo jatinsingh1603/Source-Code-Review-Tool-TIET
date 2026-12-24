@@ -82,9 +82,10 @@ Extra fields on `GET /findings/{id}`:
 | `baseline_scan_id` | The scan compared with. |
 | `llm.runs[]` | `{source, role, task, provider, model, level, verdict, is_vulnerable, confidence, ledger_seq, outcome?}`: one row per answer the finding records (`role` is `sample` or `second_look`), then (for L roles) the other ledger calls of its candidates. |
 | `llm.consensus` | `{samples, votes_vulnerable, votes_safe, abstained, agreement, tie, second_look}` over the answers. `second_look` is `agreed`, `disagreed`, `undecided`, `unsupported`, `unanswered` or `null`. |
+| `llm.check` | What this machine confirmed of the answer: `{rationale, problem, dismissal_set_aside, sanitiser, sanitiser_location, example, example_reason, discoveries_dropped}`, or `null` when the check did not run. `rationale` is `supported`, `unsupported` or `not_checked`; `example` is `no_longer_fires`, `still_present`, `not_checked` or `null`. |
 | `llm.temperature` | Always `null`: the ledger does not record it. |
 | `llm.exploit_scenario`, `exploit_scenario` | The "Attack scenario" the explain task wrote, when it ran. |
-| `llm.remediation_example`, `remediation_example` | `{language, code}`: the secure example the remediate task wrote, when it ran. |
+| `llm.remediation_example`, `remediation_example` | `{language, code}`: the secure example the remediate task wrote, when it ran; `null` when the check found the same flaw in it. |
 | `remediation_diff` | Always `null`: no task produces a patch. |
 
 Saved views (R, each user sees their own):
@@ -111,7 +112,8 @@ is not in the scan answers `404 finding_not_in_scan`.
 | `score_parts[]` | `{label, value, kind}` from the privacy score components (`kind` is `measured`, `indicative` or `not_computed`). |
 
 `GET /scans/{id}/discoveries` (R): what the model suggested that no rule reported, as
-`{planned, reviewed, note, items[]}`. `planned` and `reviewed` count the functions discovery chose and
+`{planned, reviewed, note, dropped, items[]}`. `dropped` counts the suggestions left out because
+their line or a name was not in the code the model was shown. `planned` and `reviewed` count the functions discovery chose and
 the model answered about, and are `null` when discovery was off. An item has `title`, `reason`, `cwe`,
 `path`, `line`, `source` (discovery or authorisation review), `verification` (`confirmed`,
 `not_confirmed` or `not_checked`), `status` (the same in words) and `finding_id`, the finding whose

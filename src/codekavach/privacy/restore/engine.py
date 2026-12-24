@@ -39,6 +39,8 @@ from codekavach.privacy.restore.models import (
     DroppedClaim,
     DroppedSection,
     RestoredContext,
+    RestoredExample,
+    RestoredSanitiser,
     RestoredVerdict,
     RestoreStats,
 )
@@ -230,6 +232,8 @@ class RestoreEngine:
         )
         needs = self._needs(verdict, scope)
         locations = self._locations(verdict.cited_lines, payload, slice_, scope)
+        example = self._example(verdict, scope)
+        sanitiser = self._sanitiser(verdict, payload, slice_, scope)
         restored_discovered = self._discoveries(discovered, payload, slice_, scope)
         stats = RestoreStats(
             pseudonyms=scope.pseudonyms,
@@ -271,6 +275,8 @@ class RestoreEngine:
             needs_context=tuple(needs),
             cited_locations=tuple(locations),
             discovered=restored_discovered,
+            secure_example=example,
+            sanitiser=sanitiser,
             dropped_claims=claims,
             restore_stats=stats,
         )
@@ -328,6 +334,29 @@ class RestoreEngine:
                 continue
             needs.append(RestoredContext(kind=item.kind, symbol=symbol, reason=reason))
         return needs
+
+    def _example(self, verdict: LLMVerdict, scope: _Scope) -> RestoredExample | None:
+        """The proposed code with real names, or nothing: a part of it would not be the example."""
+        if verdict.secure_example is None:
+            return None
+        code = self._unit(verdict.secure_example.code, "secure_example", scope)
+        if code is None:
+            return None
+        check_restored_text(code)
+        return RestoredExample(code=code, language=verdict.secure_example.language)
+
+    def _sanitiser(
+        self, verdict: LLMVerdict, payload: SanitisedPayload, slice_: CodeSlice, scope: _Scope
+    ) -> RestoredSanitiser | None:
+        """What a dismissal rests on, with its real name and line; unknown parts stay empty."""
+        claim = verdict.claimed_sanitiser
+        if claim is None:
+            return None
+        name = self._unit(claim.name, "sanitiser", scope) or ""
+        check_restored_text(name)
+        lines = (claim.line,) if claim.line > 0 else ()
+        places = self._locations(lines, payload, slice_, scope, section="sanitiser")
+        return RestoredSanitiser(name=name, location=places[0] if places else None)
 
     def _unit(self, text: str, section: DroppedSection, scope: _Scope) -> str | None:
         """Restore one unit of text, or return None and record its claims when it is unanchored."""
@@ -427,6 +456,8 @@ def _keys_of(verdict: LLMVerdict, extra: Sequence[str] = ()) -> list[str]:
         verdict.remediation,
         *extra,
         *(part for item in verdict.needs_context for part in (item.symbol, item.reason)),
+        verdict.secure_example.code if verdict.secure_example is not None else "",
+        verdict.claimed_sanitiser.name if verdict.claimed_sanitiser is not None else "",
     ]
     return _keys_in(texts)
 

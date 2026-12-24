@@ -442,7 +442,9 @@ def test_a_vulnerable_candidate_gets_triage_explain_and_remediate_merged() -> No
     merged = outcome.verdict
     assert merged is not None and merged.is_vulnerable
     assert "Attack scenario:" in merged.impact
-    assert "Secure example:" in merged.remediation and "```" in merged.remediation
+    # the code is kept apart from the prose, so that it can be checked before it is shown
+    assert merged.secure_example is not None and "safe_call" in merged.secure_example.code
+    assert merged.secure_example.language == "python" and "```" not in merged.remediation
 
 
 def test_disabled_tasks_are_not_called() -> None:
@@ -645,8 +647,9 @@ def test_the_combined_review_asks_once_and_carries_impact_and_remediation() -> N
     merged = outcome.verdict
     assert merged is not None and merged.is_vulnerable
     assert "Attack scenario:" in merged.impact and "Model-assessed severity:" in merged.impact
-    assert "Secure example:" in merged.remediation and "```python" in merged.remediation
-    assert rv.counts.enriched == 1 and rv.prompts["review"][0] == "v3"
+    assert merged.secure_example is not None and merged.secure_example.language == "python"
+    assert "safe_call" in merged.secure_example.code and "safe_call" not in merged.remediation
+    assert rv.counts.enriched == 1 and rv.prompts["review"][0] == "v4"
 
 
 def test_an_enabled_classification_also_runs_after_the_combined_review() -> None:

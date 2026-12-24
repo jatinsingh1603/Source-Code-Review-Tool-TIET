@@ -188,6 +188,12 @@ def _log(  # noqa: PLR0912, PLR0915 - one run, written part by part
             props["llm_verdict"] = view.verdict.label
             if view.verdict.votes:
                 props["llm_votes"] = view.verdict.votes
+            if view.verdict.rationale:
+                props["llm_rationale"] = view.verdict.rationale
+            if view.verdict.evidence:
+                props["llm_evidence"] = view.verdict.evidence
+            if view.verdict.example_check:
+                props["llm_example_check"] = view.verdict.example_check
             if view.verdict.needs:
                 props["llm_needs"] = list(view.verdict.needs)
         taxa = [

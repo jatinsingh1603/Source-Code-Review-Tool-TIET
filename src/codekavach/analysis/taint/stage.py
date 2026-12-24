@@ -91,9 +91,10 @@ LANGUAGES: Final = frozenset(
 _log = get_logger("codekavach.analysis.taint.stage")
 
 
-def _parsed(
+def parsed_file(
     file: SourceFile, ast: Mapping[str, ParsedFile] | None, root: Path, ctx: RunContext
 ) -> ParsedFile:
+    """``file`` as the parse stage left it, or parsed again with the same limits."""
     if ast is not None:
         try:
             return ast[file.path]
@@ -103,7 +104,7 @@ def _parsed(
     return parse(file.path, file.language, text, settings=ctx.config.parsing)
 
 
-def _own_table(parsed: ParsedFile, ctx: RunContext) -> SymbolTable:
+def own_table(parsed: ParsedFile, ctx: RunContext) -> SymbolTable:
     """A symbol table with imports, for a file the parse stage left out."""
     table = build_symbol_table(parsed, REGISTRY.get(parsed.language))
     resolver = DefaultImportResolver(parsed.language)
@@ -323,12 +324,12 @@ class AnalyseTaintStage:
     ) -> "_Loaded":
         settings = ctx.config.taint
         lowering = get_lowering(file.language, settings)
-        parsed = _parsed(file, ast, ctx.source_root, ctx)
+        parsed = parsed_file(file, ast, ctx.source_root, ctx)
         module = lower_cached(
             ctx.memo,
             file.sha256,
             parsed,
-            table if table is not None else _own_table(parsed, ctx),
+            table if table is not None else own_table(parsed, ctx),
             lowering,
             settings,
         )

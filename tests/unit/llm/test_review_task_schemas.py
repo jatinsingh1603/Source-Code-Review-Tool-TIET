@@ -8,7 +8,8 @@ import pytest
 
 from codekavach.config.models.llm import TaskName
 from codekavach.core.models.enums import Language
-from codekavach.core.models.verdict import LLMVerdict
+from codekavach.core.models.verdict import ClaimedSanitiser, LLMVerdict
+from codekavach.llm.review import verdict_of
 from codekavach.llm.schema.summarise import SummaryFacts
 from codekavach.llm.schema.tasks import (
     AuthzAnswer,
@@ -81,9 +82,30 @@ def test_a_triage_answer_projects_to_the_same_verdict_with_or_without_preconditi
         LLMVerdict.model_validate({**VERDICT, "exploit_preconditions": []})
 
 
+@pytest.mark.parametrize("name", ["triage", "review"])
+def test_only_a_dismissal_keeps_the_sanitiser_it_names(name: str) -> None:
+    said = {"sanitiser": " fn_2 ", "sanitiser_line": 4}
+
+    def claim(vulnerable: bool | None, extra: dict[str, Any]) -> ClaimedSanitiser | None:
+        ask = [{"kind": "other", "symbol": "fn_2", "reason": "unknown"}]
+        answer = {**VERDICT, "is_vulnerable": vulnerable, "needs_context": ask, **extra}
+        if name == "review":
+            answer = {**mock_answer("review", "f" * 64, (89,)), **answer}
+            answer["explanation"] = answer.pop("reasoning")
+        parsed = build_task(name).parse_answer(json.dumps(answer))
+        verdict = parsed.verdict or verdict_of(parsed.extras)  # type: ignore[arg-type]
+        return verdict.claimed_sanitiser
+
+    assert claim(False, said) == ClaimedSanitiser(name="fn_2", line=4)
+    assert claim(False, {}) is None  # an answer recorded before the fields existed
+    assert claim(True, said) is None and claim(None, said) is None
+
+
 @pytest.mark.parametrize(
     "extra",
     [
+        {"sanitiser": "x" * 129},
+        {"sanitiser_line": -1},
         {"exploit_preconditions": ["x"] * 6},
         {"exploit_preconditions": ["x" * 201]},
         {"surprise": 1},

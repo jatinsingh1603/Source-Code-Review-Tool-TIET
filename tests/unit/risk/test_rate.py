@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from codekavach.core.models.candidate import Candidate
+from codekavach.core.models.check import EvidenceCheck, VerdictCheck
 from codekavach.core.models.disclosure import DisclosureRows
 from codekavach.core.models.enums import (
     Confidence,
@@ -19,7 +20,7 @@ from codekavach.core.models.verdict import ReviewProvenance
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.stage import FailurePolicy, StageCategory, describe_stage
 from codekavach.core.store.memory import InMemoryArtefactStore
-from codekavach.privacy.restore.models import RestoredContext, RestoredVerdict
+from codekavach.privacy.restore.models import RestoredContext, RestoredExample, RestoredVerdict
 from codekavach.risk.confidence import compute_confidence
 from codekavach.risk.severity import map_severity
 from codekavach.risk.stage import RateStage
@@ -98,6 +99,7 @@ def rate(
     tmp_path: Path,
     candidates: list[Candidate],
     verdicts: list[RestoredVerdict] | None = None,
+    checks: list[EvidenceCheck] | None = None,
 ) -> tuple[list[Finding], ScanSummary, InMemoryArtefactStore]:
     source = tmp_path / SAMPLE_PATH
     source.parent.mkdir(parents=True)
@@ -109,6 +111,9 @@ def rate(
     store.put(keys.CANDIDATES, candidates)
     if verdicts is not None:
         store.put(keys.VERDICTS_RESTORED, verdicts)
+    if checks is not None:
+        found = [VerdictCheck(candidate_id=CANDIDATE_ID, check=check) for check in checks]
+        store.put(keys.VERDICT_CHECKS, found)
     ctx = make_run_context(store=store, project_root=tmp_path).for_stage("rate")
     RateStage().run(ctx)
     return (
@@ -153,6 +158,53 @@ def test_a_cited_dismissal_still_lowers_the_confidence(tmp_path: Path) -> None:
     cited = verdict(False, cited_locations=(make_location(),))
     (finding,), _, _ = rate(tmp_path, [sure], [cited])
     assert finding.confidence is Confidence.LOW
+
+
+def test_a_dismissal_that_was_set_aside_changes_nothing_and_asks_for_a_person(
+    tmp_path: Path,
+) -> None:
+    cited = verdict(False, cited_locations=(make_location(),), provenance=produced_by())
+    aside = EvidenceCheck(
+        rationale="unsupported", problem="sanitiser_off_path", dismissal_set_aside=True
+    )
+    (alone,), _, _ = rate(tmp_path / "alone", [make_candidate()])
+    (finding,), _, _ = rate(tmp_path / "aside", [make_candidate()], [cited], [aside])
+    assert (finding.confidence, finding.risk) == (alone.confidence, alone.risk)
+    assert (finding.severity, finding.likelihood) == (alone.severity, alone.likelihood)
+    (review,) = finding.provenance.llm_reviews
+    assert review.abstained and review.check == aside
+    assert review.reasoning == cited.reasoning  # what the model said is still on record
+
+
+def test_a_confirmation_without_support_is_marked_and_keeps_its_rank(tmp_path: Path) -> None:
+    weak = EvidenceCheck(rationale="unsupported", problem="line_not_shown")
+    given = verdict(True, provenance=produced_by())
+    (plain,), _, _ = rate(tmp_path / "plain", [make_candidate()], [given])
+    (marked,), _, _ = rate(tmp_path / "marked", [make_candidate()], [given], [weak])
+    assert (marked.confidence, marked.risk) == (plain.confidence, plain.risk)
+    (review,) = marked.provenance.llm_reviews
+    assert review.is_vulnerable is True and review.check == weak
+
+
+def test_the_corrected_code_is_shown_with_its_label_or_not_at_all(tmp_path: Path) -> None:
+    code = "cursor.execute(QUERY, (name,))\nnote = '```'"
+    answer = verdict(True, secure_example=RestoredExample(code=code, language="Python"))
+
+    def text(name: str, *checks: EvidenceCheck) -> str:
+        return rate(tmp_path / name, [make_candidate()], [answer], list(checks))[0][0].remediation
+
+    quiet = text("quiet", EvidenceCheck(example="no_longer_fires"))
+    assert quiet.startswith("Use a parameterised query.\n\nSecure example:\n```python\ncursor.")
+    assert quiet.endswith(
+        "\n```\nCheck of this example: the same rule no longer fires on this example."
+    )
+    assert quiet.count("```") == 2  # the example cannot close its own block
+    hidden = text("hidden", EvidenceCheck(example="still_present"))
+    assert "cursor.execute" not in hidden and hidden.startswith("Use a parameterised query.")
+    assert "the same flaw is still present" in hidden
+    unread = text("unread", EvidenceCheck(example="not_checked", example_reason="not_parseable"))
+    assert "could not be checked: it is not complete code on its own" in unread
+    assert "could not be checked." in text("without")  # the stage did not run
 
 
 def test_a_dropped_verdict_adds_no_model_text(tmp_path: Path) -> None:

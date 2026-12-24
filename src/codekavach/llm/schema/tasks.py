@@ -24,7 +24,13 @@ from codekavach.core.models.verdict import (
     offer_supported_context,
 )
 from codekavach.llm.schema.portable import strip_unsupported
-from codekavach.llm.schema.triage import EXPLANATION, EXPLANATION_DESCRIPTION, with_first_called
+from codekavach.llm.schema.triage import (
+    EXPLANATION,
+    EXPLANATION_DESCRIPTION,
+    SANITISER_DESCRIPTION,
+    SANITISER_LINE_DESCRIPTION,
+    with_first_called,
+)
 
 Severity = Literal["critical", "high", "medium", "low", "info"]
 Token = Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.:/{}<>@$-]+$")]
@@ -241,6 +247,13 @@ class ReviewAnswer(BaseModel):
     )
     secure_example_language: Annotated[UntrustedText, Field(max_length=32)] = Field(
         description="Programming language of the example; empty if none."
+    )
+    # Defaults, so that an answer recorded before these were asked for can still be read.
+    sanitiser: Annotated[UntrustedText, Field(max_length=128)] = Field(
+        default="", description=SANITISER_DESCRIPTION
+    )
+    sanitiser_line: Annotated[int, Field(ge=0, le=MAX_LINE)] = Field(
+        default=0, description=SANITISER_LINE_DESCRIPTION
     )
 
     @model_validator(mode="before")

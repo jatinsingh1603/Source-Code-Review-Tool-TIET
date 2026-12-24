@@ -183,6 +183,8 @@ export interface Discoveries {
   planned: number | null;
   reviewed: number | null;
   note: string;
+  /** Suggestions left out: their line or a name was not in the code the model saw. */
+  dropped: number;
   items: {
     /** The finding whose review named the issue; null for a function no rule flagged. */
     finding_id: string | null;
@@ -327,6 +329,20 @@ export interface LlmVerdict {
     second_look?: "agreed" | "disagreed" | "undecided" | "unsupported" | "unanswered" | null;
   } | null;
   remediation_example?: { language?: string; code: string } | null;
+  /** What this machine could confirm of the answer; null when the check did not run. */
+  check?: EvidenceCheck | null;
+}
+
+export interface EvidenceCheck {
+  rationale: "supported" | "unsupported" | "not_checked";
+  problem?: string | null;
+  /** The model said "not vulnerable" and that was set aside: a person decides. */
+  dismissal_set_aside?: boolean;
+  sanitiser?: string;
+  sanitiser_location?: { path: string; start_line: number } | null;
+  /** What the reporting rule says about the corrected code; the text is in the remediation. */
+  example?: "no_longer_fires" | "still_present" | "not_checked" | null;
+  example_reason?: string | null;
 }
 
 export interface ComplianceRef {

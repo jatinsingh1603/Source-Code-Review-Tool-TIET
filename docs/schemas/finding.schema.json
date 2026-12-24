@@ -208,6 +208,117 @@
       "title": "Evidence",
       "type": "object"
     },
+    "EvidenceCheck": {
+      "additionalProperties": false,
+      "description": "The result of checking one review of one finding on this machine.",
+      "properties": {
+        "discoveries_dropped": {
+          "default": 0,
+          "description": "Issues the answer suggested besides that name no line or name it was shown.",
+          "minimum": 0,
+          "title": "Discoveries Dropped",
+          "type": "integer"
+        },
+        "dismissal_set_aside": {
+          "default": false,
+          "description": "The model called the finding not vulnerable, and that was set aside because its rationale did not hold: the finding keeps its rank and needs a person to decide.",
+          "title": "Dismissal Set Aside",
+          "type": "boolean"
+        },
+        "example": {
+          "anyOf": [
+            {
+              "enum": [
+                "no_longer_fires",
+                "still_present",
+                "not_checked"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What the rule that reported the finding says about the corrected code of the answer; null when there was none. It is not a proof that the correction is right.",
+          "title": "Example"
+        },
+        "example_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "other_language",
+                "not_parseable",
+                "too_large",
+                "own_check",
+                "engine_not_available",
+                "no_baseline",
+                "check_failed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why the corrected code could not be checked.",
+          "title": "Example Reason"
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "enum": [
+                "line_not_shown",
+                "sanitiser_not_found",
+                "sanitiser_off_path",
+                "sanitiser_wrong_kind",
+                "sanitiser_unproven",
+                "check_failed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why the rationale is not supported.",
+          "title": "Problem"
+        },
+        "rationale": {
+          "default": "not_checked",
+          "description": "Whether what the answer rests on was found in the code: the lines it cites and the sanitiser or guard a dismissal names.",
+          "enum": [
+            "supported",
+            "unsupported",
+            "not_checked"
+          ],
+          "title": "Rationale",
+          "type": "string"
+        },
+        "sanitiser": {
+          "default": "",
+          "description": "The sanitiser or guard the dismissal names.",
+          "maxLength": 512,
+          "title": "Sanitiser",
+          "type": "string"
+        },
+        "sanitiser_location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Location"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "EvidenceCheck",
+      "type": "object"
+    },
     "EvidenceRole": {
       "description": "What an evidence snippet shows.",
       "enum": [
@@ -288,6 +399,18 @@
       "additionalProperties": false,
       "description": "One LLM review of the finding, shown to the auditor; it never changes the status.\n\nThe task, the prompt, the payload and the ledger entry are those of the request whose answer\nwas kept (``ReviewProvenance``), recorded when it was sent.",
       "properties": {
+        "check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceCheck"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What this machine could confirm of the answer; null when the check did not run. A dismissal it set aside leaves ``is_vulnerable`` null."
+        },
         "confidence": {
           "$ref": "#/$defs/Confidence"
         },

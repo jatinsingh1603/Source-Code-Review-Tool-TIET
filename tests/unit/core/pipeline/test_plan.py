@@ -15,7 +15,7 @@ from codekavach.core.pipeline.plan import (
     plan_from_stages,
 )
 from codekavach.core.pipeline.stage import StageCategory, describe_stage
-from codekavach.core.plugins.discovery import PluginSpec
+from codekavach.core.plugins.discovery import PluginSpec, discover
 from codekavach.core.plugins.registry import PluginRegistry
 from tests.support.pipeline import FakeStage, default_fake_stages
 
@@ -65,6 +65,15 @@ def test_llm_disabled(registry: PluginRegistry) -> None:
         ExcludedStage("privacy-prepare", "llm_disabled"),
         ExcludedStage("restore", "llm_disabled"),
     )
+
+
+def test_the_answer_check_goes_with_the_model_and_only_with_it() -> None:
+    plugins = PluginRegistry(discover([STAGES]))
+    order = build_plan(plugins, Settings()).order
+    assert order.index("restore") < order.index("verify") < order.index("rate")
+    local = build_plan(plugins, settings(enabled=False))
+    assert "verify" not in local.order
+    assert ExcludedStage("verify", "llm_disabled") in local.excluded
 
 
 def test_skipping_privacy_with_llm(registry: PluginRegistry) -> None:

@@ -20,11 +20,13 @@ from codekavach.core.models.payload import LineMapEntry, SanitisedPayload
 from codekavach.core.models.slice import CodeSlice, SliceSegment
 from codekavach.core.models.text import RawCode, SanitisedText
 from codekavach.core.models.verdict import (
+    ClaimedSanitiser,
     ContextRequest,
     DiscoveredHotspot,
     DiscoveryAnswer,
     LLMVerdict,
     ReviewProvenance,
+    SecureExample,
 )
 from codekavach.privacy.pseudonymise.generator import PseudonymKind
 from codekavach.privacy.pseudonymise.mapping import MappingBatch, MappingEntry
@@ -499,6 +501,43 @@ def test_exploit_preconditions_are_restored_and_an_unknown_one_is_dropped(vault:
     assert DroppedClaim(section="exploit_preconditions", reason="unknown_pseudonym") in (
         restored.dropped_claims
     )
+
+
+# --- the evidence of an answer (issue 247) ----------------------------------------------------
+
+
+def test_the_corrected_code_gets_real_names_or_is_dropped_whole(vault: Vault) -> None:
+    good = SecureExample(code="fn_1(param_1)", language="python")
+    restored = restore(vault, verdict(secure_example=good))
+    assert restored.secure_example is not None
+    assert restored.secure_example.code.startswith("accrue_premium_interest(")
+    assert restored.secure_example.language == "python"
+    assert "accrue" not in repr(restored.secure_example)
+    mixed = SecureExample(code="fn_1(1)\nfn_9(2)", language="python")
+    dropped = restore(vault, verdict(secure_example=mixed))
+    assert dropped.secure_example is None and not dropped.verdict_dropped
+    assert DroppedClaim(section="secure_example", reason="unknown_pseudonym") in (
+        dropped.dropped_claims
+    )
+
+
+def test_a_claimed_sanitiser_gets_its_real_name_and_line(vault: Vault) -> None:
+    payload, slice_ = worked_pair()
+
+    def claim(name: str, line: int) -> RestoredVerdict:
+        said = ClaimedSanitiser(name=name, line=line)
+        value = verdict(is_vulnerable=False, claimed_sanitiser=said)
+        return restore(vault, value, payload=payload, slice_=slice_)
+
+    known = claim("fn_1", 3).sanitiser
+    assert known is not None and known.name == "accrue_premium_interest"
+    assert known.location is not None and known.location.start_line == 42
+    assert "accrue" not in repr(known)
+    unnamed = claim("fn_9", 0).sanitiser
+    assert unnamed is not None and (unnamed.name, unnamed.location) == ("", None)
+    lost = claim("fn_1", 99)
+    assert lost.sanitiser is not None and lost.sanitiser.location is None
+    assert DroppedClaim(section="sanitiser", reason="unmappable_line") in lost.dropped_claims
 
 
 # --- discoveries (E23-02) ---------------------------------------------------------------------

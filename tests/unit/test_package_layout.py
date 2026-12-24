@@ -43,6 +43,7 @@ EXPECTED_PACKAGES: frozenset[str] = frozenset(
         "codekavach.analysis.rules.matchers",
         "codekavach.analysis.taint",
         "codekavach.analysis.taint.lower",
+        "codekavach.analysis.verify",
         "codekavach.analysis.secrets",
         "codekavach.analysis.sca",
         "codekavach.analysis.sca.adapters",
@@ -496,6 +497,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.core.coverage",
         "codekavach.core.models.base",
         "codekavach.core.models.candidate",
+        "codekavach.core.models.check",
         "codekavach.core.models.canonical",
         "codekavach.core.models.compat",
         "codekavach.core.models.egress",
@@ -583,6 +585,11 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
 ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
     {
         "codekavach.analysis.taint.reach",
+        "codekavach.analysis.verify.code",
+        "codekavach.analysis.verify.evidence",
+        "codekavach.analysis.verify.example",
+        "codekavach.analysis.verify.flow",
+        "codekavach.analysis.verify.stage",
         "codekavach.core.models.discovery",
         "codekavach.privacy.slicing.discovery",
         "codekavach.integrations.store",

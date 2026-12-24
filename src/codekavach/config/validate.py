@@ -42,6 +42,7 @@ STAGE_NAMES: tuple[str, ...] = (
     "privacy-prepare",
     "llm-review",
     "restore",
+    "verify",
     "rate",
     "report",
     "sync",

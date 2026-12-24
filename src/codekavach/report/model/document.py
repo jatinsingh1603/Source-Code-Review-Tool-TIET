@@ -227,6 +227,7 @@ class ReportDocument(KavachModel):
     views: tuple[FindingView, ...] = ()
     # Issues the discover task suggested near hotspots: unconfirmed, listed apart (E23-02).
     discoveries: tuple[DiscoveryView, ...] = ()
+    discoveries_dropped: int = 0  # those that failed the check of their line
     facts: AggregatedFacts | None = None
     executive: tuple[NarrativeBlock, ...] = ()
     roadmap: tuple[RoadmapItem, ...] = ()

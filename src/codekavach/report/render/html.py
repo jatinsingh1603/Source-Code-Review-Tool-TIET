@@ -30,6 +30,7 @@ from codekavach.core.models.enums import Severity
 from codekavach.core.models.evidence import Evidence
 from codekavach.report.model.annex import ComplianceAnnex, build_annex
 from codekavach.report.model.document import ReportDocument
+from codekavach.report.model.finding_view import dropped_sentence
 from codekavach.report.model.scope import Limitation, not_reviewed_label
 from codekavach.report.render.annex import STATUS_SEVERITY, annex_for
 from codekavach.report.render.base import RenderError
@@ -271,6 +272,7 @@ def report_environment() -> Environment:
     )
     env.globals["snippet_rows"] = token_rows
     env.globals["zip"] = zip
+    env.globals["dropped_sentence"] = dropped_sentence
     env.filters["disclosure_label"] = disclosure_label
     env.filters["not_reviewed_label"] = not_reviewed_label
     env.globals["likelihood_text"] = LIKELIHOOD_TEXT

@@ -37,6 +37,7 @@ DEFAULT_STAGES = (
     "privacy-prepare",
     "llm-review",
     "restore",
+    "verify",
     "rate",
     "report",
     "sync",

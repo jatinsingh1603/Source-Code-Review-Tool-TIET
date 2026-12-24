@@ -81,6 +81,7 @@ STAGE_LABELS: Final = {
     "privacy-prepare": "Sanitising payloads (redaction, pseudonymisation, slicing)",
     "llm-review": "LLM review through the egress guard",
     "restore": "Restoring verdicts locally",
+    "verify": "Checking the model's evidence against the code",
     "rate": "Rating risk and compliance",
     "privacy-check": "Verifying the egress ledger",
     "report": "Rendering reports",
@@ -116,6 +117,10 @@ ITEM_FAILURE_WORDS: Final = {
     "privacy_pseudonymise_failed": (
         "pseudonymisation did not succeed, so the request was aborted (fail closed, I4)",
         "info",
+    ),
+    "verify_failed": (
+        "a dismissal among them does not count and an example is shown as not checked",
+        "warning",
     ),
     "llm_budget_exhausted": ("a limit of llm.budget was reached, so nothing was sent", "warning"),
     "llm_prompt_too_large": (
@@ -243,6 +248,8 @@ class _Progress:
             # the review stage also fails a candidate after its request went out
             sent = "reviewed by" if stage == "llm-review" else "sent to"
             fate = f"not {sent} the model"
+            if stage == "verify":
+                fate = "with a model answer that could not be checked"
             self.log.append(
                 "log",
                 {"level": level, "message": f"{number} candidate{'s' if number != 1 else ''} "

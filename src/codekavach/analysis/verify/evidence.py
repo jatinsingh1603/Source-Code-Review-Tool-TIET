@@ -1,0 +1,458 @@
+"""Tests whether the reason a model gives holds in the code (issue 247, evidence check).
+
+Owning epic: E23. Two things in an answer can be tested without asking anybody: the lines it cites,
+and the sanitiser or guard a dismissal says makes the value safe. A line is good when it is one of
+the lines the model was shown. A sanitiser is good when all of this is true:
+
+1. the name is in the code, on the cited line, and not in a comment or a string;
+2. it is on the way from the source to the dangerous call: the reported taint path runs through it,
+   or every way to the call passes it and it is about the value the call receives;
+3. it is right for this flaw: a catalogue entry says it covers the context of the call, or it can
+   reject the value (it raises, or it decides a branch of which one side never gets to the call).
+
+What cannot be decided (a language the taint engine does not lower, a flaw that is not a data flow)
+is ``not_checked``, and the answer then counts as it did before this check existed. What is decided
+against the answer names the first thing that was wrong.
+"""
+
+import re
+from collections.abc import Iterable, Mapping
+from typing import Final, NamedTuple
+
+from codekavach.analysis.taint.catalogue import SINK_CLASSES, Binding
+from codekavach.analysis.taint.defuse import Site, reads_of
+from codekavach.analysis.taint.ir import Branch, Call, IRFunction, Raise, Return, Stmt
+from codekavach.analysis.taint.project import FunctionKey, calls_of
+from codekavach.analysis.taint.stage import LANGUAGES, TAINT_ENGINE
+from codekavach.analysis.taint.strings import ANY_CONTEXT, NARROWING, last_segment
+from codekavach.analysis.verify.code import CodeFile, ScanCode
+from codekavach.analysis.verify.flow import FunctionFlow
+from codekavach.core.models import Candidate, Location
+from codekavach.core.models.check import RationaleProblem, RationaleStatus
+from codekavach.core.models.text import split_lines
+from codekavach.privacy.restore.models import RestoredVerdict
+
+Shown = Mapping[str, frozenset[int]]
+"""The lines of each file the model was shown for one candidate."""
+
+MAX_SPOTS: Final = 50  # places looked at when a dismissal names no line
+_IDENTIFIER: Final = re.compile(r"[^\W\d][\w$]*")
+_CHAIN: Final = re.compile(r"[^\W\d][\w$]*(?:\s*(?:\.|::|->)\s*[^\W\d][\w$]*)*")
+
+_RELATED_CWES: Final[dict[int, str]] = {
+    23: "path",
+    36: "path",
+    73: "path",
+    77: "shell",
+    80: "html",
+    88: "shell",
+    94: "code",
+    116: "html",
+    564: "sql",
+}
+_CONTEXTS: Final[dict[str, frozenset[str]]] = {
+    "http": frozenset({"url"}),
+    "redirect": frozenset({"url"}),
+    "deserialise": frozenset({"deserialisation"}),
+    "code": frozenset({"code", "js"}),
+}
+"""The catalogue contexts of the sink kinds that are not named after their context."""
+
+
+class Rationale(NamedTuple):
+    """The result for one answer: the status, what was wrong, and what the dismissal names."""
+
+    status: RationaleStatus
+    problem: RationaleProblem | None = None
+    sanitiser: str = ""
+    location: Location | None = None
+
+
+class _Judged(NamedTuple):
+    """The result for one place where the named thing occurs; lower ranks are kept first."""
+
+    rank: int
+    status: RationaleStatus
+    problem: RationaleProblem | None = None
+
+
+_GOOD: Final = _Judged(0, "supported")
+_OPEN: Final = _Judged(1, "not_checked")
+_WRONG_KIND: Final = _Judged(2, "unsupported", "sanitiser_wrong_kind")
+_UNPROVEN: Final = _Judged(3, "unsupported", "sanitiser_unproven")
+_OFF_PATH: Final = _Judged(4, "unsupported", "sanitiser_off_path")
+
+
+def kinds_of(candidate: Candidate) -> frozenset[str]:
+    """The sink kinds a finding is about; empty when it is not a data-flow weakness."""
+    found = {_RELATED_CWES[cwe] for cwe in candidate.cwe if cwe in _RELATED_CWES}
+    found |= {kind for kind, item in SINK_CLASSES.items() if set(item.cwe) & set(candidate.cwe)}
+    if candidate.engine == TAINT_ENGINE:
+        found |= {candidate.rule_id.rsplit(".", 1)[-1]} & set(SINK_CLASSES)
+    return frozenset(found)
+
+
+def contexts_of(kinds: Iterable[str]) -> frozenset[str]:
+    """The contexts a sanitiser has to cover for sinks of ``kinds``, as the catalogues say it."""
+    return frozenset().union(*(_CONTEXTS.get(kind, frozenset({kind})) for kind in kinds))
+
+
+def check_rationale(
+    verdict: RestoredVerdict, candidate: Candidate, shown: Shown, code: ScanCode
+) -> Rationale:
+    """Whether what ``verdict`` rests on is there; an undecided answer rests on nothing."""
+    if verdict.is_vulnerable is None:
+        return Rationale("not_checked")
+    lost = any(claim.section == "cited_lines" for claim in verdict.dropped_claims)
+    if lost and not verdict.cited_locations:
+        return Rationale("unsupported", "line_not_shown")
+    if verdict.is_vulnerable is False and verdict.sanitiser is not None:
+        return _check_sanitiser(verdict, candidate, shown, code)
+    return Rationale("supported" if verdict.cited_locations else "not_checked")
+
+
+def _check_sanitiser(
+    verdict: RestoredVerdict, candidate: Candidate, shown: Shown, code: ScanCode
+) -> Rationale:
+    claim = verdict.sanitiser
+    assert claim is not None  # noqa: S101 - checked by the caller
+    said = claim.name[:512]
+    if claim.location is None and any(
+        dropped.section == "sanitiser" and dropped.reason == "unmappable_line"
+        for dropped in verdict.dropped_claims
+    ):
+        return Rationale("unsupported", "line_not_shown", said)
+    lines = (
+        [(claim.location.path, claim.location.start_line)]
+        if claim.location is not None
+        else [(path, line) for path in sorted(shown) for line in sorted(shown[path])]
+    )
+    spots = [
+        (path, line, name)
+        for path, line in lines
+        for name in names_in(claim.name)
+        if (file := code.file(path)) is not None and in_code(file, line, name)
+    ][:MAX_SPOTS]
+    if not spots:
+        return Rationale("unsupported", "sanitiser_not_found", said, claim.location)
+    path_view = PathView(candidate, code, spots)
+    judged = [(path_view.judge(*spot), spot) for spot in spots]
+    best, (path, line, _) = min(judged, key=lambda item: item[0].rank)
+    place = claim.location or Location(path=path, start_line=line, end_line=line)
+    return Rationale(best.status, best.problem, said, place)
+
+
+def names_in(text: str) -> tuple[str, ...]:
+    """The name to look for: the last part of ``shlex.quote(x)``, or each name of a phrase."""
+    head = text.split("(", 1)[0].strip().removeprefix("new ")
+    if _CHAIN.fullmatch(head):
+        return (_IDENTIFIER.findall(head)[-1],)
+    return tuple(dict.fromkeys(_IDENTIFIER.findall(text)))[:8]
+
+
+def in_code(file: CodeFile, line: int, name: str) -> bool:
+    """Whether ``name`` stands on ``line`` as code: an identifier, or text outside of comments."""
+    for location, text in file.parsed.identifiers():
+        if text == name and location.start_line == line:
+            return True
+    lines = split_lines(file.parsed.source.expose())
+    if not 1 <= line <= len(lines):
+        return False
+    aside = (*file.parsed.comments(), *(item.location for item in file.parsed.string_literals()))
+    return any(
+        not any(_holds(place, line, match.start() + 1) for place in aside)
+        for match in re.finditer(rf"(?<![\w$]){re.escape(name)}(?![\w$])", lines[line - 1])
+    )
+
+
+def _holds(place: Location, line: int, column: int) -> bool:
+    if not place.start_line <= line <= place.end_line:
+        return False
+    after = line > place.start_line or place.start_col is None or column >= place.start_col
+    before = line < place.end_line or place.end_col is None or column <= place.end_col
+    return after and before
+
+
+class PathView:
+    """The functions one finding runs through, and what a named call or guard does in them."""
+
+    def __init__(
+        self, candidate: Candidate, code: ScanCode, spots: Iterable[tuple[str, int, str]]
+    ) -> None:
+        self._candidate = candidate
+        self._place = candidate.primary_location
+        self._steps = candidate.taint_path.steps if candidate.taint_path is not None else ()
+        properties = dict(candidate.properties)
+        self._guards = {int(n) for n in properties.get("taint.guards", "").split(",") if n}
+        # a path that was cut, or that crosses functions, does not list every guard on it
+        self._partial = not self._steps or "taint.path_trimmed" in properties
+        self._crosses = "taint.interprocedural" in properties
+        spots = list(spots)
+        self._index = code.index(
+            [
+                self._place.path,
+                *(step.location.path for step in self._steps),
+                *(path for path, _, _ in spots),
+                *(path for name in {name for _, _, name in spots} for path in code.defining(name)),
+            ]
+        )
+        self._code = code
+        self._bindings: dict[str, Binding] = {}
+        self._flows: dict[FunctionKey, FunctionFlow | None] = {}
+        self._kinds = kinds_of(candidate)
+        self._contexts = self._sink_contexts()
+
+    # --- functions ---------------------------------------------------------------------------
+
+    def _binding(self, path: str) -> Binding:
+        if path not in self._bindings:
+            self._bindings[path] = self._code.binding(self._index, path)
+        return self._bindings[path]
+
+    def _function_at(self, path: str, line: int) -> IRFunction | None:
+        """The innermost function around a line; the module body when there is none."""
+        module = self._index.modules.get(path)
+        if module is None:
+            return None
+        around = [
+            function
+            for function in module.functions
+            if function.location.start_line <= line <= function.location.end_line
+            and (path, function.qualname) in self._index.functions
+        ]
+        return min(
+            around,
+            key=lambda f: (f.location.end_line - f.location.start_line, -f.location.start_line),
+            default=None,
+        )
+
+    def _flow(self, path: str, function: IRFunction) -> FunctionFlow | None:
+        """``function`` seen from where the value leaves it; ``None`` when no value gets there."""
+        key = (path, function.qualname)
+        if key not in self._flows:
+            place = self._leaves(path, function)
+            sites = [] if place is None else self._statements(path, function, place)
+            self._flows[key] = FunctionFlow(function, sites) if sites else None
+        return self._flows[key]
+
+    def _leaves(self, path: str, function: IRFunction) -> Location | None:
+        """The dangerous line of ``function``: the sink, else the last step of the path in it."""
+        for place in (self._place, *(step.location for step in reversed(self._steps))):
+            if place.path == path:
+                owner = self._function_at(path, place.start_line)
+                if owner is not None and owner.qualname == function.qualname:
+                    return place
+        return None
+
+    def _statements(self, path: str, function: IRFunction, place: Location) -> list[Site]:
+        """The sink calls at ``place``; without one, the last statement that is there."""
+        there = [
+            (Site(block.id, index), stmt)
+            for block in function.blocks
+            for index, stmt in enumerate(block.stmts)
+            if (where := getattr(stmt, "location", None)) is not None
+            and where.start_line <= place.end_line
+            and place.start_line <= where.end_line
+            and not isinstance(stmt, Branch)
+        ]
+        binding = self._binding(path)
+        sinks = [
+            site
+            for site, stmt in there
+            if isinstance(stmt, Call)
+            and any(match.kind in self._kinds for match in binding.sinks_for(stmt))
+        ]
+        return sinks or [site for site, _ in there[-1:]]
+
+    def _on_path(self) -> list[tuple[str, FunctionFlow]]:
+        """Every function the finding runs through."""
+        places = [self._place, *(step.location for step in self._steps)]
+        found: dict[FunctionKey, tuple[str, FunctionFlow]] = {}
+        for place in places:
+            function = self._function_at(place.path, place.start_line)
+            flow = None if function is None else self._flow(place.path, function)
+            if function is not None and flow is not None:
+                found[place.path, function.qualname] = (place.path, flow)
+        return list(found.values())
+
+    def _sink_contexts(self) -> frozenset[str]:
+        """The contexts a sanitiser has to cover, as the catalogues name them."""
+        found: set[str] = set()
+        function = self._function_at(self._place.path, self._place.start_line)
+        flow = None if function is None else self._flow(self._place.path, function)
+        if flow is not None:
+            for site in flow.targets:
+                stmt = flow.at(site)
+                if isinstance(stmt, Call):
+                    found |= {
+                        match.context
+                        for match in self._binding(self._place.path).sinks_for(stmt)
+                        if match.kind in self._kinds and match.context is not None
+                    }
+        return frozenset(found) or contexts_of(self._kinds)
+
+    # --- the named thing ---------------------------------------------------------------------
+
+    def judge(self, path: str, line: int, name: str) -> _Judged:
+        """What ``name`` on ``line`` does for the value of the finding."""
+        file = self._code.file(path)
+        if file is None or file.language not in LANGUAGES or not self._kinds:
+            return _OPEN
+        function = self._function_at(path, line)
+        if function is None or not function.is_analysed:
+            return _OPEN
+        if not self._on_path():
+            return _OPEN  # the function with the finding was too large or too slow to lower
+        named = _named(function, line, name)
+        flow = self._flow(path, function)
+        if flow is None or (not named and function.name == name):
+            return self._through(path, function, [stmt for _, stmt in named])
+        return min((self._protects(path, flow, *item) for item in named), default=_OFF_PATH)
+
+    def _through(self, path: str, function: IRFunction, named: list[Stmt]) -> _Judged:
+        """The named thing is inside a helper: what counts is where the path calls the helper."""
+        key = (path, function.qualname)
+        cleans = self._any_cleans(path, named) if named else None
+        found = [_OFF_PATH]
+        for place, flow in self._on_path():
+            for block in flow.function.blocks:
+                for index, stmt in enumerate(block.stmts):
+                    if not isinstance(stmt, Call) or last_segment(stmt.callee.text) not in {
+                        function.name,
+                        f"new {function.name}",
+                    }:
+                        continue
+                    target = self._index.target(stmt, place, flow.function)
+                    if target is not None and target.key == key:
+                        site = Site(block.id, index)
+                        found.append(self._protects(place, flow, site, stmt, cleans=cleans))
+        return min(found)
+
+    def _any_cleans(self, path: str, stmts: list[Stmt]) -> bool | None:
+        answers = [self._listed(path, stmt) for stmt in stmts if isinstance(stmt, Call)]
+        known = [answer for answer in answers if answer is not None]
+        return any(known) if known else None
+
+    def _protects(
+        self,
+        path: str,
+        flow: FunctionFlow,
+        site: Site,
+        stmt: Stmt,
+        *,
+        cleans: bool | None = None,
+    ) -> _Judged:
+        """Whether one statement of a function on the path keeps the value from doing harm."""
+        if any(self._counts(branch, flow, site) for branch in flow.rejects(site)):
+            return _GOOD
+        if not isinstance(stmt, Call):
+            return _OFF_PATH
+        body = self._body(path, flow.function, stmt)
+        if (
+            body is not None
+            and _raises(body[1])
+            and flow.about(site)
+            and flow.always(site)
+            and not flow.swallowed(site)
+        ):
+            return _GOOD
+        if not self._passed(flow, site, stmt):
+            return _OFF_PATH
+        if cleans is None:
+            cleans = self._listed(path, stmt)
+        if cleans is None and body is not None:
+            cleans = self._any_cleans(body[0], list(calls_of(body[1])))
+            cleans = True if _gives_up(body[1]) else cleans
+        if cleans is None:
+            return _UNPROVEN
+        return _GOOD if cleans else _WRONG_KIND
+
+    def _passed(self, flow: FunctionFlow, site: Site, call: Call) -> bool:
+        """Whether the value goes through ``call`` on its way to the dangerous one."""
+        if site in flow.targets or any(_same(step.location, call.location) for step in self._steps):
+            return True
+        return self._partial and flow.feeds(site) and flow.always(site)
+
+    def _counts(self, branch: Branch, flow: FunctionFlow, site: Site) -> bool:
+        """Whether a guard is about the value: the taint engine saw it, or the reads agree."""
+        if branch.location is not None and branch.location.start_line in self._guards:
+            return True
+        return (self._partial or self._crosses) and flow.about(site)
+
+    def _listed(self, path: str, call: Call) -> bool | None:
+        """Whether a catalogue says ``call`` covers the sink; ``None`` when none lists it."""
+        binding = self._binding(path)
+        entry = binding.sanitiser_for(call) or binding.binder_for(call)
+        if entry is not None:
+            covers = frozenset(entry.covers)
+        elif call.receiver is None and (
+            call.callee.symbol is None
+            or call.callee.symbol.startswith(("builtins.", "globalThis."))
+        ):
+            narrowing = NARROWING.get(last_segment(call.callee.text))
+            if narrowing is None:
+                return None
+            covers = narrowing.clears
+        else:
+            return None
+        return ANY_CONTEXT in covers or bool(covers & self._contexts)
+
+    def _body(self, path: str, function: IRFunction, call: Call) -> tuple[str, IRFunction] | None:
+        """The project function ``call`` runs, when it can be told."""
+        target = self._index.target(call, path, function)
+        body = None if target is None else self._index.functions.get(target.key)
+        return None if target is None or body is None else (target.key[0], body)
+
+
+def _named(function: IRFunction, line: int, name: str) -> list[tuple[Site, Stmt]]:
+    """The calls and the conditions on ``line`` that use ``name``."""
+    found: list[tuple[Site, Stmt]] = []
+    for block in function.blocks:
+        for index, stmt in enumerate(block.stmts):
+            if isinstance(stmt, Call):
+                known = last_segment(stmt.callee.text) == name or any(
+                    place is not None and place.base == name
+                    for place in (stmt.receiver, stmt.result)
+                )
+            elif isinstance(stmt, Branch):
+                known = any(
+                    place.base == name or f".{name}" in place.steps for place in reads_of(stmt)
+                )
+            else:
+                continue
+            where = stmt.location
+            if known and where is not None and where.start_line <= line <= where.end_line:
+                found.append((Site(block.id, index), stmt))
+    return found
+
+
+def _same(one: Location, other: Location) -> bool:
+    return (one.path, one.start_line, one.start_col, one.end_line, one.end_col) == (
+        other.path,
+        other.start_line,
+        other.start_col,
+        other.end_line,
+        other.end_col,
+    )
+
+
+def _raises(function: IRFunction) -> bool:
+    """Whether the function can refuse a value by raising."""
+    return any(
+        isinstance(stmt, Raise) and stmt.handler is None
+        for block in function.blocks
+        for stmt in block.stmts
+    )
+
+
+def _gives_up(function: IRFunction) -> bool:
+    """Whether the function can refuse a value by raising or by returning nothing for it."""
+    empty = any(
+        isinstance(stmt, Return) and stmt.value is None and not stmt.implicit
+        for block in function.blocks
+        for stmt in block.stmts
+    )
+    return empty or _raises(function)
+
+
+__all__ = ["PathView", "Rationale", "Shown", "check_rationale", "in_code", "kinds_of", "names_in"]

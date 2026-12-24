@@ -30,7 +30,12 @@ from typing import Any, Final
 
 from codekavach.report.model.annex import ComplianceAnnex, build_annex
 from codekavach.report.model.document import ReportDocument
-from codekavach.report.model.finding_view import DISCOVERY_NOTE, EvidenceView, FindingView
+from codekavach.report.model.finding_view import (
+    DISCOVERY_NOTE,
+    EvidenceView,
+    FindingView,
+    dropped_sentence,
+)
 from codekavach.report.model.scope import Target
 from codekavach.report.render.annex import add_annex_docx, annex_data, annex_for
 from codekavach.report.render.base import RenderError
@@ -370,6 +375,8 @@ def _finding(b: _Builder, v: FindingView) -> None:
             b.para(v.verdict.reasoning, italic=True)
         if v.verdict.votes:
             b.para(f"How the model voted: {v.verdict.votes}.")
+        if v.verdict.evidence:
+            b.para(f"Evidence check: {v.verdict.evidence}.")
         if v.verdict.needs:
             b.para("To decide, the model still needed to see: " + "; ".join(v.verdict.needs))
     b.para("Impact", bold=True, colour=b.theme.brand)
@@ -561,9 +568,12 @@ def build_docx(  # noqa: PLR0912, PLR0915
     b.doc.add_heading("6 Detailed findings", level=1)
     for v in doc.views:
         _finding(b, v)
-    if doc.discoveries:
+    if doc.discoveries or doc.discoveries_dropped:
         b.doc.add_heading("Issues suggested by the model (unconfirmed)", level=2)
         b.para(DISCOVERY_NOTE)
+    if doc.discoveries_dropped:
+        b.para(dropped_sentence(doc.discoveries_dropped))
+    if doc.discoveries:
         b.table(
             ["Near", "Suggested issue", "Status", "CWE", "Location"],
             [

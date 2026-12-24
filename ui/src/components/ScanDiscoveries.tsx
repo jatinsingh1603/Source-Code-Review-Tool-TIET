@@ -10,7 +10,7 @@ import { t } from "@/i18n";
 export function ScanDiscoveries({ scanId }: { scanId: string }) {
   const { data, isLoading, isError, error, refetch } = useDiscoveries(scanId);
   // Without discovery and without a suggestion there is nothing to say.
-  if (data && data.planned === null && data.items.length === 0) return null;
+  if (data && data.planned === null && data.items.length === 0 && !data.dropped) return null;
   return (
     <section className="card stack" aria-labelledby="scan-discoveries">
       <h2 id="scan-discoveries">{t("scanDiscoveries.title")}</h2>
@@ -22,6 +22,7 @@ export function ScanDiscoveries({ scanId }: { scanId: string }) {
           {data.planned !== null && (
             <p className="xs faint">{t("scanDiscoveries.looked_at", { reviewed: data.reviewed ?? 0, planned: data.planned })}</p>
           )}
+          {data.dropped > 0 && <p className="xs faint">{t("scanDiscoveries.dropped", { count: data.dropped })}</p>}
           {data.items.length === 0 ? (
             <Empty title={t("scanDiscoveries.none")}>{t("scanDiscoveries.none_is_no_proof")}</Empty>
           ) : (

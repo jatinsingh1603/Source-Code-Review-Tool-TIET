@@ -72,6 +72,7 @@ src/codekavach/
     sca/               manifests, advisories, SBOM
     iac/               IaC, container, pipeline configuration
     aggregate/         fingerprints, dedup, correlation, baselines, suppressions
+    verify/            what a model's answer rests on, and its corrected code, tested on this machine (ADR-0024)
   privacy/
     sanitise.py        one slice through detection, redaction, pseudonymisation and validation
     context.py         the context rounds: a model's request becomes a new sanitised payload
@@ -130,7 +131,7 @@ class Stage(Protocol):
 
 `RunContext` carries configuration, the artefact store, the event bus, the cancellation token and the budget. Stages are discovered through the `codekavach.stages` entry-point group, so third parties can add languages, engines, detectors, providers and renderers without touching the core.
 
-Default stage order: `ingest`, `parse`, `analyse` (engines, rules, taint, secrets, SCA, IaC run concurrently), `aggregate`, `privacy-prepare`, `llm-review`, `restore`, `rate`, `report`, `sync`.
+Default stage order: `ingest`, `parse`, `analyse` (engines, rules, taint, secrets, SCA, IaC run concurrently), `aggregate`, `privacy-prepare`, `llm-review`, `restore`, `verify`, `rate`, `report`, `sync`.
 
 Optional stage metadata, the failure policy, caching and the threading model are specified in docs/adr/0007-pipeline-contracts.md. The behaviour is documented in docs/reference/pipeline.md, and docs/reference/writing-a-stage.md is the guide for stage authors.
 
@@ -240,6 +241,16 @@ The engine's severity decides whether to ask and is never part of a prompt, beca
 With `discover` in `llm.tasks` the model also looks where no rule fired ([ADR-0021](adr/0021-discovery-is-asked-for-and-kept-apart.md)). `analyse-taint` publishes the functions an entry point reaches (`taint.reachable`). `privacy-prepare` plans the most exposed of them that no code finding covers (`privacy/slicing/discovery.py`), up to `llm.discovery_limit`, and prepares each like any other slice, after all findings and within the same exposure budgets. `llm-review` asks about them last, then asks one question about each issue the model names, over the same payload (`llm.discovery_verify`). `restore` turns the pseudonyms and line numbers back.
 
 The result is the artefact `discovery`. It has its own section in the reports, says whether the model stood by each issue, and is never a finding: no gate, score or baseline reads it. Discovery is off by default because it discloses code that no finding asked for, and a scanned project's own configuration cannot switch it on.
+
+### 7.4 The check of an answer
+
+`verify` (`codekavach.analysis.verify`, [ADR-0024](adr/0024-answers-are-checked-against-the-code.md)) runs after `restore` and before `rate`, on this machine only: it makes no request, writes no ledger entry and tells the model nothing. It asks two questions about each answer.
+
+**Does the reason hold?** The lines the answer cites must be in the code the model was shown. A sanitiser or guard that a dismissal names must be at the line it gives, on the way from the untrusted value to the dangerous call, and either in the catalogue for this kind of flaw or able to reject a value. A dismissal that fails is set aside: `rate` treats the answer as undecided, so the finding keeps the rank the engines gave it and asks for a person. A confirmation that fails is marked "rationale not supported".
+
+**Is the flaw gone from the corrected code?** The rule that reported the finding runs on the example, in memory, under the limits of the analysis. The result is one of three sentences: the same rule no longer fires on this example, the same flaw is still present (the example is then left out), or it could not be checked, with the reason. No wording claims that a correction is right.
+
+The result is the artefact `verdicts.checks` and, on the finding, `provenance.llm_reviews[].check`. When the stage fails as a whole, the finding is rated as if it had not run.
 
 ## 8. Risk rating and reporting
 

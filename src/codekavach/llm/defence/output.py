@@ -151,6 +151,11 @@ def _texts(verdict: LLMVerdict) -> Iterable[str]:
     for item in verdict.needs_context:
         yield item.symbol
         yield item.reason
+    if verdict.secure_example is not None:
+        yield verdict.secure_example.code
+        yield verdict.secure_example.language
+    if verdict.claimed_sanitiser is not None:
+        yield verdict.claimed_sanitiser.name
 
 
 def check_text(
@@ -216,6 +221,17 @@ def validate_verdict(
     )
     cwe = filter_cwes(verdict.cwe, trusted=trusted_cwes)
     update: dict[str, object] = {**fields, "cwe": cwe, "needs_context": kept}
+    if verdict.secure_example is not None:
+        code, count = _scrub(verdict.secure_example.code)
+        removed += count
+        unknown = 0 if known_tokens is None else drop_unknown_mentions(code, known_tokens)[1]
+        mentions += unknown
+        # code with a made-up name in it cannot be put back into the project's names
+        update["secure_example"] = (
+            None
+            if unknown or not code.strip()
+            else verdict.secure_example.model_copy(update={"code": code})
+        )
     if verdict.is_vulnerable is None and not kept:
         raise OutputRejected("context_request_invalid")
     cleaned = verdict.model_copy(update=update)

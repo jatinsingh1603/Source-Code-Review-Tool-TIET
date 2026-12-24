@@ -1,10 +1,13 @@
 """Discoveries near hotspots: their own report section and counter, never findings (E23-02)."""
 
 from codekavach.config import Settings
+from codekavach.core.models.check import EvidenceCheck
+from codekavach.core.models.discovery import DiscoveryResults
 from codekavach.core.models.finding import Finding, ModelDiscovery
 from codekavach.core.models.location import Location
 from codekavach.core.models.summary import ScanSummary
 from codekavach.report.model import build_report_document
+from codekavach.report.model.build import LedgerSummary
 from codekavach.report.render.html import render_html
 from codekavach.report.render.json import build_json
 from codekavach.report.render.markdown import build_markdown
@@ -51,6 +54,23 @@ def test_the_html_and_markdown_reports_show_the_section_and_escape_the_model_tex
     assert 'id="discoveries-table"' not in render_html(
         build_report_document(make_scan(), (make_finding(),), Settings())
     )
+
+
+def test_suggestions_that_failed_their_line_check_are_counted_not_listed() -> None:
+    plain = make_finding()
+    checked = plain.provenance.llm_reviews[0].model_copy(
+        update={"check": EvidenceCheck(rationale="supported", discoveries_dropped=2)}
+    )
+    provenance = plain.provenance.model_copy(update={"llm_reviews": (checked,)})
+    finding = plain.model_copy(update={"provenance": provenance})
+    ledger = LedgerSummary(discovery=DiscoveryResults(planned=1, reviewed=1, dropped=1))
+    doc = build_report_document(make_scan(), (finding,), Settings(), ledger)
+    assert (doc.discoveries, doc.discoveries_dropped) == ((), 3)
+    said = "3 further suggestions were left out"
+    assert said in render_html(doc) and said in build_markdown(doc)
+    assert build_json(doc)["discoveries_dropped"] == 3
+    nothing = build_report_document(make_scan(), (make_finding(),), Settings())
+    assert "left out: the line" not in render_html(nothing) + build_markdown(nothing)
 
 
 def test_the_scan_summary_counts_discoveries_apart_from_findings() -> None:

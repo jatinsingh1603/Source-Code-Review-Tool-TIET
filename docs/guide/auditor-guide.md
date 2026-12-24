@@ -41,6 +41,7 @@ Each finding carries the same fields:
 - **Location.** File and lines. The code is shown with line numbers, with secrets masked.
 - **Evidence.** For taint findings, the path from the untrusted **source** through each step to the dangerous **sink**. Follow it step by step: a break in the path means a possible sanitiser or a false positive.
 - **Model verdict.** Whether the model judged it vulnerable, its confidence, its reasoning, the impact and the suggested remediation, with the **provider and model** that produced it.
+- **Evidence check.** What this machine could confirm of the model's answer. "Needs review: the model called this not vulnerable, but ..." means that the reason did not hold, for example because the sanitiser it names is on another path; the finding then keeps its rank. "Rationale not supported" marks a confirmation in the same way. The corrected code in the remediation carries one of these labels: *the same rule no longer fires on this example*, or *could not be checked* with the reason. When the same flaw is still in it, only the guidance is shown. A silent rule is not a proof that the correction is right.
 - **Engine and rule.** Which deterministic engine or rule found the candidate. What only the model raised is not a finding: it stands in the section *Issues suggested by the model (unconfirmed)*, with a status that says whether the model stood by it when it was asked about it alone.
 - **Status and history.** open, confirmed, false positive, accepted risk or fixed, with who changed it and when.
 

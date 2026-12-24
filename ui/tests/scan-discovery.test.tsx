@@ -25,9 +25,10 @@ async function card(reply: Discoveries) {
 
 describe("issues the model suggested where no rule fired", () => {
   it("are listed as unconfirmed, with their place, their status and what was looked at", async () => {
-    await card({ planned: 5, reviewed: 4, note: "They are not findings.", items: [item, { ...item, line: 40, finding_id: "fnd_1" }] });
+    await card({ planned: 5, reviewed: 4, note: "They are not findings.", dropped: 2, items: [item, { ...item, line: 40, finding_id: "fnd_1" }] });
     expect(await screen.findByText("They are not findings.")).toBeTruthy();
     expect(screen.getByText("The model answered about 4 of the 5 functions chosen for it.")).toBeTruthy();
+    expect(screen.getByText(/was not in the code the model was shown: 2\./)).toBeTruthy();
     const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
     expect(rows).toHaveLength(2);
     expect(rows[0]!.textContent).toContain("app/web.py:12");
@@ -37,10 +38,10 @@ describe("issues the model suggested where no rule fired", () => {
   });
 
   it("say so when the model suggested nothing, and are not mentioned when discovery was off", async () => {
-    const shown = await card({ planned: 5, reviewed: 5, note: "Note.", items: [] });
+    const shown = await card({ planned: 5, reviewed: 5, note: "Note.", dropped: 0, items: [] });
     expect(await screen.findByText("This does not show that the code is free of other issues.")).toBeTruthy();
     shown.unmount();
-    const { container } = await card({ planned: null, reviewed: null, note: "Note.", items: [] });
+    const { container } = await card({ planned: null, reviewed: null, note: "Note.", dropped: 0, items: [] });
     await waitFor(() => expect(container.querySelector("#scan-discoveries")).toBeNull());
   });
 });

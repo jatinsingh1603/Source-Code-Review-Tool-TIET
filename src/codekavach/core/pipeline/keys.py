@@ -35,6 +35,7 @@ Key                    Constant                Produced by                 Notes
 ``discovery.raw``      ``DISCOVERY_RAW``       llm-review (247)            pseudonym space
 ``discovery``          ``DISCOVERY``           restore (247)               raw code
 ``verdicts.restored``  ``VERDICTS_RESTORED``   restore (E10)
+``verdicts.checks``    ``VERDICT_CHECKS``      verify (247)
 ``slices.expanded``    ``EXPANDED_SLICES``     restore (E23-03)            raw code
 ``payloads.expanded``  ``EXPANDED_INDEX``      restore (E23-03)            metadata
 ``privacy.disclosed``  ``DISCLOSED``           restore (E23-03)            metadata, final
@@ -96,6 +97,8 @@ PAYLOAD_INDEX: Final = "payloads.index"
 REVIEW_HINTS: Final = "payloads.hints"
 POLICY_DECISIONS: Final = "privacy.policy"
 VERDICTS_RESTORED: Final = "verdicts.restored"
+# What the verify stage could confirm of each answer: codes and places, never the model's text.
+VERDICT_CHECKS: Final = "verdicts.checks"
 FINDINGS: Final = "findings"
 SCAN_SUMMARY: Final = "scan.summary"
 # Written by the orchestrator, never by a stage (E04-20); consumers use optional_requires.
@@ -139,6 +142,7 @@ DEFAULT_STAGE_ORDER: Final[tuple[str, ...]] = (
     "privacy-prepare",
     "llm-review",
     "restore",
+    "verify",
     "rate",
     "report",
     "sync",

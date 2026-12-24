@@ -49,6 +49,7 @@ class StageCategory(StrEnum):
     PRIVACY = "privacy-prepare"
     LLM = "llm-review"
     RESTORE = "restore"
+    VERIFY = "verify"
     RATE = "rate"
     REPORT = "report"
     SYNC = "sync"
@@ -73,6 +74,7 @@ CATEGORY_DEFAULTS: Mapping[StageCategory | None, tuple[FailurePolicy, bool, bool
             StageCategory.PRIVACY: (FailurePolicy.FAIL_CLOSED, False, True),
             StageCategory.LLM: (FailurePolicy.FAIL_CLOSED, False, True),
             StageCategory.RESTORE: (FailurePolicy.FAIL_CLOSED, False, True),
+            StageCategory.VERIFY: (FailurePolicy.DEGRADE, False, True),
             StageCategory.RATE: (FailurePolicy.DEGRADE, True, False),
             StageCategory.REPORT: (FailurePolicy.DEGRADE, False, False),
             StageCategory.SYNC: (FailurePolicy.DEGRADE, False, False),

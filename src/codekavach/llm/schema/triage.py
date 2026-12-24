@@ -28,7 +28,7 @@ from typing import Annotated, Any, Final
 from pydantic import BaseModel, Field, model_validator
 
 from codekavach.core.models.base import KavachModel
-from codekavach.core.models.verdict import LLMVerdict, UntrustedText
+from codekavach.core.models.verdict import MAX_LINE, ClaimedSanitiser, LLMVerdict, UntrustedText
 from codekavach.llm.schema.portable import strip_unsupported
 
 SCHEMA_NAME: Final = "triage_verdict"
@@ -82,6 +82,22 @@ MAX_PRECONDITION_CHARS: Final = 200
 _Precondition = Annotated[UntrustedText, Field(max_length=MAX_PRECONDITION_CHARS)]
 
 
+SANITISER_DESCRIPTION: Final = (
+    "Only if not vulnerable because one function, method or check makes the data safe: its name "
+    "exactly as written in the code; otherwise empty."
+)
+SANITISER_LINE_DESCRIPTION: Final = (
+    "The line number where that function, method or check is applied; otherwise 0."
+)
+
+
+def claimed(is_vulnerable: bool | None, name: str, line: int) -> ClaimedSanitiser | None:
+    """What a dismissal rests on; ``None`` for any other answer and when nothing was named."""
+    if is_vulnerable is not False or not name.strip():
+        return None
+    return ClaimedSanitiser(name=name.strip(), line=line)
+
+
 class TriageExtras(KavachModel):
     """What a triage answer says beyond ``LLMVerdict``: the exploit preconditions.
 
@@ -105,7 +121,8 @@ class ParsedAnswer(KavachModel):
     extras: BaseModel | None = None
 
 
-# The schema the triage task asks for: every ``LLMVerdict`` field plus the preconditions.
+# The schema the triage task asks for: the ``LLMVerdict`` fields plus the preconditions and what a
+# dismissal rests on.
 # ``LLMVerdict`` forbids unknown keys and belongs to E02-13, so it is not widened; a provider
 # adapter that validated this body straight into ``LLMVerdict`` would fail on
 # ``exploit_preconditions``, and ``to_answer`` is the projection. The docstring is the schema
@@ -124,6 +141,13 @@ class TriageAnswer(LLMVerdict):
         ),
     )
 
+    sanitiser: Annotated[UntrustedText, Field(max_length=128)] = Field(
+        default="", description=SANITISER_DESCRIPTION
+    )
+    sanitiser_line: Annotated[int, Field(ge=0, le=MAX_LINE)] = Field(
+        default=0, description=SANITISER_LINE_DESCRIPTION
+    )
+
     @model_validator(mode="before")
     @classmethod
     def _read_explanation(cls, data: Any) -> Any:
@@ -131,7 +155,9 @@ class TriageAnswer(LLMVerdict):
 
     def to_answer(self) -> ParsedAnswer:
         """The ``LLMVerdict`` a schema without the preconditions would have produced, and them."""
-        data = self.model_dump(exclude={"exploit_preconditions", "schema_version"})
+        own = {"exploit_preconditions", "sanitiser", "sanitiser_line", "schema_version"}
+        data = self.model_dump(exclude=own | set(self.NOT_ASKED))
+        data["claimed_sanitiser"] = claimed(self.is_vulnerable, self.sanitiser, self.sanitiser_line)
         return ParsedAnswer(
             verdict=LLMVerdict.model_validate(data),
             extras=TriageExtras(exploit_preconditions=self.exploit_preconditions),
@@ -155,7 +181,19 @@ def renamed_first(schema: dict[str, object], name: str) -> dict[str, object]:
 
 
 def as_named_by(template: str, schema: dict[str, object]) -> dict[str, object]:
-    """``schema`` with the explanation under the name that the prompt ``template`` uses for it."""
+    """``schema`` as the prompt ``template`` speaks of it.
+
+    The explanation goes under the name the prompt uses, and the fields about a dismissal's
+    sanitiser are asked for only by a prompt that explains them.
+    """
+    if "`sanitiser`" not in template:
+        kept = {
+            name: value
+            for name, value in dict(schema["properties"]).items()  # type: ignore[call-overload]
+            if name not in {"sanitiser", "sanitiser_line"}
+        }
+        required = [name for name in schema.get("required", []) if name in kept]  # type: ignore[attr-defined]
+        schema = {**schema, "properties": kept, "required": required}
     if next(iter(schema["properties"])) == EXPLANATION and f"`{FIRST_FIELD}`" in template:  # type: ignore[call-overload]
         return renamed_first(schema, FIRST_FIELD)
     return schema

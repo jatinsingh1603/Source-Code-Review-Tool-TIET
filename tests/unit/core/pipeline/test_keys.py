@@ -29,17 +29,18 @@ def info(name: str = "analyse-taint", category: StageCategory | None = None) -> 
 def test_default_order_matches_architecture() -> None:
     assert DEFAULT_STAGE_ORDER == (
         "ingest", "parse", "analyse", "aggregate", "privacy-prepare",
-        "llm-review", "restore", "rate", "report", "sync",
+        "llm-review", "restore", "verify", "rate", "report", "sync",
     )  # fmt: skip
 
 
 def test_constants_are_valid_and_distinct() -> None:
     assert (
-        len(CONSTANTS) == 37
+        len(CONSTANTS) == 38
     )  # ingest.coverage (E06-03), scan.item_failures (E04-20), slices (E13-02), disclosure,
     # privacy.facts (E27-02), the four keys of the context rounds (E23-03),
     # taint.coverage (E17-03), rules.coverage (E16), payloads.hints (issue 247),
-    # taint.reachable and the four discovery.* keys (issue 247)
+    # taint.reachable and the four discovery.* keys (issue 247),
+    # verdicts.checks (issue 247)
     assert all(is_valid_key(value) for value in CONSTANTS.values())
     assert len(set(CONSTANTS.values())) == len(CONSTANTS)
     assert RAW_CODE_KEYS.isdisjoint(SANITISED_KEYS)
@@ -78,7 +79,7 @@ def test_default_rank(index: int, category: StageCategory) -> None:
 
 def test_default_rank_examples() -> None:
     assert default_rank(info(category=StageCategory.PRIVACY)) == 4
-    assert default_rank(info()) == 10
+    assert default_rank(info()) == 11
 
 
 def test_stage_selector() -> None:

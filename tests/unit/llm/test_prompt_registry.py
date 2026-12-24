@@ -85,8 +85,8 @@ def test_an_unpublished_version_is_not_found() -> None:
 
 
 def test_versions_are_ordered_numerically_and_the_latest_is_the_highest() -> None:
-    assert published_versions("triage") == ("v1", "v2", "v3", "v4")
-    assert latest_version("triage") == "v4"
+    assert published_versions("triage") == ("v1", "v2", "v3", "v4", "v5")
+    assert latest_version("triage") == "v5"
     assert latest_version("explain") == "v1"
     with pytest.raises(PromptNotFoundError):
         latest_version("nonexistent")

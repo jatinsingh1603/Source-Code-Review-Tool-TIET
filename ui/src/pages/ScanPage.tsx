@@ -44,6 +44,7 @@ const SHORT: [RegExp, string][] = [
   [/^privacy/, "privacy"],
   [/^llm/, "llm"],
   [/^restore$/, "restore"],
+  [/^verify$/, "verify"],
   [/^rate$/, "risk"],
   [/^report$/, "report"],
   [/^sync/, "sync"],

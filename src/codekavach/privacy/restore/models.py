@@ -29,6 +29,8 @@ DroppedSection = Literal[
     "cited_lines",
     "exploit_preconditions",
     "discovered",
+    "secure_example",
+    "sanitiser",
 ]
 DropReason = Literal["unknown_pseudonym", "unmappable_line"]
 
@@ -70,6 +72,38 @@ class RestoredContext(KavachModel):
     __str__ = __repr__
 
 
+class RestoredExample(KavachModel):
+    """The corrected code a model proposed, with real names. Unchecked model text."""
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.RAW
+
+    code: str
+    language: str = ""
+
+    def __repr__(self) -> str:
+        return f"RestoredExample({len(self.code)} characters)"
+
+    __str__ = __repr__
+
+
+class RestoredSanitiser(KavachModel):
+    """What a dismissal rests on, with its real name and place.
+
+    ``name`` is empty when the model named nothing it was shown, and ``location`` is ``None`` when
+    its line is not one of the lines it was shown.
+    """
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.RAW
+
+    name: str = ""
+    location: Location | None = None
+
+    def __repr__(self) -> str:
+        return f"RestoredSanitiser(named={bool(self.name)}, located={self.location is not None})"
+
+    __str__ = __repr__
+
+
 class RestoredVerdict(KavachModel):
     """A verdict after restoration: original names, real file lines, and what was dropped.
 
@@ -96,6 +130,9 @@ class RestoredVerdict(KavachModel):
     cited_locations: tuple[Location, ...] = ()
     # Issues the discover task suggested, each restored to a real line; reported apart (E23-02).
     discovered: tuple[ModelDiscovery, ...] = ()
+    # Both are checked on this machine before anything of them is shown (``analysis.verify``).
+    secure_example: RestoredExample | None = None
+    sanitiser: RestoredSanitiser | None = None
     dropped_claims: tuple[DroppedClaim, ...] = ()
     restore_stats: RestoreStats = RestoreStats()
 

@@ -20,6 +20,7 @@ from codekavach.core.models.canonical import (
     canonical_json,
     sha256_hex,
 )
+from codekavach.core.models.check import EvidenceCheck, VerdictCheck
 from codekavach.core.models.discovery import DiscoveryResults, ReachableFunction
 from codekavach.core.models.egress import (
     EgressRecord,
@@ -171,6 +172,7 @@ from codekavach.core.models.timeutil import (
 )
 from codekavach.core.models.verdict import (
     CandidateVerdict,
+    ClaimedSanitiser,
     ConsensusSummary,
     ContextRequest,
     DiscoveredHotspot,
@@ -179,6 +181,7 @@ from codekavach.core.models.verdict import (
     ReviewHint,
     ReviewProvenance,
     SampleVote,
+    SecureExample,
 )
 
 __all__ = [
@@ -188,6 +191,7 @@ __all__ = [
     "CandidateIdField",
     "CandidateKind",
     "CandidateVerdict",
+    "ClaimedSanitiser",
     "CodeRegion",
     "CodeSlice",
     "Confidence",
@@ -207,6 +211,7 @@ __all__ = [
     "EgressTotals",
     "EngineRef",
     "Evidence",
+    "EvidenceCheck",
     "EvidenceRole",
     "Finding",
     "FindingId",
@@ -254,6 +259,7 @@ __all__ = [
     "ScanIdField",
     "ScanStatus",
     "ScanSummary",
+    "SecureExample",
     "SegmentRole",
     "Severity",
     "SliceId",
@@ -278,6 +284,7 @@ __all__ = [
     "UnsanitisedInputError",
     "UnsupportedSchemaVersion",
     "UtcDatetime",
+    "VerdictCheck",
     "VersionedModel",
     "apply_transition",
     "canonical_json",

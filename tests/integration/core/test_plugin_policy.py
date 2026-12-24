@@ -49,6 +49,7 @@ BUILTIN_STAGES = frozenset(
         "privacy-prepare",
         "llm-review",
         "restore",
+        "verify",
         "rate",
         "report",
     }

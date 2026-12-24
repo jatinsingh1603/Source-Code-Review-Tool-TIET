@@ -3,7 +3,8 @@
 import pytest
 
 from codekavach.core.models.enums import ContextKind
-from codekavach.core.models.verdict import ContextRequest
+from codekavach.core.models.verdict import ClaimedSanitiser, ContextRequest, SecureExample
+from codekavach.llm.defence.canary import make_canary
 from codekavach.llm.defence.output import (
     UNKNOWN_NAME,
     OutputRejected,
@@ -57,6 +58,23 @@ def test_a_citation_beyond_the_material_rejects_the_answer() -> None:
     validate_verdict(verdict(cited_lines=(1, 2)), known_tokens=KNOWN, line_count=2)
     with pytest.raises(OutputRejected, match="cited_line_out_of_range"):
         validate_verdict(verdict(cited_lines=(2, 3)), known_tokens=KNOWN, line_count=2)
+
+
+def test_the_corrected_code_is_checked_like_the_rest_of_the_answer() -> None:
+    def cleaned(code: str) -> SecureExample | None:
+        answer = verdict().model_copy(update={"secure_example": SecureExample(code=code)})
+        return validate_verdict(answer, known_tokens=KNOWN, line_count=2)[0].secure_example
+
+    good = cleaned("fn_1(param_1)")
+    assert good is not None and good.code == "fn_1(param_1)"
+    assert cleaned("fn_1(param_1)\nfn_9(param_1)") is None  # names something it was never shown
+    canary = make_canary()
+    for update in (
+        {"secure_example": SecureExample(code=f"x = '{canary}'")},
+        {"claimed_sanitiser": ClaimedSanitiser(name=canary, line=1)},
+    ):
+        with pytest.raises(OutputRejected):
+            validate_verdict(verdict().model_copy(update=update), canaries=(canary,))
 
 
 def test_without_material_the_checks_are_not_applied() -> None:

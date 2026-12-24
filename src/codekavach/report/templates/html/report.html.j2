@@ -269,6 +269,7 @@
   <div class="callout model"><div class="head">Model assessment: {{ v.verdict.label }}{% if not v.verdict.undecided %} ({{ v.verdict.confidence }} confidence){% endif %}</div>
   {% if v.verdict.reasoning %}<p>{{ v.verdict.reasoning }}</p>{% endif %}
   {% if v.verdict.votes %}<p class="muted small">How the model voted: {{ v.verdict.votes }}.</p>{% endif %}
+  {% if v.verdict.evidence %}<p class="small">Evidence check: {{ v.verdict.evidence }}.</p>{% endif %}
   {% if v.verdict.needs %}<p class="muted small">To decide, the model still needed to see:</p><ul class="preconditions">{% for need in v.verdict.needs %}<li>{{ need }}</li>{% endfor %}</ul>{% endif %}
   {% if v.verdict.exploit_preconditions %}<p class="muted small">Exploitable when:</p><ul class="preconditions">{% for p in v.verdict.exploit_preconditions %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
   <div class="small muted">{{ v.verdict.provider }} / {{ v.verdict.model }} · task {{ v.verdict.task }} · privacy level {{ v.verdict.level }}{% if v.verdict.context_rounds %} · asked for more code {{ v.verdict.context_rounds }} time{{ "" if v.verdict.context_rounds == 1 else "s" }}{% endif %}{% if v.verdict.origin %} · {{ v.verdict.origin }}{% endif %}. Advisory: the model cannot close a finding.</div></div>
@@ -290,9 +291,12 @@
 <p>No findings were identified by the techniques applied.</p>
 {% endfor %}
 </div>
-{% if doc.discoveries %}
+{% if doc.discoveries or doc.discoveries_dropped %}
 <h3 id="discoveries">Issues suggested by the model (unconfirmed)</h3>
 <p>The language model suggested these issues while looking at security-relevant code (discovery) or authorisation-relevant code (authorisation review). "Verified" means that the model stood by the issue when it was asked about it alone, not that a person or a rule confirmed it. They have no deterministic evidence, are not counted as findings and are expected to be less precise; each needs a manual check.</p>
+{% if doc.discoveries_dropped %}<p>{{ dropped_sentence(doc.discoveries_dropped) }}</p>{% endif %}
+{% endif %}
+{% if doc.discoveries %}
 <table id="discoveries-table"><thead><tr><th scope="col">Near</th><th scope="col">Suggested issue</th><th scope="col">CWE</th><th scope="col">Location</th></tr></thead><tbody>
 {% for d in doc.discoveries %}<tr><td class="mono small">{{ d.near or "no finding" }}</td><td>{{ d.title }}{% if d.reason %}<div class="small muted">{{ d.reason }}</div>{% endif %}<div class="small muted">Suggested by the {{ d.source }}; {{ d.status }}</div></td><td>CWE-{{ d.cwe }}</td><td class="mono small">{{ d.path }}:{{ d.line }}</td></tr>{% endfor %}
 </tbody></table>

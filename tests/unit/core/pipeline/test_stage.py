@@ -57,7 +57,7 @@ def test_category_defaults(category: StageCategory | None) -> None:
 def test_category_values_are_stage_names() -> None:
     assert [category.value for category in StageCategory] == [
         "ingest", "parse", "analyse", "aggregate", "privacy-prepare",
-        "llm-review", "restore", "rate", "report", "sync",
+        "llm-review", "restore", "verify", "rate", "report", "sync",
     ]  # fmt: skip
 
 

@@ -239,22 +239,26 @@ def read_discoveries(paths: ScanPaths, core_scan_id: str, *, planned: bool) -> d
     from codekavach.core.pipeline import keys  # noqa: PLC0415
     from codekavach.core.store.artefacts import OnDiskArtefactStore  # noqa: PLC0415
     from codekavach.core.store.layout import StateLayout  # noqa: PLC0415
-    from codekavach.report.model.finding_view import DISCOVERY_NOTE, DiscoveryView  # noqa: PLC0415
+    from codekavach.report.model.finding_view import (  # noqa: PLC0415
+        DISCOVERY_NOTE,
+        DiscoveryView,
+        discoveries_dropped,
+    )
 
     store = OnDiskArtefactStore.open_existing(StateLayout(paths.state_dir), core_scan_id)
     results = DiscoveryResults()
     if store.has(keys.DISCOVERY):
         results = store.get(keys.DISCOVERY, DiscoveryResults)
+    findings = read_findings(paths, core_scan_id)
     views = [
-        view
-        for finding in read_findings(paths, core_scan_id)
-        for view in DiscoveryView.all_of(finding, str(finding.id))
+        view for finding in findings for view in DiscoveryView.all_of(finding, str(finding.id))
     ]
     views += [DiscoveryView.of(item) for item in results.issues]
     return {
         "planned": results.planned if planned else None,
         "reviewed": results.reviewed if planned else None,
         "note": DISCOVERY_NOTE,
+        "dropped": discoveries_dropped(findings, results),
         "items": [
             {**view.model_dump(mode="json", exclude={"near"}), "finding_id": view.near or None,
              "status": view.status, "source": view.source}
@@ -405,6 +409,7 @@ def _verdict(data: dict[str, Any]) -> dict[str, Any] | None:
         "from_cache": bool(review.get("from_cache")),
         "context_rounds": review.get("context_rounds") or 0,
         "needs": review.get("context_requests") or [],
+        "check": review.get("check"),
     }
 
 

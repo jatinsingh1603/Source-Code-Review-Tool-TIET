@@ -15,6 +15,7 @@
     "not_reviewed": []
   },
   "discoveries": [],
+  "discoveries_dropped": 0,
   "executive_summary": [
     {
       "bullets": [],
@@ -269,6 +270,8 @@
       "verdict": {
         "confidence": "high",
         "context_rounds": 0,
+        "evidence": "",
+        "example_check": "",
         "exploit_preconditions": [],
         "from_cache": false,
         "is_vulnerable": true,
@@ -277,6 +280,7 @@
         "model": "mock-1",
         "needs": [],
         "provider": "mock",
+        "rationale": "",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage",
         "votes": ""
@@ -423,6 +427,8 @@
       "verdict": {
         "confidence": "high",
         "context_rounds": 0,
+        "evidence": "",
+        "example_check": "",
         "exploit_preconditions": [],
         "from_cache": false,
         "is_vulnerable": true,
@@ -431,6 +437,7 @@
         "model": "mock-1",
         "needs": [],
         "provider": "mock",
+        "rationale": "",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage",
         "votes": ""
@@ -549,6 +556,8 @@
       "verdict": {
         "confidence": "high",
         "context_rounds": 0,
+        "evidence": "",
+        "example_check": "",
         "exploit_preconditions": [],
         "from_cache": false,
         "is_vulnerable": true,
@@ -557,6 +566,7 @@
         "model": "mock-1",
         "needs": [],
         "provider": "mock",
+        "rationale": "",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage",
         "votes": ""
@@ -736,6 +746,8 @@
       "verdict": {
         "confidence": "high",
         "context_rounds": 0,
+        "evidence": "",
+        "example_check": "",
         "exploit_preconditions": [],
         "from_cache": false,
         "is_vulnerable": true,
@@ -744,6 +756,7 @@
         "model": "mock-1",
         "needs": [],
         "provider": "mock",
+        "rationale": "",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage",
         "votes": ""
@@ -922,6 +935,8 @@
       "verdict": {
         "confidence": "high",
         "context_rounds": 0,
+        "evidence": "",
+        "example_check": "",
         "exploit_preconditions": [],
         "from_cache": false,
         "is_vulnerable": true,
@@ -930,6 +945,7 @@
         "model": "mock-1",
         "needs": [],
         "provider": "mock",
+        "rationale": "",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage",
         "votes": ""
@@ -1110,6 +1126,8 @@
       "verdict": {
         "confidence": "high",
         "context_rounds": 0,
+        "evidence": "",
+        "example_check": "",
         "exploit_preconditions": [],
         "from_cache": false,
         "is_vulnerable": true,
@@ -1118,6 +1136,7 @@
         "model": "mock-1",
         "needs": [],
         "provider": "mock",
+        "rationale": "",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage",
         "votes": ""
@@ -1294,6 +1313,8 @@
       "verdict": {
         "confidence": "high",
         "context_rounds": 0,
+        "evidence": "",
+        "example_check": "",
         "exploit_preconditions": [],
         "from_cache": false,
         "is_vulnerable": true,
@@ -1302,6 +1323,7 @@
         "model": "mock-1",
         "needs": [],
         "provider": "mock",
+        "rationale": "",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage",
         "votes": ""
@@ -1481,6 +1503,8 @@
       "verdict": {
         "confidence": "high",
         "context_rounds": 0,
+        "evidence": "",
+        "example_check": "",
         "exploit_preconditions": [],
         "from_cache": false,
         "is_vulnerable": true,
@@ -1489,6 +1513,7 @@
         "model": "mock-1",
         "needs": [],
         "provider": "mock",
+        "rationale": "",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage",
         "votes": ""
@@ -1667,6 +1692,8 @@
       "verdict": {
         "confidence": "high",
         "context_rounds": 0,
+        "evidence": "",
+        "example_check": "",
         "exploit_preconditions": [],
         "from_cache": false,
         "is_vulnerable": true,
@@ -1675,6 +1702,7 @@
         "model": "mock-1",
         "needs": [],
         "provider": "mock",
+        "rationale": "",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage",
         "votes": ""
@@ -1857,6 +1885,8 @@
       "verdict": {
         "confidence": "high",
         "context_rounds": 0,
+        "evidence": "",
+        "example_check": "",
         "exploit_preconditions": [],
         "from_cache": false,
         "is_vulnerable": true,
@@ -1865,6 +1895,7 @@
         "model": "mock-1",
         "needs": [],
         "provider": "mock",
+        "rationale": "",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage",
         "votes": ""
@@ -2043,6 +2074,8 @@
       "verdict": {
         "confidence": "high",
         "context_rounds": 0,
+        "evidence": "",
+        "example_check": "",
         "exploit_preconditions": [],
         "from_cache": false,
         "is_vulnerable": true,
@@ -2051,6 +2084,7 @@
         "model": "mock-1",
         "needs": [],
         "provider": "mock",
+        "rationale": "",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage",
         "votes": ""
@@ -2223,6 +2257,8 @@
       "verdict": {
         "confidence": "high",
         "context_rounds": 0,
+        "evidence": "",
+        "example_check": "",
         "exploit_preconditions": [],
         "from_cache": false,
         "is_vulnerable": true,
@@ -2231,6 +2267,7 @@
         "model": "mock-1",
         "needs": [],
         "provider": "mock",
+        "rationale": "",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage",
         "votes": ""

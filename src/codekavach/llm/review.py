@@ -67,6 +67,7 @@ from codekavach.core.models.verdict import (
     ReviewHint,
     ReviewProvenance,
     SampleVote,
+    SecureExample,
 )
 from codekavach.llm.consensus import (
     ConsensusResult,
@@ -114,7 +115,7 @@ from codekavach.llm.schema.tasks import (
     ReviewAnswer,
     classification_problem,
 )
-from codekavach.llm.schema.triage import TriageAnswer
+from codekavach.llm.schema.triage import TriageAnswer, claimed
 from codekavach.llm.tasks.abstract import TASK_NAME as ABSTRACT_TASK
 from codekavach.llm.tasks.abstract import AbstractTriageTask
 from codekavach.llm.tasks.base import CandidateFacts
@@ -1005,7 +1006,11 @@ class Reviewer:
             if each.is_vulnerable and _enriched(each):
                 self.counts.enriched += 1
                 return merged.model_copy(
-                    update={"impact": each.impact, "remediation": each.remediation}
+                    update={
+                        "impact": each.impact,
+                        "remediation": each.remediation,
+                        "secure_example": each.secure_example,
+                    }
                 )
         return merged
 
@@ -1060,6 +1065,7 @@ class Reviewer:
             f"{_REASONING}{verdict.reasoning}"
         )
         impact, remediation = verdict.impact, verdict.remediation
+        example = verdict.secure_example
         done = False
         if "explain" in self._enabled and not written:
             explained = self._enrich_call("explain", ExplainAnswer, payload, facts, prior)
@@ -1070,6 +1076,7 @@ class Reviewer:
             fixed = self._enrich_call("remediate", RemediateAnswer, payload, facts, prior)
             if fixed is not None:
                 remediation = scrub_text(_remediation_text(fixed))
+                example = _example(fixed.secure_example, fixed.secure_example_language)
                 done = True
         cwe = verdict.cwe
         if "classify" in self._enabled:
@@ -1082,6 +1089,7 @@ class Reviewer:
             update={
                 "impact": impact[:MAX_IMPACT],
                 "remediation": remediation[:MAX_REMEDIATION],
+                "secure_example": example,
                 "cwe": cwe,
             }
         )
@@ -1145,6 +1153,7 @@ def verdict_of(answer: ReviewAnswer) -> LLMVerdict:
             without a context request).
     """
     impact = remediation = ""
+    example = None
     if answer.is_vulnerable:
         impact = _impact_text(
             ExplainAnswer(
@@ -1167,6 +1176,7 @@ def verdict_of(answer: ReviewAnswer) -> LLMVerdict:
                 defence_in_depth=(),
             )
         )
+        example = _example(answer.secure_example, answer.secure_example_language)
     return LLMVerdict(
         is_vulnerable=answer.is_vulnerable,
         confidence=answer.confidence,
@@ -1176,7 +1186,17 @@ def verdict_of(answer: ReviewAnswer) -> LLMVerdict:
         remediation=remediation[:MAX_REMEDIATION],
         needs_context=answer.needs_context,
         cited_lines=answer.cited_lines,
+        secure_example=example,
+        claimed_sanitiser=claimed(answer.is_vulnerable, answer.sanitiser, answer.sanitiser_line),
     )
+
+
+def _example(code: str, language: str) -> SecureExample | None:
+    """The corrected code of an answer, kept apart from the prose so that it can be checked."""
+    body = scrub_text(code).strip("\n").rstrip()
+    if not body.strip():
+        return None
+    return SecureExample(code=body, language=language.strip())
 
 
 def _impact_text(answer: ExplainAnswer) -> str:
@@ -1192,11 +1212,6 @@ def _impact_text(answer: ExplainAnswer) -> str:
 
 def _remediation_text(answer: RemediateAnswer) -> str:
     parts = [answer.guidance.strip()]
-    if answer.secure_example.strip():
-        language = "".join(ch for ch in answer.secure_example_language.lower() if ch.isalnum())
-        body = answer.secure_example.strip().replace("```", "'''")
-        fence = f"```{language}\n{body}\n```"
-        parts.append(f"Secure example:\n{fence}")
     if answer.defence_in_depth:
         parts.append(
             "Defence in depth:\n" + "\n".join(f"- {item}" for item in answer.defence_in_depth)

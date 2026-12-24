@@ -130,7 +130,8 @@
         "exploit_preconditions": [],
         "missing_facts": [],
         "context_requests": [],
-        "discovered": []
+        "discovered": [],
+        "check": null
       }
     ],
     "codekavach_version": "0.1.0.dev0"

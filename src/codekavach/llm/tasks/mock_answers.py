@@ -52,6 +52,8 @@ def _mock_review(payload_hash: str, cwe: tuple[int, ...]) -> dict[str, object]:
         ),
         "secure_example": when("result = safe_call(validated_input)  # mock example"),
         "secure_example_language": when("python"),
+        "sanitiser": "",
+        "sanitiser_line": 0,
     }
 
 

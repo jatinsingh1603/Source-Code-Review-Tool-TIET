@@ -38,6 +38,7 @@ The stages of [ARCHITECTURE section 4](../ARCHITECTURE.md#4-pipeline), with the 
 | `privacy-prepare` | `Candidate`, source files | `CodeSlice`, then `SanitisedPayload` (the mapping goes to the vault) |
 | `llm-review` | `SanitisedPayload` | `LLMVerdict`, and one `EgressRecord` per request |
 | `restore` | `LLMVerdict`, `CodeSlice`, the vault | `Finding` with `Evidence` and `Provenance` |
+| `verify` | `RestoredVerdict`, `Candidate`, the source files | `VerdictCheck` with one `EvidenceCheck` per answer |
 | `rate` | `Finding` | `Finding` with severity, CVSS 4.0, impact and likelihood |
 | `report` | `Finding`, `Scan`, `ScanSummary` | report files |
 | `sync` | `Finding` | issue sync, and `StatusChange` entries in the finding's history |

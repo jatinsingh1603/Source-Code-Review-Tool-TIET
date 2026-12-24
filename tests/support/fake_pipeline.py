@@ -299,6 +299,23 @@ class Restore(FakeStageBase):
         ctx.artefacts.put(keys.VERDICTS_RESTORED, restored)
 
 
+class Verify(FakeStageBase):
+    """Publishes one row per restored verdict."""
+
+    name = "verify"
+    requires = frozenset({keys.CANDIDATES})
+    optional_requires = frozenset({keys.VERDICTS_RESTORED})
+    provides = frozenset({keys.VERDICT_CHECKS})
+    category = StageCategory.VERIFY
+
+    def work(self, ctx: RunContext) -> None:
+        checked: list[JsonValue] = []
+        if ctx.artefacts.has(keys.VERDICTS_RESTORED):
+            rows = _rows(ctx.artefacts.get_json(keys.VERDICTS_RESTORED))
+            checked = [{"candidate": row["candidate"]} for row in rows]
+        ctx.artefacts.put(keys.VERDICT_CHECKS, checked)
+
+
 class Rate(FakeStageBase):
     """Builds JSON findings from the candidates and, when present, the restored verdicts."""
 
@@ -393,6 +410,7 @@ DEFAULT_STAGES: Final[dict[str, type[FakeStageBase]]] = {
         PrivacyPrepare,
         LlmReview,
         Restore,
+        Verify,
         Rate,
         Report,
         Sync,

@@ -22,7 +22,7 @@ from codekavach.llm.schema.triage import ParsedAnswer, TriageAnswer, triage_answ
 from codekavach.llm.tasks.templated import PromptBoundaryError, TemplatedTask, facts_block
 
 TASK_NAME: Final = "triage"
-PROMPT_VERSION: Final = "v4"
+PROMPT_VERSION: Final = "v5"
 _facts_block = facts_block
 
 __all__ = ["PROMPT_VERSION", "TASK_NAME", "PromptBoundaryError", "TriageTask"]

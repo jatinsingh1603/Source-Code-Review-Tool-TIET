@@ -369,7 +369,7 @@ function simulateScan(scan: Scan) {
   state.findings.set(scan.id, []);
   const steps: { at: number; fn: () => void }[] = [];
   let t = 400;
-  const stageMs: Record<string, number> = { ingest: 900, parse: 1300, analyse: 2600, aggregate: 700, "privacy-prepare": 1800, "llm-review": 5200, restore: 600, rate: 800, "privacy-check": 500, report: 1200 };
+  const stageMs: Record<string, number> = { ingest: 900, parse: 1300, analyse: 2600, aggregate: 700, "privacy-prepare": 1800, "llm-review": 5200, restore: 600, verify: 400, rate: 800, "privacy-check": 500, report: 1200 };
   const step = (ms: number, fn: () => void) => {
     t += ms;
     steps.push({ at: t, fn });
@@ -380,7 +380,7 @@ function simulateScan(scan: Scan) {
     emit(scan.id, { type: "log", level: "info", message: `Scan ${scan.id} started at level ${scan.privacy_level}` });
   });
   PIPELINE_STAGES.forEach((name, i) => {
-    const skip = (name === "llm-review" || name === "restore" || name === "privacy-check") && !withLlm;
+    const skip = (name === "llm-review" || name === "restore" || name === "verify" || name === "privacy-check") && !withLlm;
     step(80, () => {
       scan.stage = name;
       emit(scan.id, { type: "stage", name, status: skip ? "skipped" : "started" });
@@ -615,7 +615,7 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
       }
       return delay(fs);
     }
-    if (c === "discoveries") return delay({ planned: null, reviewed: null, note: "", items: [] });
+    if (c === "discoveries") return delay({ planned: null, reviewed: null, note: "", dropped: 0, items: [] });
     if (c === "privacy") {
       requireRole("admin", "auditor", "developer");
       return delay(privacy(scan.id));

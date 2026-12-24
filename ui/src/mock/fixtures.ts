@@ -627,6 +627,7 @@ export const PIPELINE_STAGES = [
   "privacy-prepare",
   "llm-review",
   "restore",
+  "verify",
   "rate",
   "privacy-check",
   "report",

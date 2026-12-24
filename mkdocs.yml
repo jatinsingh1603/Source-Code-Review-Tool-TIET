@@ -288,3 +288,4 @@ nav:
           - "ADR-0021: discovery is asked for and kept apart": adr/0021-discovery-is-asked-for-and-kept-apart.md
           - "ADR-0022: reports render away from the request": adr/0022-reports-render-away-from-the-request.md
           - "ADR-0023: typed languages share one lowering": adr/0023-typed-languages-share-one-lowering.md
+          - "ADR-0024: answers are checked against the code": adr/0024-answers-are-checked-against-the-code.md

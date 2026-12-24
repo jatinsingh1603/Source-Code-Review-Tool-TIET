@@ -45,6 +45,12 @@ from codekavach.core.models import (
 )
 from codekavach.core.models.base import KavachModel, VersionedModel
 from codekavach.core.models.candidate import Candidate
+from codekavach.core.models.check import (
+    EXAMPLE_REASON_WORDS,
+    PROBLEM_WORDS,
+    EvidenceCheck,
+    VerdictCheck,
+)
 from codekavach.core.models.egress import EgressRecord, EgressRecordV1, EgressRecordV2
 from codekavach.core.models.enums import (
     Confidence,
@@ -65,7 +71,7 @@ from codekavach.core.models.slice import CodeSlice, SliceRecall, SliceSegment
 from codekavach.core.models.summary import EgressTotals, ScanSummary
 from codekavach.core.models.taint import TaintPath
 from codekavach.core.models.text import RawCode, SanitisedText
-from codekavach.core.models.verdict import LLMVerdict
+from codekavach.core.models.verdict import ClaimedSanitiser, LLMVerdict, SecureExample
 from tests.support import factories as f
 from tests.support import strategies as s
 from tests.support.model_properties import (
@@ -96,6 +102,17 @@ PROVENANCE = st.builds(
     ledger_seq=st.none() | st.integers(0, 10_000),
     from_cache=st.booleans(),
     context_rounds=st.integers(0, 5),
+)
+CHECKS = st.builds(
+    EvidenceCheck,
+    rationale=st.sampled_from(["supported", "unsupported", "not_checked"]),
+    problem=st.none() | st.sampled_from(sorted(PROBLEM_WORDS)),
+    dismissal_set_aside=st.booleans(),
+    sanitiser=st.sampled_from(["", "shlex.quote", "श्रीमान.साफ़"]),
+    sanitiser_location=st.none() | s.locations(),
+    example=st.sampled_from([None, "no_longer_fires", "still_present", "not_checked"]),
+    example_reason=st.none() | st.sampled_from(sorted(EXAMPLE_REASON_WORDS)),
+    discoveries_dropped=st.integers(0, 50),
 )
 CONSENSUS = st.builds(
     ConsensusSummary,
@@ -150,6 +167,14 @@ MODEL_STRATEGIES: dict[type[KavachModel], SearchStrategy[Any]] = {
         consensus=st.none() | CONSENSUS,
     ),
     SampleVote: VOTES,
+    SecureExample: st.builds(
+        SecureExample, code=st.sampled_from(["fn_1(var_2)", "नाम = 1"]), language=st.just("Python")
+    ),
+    ClaimedSanitiser: st.builds(
+        ClaimedSanitiser, name=st.sampled_from(["fn_1", "शुद्ध"]), line=st.integers(1, 400)
+    ),
+    EvidenceCheck: CHECKS,
+    VerdictCheck: st.builds(VerdictCheck, candidate_id=st.just(f.CANDIDATE_ID), check=CHECKS),
     ConsensusSummary: CONSENSUS,
     ReviewHint: st.builds(
         ReviewHint,

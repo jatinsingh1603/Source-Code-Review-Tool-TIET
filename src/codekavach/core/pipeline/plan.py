@@ -5,9 +5,9 @@ Owning epic: E04.
 Rules, in order: (1) a broken stage plugin fails the plan unless it is skipped by name; (2) skip
 selectors from ``scan.skip_stages`` and the caller exclude stages, and a selector that matches
 nothing is an error; (3) with ``llm.enabled = false`` every privacy, LLM and restore stage is
-excluded, so nothing is prepared for egress; (4) ``until`` keeps the stages up to the last one it
-matches; (5) the privacy structure checks run on what remains; (6) the order and waves are
-resolved.
+excluded, so nothing is prepared for egress, and so is the check of the answers; (4) ``until``
+keeps the stages up to the last one it matches; (5) the privacy structure checks run on what
+remains; (6) the order and waves are resolved.
 
 The structure checks are the pipeline-level expression of I2 and of the processing order of
 ARCHITECTURE section 6.2: a plan in which an LLM stage could read raw-code artefacts, or in which
@@ -28,6 +28,7 @@ from codekavach.core.pipeline.stage import Stage, StageCategory, StageInfo, desc
 from codekavach.core.plugins.registry import STAGES_GROUP, PluginRegistry
 
 EGRESS_CATEGORIES = frozenset({StageCategory.PRIVACY, StageCategory.LLM, StageCategory.RESTORE})
+_WITHOUT_LLM = EGRESS_CATEGORIES | {StageCategory.VERIFY}  # no answers, nothing to check
 _SANITISED_PRODUCERS = frozenset({StageCategory.PRIVACY, StageCategory.LLM})
 _MESSAGES = {
     "stage_plugin_failed": "a stage plugin failed to load; fix it or skip it by name",
@@ -164,7 +165,7 @@ def _plan(
             excluded.setdefault(name, "skipped_by_config")
     if not llm_enabled:
         for name, info in infos.items():
-            if info.category in EGRESS_CATEGORIES:
+            if info.category in _WITHOUT_LLM:
                 excluded.setdefault(name, "llm_disabled")
     remaining = {name: info for name, info in infos.items() if name not in excluded}
     _raise_first(

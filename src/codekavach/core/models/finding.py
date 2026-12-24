@@ -16,6 +16,7 @@ from typing import ClassVar, Literal, Self
 from pydantic import Field, field_validator, model_validator
 
 from codekavach.core.models.base import DataClassification, KavachModel, VersionedModel
+from codekavach.core.models.check import EvidenceCheck
 from codekavach.core.models.enums import (
     CandidateKind,
     Confidence,
@@ -202,6 +203,13 @@ class LLMReviewRef(KavachModel):
         default=(),
         max_length=5,
         description="Issues the discover task suggested near this hotspot; reported apart.",
+    )
+    check: EvidenceCheck | None = Field(
+        default=None,
+        description=(
+            "What this machine could confirm of the answer; null when the check did not run. A "
+            "dismissal it set aside leaves ``is_vulnerable`` null."
+        ),
     )
 
     @property

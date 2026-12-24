@@ -25,6 +25,7 @@ import { useShell } from "@/app/shell-context";
 import { ApiError } from "@/api/client";
 import { useFollowScanProject } from "@/app/useSelectedScan";
 import { UndecidedNote } from "@/components/UndecidedNote";
+import { EvidenceNote } from "@/components/EvidenceNote";
 import { enginesOf, locationOf, verdictOf } from "@/lib/domain";
 import {
   capitalise,
@@ -1156,6 +1157,7 @@ function ReasonTab({
         </div>
       </div>
       <UndecidedNote verdict={f.llm} />
+      <EvidenceNote check={f.llm?.check} />
       {look && <p className="sm muted">{look}</p>}
       <div>
         <h3 style={{ fontSize: 13, marginBottom: 4 }}>{t("findingDetailPage.rationale")}</h3>

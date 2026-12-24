@@ -34,13 +34,13 @@
       "file": "finding.schema.json",
       "name": "Finding",
       "schema_version": 1,
-      "sha256": "461255aff364547c78e829d4a82e2d511d55655161e01ee8aa26bdbc975c1c79"
+      "sha256": "685df053f9d3b7a091a52df39548c4c8e6e65846d06d53a4dd545749fc7ad29a"
     },
     {
       "file": "llm_verdict.schema.json",
       "name": "LLMVerdict",
       "schema_version": 1,
-      "sha256": "93f916c09ff499a244048665e7c55e4fcf55586a5a999bf2e9fdc1fece494b12"
+      "sha256": "f920b7c1776c7df18f99aff9dc435c64775228e77e443b414cbe42df1e6d6ee3"
     },
     {
       "file": "llm_verdict.output.schema.json",
