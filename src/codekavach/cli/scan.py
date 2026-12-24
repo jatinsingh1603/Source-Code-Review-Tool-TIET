@@ -15,7 +15,7 @@ over 3 over 1 over 0. The severity gate counts findings whose status is ``open``
 and compares their final severity with ``scan.fail_on``. It reads status and severity only, never
 an LLM verdict: a deterministic finding is not waved through because a model disagreed
 (ARCHITECTURE section 7). In a change scan (``--diff-since``) it also reads what the change did,
-and leaves out what the base has too (``--gate new``, ADR-0028). ``--strict-privacy`` turns a guard
+and leaves out what the base has too (``--gate new``, ADR-0030). ``--strict-privacy`` turns a guard
 refusal into exit 3; the refusal itself is fail-closed with or without the flag (I4).
 """
 

@@ -1,4 +1,4 @@
-"""Run the deterministic stages of a scan over a second tree: the base of a change (ADR-0028).
+"""Run the deterministic stages of a scan over a second tree: the base of a change (ADR-0030).
 
 Owning epic: E04.
 

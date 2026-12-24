@@ -208,7 +208,7 @@ Global options apply.
 
 ## codekavach baseline create
 
-Record the findings of a stored scan as the baseline.
+Record the findings of a stored scan as the baseline, without the suppressed ones.
 
 ```text
 Usage: codekavach baseline create [OPTIONS] [target]
@@ -1479,7 +1479,9 @@ Usage: codekavach scan [OPTIONS] [target]
 | `--depth` | INTEGER >= 1 | 1 | History depth of a git clone. |
 | `--git-credential` | REF |  | Secret reference (env:NAME) for an https git remote; never the secret. |
 | `--stdin-filename` | NAME |  | File name for the code read from standard input (target '-'). |
-| `--diff-since` | REF_OR_SCAN_ID |  | Scan only files changed since a git ref or an earlier scan. |
+| `--diff-since` | REF_OR_SCAN_ID |  | Report what changed since a git ref or an earlier scan: the whole tree is analysed, and only findings the change introduced or exposed count. |
+| `--diff-files-only` | flag | off | With --diff-since, read the changed files only. Faster, but blind to what the change does to the other files. |
+| `--gate` | new \| all |  | Findings that --fail-on counts: new (introduced or exposed by the change) or all. Default: new with --diff-since, otherwise all. |
 | `--include-deleted / --no-include-deleted` | flag | off | Count files deleted since the --diff-since base in the coverage record. |
 | `--subproject` | PATH (repeatable) |  | Scan only this directory; repeatable. |
 | `--keep-state` | flag | off | Keep the working copy made for a git, archive or standard-input target. |

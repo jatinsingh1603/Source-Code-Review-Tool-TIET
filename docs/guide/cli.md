@@ -140,7 +140,7 @@ $ codekavach scan . --diff-since origin/main --diff-files-only
 - **No base.** A ref that does not exist, or a shallow clone without the commit, makes no finding old: every finding counts and a warning says why. Fetch the base first (`git fetch origin main`).
 - **Files only.** `--diff-files-only` reads the changed files and nothing else. It is faster and does not see what the change does to other files; every finding counts.
 
-The reasons are in [ADR-0028](../adr/0028-a-change-is-judged-by-its-base.md).
+The reasons are in [ADR-0030](../adr/0030-a-change-is-judged-by-its-base.md).
 
 ## 3 See exactly what would be sent
 

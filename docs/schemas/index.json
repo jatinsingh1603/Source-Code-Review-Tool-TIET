@@ -4,7 +4,7 @@
       "file": "candidate.schema.json",
       "name": "Candidate",
       "schema_version": 1,
-      "sha256": "e2a64a3b674c3d97ac7c73b86f5c4c813efeb570c76b8e510b3fa3c230fc2d4f"
+      "sha256": "4065cd0d5c193ec9de59d4a46f79f4d9b98701023ce0051ea0184928535a360f"
     },
     {
       "file": "code_region.schema.json",
@@ -34,7 +34,7 @@
       "file": "finding.schema.json",
       "name": "Finding",
       "schema_version": 1,
-      "sha256": "247b69d5ed294c12c64ff1a3d0eed1fdf6e6280fd7140861c0f2717818413fa9"
+      "sha256": "4c529a529b0aa84175fdba21f18d4ff3852a85ad101644004d6a3347d8b9dfa1"
     },
     {
       "file": "llm_verdict.schema.json",
@@ -70,13 +70,13 @@
       "file": "scan.schema.json",
       "name": "Scan",
       "schema_version": 1,
-      "sha256": "e68fbfa8585ae2efb1c5567d4fabc409d1e5423ffca33c61d4b061ec2c6be185"
+      "sha256": "c7b0355b428d282dd3bd9484b98d67bb497a888ebf554e3bd76bc0f422868159"
     },
     {
       "file": "scan_summary.schema.json",
       "name": "ScanSummary",
       "schema_version": 0,
-      "sha256": "71e34622cbdd1667a62c127c2d5c7025491e0d1994d4b8634923cf7276a34154"
+      "sha256": "ad9bd749a05a8339ded9f6908132965a4b3ba7c58778181324cb300b4df85d21"
     },
     {
       "file": "taint_path.schema.json",

@@ -1,5 +1,67 @@
 {
   "$defs": {
+    "FindingRules": {
+      "additionalProperties": false,
+      "description": "Which suppressions and baselines may keep a finding out of the gate.",
+      "properties": {
+        "forbid_inline_suppression": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "True refuses `codekavach:ignore` markers inside the code.",
+          "title": "Forbid Inline Suppression"
+        },
+        "forbid_project_baseline": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "True refuses the baseline file of the project; the file an operator names with CODEKAVACH_BASELINE still counts.",
+          "title": "Forbid Project Baseline"
+        },
+        "forbid_wildcard_suppression": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "True refuses a suppression that names no single rule (`*`, `iac.*`).",
+          "title": "Forbid Wildcard Suppression"
+        },
+        "max_suppression_days": {
+          "anyOf": [
+            {
+              "maximum": 3650,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Refuses a suppression that ends later than this many days from today, or never.",
+          "title": "Max Suppression Days"
+        }
+      },
+      "title": "FindingRules",
+      "type": "object"
+    },
     "IntegrationRules": {
       "additionalProperties": false,
       "description": "Which external systems may receive findings.",
@@ -266,6 +328,10 @@
       "default": null,
       "description": "Date after which the policy no longer loads.",
       "title": "Expires"
+    },
+    "findings": {
+      "$ref": "#/$defs/FindingRules",
+      "description": "Suppression and baseline rules."
     },
     "integrations": {
       "$ref": "#/$defs/IntegrationRules",

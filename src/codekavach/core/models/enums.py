@@ -160,7 +160,7 @@ class PrivacyLevel(_RankedStrEnum):
 
 
 class ChangeState(StrEnum):
-    """What a change has to do with a finding, decided by comparing with the base (ADR-0028)."""
+    """What a change has to do with a finding, decided by comparing with the base (ADR-0030)."""
 
     INTRODUCED = "introduced"  # not in the base, and a line of it was added or rewritten
     EXPOSED = "exposed"  # not in the base, though its own lines are unchanged

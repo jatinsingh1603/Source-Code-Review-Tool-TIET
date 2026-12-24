@@ -1,7 +1,7 @@
 {
   "$defs": {
     "ChangeState": {
-      "description": "What a change has to do with a finding, decided by comparing with the base (ADR-0028).",
+      "description": "What a change has to do with a finding, decided by comparing with the base (ADR-0030).",
       "enum": [
         "introduced",
         "exposed",

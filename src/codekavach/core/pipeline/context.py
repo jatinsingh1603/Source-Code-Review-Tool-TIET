@@ -81,7 +81,7 @@ class ScanRoot:
 
 
 class AnalyseTree(Protocol):
-    """Runs the deterministic stages of the scan over another directory (ADR-0028)."""
+    """Runs the deterministic stages of the scan over another directory (ADR-0030)."""
 
     def __call__(
         self, ctx: "RunContext", *, project_root: Path, target: Path, state_dir: Path

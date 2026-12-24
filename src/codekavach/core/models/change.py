@@ -1,6 +1,6 @@
 """What a change did to the code, and what was decided about a finding before anyone reads it.
 
-Owning epic: E13 (extended by E21). See ADR-0028 and ADR-0029.
+Owning epic: E13 (extended by E21). See ADR-0030 and ADR-0029.
 
 ``ChangeSet`` is what the ingest stage knows about a change: the base it was compared with and the
 lines that differ. ``BaseAnalysis`` is what the deterministic analysers found in the base, so that

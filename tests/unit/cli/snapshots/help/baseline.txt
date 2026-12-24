@@ -40,7 +40,7 @@
 │                                                             repeated.                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Commands ───────────────────────────────────────────────────────────────────────────────────────╮
-│ create  Record the findings of a stored scan as the baseline.                                    │
+│ create  Record the findings of a stored scan as the baseline, without the suppressed ones.       │
 │ show    List the entries of the baseline.                                                        │
 │ clear   Delete the baseline; every finding counts as new again.                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

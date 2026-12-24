@@ -1,4 +1,4 @@
-"""Export the base of a change scan into a private directory (ADR-0028).
+"""Export the base of a change scan into a private directory (ADR-0030).
 
 Owning epic: E06.
 

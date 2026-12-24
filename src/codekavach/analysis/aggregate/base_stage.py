@@ -1,4 +1,4 @@
-"""``AnalyseBaseStage``: what the analysers find in the base of a change (ADR-0028).
+"""``AnalyseBaseStage``: what the analysers find in the base of a change (ADR-0030).
 
 Owning epic: E13 (extended by E21).
 

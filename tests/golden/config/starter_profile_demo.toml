@@ -63,6 +63,14 @@ name = "payments-api"
 # baseline_file = ".codekavach/baseline.json"
 #~ Suppression rules, relative to the project root; every rule needs a justification.
 # suppressions_file = ".codekavach/suppressions.yaml"
+#~ Do not honour a suppression whose rule is a pattern (`*`, `python.*`) or an inline marker that names no rule.
+# forbid_wildcard_suppression = false
+#~ Do not honour `codekavach:ignore` markers inside the code.
+# forbid_inline_suppression = false
+#~ Longest time from today a suppression may still last; one that ends later, or never, is not honoured. Unset means no limit.
+#? max_suppression_days = 0
+#~ Do not honour the baseline file of the project; the one an operator names with CODEKAVACH_BASELINE still counts.
+# forbid_project_baseline = false
 
 #~ Options of the secret scan.
 [secrets]

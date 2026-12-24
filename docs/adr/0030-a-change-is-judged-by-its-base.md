@@ -1,4 +1,4 @@
-# ADR-0028: A change is judged by its base
+# ADR-0030: A change is judged by its base
 
 | | |
 |---|---|

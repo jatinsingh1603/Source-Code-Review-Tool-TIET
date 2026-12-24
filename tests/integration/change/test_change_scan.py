@@ -1,4 +1,4 @@
-"""``--diff-since`` reads the whole tree and says what the change did (#240, ADR-0028).
+"""``--diff-since`` reads the whole tree and says what the change did (#240, ADR-0030).
 
 Every test runs the real stages over a real git repository. No model is involved: which findings are
 reviewed and what is sent is covered by ``test_change_review.py``.

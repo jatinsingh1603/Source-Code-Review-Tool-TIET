@@ -42,7 +42,7 @@ The file is TOML 1.0 named `policy.toml`. Every rule is optional; a rule that is
 | `integrations.allowed_github_api_hosts` | list of hosts | Hosts that `integrations.github.api_url` may point at. | `allowed_github_api_hosts = ["api.github.com"]` |
 | `findings.forbid_wildcard_suppression` | boolean | True refuses a suppression that names no single rule: `*`, a pattern such as `iac.*`, or an inline marker without a rule. | `forbid_wildcard_suppression = true` |
 | `findings.forbid_inline_suppression` | boolean | True refuses `codekavach:ignore` markers inside the code. | `forbid_inline_suppression = true` |
-| `findings.max_suppression_days` | integer, 1 to 3650 | Refuses a suppression that ends later than this many days from today, or never. | `max_suppression_days = 180` |
+| `findings.max_suppression_days` | integer, 1 to 3650 | Refuses a suppression that has no end, or one later than this many days from today. | `max_suppression_days = 180` |
 | `findings.forbid_project_baseline` | boolean | True refuses the baseline file of the project. The file an operator names with `CODEKAVACH_BASELINE` still counts, and the report names it. | `forbid_project_baseline = true` |
 | `project_config.allow_trust` | boolean | False ignores every way of trusting a project file. | `allow_trust = false` |
 | `lock` | table of key to value | Settings keys pinned to a value in every run; each key must name a real setting. | `"privacy.vault.key_source" = "keyring"` |

@@ -1,6 +1,10 @@
 {
   "aggregate": {
     "baseline_file": ".codekavach/baseline.json",
+    "forbid_inline_suppression": false,
+    "forbid_project_baseline": false,
+    "forbid_wildcard_suppression": false,
+    "max_suppression_days": null,
     "suppressions_file": ".codekavach/suppressions.yaml"
   },
   "analysis": {

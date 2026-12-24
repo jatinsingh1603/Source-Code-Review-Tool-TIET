@@ -30,7 +30,7 @@ def test_every_state_file_and_directory_is_private_to_the_owner(tmp_path: Path) 
     run = run_and_capture(corpus, home="home", overrides={"privacy": {"level": "L2"}})
     state = Path(run.outcome.state_dir)
     paths = [state, *state.rglob("*")]
-    assert any(path.name.startswith("aggregate-") for path in paths)
+    assert any(path.name == "aggregate.decisions.json" for path in paths)
     assert (state / "vault" / "vault.db").is_file()
     exposed = sorted(
         f"{oct(stat.S_IMODE(path.lstat().st_mode))} {path.relative_to(state.parent)}"

@@ -1,4 +1,4 @@
-"""How a finding is told to be new, exposed or old (ADR-0028)."""
+"""How a finding is told to be new, exposed or old (ADR-0030)."""
 
 from pathlib import Path
 

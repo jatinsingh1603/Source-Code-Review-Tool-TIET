@@ -1,4 +1,4 @@
-"""Diff mode: what changed since a base (E06-03, ADR-0028).
+"""Diff mode: what changed since a base (E06-03, ADR-0030).
 
 Owning epic: E06.
 

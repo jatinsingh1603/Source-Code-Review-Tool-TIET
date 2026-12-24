@@ -72,7 +72,7 @@ src/codekavach/
     secrets/           hardcoded-secret findings
     sca/               manifests, advisories, SBOM
     iac/               IaC, container, pipeline configuration
-    aggregate/         fingerprints, dedup, correlation, baselines, suppressions
+    aggregate/         fingerprints, dedup, correlation, comparison with the base of a change (ADR-0030), baselines, suppressions (ADR-0029)
     verify/            what a model's answer rests on, and its corrected code, tested on this machine (ADR-0024)
   privacy/
     sanitise.py        one slice through detection, redaction, pseudonymisation and validation
@@ -132,7 +132,7 @@ class Stage(Protocol):
 
 `RunContext` carries configuration, the artefact store, the event bus, the cancellation token and the budget. Stages are discovered through the `codekavach.stages` entry-point group, so third parties can add languages, engines, detectors, providers and renderers without touching the core.
 
-Default stage order: `ingest`, `parse`, `analyse` (engines, rules, taint, access control, secrets, SCA, IaC; those that do not need each other run concurrently), `aggregate`, `privacy-prepare`, `llm-review`, `restore`, `verify`, `rate`, `report`, `sync`.
+Default stage order: `ingest`, `parse`, `analyse` (engines, rules, taint, access control, secrets, SCA, IaC; those that do not need each other run concurrently; then, in a scan of a change, `analyse-base` runs them on its base), `aggregate`, `privacy-prepare`, `llm-review`, `restore`, `verify`, `rate`, `report`, `sync`.
 
 Optional stage metadata, the failure policy, caching and the threading model are specified in docs/adr/0007-pipeline-contracts.md. The behaviour is documented in docs/reference/pipeline.md, and docs/reference/writing-a-stage.md is the guide for stage authors.
 

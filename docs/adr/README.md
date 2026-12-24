@@ -71,8 +71,8 @@ If the title matches a `Reserved` row, the helper uses that number and changes t
 | [0026](0026-business-words-are-mined-and-hidden.md) | Business words are mined from the code and hidden without being listed | Proposed | 2026-12-24 | | #253 |
 | [0027](0027-imported-sarif-belongs-to-the-project.md) | An imported SARIF log belongs to the project | Proposed | 2026-12-24 | | #272 |
 | [0028](0028-access-control-is-analysed-on-its-own.md) | Who may call a route is decided from the guards of the whole project | Proposed | 2026-12-24 | | #235 |
-| [0028](0028-a-change-is-judged-by-its-base.md) | A change is judged by its base | Proposed | 2026-12-24 | | #240, #276 |
 | [0029](0029-a-change-cannot-silence-its-own-findings.md) | A change cannot silence its own findings | Proposed | 2026-12-24 | | #240 |
+| [0030](0030-a-change-is-judged-by-its-base.md) | A change is judged by its base | Proposed | 2026-12-24 | | #240, #276 |
 
 ### Amendment records
 

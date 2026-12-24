@@ -2,13 +2,46 @@
   "$defs": {
     "AggregateSettings": {
       "additionalProperties": false,
-      "description": "Where the accepted-findings baseline and the suppression rules live.",
+      "description": "Where the accepted-findings baseline and the suppression rules live, and what they may do.\n\nA project file that nobody trusted may not set any of it (``config.trust``), because the\nproject is what is being reviewed. The organisation policy can switch the four limits on for\nevery run (section ``findings`` of the policy).",
       "properties": {
         "baseline_file": {
           "default": ".codekavach/baseline.json",
           "description": "Baseline of accepted findings, relative to the project root; findings in it are known and are not reviewed again.",
           "title": "Baseline File",
           "type": "string"
+        },
+        "forbid_inline_suppression": {
+          "default": false,
+          "description": "Do not honour `codekavach:ignore` markers inside the code.",
+          "title": "Forbid Inline Suppression",
+          "type": "boolean"
+        },
+        "forbid_project_baseline": {
+          "default": false,
+          "description": "Do not honour the baseline file of the project; the one an operator names with CODEKAVACH_BASELINE still counts.",
+          "title": "Forbid Project Baseline",
+          "type": "boolean"
+        },
+        "forbid_wildcard_suppression": {
+          "default": false,
+          "description": "Do not honour a suppression whose rule is a pattern (`*`, `python.*`) or an inline marker that names no rule.",
+          "title": "Forbid Wildcard Suppression",
+          "type": "boolean"
+        },
+        "max_suppression_days": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Longest time from today a suppression may still last; one that ends later, or never, is not honoured. Unset means no limit.",
+          "maximum": 3650,
+          "minimum": 1,
+          "title": "Max Suppression Days"
         },
         "suppressions_file": {
           "default": ".codekavach/suppressions.yaml",

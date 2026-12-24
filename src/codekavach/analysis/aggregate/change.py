@@ -1,4 +1,4 @@
-"""Tell what a change introduced from what was there before, by comparing with the base (ADR-0028).
+"""Tell what a change introduced from what was there before, by comparing with the base (ADR-0030).
 
 Owning epic: E13 (extended by E21).
 

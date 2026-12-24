@@ -12,7 +12,7 @@ Key                    Constant                Produced by                 Notes
 ``files``              ``FILES``               ingest (E06)                raw code
 ``languages``          ``LANGUAGES``           ingest (E06)
 ``ingest.coverage``    ``INGEST_COVERAGE``     ingest (E06-03)             counts and notes
-``ingest.change_set``  ``CHANGE_SET``          ingest (ADR-0028)           base and changed lines
+``ingest.change_set``  ``CHANGE_SET``          ingest (ADR-0030)           base and changed lines
 ``scan.inventory``     ``INVENTORY``           ingest (E06-02)             totals and git revision
 ``ast``                ``AST``                 parse (E07)                 transient, raw code
 ``symbols``            ``SYMBOLS``             parse (E07)                 raw code
@@ -21,7 +21,7 @@ Key                    Constant                Produced by                 Notes
 ``taint.coverage``     ``TAINT_COVERAGE``      analyse-taint (E17-03)      counts only
 ``taint.reachable``    ``REACHABLE``           analyse-taint (issue 247)   raw code
 ``authz.map``          ``AUTHZ_MAP``           analyse-authz (E17)         raw code, local only
-``analysis.base``      ``BASE_ANALYSIS``       analyse-base (ADR-0028)     raw, never sent
+``analysis.base``      ``BASE_ANALYSIS``       analyse-base (ADR-0030)     raw, never sent
 ``candidates.raw``     ``CANDIDATES_RAW``      analyse-* (E14 to E20)      multi-provider
 ``candidates``         ``CANDIDATES``          aggregate (E21)             raw code
 ``aggregate.decisions`` ``DECISIONS``          aggregate (ADR-0029)        raw, never sent

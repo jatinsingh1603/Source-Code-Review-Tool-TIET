@@ -161,7 +161,7 @@ class StateLayout:
         return self.contain(self.root / "work" / scan_id)
 
     def base_dir(self, scan_id: str) -> Path:
-        """Where the base of a change scan is exported and analysed, then removed (ADR-0028)."""
+        """Where the base of a change scan is exported and analysed, then removed (ADR-0030)."""
         scan_id = _component(_SCAN_ID, scan_id, "scan id")
         return self.contain(self.root / "work" / f"{scan_id}-base")
 

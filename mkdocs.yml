@@ -293,3 +293,5 @@ nav:
           - "ADR-0026: business words are mined and hidden": adr/0026-business-words-are-mined-and-hidden.md
           - "ADR-0027: an imported SARIF log belongs to the project": adr/0027-imported-sarif-belongs-to-the-project.md
           - "ADR-0028: access control is analysed on its own": adr/0028-access-control-is-analysed-on-its-own.md
+          - "ADR-0029: a change cannot silence its own findings": adr/0029-a-change-cannot-silence-its-own-findings.md
+          - "ADR-0030: a change is judged by its base": adr/0030-a-change-is-judged-by-its-base.md

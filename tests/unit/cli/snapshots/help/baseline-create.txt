@@ -1,7 +1,7 @@
 
  Usage: codekavach baseline create [OPTIONS] [target]
 
- Record the findings of a stored scan as the baseline.
+ Record the findings of a stored scan as the baseline, without the suppressed ones.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────────────────────────╮
 │   target      <path>  Project directory. [default: .]                                            │
