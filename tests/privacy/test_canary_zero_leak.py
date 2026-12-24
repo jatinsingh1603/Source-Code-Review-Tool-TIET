@@ -2,10 +2,11 @@
 
 The corpus is scanned at L1 to L4 on the mock provider. What leaves is searched: the sanitised
 payloads and the payloads the ledger stored. At L2 and above no planted secret, personal datum
-or business term may appear. At L1 redaction is the only transformation, so business terms are
-disclosed by design, and each secret and personal datum follows the baseline the manifest
-records: a canary recorded as caught must be absent, and one recorded as missed must still be
-present, so a detector fix fails this test until the manifest is updated.
+or business term may appear. At L1 redaction is the only transformation, so a business term that
+is neither listed nor mined is disclosed by design; the default scan mines the words of the code
+(``privacy.domain_miner``) and discloses fewer. Each secret and personal datum follows the baseline
+the manifest records: a canary recorded as caught must be absent, and one recorded as missed must
+still be present, so a detector fix fails this test until the manifest is updated.
 
 Reports are not searched: their evidence is raw client code that stays on the machine by design
 (``codekavach.core.models.evidence``).
@@ -42,7 +43,8 @@ __all__ = ["no_sockets", "vault_passphrase"]  # autouse fixtures of the pipeline
 LEVELS = ("L1", "L2", "L3", "L4")
 CANARIES = load_canaries()
 # The level contract as a table: what each kind may do in a payload at each level. At L1 the only
-# transformation is redaction, so a business term in a comment, a docstring or a name is sent.
+# transformation is redaction, so a business term in a comment, a docstring or a name is sent when
+# nobody listed it and the scan does not mine it.
 EXPECTED: dict[str, dict[str, str]] = {
     "L1": {"secret": "absent", "pii": "absent", "term": "present in comments, docstrings, names"},
     "L2": {"secret": "absent", "pii": "absent", "term": "absent"},
@@ -69,10 +71,16 @@ def runs(corpus: Path) -> dict[str, Scanned]:
     return {level: scanned(corpus, level) for level in LEVELS}
 
 
-def scanned(corpus: Path, level: str) -> Scanned:
+@pytest.fixture(scope="module")
+def unmined(corpus: Path) -> Scanned:
+    """The corpus at L1 when the scan does not look for business words by itself."""
+    return scanned(corpus, "L1", domain_miner={"apply": "off"})
+
+
+def scanned(corpus: Path, level: str, **privacy: object) -> Scanned:
     """Scan at ``level`` and collect every text that left: payloads in memory and in the ledger."""
-    home = f"home-{level}"
-    run = run_and_capture(corpus, home=home, overrides={"privacy": {"level": level}})
+    home = f"home-{level}-{'-'.join(privacy)}"
+    run = run_and_capture(corpus, home=home, overrides={"privacy": {"level": level, **privacy}})
     texts = {f"payload {n}": p.text.expose() for n, p in enumerate(run.payloads, start=1)}
     loaded = load_settings(target=corpus, env={"CODEKAVACH_HOME": str(corpus.parent / home), **ENV})
     reader = open_reader(StateLayout(run.outcome.state_dir), settings=loaded.settings)
@@ -104,10 +112,10 @@ def test_nothing_planted_leaves_at_l2_and_above(runs: dict[str, Scanned], level:
 
 
 def test_at_l1_terms_in_comments_docstrings_and_names_are_sent_as_documented(
-    runs: dict[str, Scanned],
+    unmined: Scanned,
 ) -> None:
     """The disclosure the level documentation states, made executable: it fails if L1 hides more."""
-    reviewed = {loc.path for c in runs["L1"].run.candidates for loc in c.locations}
+    reviewed = {loc.path for c in unmined.run.candidates for loc in c.locations}
     expected = {
         c.id
         for c in CANARIES
@@ -116,8 +124,17 @@ def test_at_l1_terms_in_comments_docstrings_and_names_are_sent_as_documented(
         and materialised_path(c.file) in reviewed
     }
     assert expected, "no business term planted where L1 discloses it"
-    leaked = {canary for _, canary in leaks(runs["L1"].artefacts, CANARIES)}
+    leaked = {canary for _, canary in leaks(unmined.artefacts, CANARIES)}
     assert sorted(expected - leaked) == [], EXPECTED["L1"]["term"]
+
+
+def test_at_l1_the_default_scan_sends_fewer_business_terms(
+    runs: dict[str, Scanned], unmined: Scanned
+) -> None:
+    default, as_written = (
+        {canary for _, canary in leaks(scan.artefacts, CANARIES)} for scan in (runs["L1"], unmined)
+    )
+    assert default < as_written
 
 
 def test_at_l1_every_caught_secret_and_personal_datum_stays_out(runs: dict[str, Scanned]) -> None:
