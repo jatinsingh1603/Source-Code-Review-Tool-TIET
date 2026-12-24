@@ -575,6 +575,9 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
 # Modules that exist for reasons other than the architecture tree.
 ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
     {
+        "codekavach.analysis.taint.reach",
+        "codekavach.core.models.discovery",
+        "codekavach.privacy.slicing.discovery",
         "codekavach.integrations.store",
         "codekavach.integrations.tracker",
         "codekavach.server.auth.google",
