@@ -32,7 +32,7 @@ pytestmark = pytest.mark.privacy
 TIER = "private"
 BUDGET = '[privacy.egress]\naggregation_unit = "symbol"\nprovider_budget_pct = {bank_llm = 10.0}\n'
 
-SCAN_CEILING = "[privacy.egress]\naggregation_budget_pct = 15.0\n"
+SCAN_CEILING = "[privacy.egress]\naggregation_budget_pct = 8.0\n"
 
 
 @pytest.fixture(autouse=True)
@@ -97,7 +97,7 @@ def test_the_account_on_disk_is_vault_keyed(runs: tuple[tuple[Run, dict[str, str
 def test_every_block_is_ledgered_and_every_candidate_reported(
     runs: tuple[tuple[Run, dict[str, str]], ...],
 ) -> None:
-    """With a 15 % scan ceiling, blocked requests are in the ledger and the findings remain."""
+    """With an 8 % scan ceiling blocked requests are in the ledger and the findings remain."""
     (free_run, _), _, (run, rows) = runs
     blocked = [r for r in run.ledger if r.block_code == "aggregation_budget"]
     assert int(rows["budget_blocked"]) > 0
