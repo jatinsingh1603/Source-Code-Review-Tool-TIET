@@ -438,7 +438,7 @@ level = "L3"
 #~ Client business context: which paths hold critical assets. Masked in every output and never sent to a model; the first matching rule wins.
 #~ path_glob: Repository-relative glob, for example api/**.
 #~ criticality: How much the paths matter to the client.
-#~ data_classes: Kinds of data the paths handle.
+#~ data_classes: Kinds of protected data the paths handle, for example pii or payments; naming one raises the non-compliance and privacy factors of the OWASP business impact.
 # [[risk.assets]]
 # path_glob = "src/payments/**"
 # criticality = "critical"
@@ -449,29 +449,22 @@ level = "L3"
 [risk.cvss]
 #~ Also write the CVSS v3.1 vector and score on each finding.
 # emit_v31 = true
-#~ Let a model propose CVSS metrics; off keeps the vector deterministic.
-# allow_llm_vector = false
 
 #~ How a rating becomes a severity.
 [risk.severity]
-#~ Which rating sets the severity.
+#~ Which rating sets the severity: the CVSS v4.0 score, the OWASP risk rating or the higher of the two.
 # source = "cvss4"
 #~ Lower findings in test code by one severity step.
 # downgrade_test_code = true
 
 #~ example: risk.severity.bands
-#~ Score bands; empty means the CVSS v4.0 qualitative bands.
+#~ Score bands, one for each of the five severities, the lowest starting at 0; empty means the CVSS v4.0 qualitative bands.
 #~ severity: The severity of the band.
 #~ min_score: Lowest CVSS score of the band.
 # [[risk.severity.bands]]
 # severity = "high"
 # min_score = 7.0
 #~ end of example
-
-#~ The OWASP Risk Rating.
-[risk.owasp]
-#~ Rate likelihood and impact the OWASP way.
-# enabled = true
 
 #~ Offline exploit signals.
 [risk.exploit]
@@ -482,7 +475,7 @@ level = "L3"
 
 #~ The scan's posture score.
 [risk.posture]
-#~ Points per finding by severity; empty means 40, 15, 5, 1 and 0.
+#~ Points per finding by severity in the posture score of the report; a severity that is not named keeps its default of 40, 15, 5, 1 or 0. No weight may be higher than that of the severity above it.
 # weights = {}
 
 #~ How a model's verdict weighs in a finding's confidence.

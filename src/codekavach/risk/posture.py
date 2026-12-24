@@ -15,6 +15,7 @@ from typing import ClassVar, Final, Literal
 
 from pydantic import Field, model_validator
 
+from codekavach.config.models.risk import RiskPostureSettings
 from codekavach.core.log import get_logger
 from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.enums import FindingStatus, Severity
@@ -62,6 +63,11 @@ class PostureWeights(KavachModel):
 
 
 DEFAULT_WEIGHTS: Final = PostureWeights()
+
+
+def weights_from_settings(settings: RiskPostureSettings) -> PostureWeights:
+    """The weights of ``risk.posture.weights``; a severity it does not name keeps its default."""
+    return PostureWeights.model_validate(settings.weights)
 
 
 class RiskPosture(KavachModel):

@@ -250,6 +250,38 @@
         "egress": {
           "$ref": "#/$defs/EgressTotals"
         },
+        "exploit_snapshot": {
+          "anyOf": [
+            {
+              "enum": [
+                "current",
+                "stale",
+                "unreadable"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "State of risk.exploit.snapshot_dir, when a dependency finding needed it.",
+          "title": "Exploit Snapshot"
+        },
+        "exploit_snapshot_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Date of the oldest file that snapshot was read from.",
+          "title": "Exploit Snapshot Date"
+        },
         "files_left_out": {
           "default": [],
           "description": "Files and directories that were not analysed, counted by reason (E06-03).",

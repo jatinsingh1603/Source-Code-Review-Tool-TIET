@@ -8,7 +8,7 @@ Every finding produced by the `rate` stage carries:
 | Field | Meaning |
 |-------|---------|
 | `cvss4_vector`, `cvss4_score` | CVSS v4.0 Base vector and score (nomenclature in `risk.cvss4_nomenclature`, normally `CVSS-B`; `CVSS-BT` when a CISA KEV listing sets `E:A`) |
-| `cvss31_vector`, `cvss31_score` | CVSS v3.1 Base vector and score, for tools that still expect v3.1 |
+| `cvss31_vector`, `cvss31_score` | CVSS v3.1 Base vector and score, for tools that still expect v3.1; left out when `risk.cvss.emit_v31` is off |
 | `severity` | Qualitative severity under the severity policy (below) |
 | `likelihood.level`, `impact.level` | Cell on the five-by-five risk matrix, with a rationale and narrative |
 | `risk` | How the rating was reached: OWASP factors and bands, matrix label, per-metric rationale, adjustments, weakness family, CWE name, Top 25 rank, knowledge-base version |
@@ -53,7 +53,8 @@ and vulnerability, 0 to 9) pre-filled per weakness family and adjusted for reach
 technical impact factors derived from the CVSS impact metrics, and four business impact factors
 from the asset criticality. Means below 3 are LOW, below 6 MEDIUM, otherwise HIGH; the overall
 rating (note, low, medium, high, critical) comes from the methodology's 3x3 table. Technical
-impact is used unless a business context was configured.
+impact is used unless a rule of the asset profile covers the file; then the business impact
+replaces it.
 
 ## Five-by-five matrix
 
@@ -64,7 +65,9 @@ Cell label from the product: up to 4 low, up to 9 medium, up to 16 high, 20 and 
 
 ## Severity policy
 
-`risk/severity.py`, `SeverityPolicy`:
+`risk/severity.py`, `SeverityPolicy`. `risk.severity.source`, `risk.severity.bands` and
+`risk.severity.downgrade_test_code` set the first, second and fourth row; the others are set in a
+policy file only:
 
 | Setting | Default | Effect |
 |---------|---------|--------|
@@ -76,8 +79,8 @@ Cell label from the product: up to 4 low, up to 9 medium, up to 16 high, 20 and 
 | `model_downgrade` | false | Lower one step when the model says "not vulnerable" with at least `model_downgrade_min_confidence` (high) |
 
 By default the model's verdict does not move the severity: it lowers confidence, which ranks the
-finding lower and lowers its matrix likelihood. A deployment overrides the policy with a YAML file
-named by `CODEKAVACH_RISK_POLICY`:
+finding lower and can lower its matrix likelihood. A deployment replaces the whole policy, the
+settings included, with a YAML file named by `CODEKAVACH_RISK_POLICY`:
 
 ```yaml
 severity:
@@ -91,8 +94,11 @@ Every policy step applied is listed in `risk.adjustments` (`policy:test_code_dow
 
 A band set must give each of the five severities exactly once, start at 0.0 and rise with severity
 with no two bands sharing a threshold. A policy file that fails this check is not used: the scan
-logs `risk_policy_invalid` and rates with the default policy, so a configuration mistake never
-drops a finding.
+logs `risk_policy_invalid` and rates with the policy of the settings, so a mistake in the file never
+drops a finding. The same mistake in `risk.severity.bands` is refused when the settings are read.
+A project configuration may set `risk.severity`, `risk.posture.weights` and
+`risk.exploit.snapshot_dir` only when it is trusted, because a repository must not be able to talk
+down its own findings.
 
 ## Risk posture
 
@@ -101,8 +107,8 @@ pure function: the same summary and findings always give the same result.
 
 1. Count the findings that are still a risk by severity. Fixed, false-positive and suppressed
    findings do not count; an accepted risk still does.
-2. Weigh them: critical 40, high 15, medium 5, low 1, info 0 (`PostureWeights`; a weight may not
-   rise as severity falls).
+2. Weigh them: critical 40, high 15, medium 5, low 1, info 0, or `risk.posture.weights` (a weight
+   may not rise as severity falls).
 3. Divide the sum by `max(1, files_scanned / 100)`, so a large repository is not punished for its
    size.
 4. Score = 100 minus that value, floored at 0 and rounded to one decimal place.
@@ -110,7 +116,7 @@ pure function: the same summary and findings always give the same result.
 
 `drivers` lists, in severity order, the counts that moved the score. The score summarises what
 this scan found with the method stated beside it; it is not a measure of the organisation's
-security.
+security. The HTML, PDF, Word and Markdown reports print it beside the overall risk.
 
 ## Severity and confidence are separate
 
@@ -123,9 +129,10 @@ mapped to a band by `risk.severity.bands` (the CVSS v4.0 qualitative bands by de
 test code drop one step when `risk.severity.downgrade_test_code` is on. The CVSS v3.1 vector and
 score are written too while `risk.cvss.emit_v31` is on.
 
-## Confidence (`ckconf1`)
+## Confidence (`ckconf2`)
 
-`codekavach.risk.confidence.compute_confidence` combines two parts.
+`codekavach.risk.confidence.compute_confidence` gives every finding its confidence. It combines two
+parts.
 
 **Deterministic evidence** (between 0 and 1):
 
@@ -137,21 +144,29 @@ score are written too while `risk.cvss.emit_v31` is on.
 
 A sanitiser that the rating found inadequate does not lower the score.
 
-**Model consistency.** A "vulnerable" verdict counts high 1.0, medium 0.7, low 0.4; a "not
-vulnerable" verdict counts one minus that. When several consensus samples ran, the value is
-multiplied by the share of samples that agree with the verdict. An abstaining model adds nothing.
+A secret, a vulnerable dependency and a configuration weakness have no data flow, so a missing path
+says nothing about them. Their evidence is the precision of the rule plus 0.25 times the agreement.
 
-The score is 0.6 times the evidence plus 0.4 times the model's part, or the evidence alone without
-a verdict. A "not vulnerable" verdict caps the score at 0.45. The band is high from 0.8, medium
-from 0.5 and low below.
+**Model consistency.** A "vulnerable" verdict counts high 1.0, medium 0.7, low 0.4; a "not
+vulnerable" verdict counts one minus that. When the model answered more than once, the value is
+first multiplied by the share of the deciding answers that agree. An abstention, a tie and a
+dismissal that cites no line of a finding the engine was sure of add nothing.
+
+The model's share of the score is `risk.confidence.llm_weight` (0.4 by default, at most 0.5, 0 to
+ignore the model); the evidence has the rest, or everything when there is no verdict. A "not
+vulnerable" verdict caps the score at 0.45. The band is high from 0.8, medium from 0.5 and low
+below. Whatever the verdict, the band moves at most one step from what the evidence alone gives.
 
 ## Exploit signals (dependency findings only)
 
 EPSS, the CISA Known Exploited Vulnerabilities catalogue and LEV are published for CVE
 identifiers only. A first-party code finding therefore shows "not applicable", never a blank.
 
-CodeKavach reads these signals from a local directory, `risk.exploit.snapshot_dir`. It never
-downloads them during a scan. The directory holds dated files:
+`codekavach sca update` keeps the KEV catalogue and the EPSS scores in the local advisory mirror, and
+the dependency analysis reads them there. A site that maintains its own files names their directory
+in `risk.exploit.snapshot_dir`; it adds the date a CVE was listed, the EPSS percentile and LEV, and
+the worse signal of the two sources counts. Nothing is downloaded during a scan. The directory holds
+dated files:
 
 - `kev-YYYY-MM-DD.json`: the KEV catalogue as CISA publishes it.
 - `epss-YYYY-MM-DD.csv`: `cve,epss,percentile` rows as FIRST publishes them.
@@ -161,12 +176,19 @@ downloads them during a scan. The directory holds dated files:
 The newest file of each kind is used. A snapshot without `PROVENANCE.yaml`, or a file it does not
 describe, is refused, because a signal of unknown origin should not reach a report. When the oldest
 file used is older than `risk.exploit.max_snapshot_age_days` (30 by default), the report lists the
-snapshot as stale. That is a limitation of the report, not an error.
+snapshot as stale. That is a limitation of the report, not an error. A directory that cannot be read
+is reported as well, and the findings keep the signals of the mirror. A finding that covers several
+CVEs shows the worst value of each signal.
+
+The signals are stored on the finding and shown in the HTML, PDF, Word and Markdown reports and in
+the `epss`, `kev` and `ssvc_decision` columns of the CSV and XLSX exports.
 
 ### SSVC decision (`ckssvc1`)
 
 Exploitation is "active" when the CVE is in KEV, "poc" when its EPSS probability is at least 0.1,
-and "none" otherwise. Mission impact comes from the asset profile: low, medium, or high (high and
+and "none" otherwise. An attack is automatable when the advisory's CVSS v3 vector says it goes over
+the network with low complexity, no privileges and no user interaction. There is no decision without
+that vector, or when neither KEV nor EPSS data was available. Mission impact comes from the asset profile: low, medium, or high (high and
 critical assets). The decision is:
 
 | Exploitation | Automatable | Mission low | Mission medium | Mission high |
@@ -185,7 +207,9 @@ technical impact. It is a triage aid, not CISA's decision.
 
 `risk.assets` lists rules of `path_glob`, `criticality` (low, medium, high or critical) and
 optional `data_classes`. The first rule that matches a file wins; files that match none are
-medium. The profile is client business context: it is masked in `config show`, snapshots and every
+medium for the SSVC decision and keep the technical impact in the OWASP rating. Naming a kind of
+protected data in `data_classes` raises the non-compliance and privacy factors of the business
+impact to at least 7. The profile is client business context: it is masked in `config show`, snapshots and every
 other output of the settings, and it is never sent to a model.
 
 ## Where the detail is stored
@@ -199,7 +223,7 @@ other output of the settings, and it is never sent to a model.
 | `cvss-v3.1` | the vector in `id`, the score in `title` |
 | `cvss-nomenclature` | CVSS-B, CVSS-BT, CVSS-BE or CVSS-BTE |
 | `epss`, `epss-percentile`, `lev` | the value with five decimals |
-| `kev` | `listed`, with the date added in `title` |
+| `kev` | `listed`, with the date added in `title`, or `not_listed` |
 | `ssvc` | the decision, with exploitation and automatability in `title` |
 | `owasp-risk` | likelihood and impact bands as `likelihood/impact` |
 | `risk-matrix` | the matrix cell as `L<likelihood>I<impact>` |
@@ -239,6 +263,4 @@ finding with "CWE-20, CWE-89" is rated and advised as SQL injection.
 
 ## Not implemented yet
 
-The rate stage does not yet read the exploit snapshot, the asset profile or `compute_confidence`,
-and `RatingEngine.apply` does not yet write the detail rows; the posture score is computed but not
-yet printed on the report document. The OpenCRE snapshot from the issue text is not built.
+The OpenCRE snapshot from the issue text is not built.

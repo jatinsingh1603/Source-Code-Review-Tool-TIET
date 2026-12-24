@@ -164,6 +164,10 @@ def _log(  # noqa: PLR0912, PLR0915 - one run, written part by part
             props["epss"] = view.rating.epss
         if view.rating.kev is not None:
             props["kev"] = view.rating.kev
+        if view.rating.lev is not None:
+            props["lev"] = view.rating.lev
+        if view.rating.ssvc_decision is not None:
+            props["ssvc_decision"] = view.rating.ssvc_decision
         if view.verdict:
             props["llm_provider"] = view.verdict.provider
             props["llm_model"] = view.verdict.model

@@ -92,11 +92,9 @@ class RatingEngine:
         knowledge_base: KnowledgeBase | None,
         *,
         policy: SeverityPolicy = DEFAULT_POLICY,
-        business_known: bool = False,
     ) -> None:
         self.knowledge_base = knowledge_base
         self.policy = policy
-        self.business_known = business_known
 
     def rate(
         self,
@@ -116,7 +114,7 @@ class RatingEngine:
             context,
             cvss=cvss4,
             threat=family.threat if family else None,
-            business_known=self.business_known,
+            business_known=context.asset_known,
         )
         cell = to_cell(owasp, cvss_score=score4, confidence=confidence)
         known = [kb.entry(cwe) for cwe in context.cwe] if kb is not None else []

@@ -10,14 +10,15 @@ When the knowledge base is unavailable the rating still runs with a generic fami
 Deterministic findings are never discarded (``docs/research/INSIGHTS.md`` section 2.2 item 3). A
 verdict that calls a candidate not vulnerable leaves the severity and the status alone, because the
 lifecycle (E02-16) gives no model a path to ``false_positive``: only a human may set it. What the
-verdict changes is the finding's confidence, which is what ranks it below the rest, and its
-provenance records the answer and the reasoning. A scan in which the model dismisses everything
-therefore still reports every deterministic finding. With no restored verdicts at all (the model
-was disabled, blocked or failed) every candidate still becomes a finding.
+verdict changes is the finding's confidence (``codekavach.risk.confidence``), which ranks it lower,
+and its provenance records the answer and the reasoning. A scan in which the model dismisses
+everything therefore still reports every deterministic finding. With no restored verdicts at all
+(the model was disabled, blocked or failed) every candidate still becomes a finding.
 """
 
 from collections import Counter
 from collections.abc import Sequence
+from datetime import date
 from pathlib import Path
 from typing import Final
 
@@ -33,6 +34,7 @@ from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.canonical import sha256_hex
 from codekavach.core.models.disclosure import DisclosureRows
 from codekavach.core.models.enums import (
+    CandidateKind,
     Confidence,
     DetectionOrigin,
     FindingStatus,
@@ -51,7 +53,12 @@ from codekavach.core.models.finding import (
 )
 from codekavach.core.models.ids import ScanId, new_finding_id
 from codekavach.core.models.location import Location
-from codekavach.core.models.summary import EgressTotals, ScanSummary, TaintCoverage
+from codekavach.core.models.summary import (
+    EgressTotals,
+    ScanSummary,
+    SnapshotState,
+    TaintCoverage,
+)
 from codekavach.core.models.text import RawCode
 from codekavach.core.models.timeutil import utc_now
 from codekavach.core.pipeline import keys
@@ -62,10 +69,18 @@ from codekavach.core.store.base import ArtefactTypeError
 from codekavach.ingest.models import SourceFile
 from codekavach.privacy.egress.ledger import open_reader
 from codekavach.privacy.restore.models import RestoredVerdict
+from codekavach.risk.assets import AssetProfile
 from codekavach.risk.context import RatingContext
+from codekavach.risk.details import RatingDetails
+from codekavach.risk.exploit import (
+    DependencySignals,
+    ExploitSnapshot,
+    SnapshotError,
+    dependency_signals,
+)
 from codekavach.risk.ranking import apply_verdict
 from codekavach.risk.rating import RatingEngine
-from codekavach.risk.severity import load_policy
+from codekavach.risk.severity import load_policy, policy_from_settings
 from codekavach.risk.taxonomy.loader import load_knowledge_base
 from codekavach.risk.taxonomy.mapper import EMPTY, Annotations, StandardsAnnotator
 
@@ -256,15 +271,47 @@ def _evidence(
 
 
 class Rater:
-    """The rating engine and standards annotator shared by every finding of one run."""
+    """The rating engine and standards annotator shared by every finding of one run.
 
-    def __init__(self) -> None:
+    Everything ``[risk]`` configures is read here once: the severity policy, the asset profile and
+    the exploit snapshot, which is loaded when the first dependency finding asks for it.
+    """
+
+    def __init__(self, settings: Settings) -> None:
         knowledge_base = load_knowledge_base()
-        self.engine = RatingEngine(knowledge_base, policy=load_policy())
+        self._risk = settings.risk
+        policy = load_policy(base=policy_from_settings(settings.risk.severity))
+        self.engine = RatingEngine(knowledge_base, policy=policy)
+        self.assets = AssetProfile.from_settings(settings.risk)
+        self.snapshot_state: SnapshotState | None = None
+        self.snapshot_date: date | None = None
+        self._snapshot: ExploitSnapshot | None = None
         self.annotator = StandardsAnnotator(knowledge_base) if knowledge_base else None
         # Unmasked text read only for the context heuristics; kept apart from the evidence cache,
         # which holds secret-masked text, so a report never receives unmasked code from here.
         self.raw: dict[str, RawCode | None] = {}
+
+    def signals(self, candidate: Candidate) -> DependencySignals | None:
+        """The exploit signals of a dependency finding, ``None`` for any other."""
+        if candidate.kind is not CandidateKind.DEPENDENCY:
+            return None
+        mission = self.assets.criticality_for(candidate.locations[0].path)
+        return dependency_signals(candidate, self._exploits(), mission)
+
+    def _exploits(self) -> ExploitSnapshot | None:
+        configured = self._risk.exploit
+        if configured.snapshot_dir is None or self.snapshot_state is not None:
+            return self._snapshot
+        try:
+            self._snapshot = ExploitSnapshot.load(configured.snapshot_dir)
+        except (SnapshotError, OSError, UnicodeDecodeError) as error:
+            self.snapshot_state = "unreadable"
+            _log.warning("exploit_snapshot_unreadable", reason=type(error).__name__)
+            return None
+        stale = self._snapshot.is_stale(utc_now().date(), configured.max_snapshot_age_days)
+        self.snapshot_date = self._snapshot.snapshot_date
+        self.snapshot_state = "stale" if stale else "current"
+        return self._snapshot
 
     def annotations(self, cwe: tuple[int, ...]) -> Annotations:
         """The taxonomy fields of ``cwe`` (empty without a knowledge base)."""
@@ -283,10 +330,16 @@ def _source(root: Path, path: str, cache: dict[str, RawCode | None]) -> RawCode 
 
 
 def _context(
-    ctx: RunContext, candidate: Candidate, cwe: tuple[int, ...], cache: dict[str, RawCode | None]
+    ctx: RunContext,
+    candidate: Candidate,
+    cwe: tuple[int, ...],
+    rater: Rater,
+    signals: DependencySignals | None,
 ) -> RatingContext:
+    path = candidate.locations[0].path
+
     def file_text(path: str) -> str | None:
-        source = _source(ctx.source_root, path, cache)
+        source = _source(ctx.source_root, path, rater.raw)
         return None if source is None else str(source)
 
     def read_line(path: str, line: int) -> str | None:
@@ -296,8 +349,32 @@ def _context(
         lines = text.splitlines()
         return lines[line - 1] if 0 < line <= len(lines) else None
 
-    context = RatingContext.for_candidate(candidate, read_line=read_line, file_text=file_text)
+    context = RatingContext.for_candidate(
+        candidate,
+        read_line=read_line,
+        file_text=file_text,
+        asset_criticality=rater.assets.criticality_for(path),
+        asset_known=rater.assets.rule_for(path) is not None,
+        asset_data_classes=rater.assets.data_classes_for(path),
+    )
+    if signals is not None:
+        context = context.evolve(kev=bool(signals.kev), epss=signals.epss)
     return context if context.cwe == cwe else context.evolve(cwe=cwe)
+
+
+def _exploit_details(signals: DependencySignals) -> RatingDetails:
+    """What the report shows about the exploitation of a dependency finding's CVEs."""
+    decided = signals.decision is not None
+    return RatingDetails(
+        epss=signals.epss,
+        epss_percentile=signals.epss_percentile,
+        kev=signals.kev,
+        kev_date_added=signals.kev_date_added,
+        lev=signals.lev,
+        ssvc_decision=signals.decision,
+        ssvc_exploitation=signals.exploitation if decided else None,
+        ssvc_automatable=signals.automatable if decided else None,
+    )
 
 
 def _likelihood_rationale(rating_owasp_band: str, has_path: bool, entry: str) -> str:
@@ -334,20 +411,25 @@ def build_finding(
     rater: Rater | None = None,
 ) -> Finding:
     """One finding from ``candidate`` and, when it has a usable answer, its restored verdict."""
-    rater = rater or Rater()
+    rater = rater or Rater(ctx.config)
     usable = verdict if verdict is not None and not verdict.verdict_dropped else None
     cwe = candidate.cwe or (usable.cwe if usable else ())
+    signals = rater.signals(candidate)
+    context = _context(ctx, candidate, tuple(cwe), rater, signals)
+    votes = usable.consensus if usable is not None else None
     applied = apply_verdict(
         candidate,
         usable,
         cited=bool(usable.cited_locations) if usable else False,
         requires_citation=ctx.config.llm.defence.dismissal_requires_citation,
+        sanitiser_inadequate=context.sanitiser_inadequate,
+        agreement=votes.agreement if votes is not None else 1.0,
+        llm_weight=ctx.config.risk.confidence.llm_weight,
     )
     counted = None if applied.disposition == "ignored" else usable
     if applied.disposition == "ignored":
         _log.info("llm_dismissal_ignored", reason="no_cited_line")
-    confidence = applied.confidence  # a dismissal ranks below the rest; status is untouched
-    context = _context(ctx, candidate, tuple(cwe), rater.raw)
+    confidence = applied.confidence  # a dismissal ranks lower; status is untouched
     rating = rater.engine.rate(
         context,
         confidence=confidence,
@@ -355,6 +437,7 @@ def build_finding(
         model_confidence=counted.confidence if counted else None,
     )
     severity = rating.severity
+    emit_v31 = ctx.config.risk.cvss.emit_v31
     notes = rater.annotations(tuple(cwe))
     review = _review_ref(usable) if usable is not None else None
     impact_narrative = (usable.impact if usable else "") or (
@@ -369,12 +452,16 @@ def build_finding(
         severity=severity,
         cvss4_vector=rating.cvss4.to_string(),
         cvss4_score=rating.cvss4_score,
-        cvss31_vector=rating.cvss31.to_string(),
-        cvss31_score=rating.cvss31_score,
+        cvss31_vector=rating.cvss31.to_string() if emit_v31 else None,
+        cvss31_score=rating.cvss31_score if emit_v31 else None,
         cwe=cwe,
         owasp=notes.owasp,
         compliance=notes.compliance,
-        taxonomy=notes.taxonomy,
+        taxonomy=(
+            notes.taxonomy
+            if signals is None
+            else (*notes.taxonomy, *_exploit_details(signals).to_taxonomy_refs())
+        ),
         references=notes.references,
         risk=rating.to_risk(),
         locations=candidate.locations,
@@ -437,7 +524,7 @@ class RateStage:
         candidates = ctx.artefacts.get_list(keys.CANDIDATES, Candidate)
         verdicts = _restored(ctx)
         cache: dict[str, RawCode | None] = {}
-        rater = Rater()
+        rater = Rater(ctx.config)
         findings: list[Finding] = []
         for candidate in candidates:
             ctx.check_cancelled()
@@ -471,6 +558,8 @@ class RateStage:
             taint_calls_blocked=taint.calls_blocked,
             taint_functions_unsummarised=taint.functions_unsummarised,
             taint_functions_skipped=taint.functions_skipped,
+            exploit_snapshot=rater.snapshot_state,
+            exploit_snapshot_date=rater.snapshot_date,
             files_left_out=_left_out(ctx),
             files_without_rules=without_rules,
             files_without_taint=without_taint,

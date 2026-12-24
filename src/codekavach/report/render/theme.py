@@ -56,7 +56,7 @@ import tomllib
 import xml.etree.ElementTree as ET  # DTDs and entities are refused before parsing (_svg_problem)
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any, ClassVar, Final
+from typing import Any, ClassVar, Final, Literal
 
 from pydantic import Field, ValidationError, field_validator
 
@@ -132,6 +132,7 @@ class Theme(KavachModel):
     footer_text: str = Field(default="", max_length=MAX_FOOTER_LENGTH)
     classification_banner: str = Field(default="Confidential", max_length=MAX_BANNER_LENGTH)
     dark_mode_colours: dict[str, str] = Field(default_factory=dict)
+    chart_style: Literal["colour", "monochrome"] = "colour"
 
     @field_validator("font_body", "font_mono")
     @classmethod
@@ -626,6 +627,7 @@ _SETTINGS_ONLY_KEYS: Final = {
     "logo": "reporting.logo",
     "logo_path": "reporting.logo",
     "classification": "reporting.classification",
+    "chart_style": "reporting.chart_style",
     "classification_banner": "reporting.classification",
 }
 
@@ -730,10 +732,11 @@ def load_theme(
 ) -> tuple[Theme, tuple[str, ...]]:
     """The report theme of ``settings`` and the warnings found loading it; never raises.
 
-    ``settings.theme`` is a built-in name or a path to a TOML theme file inside ``project_root``
-    or ``settings.template_dir``. The logo comes from ``settings.logo`` and the banner from
-    ``settings.classification`` only; a logo that fails ``check_logo`` is left out with a
-    warning. Failing colours fall back to the default theme's (``repair_theme``).
+    ``settings.theme`` is a built-in name or a path to a TOML theme file inside ``project_root`` or
+    ``settings.template_dir``. The logo comes from ``settings.logo`` and the banner from
+    ``settings.classification`` only, and the chart palette from ``settings.chart_style``; a logo
+    that fails ``check_logo`` is left out with a warning. Failing colours fall back to the default
+    theme's (``repair_theme``).
     """
     warnings: list[str] = []
     roots = _roots(settings, project_root)
@@ -753,7 +756,7 @@ def load_theme(
     except ValidationError:
         warnings.append("theme_invalid_value: reporting.classification is too long for the banner")
         theme = theme.evolve(logo_path=logo)
-    theme, repaired = repair_theme(theme)
+    theme, repaired = repair_theme(theme.evolve(chart_style=settings.chart_style.value))
     warnings.extend(repaired)
     if warnings:
         _log.info("theme_loaded", theme=theme.name, warnings=len(warnings))

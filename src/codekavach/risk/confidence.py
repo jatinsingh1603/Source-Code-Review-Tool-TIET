@@ -4,22 +4,22 @@ Owning epic: E29. Severity says how bad a weakness is if it is real; confidence 
 scan is that it is real. ``compute_confidence`` combines deterministic evidence (the precision
 class of the rule, how many analysers agree, whether a taint path reaches the sink and whether a
 sanitiser sits on it) with how consistent the model was (its verdict, its own confidence and, when
-several samples ran, their agreement). The weights are fixed here and documented in
-``docs/risk-rating.md``; the function is pure.
+several answers were given, their agreement). A secret, a vulnerable dependency and a configuration
+weakness have no data flow, so for those kinds the precision of the rule stands alone, raised by
+agreement, and the missing path counts for nothing. The weights are fixed here and documented in
+``docs/reference/risk-rating.md``; the function is pure. ``codekavach.risk.ranking`` calls it for
+every finding.
 """
 
-from collections.abc import Sequence
-from typing import Final
+from typing import Final, Protocol
 
 from codekavach.core.log import get_logger
 from codekavach.core.models.candidate import Candidate
-from codekavach.core.models.enums import Confidence
-from codekavach.core.models.verdict import LLMVerdict
-from codekavach.risk.rating import RatingResult
+from codekavach.core.models.enums import CandidateKind, Confidence
 
 _log = get_logger(__name__)
 
-METHOD_VERSION: Final = "ckconf1"
+METHOD_VERSION: Final = "ckconf2"
 ALSO_REPORTED_BY: Final = "aggregate.also_reported_by"
 
 PRECISION: Final[dict[Confidence | None, float]] = {
@@ -38,8 +38,26 @@ MODEL_LEVEL: Final[dict[Confidence, float]] = {
     Confidence.MEDIUM: 0.7,
     Confidence.LOW: 0.4,
 }
-EVIDENCE_SHARE: Final = 0.6  # the model's share is the rest when there is a verdict
+DEFAULT_LLM_WEIGHT: Final = 0.4
 CONTRADICTION_CAP: Final = 0.45  # a confident "not vulnerable" keeps the finding below medium
+# Kinds whose evidence is the match itself: no data flows from a source to a sink.
+WITHOUT_DATA_FLOW: Final = frozenset(
+    {CandidateKind.SECRET, CandidateKind.DEPENDENCY, CandidateKind.MISCONFIGURATION}
+)
+
+
+class Assessed(Protocol):
+    """The verdict fields the score reads (``LLMVerdict`` and ``RestoredVerdict`` fit)."""
+
+    @property
+    def is_vulnerable(self) -> bool | None:
+        """The verdict: true, false, or None for an abstention."""
+        ...
+
+    @property
+    def confidence(self) -> Confidence:
+        """How sure the model said it was."""
+        ...
 
 
 def engines_agreeing(candidate: Candidate) -> int:
@@ -51,14 +69,16 @@ def engines_agreeing(candidate: Candidate) -> int:
     return len(engines)
 
 
-def evidence_score(candidate: Candidate, rating: RatingResult | None = None) -> float:
+def evidence_score(candidate: Candidate, *, sanitiser_inadequate: bool = False) -> float:
     """The deterministic part of the confidence, between 0 and 1."""
     precision = PRECISION[candidate.engine_confidence]
     agreement = AGREEMENT[min(engines_agreeing(candidate), len(AGREEMENT) - 1)]
     path = candidate.taint_path
+    if path is None and candidate.kind in WITHOUT_DATA_FLOW:
+        return min(1.0, precision + EVIDENCE_WEIGHTS["agreement"] * agreement)
     if path is None:
         taint = NO_TAINT_PATH
-    elif path.is_sanitised and not (rating is not None and rating.context.sanitiser_inadequate):
+    elif path.is_sanitised and not sanitiser_inadequate:
         taint = TAINT_SANITISED
     else:
         taint = TAINT_REACHES_SINK
@@ -69,35 +89,33 @@ def evidence_score(candidate: Candidate, rating: RatingResult | None = None) -> 
     )
 
 
-def model_score(verdict: LLMVerdict, samples: Sequence[LLMVerdict] = ()) -> float | None:
+def model_score(verdict: Assessed, agreement: float = 1.0) -> float | None:
     """The model's part, between 0 and 1, or ``None`` when the model abstained."""
     if verdict.is_vulnerable is None:
         return None
-    level = MODEL_LEVEL[verdict.confidence]
-    voted = [sample.is_vulnerable for sample in samples if sample.is_vulnerable is not None]
-    if voted:
-        level *= sum(vote is verdict.is_vulnerable for vote in voted) / len(voted)
+    level = MODEL_LEVEL[verdict.confidence] * agreement
     return level if verdict.is_vulnerable else 1.0 - level
 
 
 def compute_confidence(
     candidate: Candidate,
-    verdict: LLMVerdict | None,
+    verdict: Assessed | None,
     *,
-    rating: RatingResult | None = None,
-    samples: Sequence[LLMVerdict] = (),
-    llm_weight: float = 1.0 - EVIDENCE_SHARE,
+    sanitiser_inadequate: bool = False,
+    agreement: float = 1.0,
+    llm_weight: float = DEFAULT_LLM_WEIGHT,
 ) -> Confidence:
     """The confidence band of one finding; see the module docstring.
 
-    ``llm_weight`` (``risk.confidence.llm_weight``, 0 to 0.5) is the model's share; at 0 the
-    verdict is ignored entirely. Whatever the verdict, the band moves at most one step from the
-    band the deterministic evidence alone gives.
+    ``agreement`` is the share of the deciding answers that gave ``verdict``. ``llm_weight``
+    (``risk.confidence.llm_weight``, 0 to 0.5) is the model's share; at 0 the verdict is ignored
+    entirely. Whatever the verdict, the band moves at most one step from the band the deterministic
+    evidence alone gives.
     """
-    evidence = evidence_score(candidate, rating)
+    evidence = evidence_score(candidate, sanitiser_inadequate=sanitiser_inadequate)
     alone = Confidence.from_score(round(min(1.0, max(0.0, evidence)), 6))
     weight = min(0.5, max(0.0, llm_weight))
-    model = None if verdict is None or weight == 0.0 else model_score(verdict, samples)
+    model = None if verdict is None or weight == 0.0 else model_score(verdict, agreement)
     if model is None:
         return alone
     score = (1.0 - weight) * evidence + weight * model

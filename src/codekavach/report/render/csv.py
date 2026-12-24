@@ -62,7 +62,7 @@ _CELLS: Final[dict[str, Callable[[FindingView, str], object]]] = {
     "cvss31_vector": lambda v, _: _optional(v.rating.cvss31_vector),
     "epss": lambda v, _: _optional(v.rating.epss),
     "kev": lambda v, _: _kev(v.rating.kev),
-    "ssvc_decision": lambda v, _: "",
+    "ssvc_decision": lambda v, _: _optional(v.rating.ssvc_decision),
     "file": lambda v, _: v.primary_path,
     "start_line": lambda v, _: v.primary_line,
     "symbol": lambda v, _: _optional(v.symbol),

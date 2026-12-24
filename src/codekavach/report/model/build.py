@@ -75,7 +75,7 @@ from codekavach.report.model.scope import (
 from codekavach.report.narrative import AggregatedFacts, build_roadmap, executive_summary
 from codekavach.report.narrative.llm import ModelSummary, apply_model_summary
 from codekavach.report.narrative.maturity import build_maturity
-from codekavach.risk.posture import compute_posture
+from codekavach.risk.posture import compute_posture, weights_from_settings
 
 _log = get_logger(__name__)
 DEFAULT_TITLE = "Secure Source Code Review"
@@ -717,7 +717,8 @@ def build_report_document(
     profile = ReportProfile(reporting.profile) if reporting else ReportProfile.FULL
     if profile is ReportProfile.CERT_IN and settings is not None:
         _check_cert_in(settings)
-    posture = compute_posture(summary, ordered)
+    weights = weights_from_settings((settings or Settings()).risk.posture)
+    posture = compute_posture(summary, ordered, weights=weights)
     document = ReportDocument(
         title=(reporting.title if reporting and reporting.title else DEFAULT_TITLE),
         classification=classification,

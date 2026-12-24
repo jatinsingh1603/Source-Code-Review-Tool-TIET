@@ -339,6 +339,7 @@ def _finding(b: _Builder, v: FindingView) -> None:
              if v.rating.cvss4_vector else "Not scored"),
             ("CVSS v3.1", f"{v.rating.cvss31_score or ''} {v.rating.cvss31_vector}".strip()
              if v.rating.cvss31_vector else "Not scored"),
+            *([("Exploitation", v.rating.exploitation)] if v.rating.exploitation else []),
             ("Location", ", ".join(v.locations) + (f" in {v.symbol}" if v.symbol else "")),
             ("Detected by", ", ".join(v.detected_by) or v.origin),
         ]
@@ -486,6 +487,11 @@ def build_docx(  # noqa: PLR0912, PLR0915
         b.para(
             f"Overall risk: {doc.facts.posture}", bold=True, size=13, colour=theme.severity(band)
         )
+        if doc.posture is not None:
+            b.para(
+                f"Posture score {doc.posture.score} of 100, grade {doc.posture.grade} "
+                f"({doc.posture.method_version})."
+            )
     for block in doc.executive:
         if block.id != "overview":
             b.doc.add_heading(_xml(block.heading), level=2)

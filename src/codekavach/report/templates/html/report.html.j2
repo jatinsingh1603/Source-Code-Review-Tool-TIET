@@ -101,7 +101,7 @@
 <section class="chapter" id="executive">
 <h2><span class="num">{{ num.executive }}</span>Executive summary</h2>
 {% if facts %}
-<div class="posture {{ facts.posture|lower }}"><div class="word">{{ facts.posture }} risk</div><div>Overall security posture of {{ doc.project_name }} based on {{ facts.total }} finding{{ '' if facts.total == 1 else 's' }}{% if att %} at privacy level {{ att.default_level }}{% endif %}.</div></div>
+<div class="posture {{ facts.posture|lower }}"><div class="word">{{ facts.posture }} risk</div><div>Overall security posture of {{ doc.project_name }} based on {{ facts.total }} finding{{ '' if facts.total == 1 else 's' }}{% if att %} at privacy level {{ att.default_level }}{% endif %}.{% if doc.posture %} Posture score {{ doc.posture.score }} of 100, grade {{ doc.posture.grade }} ({{ doc.posture.method_version }}).{% endif %}</div></div>
 <div class="kpis">
   {% for name, count in facts.by_severity %}<div class="kpi {{ name }}"><div class="v">{{ count }}</div><div class="l">{{ name }}</div></div>{% endfor %}
 </div>
@@ -243,6 +243,7 @@
     {% if v.rating.owasp_overall %}<div class="fact"><div class="k">OWASP risk rating</div><div class="v">{{ v.rating.owasp_overall|title }} (likelihood {{ v.rating.owasp_likelihood_band }}, impact {{ v.rating.owasp_impact_band }})</div></div>{% endif %}
     <div class="fact"><div class="k">CVSS v4.0{% if v.rating.cvss4_nomenclature %} ({{ v.rating.cvss4_nomenclature }}){% endif %}</div><div class="v{{ ' mono' if v.rating.cvss4_vector }}">{% if v.rating.cvss4_vector %}<strong>{{ v.rating.cvss4_score }}</strong> · {{ v.rating.cvss4_vector }}{% else %}Not scored{% endif %}</div></div>
     <div class="fact"><div class="k">CVSS v3.1</div><div class="v{{ ' mono' if v.rating.cvss31_vector }}">{% if v.rating.cvss31_vector %}{{ v.rating.cvss31_score if v.rating.cvss31_score is not none else '' }} · {{ v.rating.cvss31_vector }}{% else %}Not scored{% endif %}</div></div>
+    {% if v.rating.exploitation %}<div class="fact"><div class="k">Exploitation</div><div class="v">{{ v.rating.exploitation }}</div></div>{% endif %}
     <div class="fact"><div class="k">CWE</div><div class="v">{% for c in v.cwe %}CWE-{{ c }} {{ v.cwe_names[loop.index0] }}{% if not loop.last %}; {% endif %}{% else %}n/a{% endfor %}{% if v.cwe_top25 %} <span class="chip">Top 25{% if v.rating.top25_rank %} #{{ v.rating.top25_rank }}{% endif %}</span>{% endif %}</div></div>
     <div class="fact"><div class="k">OWASP Top 10</div><div class="v">{{ v.owasp_label }}</div></div>
     <div class="fact"><div class="k">ASVS · CAPEC</div><div class="v">{{ v.asvs|join(', ') or 'n/a' }} · {{ v.capec|join(', ') or 'n/a' }}</div></div>

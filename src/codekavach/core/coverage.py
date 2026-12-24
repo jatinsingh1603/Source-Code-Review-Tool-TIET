@@ -77,7 +77,24 @@ def warning_notes(summary: ScanSummary | None, settings: Settings | None) -> tup
                 "Data-flow (taint) analysis does not cover these files; their findings come from "
                 f"pattern rules only: {_languages(summary.files_without_taint)}."
             )
+        notes.extend(_exploit_limits(summary))
     return (*notes, *_switched_off(settings))
+
+
+def _exploit_limits(summary: ScanSummary) -> list[str]:
+    """What is wrong with the exploit snapshot the operator configured, if anything."""
+    if summary.exploit_snapshot == "unreadable":
+        return [
+            "The exploit snapshot of risk.exploit.snapshot_dir could not be read, so its KEV, "
+            "EPSS and LEV data is missing from the dependency findings."
+        ]
+    if summary.exploit_snapshot == "stale" and summary.exploit_snapshot_date is not None:
+        return [
+            f"The exploit snapshot dates from {summary.exploit_snapshot_date.isoformat()} and is "
+            "older than risk.exploit.max_snapshot_age_days allows. A dependency may have come "
+            "under attack since then."
+        ]
+    return []
 
 
 def coverage_notes(summary: ScanSummary | None, settings: Settings | None) -> tuple[str, ...]:

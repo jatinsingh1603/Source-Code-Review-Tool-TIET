@@ -9,7 +9,7 @@ remediation text seeded from the local CWE library when the finding carries none
 reads views, never raw findings, so the formats cannot drift apart and no format can print an
 unmasked secret.
 
-Rating fields that ``Finding`` does not carry yet (CVSS v3.1, EPSS, KEV, ASVS, CAPEC) are read
+Rating fields that ``Finding`` has no field for (EPSS, KEV, LEV, SSVC, ASVS, CAPEC) are read
 through ``RatingDetails.from_finding``: an attribute of that name when a later model version adds
 one, otherwise a taxonomy reference of the matching scheme. A field that is absent renders as
 "not scored", never as an invented value.
@@ -36,6 +36,7 @@ from codekavach.report.model.library import (
 )
 from codekavach.report.model.masking import mask_lines, mask_text
 from codekavach.report.model.templates import template_for
+from codekavach.risk.details import RatingDetails as StoredDetails
 from codekavach.risk.taxonomy.loader import CweEntry as Weakness
 from codekavach.risk.taxonomy.mapper import MAX_CAPEC
 
@@ -121,6 +122,8 @@ class RatingDetails(KavachModel):
     cvss31_score: float | None = None
     epss: float | None = None
     kev: bool | None = None
+    lev: float | None = None
+    ssvc_decision: str | None = None
     cvss4_nomenclature: str | None = None
     owasp_overall: str | None = None
     owasp_likelihood_band: str | None = None
@@ -144,6 +147,7 @@ class RatingDetails(KavachModel):
             v31 = ref.id if ref.id.startswith("CVSS:") else ref.title
             s31 = _score(ref.title) if ref.id.startswith("CVSS:") else _score(ref.id)
         risk = getattr(finding, "risk", None)
+        exploit = StoredDetails.from_finding(finding)
         return cls(
             cvss4_nomenclature=getattr(risk, "cvss4_nomenclature", None),
             owasp_overall=getattr(risk, "owasp_overall", None),
@@ -157,9 +161,25 @@ class RatingDetails(KavachModel):
             cvss4_score=s4,
             cvss31_vector=v31,
             cvss31_score=s31,
-            epss=_score(getattr(finding, "epss", None)),
-            kev=getattr(finding, "kev", None),
+            epss=exploit.epss,
+            kev=exploit.kev,
+            lev=exploit.lev,
+            ssvc_decision=exploit.ssvc_decision,
         )
+
+    @property
+    def exploitation(self) -> str:
+        """What is known about the exploitation of a dependency's CVEs, empty when nothing is."""
+        parts: list[str] = []
+        if self.kev is not None:
+            parts.append("listed in CISA KEV" if self.kev else "not listed in CISA KEV")
+        if self.epss is not None:
+            parts.append(f"EPSS {self.epss:.2%}")
+        if self.lev is not None:
+            parts.append(f"LEV {self.lev:.2%}")
+        if self.ssvc_decision is not None:
+            parts.append(f"SSVC {self.ssvc_decision.replace('_star', '*')}")
+        return ", ".join(parts)
 
 
 class ComplianceItem(KavachModel):

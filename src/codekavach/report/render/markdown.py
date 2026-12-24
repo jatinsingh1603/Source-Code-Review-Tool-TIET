@@ -127,7 +127,7 @@ def _head_lines(doc: ReportDocument) -> list[str]:
         lines += [f"**Scan** {md(doc.scan_reference)} (pipeline {md(str(doc.scan.id))})", ""]
     if facts:
         lines += [
-            f"**Overall risk: {facts.posture}** · {facts.total} findings",
+            f"**Overall risk: {facts.posture}** · {facts.total} findings{_posture(doc)}",
             "",
             "| Critical | High | Medium | Low | Info |",
             "|---:|---:|---:|---:|---:|",
@@ -142,6 +142,15 @@ def _head_lines(doc: ReportDocument) -> list[str]:
         lines += [f"- {md(item)}" for item in block.bullets]
         lines.append("")
     return lines
+
+
+def _posture(doc: ReportDocument) -> str:
+    posture = doc.posture
+    if posture is None:
+        return ""
+    return (
+        f" · posture score {posture.score} of 100, grade {posture.grade} ({posture.method_version})"
+    )
 
 
 def _roadmap_lines(doc: ReportDocument) -> list[str]:
@@ -194,6 +203,8 @@ def _detail_chunks(doc: ReportDocument) -> list[str]:
             f"- **Location:** `{md(v.location_label)}`",
             f"- **Remediation:** {md_prose(v.remediation_short_term)}",
         ]
+        if v.rating.exploitation:
+            entry.append(f"- **Exploitation:** {md(v.rating.exploitation)}")
         if v.verdict:
             source = ", ".join(part for part in (v.verdict.model, v.verdict.origin) if part)
             entry.append(f"- **Model assessment:** {md(v.verdict.label)} ({md(source)})")

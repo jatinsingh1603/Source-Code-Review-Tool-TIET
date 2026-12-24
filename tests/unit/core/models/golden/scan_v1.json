@@ -96,6 +96,8 @@
     "files_left_out": [],
     "files_without_rules": [],
     "files_without_taint": [],
+    "exploit_snapshot": null,
+    "exploit_snapshot_date": null,
     "egress": {
       "requests_sent": 0,
       "requests_blocked": 0,

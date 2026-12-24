@@ -2,7 +2,7 @@
 
 **Report** CK-RPT-2026-00000000 · **Classification** Confidential · **Generated** 2026-10-05 04:30 UTC
 
-**Overall risk: Critical** · 12 findings
+**Overall risk: Critical** · 12 findings · posture score 0.0 of 100, grade E (ckposture1)
 
 | Critical | High | Medium | Low | Info |
 |---:|---:|---:|---:|---:|

@@ -35,7 +35,7 @@ RESERVED_SCHEMES: Final[Mapping[str, str]] = MappingProxyType(
         "cvss-nomenclature": "CVSS v4.0 nomenclature: CVSS-B, CVSS-BT, CVSS-BE or CVSS-BTE.",
         "epss": "EPSS probability of exploitation in the next 30 days, five decimals.",
         "epss-percentile": "EPSS percentile, five decimals.",
-        "kev": "Listed in the CISA KEV catalogue; the date added in title.",
+        "kev": "listed or not_listed in the CISA KEV catalogue; the date added in title.",
         "lev": "LEV likelihood that the CVE was exploited, five decimals.",
         "ssvc": "SSVC decision in id; exploitation and automatability in title.",
         "owasp-risk": "OWASP Risk Rating likelihood and impact bands as likelihood/impact.",
@@ -59,7 +59,9 @@ class RatingDetails(KavachModel):
     nomenclature: Literal["CVSS-B", "CVSS-BT", "CVSS-BE", "CVSS-BTE"] | None = None
     epss: float | None = Field(default=None, ge=0.0, le=1.0)
     epss_percentile: float | None = Field(default=None, ge=0.0, le=1.0)
-    kev: bool = False
+    kev: bool | None = Field(
+        default=None, description="Listed in the KEV catalogue; None when none was consulted."
+    )
     kev_date_added: date | None = None
     lev: float | None = Field(default=None, ge=0.0, le=1.0)
     ssvc_decision: SsvcDecision | None = None
@@ -97,9 +99,9 @@ class RatingDetails(KavachModel):
         ):
             if value is not None:
                 rows.append((scheme, f"{value:.5f}", None, None))
-        if self.kev:
+        if self.kev is not None:
             added = None if self.kev_date_added is None else self.kev_date_added.isoformat()
-            rows.append(("kev", "listed", added, None))
+            rows.append(("kev", "listed" if self.kev else "not_listed", added, None))
         if self.lev is not None:
             rows.append(("lev", f"{self.lev:.5f}", None, None))
         if self.ssvc_decision is not None:
@@ -155,7 +157,7 @@ def _read_cvss31(ref: TaxonomyRef) -> dict[str, object]:
 
 def _read_kev(ref: TaxonomyRef) -> dict[str, object]:
     added = None if ref.title is None else date.fromisoformat(ref.title)
-    return {"kev": True, "kev_date_added": added}
+    return {"kev": ref.id == "listed", "kev_date_added": added}
 
 
 def _read_ssvc(ref: TaxonomyRef) -> dict[str, object]:

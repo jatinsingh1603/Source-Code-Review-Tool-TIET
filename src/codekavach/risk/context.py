@@ -72,6 +72,10 @@ class RatingContext(KavachModel):
     is_test_code: bool = False
     is_vendored: bool = False
     asset_criticality: Criticality = "medium"
+    asset_known: bool = Field(
+        default=False, description="A rule of the asset profile covers the file."
+    )
+    asset_data_classes: tuple[str, ...] = ()
     engine_severity: Severity | None = None
     engine_confidence: Confidence | None = None
     cvss4_vector: str | None = None
@@ -87,6 +91,8 @@ class RatingContext(KavachModel):
         read_line: Callable[[str, int], str | None] | None = None,
         file_text: Callable[[str], str | None] | None = None,
         asset_criticality: Criticality = "medium",
+        asset_known: bool = False,
+        asset_data_classes: tuple[str, ...] = (),
     ) -> "RatingContext":
         """Derive the context of ``candidate``; ``read_line``/``file_text`` read original code."""
         properties = dict(candidate.properties)
@@ -134,6 +140,8 @@ class RatingContext(KavachModel):
             is_test_code=bool(_TEST_PATH.search(path)),
             is_vendored=bool(_VENDORED.search(path)),
             asset_criticality=asset_criticality,
+            asset_known=asset_known,
+            asset_data_classes=asset_data_classes,
             engine_severity=candidate.engine_severity,
             engine_confidence=candidate.engine_confidence,
             cvss4_vector=properties.get("cvss4_vector") or properties.get("cvss_v4_vector"),

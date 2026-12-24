@@ -23,6 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, ClassVar, Final, Protocol, runtime_checkable
 
+from codekavach.config.models.reporting import ReportingSettings
 from codekavach.core.log import get_logger
 from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.report.model.document import ReportDocument, ReportOutput
@@ -139,20 +140,34 @@ def rendered_file(format: str, path: Path | str) -> RenderedFile:  # noqa: A002 
     )
 
 
-def render_document(renderer: Any, document: ReportDocument, target: Path, settings: Any) -> Path:
+def render_document(
+    renderer: Any,
+    document: ReportDocument,
+    target: Path,
+    settings: Any,
+    *,
+    project_root: Path | None = None,
+) -> Path:
     """Call ``renderer``, handing it the ``reporting`` settings when it takes a ``context``.
 
     The built-in renderers read their ``reporting.<format>`` subsection and the selected compliance
     frameworks from it, so every caller that has settings renders through this function; a plugin
-    renderer written to the two-argument protocol keeps working unchanged.
+    renderer written to the two-argument protocol keeps working unchanged. A renderer that takes a
+    ``theme`` gets the one ``reporting.theme`` and ``reporting.chart_style`` choose; a theme file is
+    looked for in ``project_root`` and ``reporting.template_dir``.
     """
     try:
         parameters = inspect.signature(renderer.render).parameters
     except (TypeError, ValueError):
         parameters = {}  # type: ignore[assignment]
+    from codekavach.report.render.theme import load_theme  # noqa: PLC0415 - it imports this module
+
+    options: dict[str, Any] = {}
     if "context" in parameters:
-        return Path(renderer.render(document, target, context=settings))
-    return Path(renderer.render(document, target))
+        options["context"] = settings
+    if "theme" in parameters and isinstance(settings, ReportingSettings):
+        options["theme"], _ = load_theme(settings, project_root=project_root)
+    return Path(renderer.render(document, target, **options))
 
 
 def renderer_requires(renderer: object) -> tuple[str, ...]:

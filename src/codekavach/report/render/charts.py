@@ -94,6 +94,16 @@ def _severity_colour(name: str, theme: Theme, style: str) -> str:
     return theme.severity(name)
 
 
+def bar_colour(theme: Theme, colour: str) -> str:
+    """``colour``, or the grey of a plain bar when the theme asks for monochrome charts."""
+    return _MONO_BAR if theme.chart_style == "monochrome" else colour
+
+
+def severity_colour(theme: Theme, name: str) -> str:
+    """The colour of a severity in the chart palette of ``theme``."""
+    return _severity_colour(name, theme, theme.chart_style)
+
+
 def _ink(theme: Theme, style: str) -> str:
     return _MONO_INK if style == "monochrome" else theme.ink
 
@@ -180,12 +190,21 @@ def bar_chart(
     label_width: int = 190,
     theme: Theme = DEFAULT_THEME,
     desc: str | None = None,
+    style: str = "colour",
 ) -> str:
     """A horizontal bar chart: one row per ``(label, value, colour)``."""
     if desc is None:
         listed = ", ".join(f"{label} {value}" for label, value, _ in rows)
         desc = f"{title}: {listed}." if rows else f"{title}: no data."
-    return _hbars(rows, title=title, desc=desc, width=width, label_width=label_width, theme=theme)
+    return _hbars(
+        rows,
+        title=title,
+        desc=desc,
+        width=width,
+        label_width=label_width,
+        theme=theme,
+        style=_check_style(style),
+    )
 
 
 def _severity_words(prefix: str, counts: Sequence[tuple[str, int]]) -> str:
@@ -193,11 +212,15 @@ def _severity_words(prefix: str, counts: Sequence[tuple[str, int]]) -> str:
     return f"{prefix}: {listed}." if counts else f"{prefix}: no findings."
 
 
-def severity_chart(counts: Sequence[tuple[str, int]], *, theme: Theme = DEFAULT_THEME) -> str:
+def severity_chart(
+    counts: Sequence[tuple[str, int]], *, theme: Theme = DEFAULT_THEME, style: str = "colour"
+) -> str:
     """Findings by severity, as horizontal bars in the order given."""
-    rows = [(name.title(), count, theme.severity(name)) for name, count in counts]
+    rows = [(name.title(), count, _severity_colour(name, theme, style)) for name, count in counts]
     desc = _severity_words("Findings by severity", counts)
-    return bar_chart(rows, title="Findings by severity", label_width=90, theme=theme, desc=desc)
+    return bar_chart(
+        rows, title="Findings by severity", label_width=90, theme=theme, desc=desc, style=style
+    )
 
 
 def _severity_counts(series: Sequence[tuple[str, int]]) -> tuple[tuple[str, int], ...]:
@@ -407,16 +430,21 @@ def risk_matrix(
 
 
 def donut(
-    counts: Sequence[tuple[str, int]], *, theme: Theme = DEFAULT_THEME, size: int = 150
+    counts: Sequence[tuple[str, int]],
+    *,
+    theme: Theme = DEFAULT_THEME,
+    size: int = 150,
+    style: str = "colour",
 ) -> str:
     """A severity donut with the total in the centre and a 2px surface gap between segments."""
+    style = _check_style(style)
     total = sum(count for _, count in counts)
     radius, stroke = size / 2 - 12, 22
     cx = cy = _n(size / 2)
     circumference = 2 * math.pi * radius
     parts = [
         _open(size, size, "Severity distribution", chart_alt_text("donut", counts)),
-        f'<circle cx="{cx}" cy="{cy}" r="{_n(radius)}" fill="none" stroke="{theme.rule}" '
+        f'<circle cx="{cx}" cy="{cy}" r="{_n(radius)}" fill="none" stroke="{_rule(theme, style)}" '
         f'stroke-width="{stroke}"/>',
     ]
     offset = 0.0
@@ -428,7 +456,7 @@ def donut(
         visible = max(length - 2, 0.5) if several else length
         parts.append(
             f'<circle cx="{cx}" cy="{cy}" r="{_n(radius)}" fill="none" '
-            f'stroke="{theme.severity(name)}" stroke-width="{stroke}" '
+            f'stroke="{_severity_colour(name, theme, style)}" stroke-width="{stroke}" '
             f'stroke-dasharray="{_n(visible)} {_n(circumference - visible)}" '
             f'stroke-dashoffset="{_n(-offset)}" transform="rotate(-90 {cx} {cy})">'
             f"<title>{_e(name.title())}: {count}</title></circle>"
@@ -437,9 +465,9 @@ def donut(
     middle = size / 2
     parts.append(
         f'<text x="{cx}" y="{_n(middle + 2)}" text-anchor="middle" {_FONT} font-size="28" '
-        f'font-weight="700" class="ink" fill="{theme.ink}">{total}</text>'
+        f'font-weight="700" class="ink" fill="{_ink(theme, style)}">{total}</text>'
         f'<text x="{cx}" y="{_n(middle + 20)}" text-anchor="middle" {_FONT} font-size="10" '
-        f'class="mut" fill="{theme.muted}">FINDINGS</text></svg>'
+        f'class="mut" fill="{_muted(theme, style)}">FINDINGS</text></svg>'
     )
     return "".join(parts)
 
@@ -600,7 +628,7 @@ def render_chart(
     style = _check_style(style)
     builders: dict[str, Callable[[], str]] = {
         "severity": lambda: severity_distribution(series, theme=theme, style=style),
-        "donut": lambda: donut(series, theme=theme),
+        "donut": lambda: donut(series, theme=theme, style=style),
         "cwe": lambda: cwe_top_n(series, theme=theme, style=style),
         "risk_matrix": lambda: risk_matrix(series, theme=theme, style=style),
         "trend": lambda: trend(series, theme=theme, style=style),

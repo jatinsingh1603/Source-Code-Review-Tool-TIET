@@ -1352,12 +1352,6 @@
       "line": null,
       "source": null
     },
-    "risk.cvss.allow_llm_vector": {
-      "contributors": [],
-      "layer": "default",
-      "line": null,
-      "source": null
-    },
     "risk.cvss.emit_v31": {
       "contributors": [],
       "layer": "default",
@@ -1371,12 +1365,6 @@
       "source": null
     },
     "risk.exploit.snapshot_dir": {
-      "contributors": [],
-      "layer": "default",
-      "line": null,
-      "source": null
-    },
-    "risk.owasp.enabled": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -2044,15 +2032,11 @@
         "llm_weight": 0.4
       },
       "cvss": {
-        "allow_llm_vector": false,
         "emit_v31": true
       },
       "exploit": {
         "max_snapshot_age_days": 30,
         "snapshot_dir": null
-      },
-      "owasp": {
-        "enabled": true
       },
       "posture": {
         "weights": {}

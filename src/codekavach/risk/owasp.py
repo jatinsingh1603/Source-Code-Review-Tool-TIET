@@ -50,6 +50,9 @@ BUSINESS: Final[dict[Criticality, tuple[int, int, int, int]]] = {
     "high": (7, 5, 5, 7),
     "critical": (9, 9, 7, 9),
 }
+# What naming a kind of protected data for the asset sets as the least non-compliance ("high
+# profile violation") and privacy ("thousands of people") factor.
+PROTECTED_DATA_FACTOR: Final = 7
 _DEFAULT_THREAT: Final = ThreatFactors(
     skill=5,
     motive=5,
@@ -215,6 +218,7 @@ def rate_owasp(
     if context.has_taint_path:
         ease_of_exploit = min(9, ease_of_exploit + 1)
     business = BUSINESS[context.asset_criticality]
+    least = PROTECTED_DATA_FACTOR if context.asset_data_classes else 0
     return OwaspRiskRating(
         threat_agent=ThreatAgentFactors(
             skill_level=base.skill, motive=base.motive, opportunity=opportunity, size=size
@@ -229,8 +233,8 @@ def rate_owasp(
         business_impact=BusinessImpactFactors(
             financial_damage=business[0],
             reputation_damage=business[1],
-            non_compliance=business[2],
-            privacy_violation=business[3],
+            non_compliance=max(least, business[2]),
+            privacy_violation=max(least, business[3]),
         ),
         business_known=business_known,
     )

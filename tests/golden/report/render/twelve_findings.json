@@ -231,11 +231,13 @@
         "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
         "epss": null,
         "kev": null,
+        "lev": null,
         "matrix_label": null,
         "owasp_impact_band": null,
         "owasp_likelihood_band": null,
         "owasp_overall": null,
         "severity_source": null,
+        "ssvc_decision": null,
         "top25_rank": null
       },
       "references": [
@@ -377,11 +379,13 @@
         "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
         "epss": null,
         "kev": null,
+        "lev": null,
         "matrix_label": null,
         "owasp_impact_band": null,
         "owasp_likelihood_band": null,
         "owasp_overall": null,
         "severity_source": null,
+        "ssvc_decision": null,
         "top25_rank": null
       },
       "references": [
@@ -499,11 +503,13 @@
         "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
         "epss": null,
         "kev": null,
+        "lev": null,
         "matrix_label": null,
         "owasp_impact_band": null,
         "owasp_likelihood_band": null,
         "owasp_overall": null,
         "severity_source": null,
+        "ssvc_decision": null,
         "top25_rank": null
       },
       "references": [
@@ -682,11 +688,13 @@
         "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
         "epss": null,
         "kev": null,
+        "lev": null,
         "matrix_label": null,
         "owasp_impact_band": null,
         "owasp_likelihood_band": null,
         "owasp_overall": null,
         "severity_source": null,
+        "ssvc_decision": null,
         "top25_rank": null
       },
       "references": [
@@ -864,11 +872,13 @@
         "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
         "epss": null,
         "kev": null,
+        "lev": null,
         "matrix_label": null,
         "owasp_impact_band": null,
         "owasp_likelihood_band": null,
         "owasp_overall": null,
         "severity_source": null,
+        "ssvc_decision": null,
         "top25_rank": null
       },
       "references": [
@@ -1048,11 +1058,13 @@
         "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
         "epss": null,
         "kev": null,
+        "lev": null,
         "matrix_label": null,
         "owasp_impact_band": null,
         "owasp_likelihood_band": null,
         "owasp_overall": null,
         "severity_source": null,
+        "ssvc_decision": null,
         "top25_rank": null
       },
       "references": [
@@ -1228,11 +1240,13 @@
         "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
         "epss": null,
         "kev": null,
+        "lev": null,
         "matrix_label": null,
         "owasp_impact_band": null,
         "owasp_likelihood_band": null,
         "owasp_overall": null,
         "severity_source": null,
+        "ssvc_decision": null,
         "top25_rank": null
       },
       "references": [
@@ -1411,11 +1425,13 @@
         "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
         "epss": null,
         "kev": null,
+        "lev": null,
         "matrix_label": null,
         "owasp_impact_band": null,
         "owasp_likelihood_band": null,
         "owasp_overall": null,
         "severity_source": null,
+        "ssvc_decision": null,
         "top25_rank": null
       },
       "references": [
@@ -1597,11 +1613,13 @@
         "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
         "epss": null,
         "kev": null,
+        "lev": null,
         "matrix_label": null,
         "owasp_impact_band": null,
         "owasp_likelihood_band": null,
         "owasp_overall": null,
         "severity_source": null,
+        "ssvc_decision": null,
         "top25_rank": null
       },
       "references": [
@@ -1779,11 +1797,13 @@
         "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
         "epss": null,
         "kev": null,
+        "lev": null,
         "matrix_label": null,
         "owasp_impact_band": null,
         "owasp_likelihood_band": null,
         "owasp_overall": null,
         "severity_source": null,
+        "ssvc_decision": null,
         "top25_rank": null
       },
       "references": [
@@ -1961,11 +1981,13 @@
         "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
         "epss": null,
         "kev": null,
+        "lev": null,
         "matrix_label": null,
         "owasp_impact_band": null,
         "owasp_likelihood_band": null,
         "owasp_overall": null,
         "severity_source": null,
+        "ssvc_decision": null,
         "top25_rank": null
       },
       "references": [
@@ -2141,11 +2163,13 @@
         "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
         "epss": null,
         "kev": null,
+        "lev": null,
         "matrix_label": null,
         "owasp_impact_band": null,
         "owasp_likelihood_band": null,
         "owasp_overall": null,
         "severity_source": null,
+        "ssvc_decision": null,
         "top25_rank": null
       },
       "references": [

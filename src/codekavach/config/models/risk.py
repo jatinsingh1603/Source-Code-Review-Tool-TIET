@@ -1,10 +1,11 @@
 """The ``[risk]`` section: how findings are rated, and the client's asset profile (E29-01).
 
 Owning epic: E29 (section conventions: E03); consumed by ``codekavach.risk``. Every key has an
-inert default, so a project without a ``[risk]`` table rates exactly as before. ``risk.assets`` is
+default that is the documented rating method. ``risk.assets`` is
 client business context: it is masked in every output of the settings and never sent to a model.
 """
 
+from itertools import pairwise
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -14,7 +15,8 @@ from codekavach.config.models.base import SectionModel, bounds, in_range, restri
 
 SeverityName = Literal["critical", "high", "medium", "low", "info"]
 CriticalityName = Literal["low", "medium", "high", "critical"]
-_WEIGHT_KEYS = frozenset({"critical", "high", "medium", "low", "info"})
+_SEVERITIES: tuple[SeverityName, ...] = ("critical", "high", "medium", "low", "info")
+_WEIGHTS = {"critical": 40.0, "high": 15.0, "medium": 5.0, "low": 1.0, "info": 0.0}
 
 
 class RiskCvssSettings(SectionModel):
@@ -22,11 +24,6 @@ class RiskCvssSettings(SectionModel):
 
     emit_v31: bool = Field(
         default=True, description="Also write the CVSS v3.1 vector and score on each finding."
-    )
-    allow_llm_vector: bool = Field(
-        default=False,
-        description="Let a model propose CVSS metrics; off keeps the vector deterministic.",
-        json_schema_extra=restricted(),
     )
 
 
@@ -41,20 +38,41 @@ class RiskSeveritySettings(SectionModel):
     """How a rating becomes a severity."""
 
     source: Literal["cvss4", "owasp", "strictest"] = Field(
-        default="cvss4", description="Which rating sets the severity."
+        default="cvss4",
+        description=(
+            "Which rating sets the severity: the CVSS v4.0 score, the OWASP risk rating or the "
+            "higher of the two."
+        ),
+        json_schema_extra=restricted(),
     )
     bands: tuple[SeverityBandSettings, ...] = Field(
-        default=(), description="Score bands; empty means the CVSS v4.0 qualitative bands."
+        default=(),
+        description=(
+            "Score bands, one for each of the five severities, the lowest starting at 0; empty "
+            "means the CVSS v4.0 qualitative bands."
+        ),
+        json_schema_extra=restricted(),
     )
     downgrade_test_code: bool = Field(
-        default=True, description="Lower findings in test code by one severity step."
+        default=True,
+        description="Lower findings in test code by one severity step.",
+        json_schema_extra=restricted(),
     )
 
-
-class RiskOwaspSettings(SectionModel):
-    """The OWASP Risk Rating."""
-
-    enabled: bool = Field(default=True, description="Rate likelihood and impact the OWASP way.")
+    @field_validator("bands")
+    @classmethod
+    def _check_bands(
+        cls, value: tuple[SeverityBandSettings, ...]
+    ) -> tuple[SeverityBandSettings, ...]:
+        if not value:
+            return value
+        scores = {band.severity: band.min_score for band in value}
+        if len(value) != len(_SEVERITIES) or len(scores) != len(_SEVERITIES):
+            raise ValueError("risk.severity.bands must name each of the five severities once")
+        rising = [scores[name] for name in reversed(_SEVERITIES)]
+        if rising[0] != 0.0 or any(low >= high for low, high in pairwise(rising)):
+            raise ValueError("risk.severity.bands must start at 0 and rise with severity")
+        return value
 
 
 class RiskExploitSettings(SectionModel):
@@ -63,6 +81,7 @@ class RiskExploitSettings(SectionModel):
     snapshot_dir: Path | None = Field(
         default=None,
         description="Directory of dated KEV, EPSS and LEV files with a PROVENANCE.yaml.",
+        json_schema_extra=restricted(),
     )
     max_snapshot_age_days: Annotated[
         int, in_range(1, 3650, "risk.exploit.max_snapshot_age_days")
@@ -78,17 +97,25 @@ class RiskPostureSettings(SectionModel):
 
     weights: dict[str, float] = Field(
         default_factory=dict,
-        description="Points per finding by severity; empty means 40, 15, 5, 1 and 0.",
+        description=(
+            "Points per finding by severity in the posture score of the report; a severity that "
+            "is not named keeps its default of 40, 15, 5, 1 or 0. No weight may be higher than "
+            "that of the severity above it."
+        ),
+        json_schema_extra=restricted(),
     )
 
     @field_validator("weights")
     @classmethod
     def _check_weights(cls, value: dict[str, float]) -> dict[str, float]:
-        unknown = sorted(set(value) - _WEIGHT_KEYS)
+        unknown = sorted(set(value) - _WEIGHTS.keys())
         if unknown:
             raise ValueError("risk.posture.weights keys must be severities")
         if any(not 0.0 <= weight <= 100.0 for weight in value.values()):
             raise ValueError("risk.posture.weights values must be between 0 and 100")
+        merged = [value.get(name, _WEIGHTS[name]) for name in _SEVERITIES]
+        if any(later > earlier for earlier, later in pairwise(merged)):
+            raise ValueError("risk.posture.weights must not rise as severity falls")
         return value
 
 
@@ -114,7 +141,12 @@ class AssetRuleSettings(SectionModel):
     )
     criticality: CriticalityName = Field(description="How much the paths matter to the client.")
     data_classes: tuple[str, ...] = Field(
-        default=(), max_length=16, description="Kinds of data the paths handle."
+        default=(),
+        max_length=16,
+        description=(
+            "Kinds of protected data the paths handle, for example pii or payments; naming one "
+            "raises the non-compliance and privacy factors of the OWASP business impact."
+        ),
     )
 
 
@@ -124,9 +156,6 @@ class RiskSettings(SectionModel):
     cvss: RiskCvssSettings = Field(default_factory=RiskCvssSettings, description="CVSS vectors.")
     severity: RiskSeveritySettings = Field(
         default_factory=RiskSeveritySettings, description="How a rating becomes a severity."
-    )
-    owasp: RiskOwaspSettings = Field(
-        default_factory=RiskOwaspSettings, description="The OWASP Risk Rating."
     )
     exploit: RiskExploitSettings = Field(
         default_factory=RiskExploitSettings, description="Offline exploit signals."

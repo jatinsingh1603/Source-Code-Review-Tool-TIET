@@ -12,8 +12,8 @@ not proof of a false positive (``docs/research/INSIGHTS.md`` section 2.2 item 3)
 opt in to ``model_downgrade``, which lowers the severity one step when the model answers "not
 vulnerable" with at least ``model_downgrade_min_confidence``; the step is recorded on the finding.
 
-The policy is read from the YAML file named by ``$CODEKAVACH_RISK_POLICY`` when set; otherwise
-the defaults below (FIRST qualitative bands) apply.
+The policy comes from the ``[risk.severity]`` settings, whose defaults are the FIRST qualitative
+bands; the YAML file named by ``$CODEKAVACH_RISK_POLICY`` replaces it when set.
 """
 
 import math
@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, ClassVar, Final, Literal
 import yaml
 from pydantic import Field, ValidationError, model_validator
 
+from codekavach.config.models.risk import RiskSeveritySettings
 from codekavach.core.log import get_logger
 from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.candidate import Candidate
@@ -121,17 +122,32 @@ class SeverityPolicy(KavachModel):
 DEFAULT_POLICY: Final = SeverityPolicy()
 
 
-def load_policy(path: Path | None = None) -> SeverityPolicy:
-    """The policy in ``path`` or ``$CODEKAVACH_RISK_POLICY``, else the default policy."""
+def policy_from_settings(settings: RiskSeveritySettings) -> SeverityPolicy:
+    """The policy of the ``[risk.severity]`` settings."""
+    bands = tuple(
+        SeverityBand(severity=Severity(band.severity), min_score=band.min_score)
+        for band in settings.bands
+    )
+    return SeverityPolicy(
+        source=settings.source,
+        bands=bands or DEFAULT_BANDS,
+        downgrade_test_code=settings.downgrade_test_code,
+    )
+
+
+def load_policy(
+    path: Path | None = None, *, base: SeverityPolicy = DEFAULT_POLICY
+) -> SeverityPolicy:
+    """The policy in ``path`` or ``$CODEKAVACH_RISK_POLICY``, else ``base``."""
     target = path or (Path(os.environ[POLICY_ENV]) if os.environ.get(POLICY_ENV) else None)
     if target is None:
-        return DEFAULT_POLICY
+        return base
     try:
         raw = yaml.safe_load(target.read_text(encoding="utf-8")) or {}
         return SeverityPolicy.model_validate(raw.get("severity", raw))
     except (OSError, yaml.YAMLError, ValidationError, AttributeError) as error:
         _log.warning("risk_policy_invalid", path=str(target), reason=type(error).__name__)
-        return DEFAULT_POLICY
+        return base
 
 
 def step_down(severity: Severity, steps: int = 1) -> Severity:

@@ -59,7 +59,7 @@
         },
         "data_classes": {
           "default": [],
-          "description": "Kinds of data the paths handle.",
+          "description": "Kinds of protected data the paths handle, for example pii or payments; naming one raises the non-compliance and privacy factors of the OWASP business impact.",
           "items": {
             "type": "string"
           },
@@ -2719,13 +2719,6 @@
       "additionalProperties": false,
       "description": "CVSS vectors.",
       "properties": {
-        "allow_llm_vector": {
-          "default": false,
-          "description": "Let a model propose CVSS metrics; off keeps the vector deterministic.",
-          "title": "Allow Llm Vector",
-          "type": "boolean",
-          "x-ck-restricted": true
-        },
         "emit_v31": {
           "default": true,
           "description": "Also write the CVSS v3.1 vector and score on each finding.",
@@ -2760,24 +2753,11 @@
           ],
           "default": null,
           "description": "Directory of dated KEV, EPSS and LEV files with a PROVENANCE.yaml.",
-          "title": "Snapshot Dir"
+          "title": "Snapshot Dir",
+          "x-ck-restricted": true
         }
       },
       "title": "RiskExploitSettings",
-      "type": "object"
-    },
-    "RiskOwaspSettings": {
-      "additionalProperties": false,
-      "description": "The OWASP Risk Rating.",
-      "properties": {
-        "enabled": {
-          "default": true,
-          "description": "Rate likelihood and impact the OWASP way.",
-          "title": "Enabled",
-          "type": "boolean"
-        }
-      },
-      "title": "RiskOwaspSettings",
       "type": "object"
     },
     "RiskPostureSettings": {
@@ -2788,9 +2768,10 @@
           "additionalProperties": {
             "type": "number"
           },
-          "description": "Points per finding by severity; empty means 40, 15, 5, 1 and 0.",
+          "description": "Points per finding by severity in the posture score of the report; a severity that is not named keeps its default of 40, 15, 5, 1 or 0. No weight may be higher than that of the severity above it.",
           "title": "Weights",
-          "type": "object"
+          "type": "object",
+          "x-ck-restricted": true
         }
       },
       "title": "RiskPostureSettings",
@@ -2823,10 +2804,6 @@
           "$ref": "#/$defs/RiskExploitSettings",
           "description": "Offline exploit signals."
         },
-        "owasp": {
-          "$ref": "#/$defs/RiskOwaspSettings",
-          "description": "The OWASP Risk Rating."
-        },
         "posture": {
           "$ref": "#/$defs/RiskPostureSettings",
           "description": "The scan's posture score."
@@ -2845,29 +2822,32 @@
       "properties": {
         "bands": {
           "default": [],
-          "description": "Score bands; empty means the CVSS v4.0 qualitative bands.",
+          "description": "Score bands, one for each of the five severities, the lowest starting at 0; empty means the CVSS v4.0 qualitative bands.",
           "items": {
             "$ref": "#/$defs/SeverityBandSettings"
           },
           "title": "Bands",
-          "type": "array"
+          "type": "array",
+          "x-ck-restricted": true
         },
         "downgrade_test_code": {
           "default": true,
           "description": "Lower findings in test code by one severity step.",
           "title": "Downgrade Test Code",
-          "type": "boolean"
+          "type": "boolean",
+          "x-ck-restricted": true
         },
         "source": {
           "default": "cvss4",
-          "description": "Which rating sets the severity.",
+          "description": "Which rating sets the severity: the CVSS v4.0 score, the OWASP risk rating or the higher of the two.",
           "enum": [
             "cvss4",
             "owasp",
             "strictest"
           ],
           "title": "Source",
-          "type": "string"
+          "type": "string",
+          "x-ck-restricted": true
         }
       },
       "title": "RiskSeveritySettings",

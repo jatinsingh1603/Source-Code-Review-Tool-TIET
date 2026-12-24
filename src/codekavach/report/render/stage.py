@@ -119,7 +119,13 @@ class ReportStage:
             with guard_item(ctx, name, RENDER_FAILED):
                 target = out_dir / f"report.{renderer.extension}"
                 try:
-                    written = render_document(renderer, document, target, ctx.config.reporting)
+                    written = render_document(
+                        renderer,
+                        document,
+                        target,
+                        ctx.config.reporting,
+                        project_root=ctx.source_root,
+                    )
                 except RenderError as error:
                     _log.warning("render_failed", format=name, reason_code=error.reason_code)
                     ctx.fail_item(name, error.reason_code)

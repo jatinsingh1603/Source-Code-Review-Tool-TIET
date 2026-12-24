@@ -18,6 +18,7 @@ from codekavach.config.models.reporting import ReportingSettings, XlsxSettings
 from codekavach.core.models.enums import FindingStatus
 from codekavach.report.model.document import ReportDocument
 from codekavach.report.render.cells import cell_text as safe_cell
+from codekavach.report.render.charts import severity_colour
 from codekavach.report.render.csv import CSV_COLUMNS, finding_row, scan_display_id
 from codekavach.report.render.html import compliance_rows, disclosure_label
 from codekavach.report.render.theme import DEFAULT_THEME, Theme
@@ -190,7 +191,7 @@ class XlsxRenderer:
                     "name": "Findings",
                     "categories": ["Summary", table + 1, 0, table + len(counts), 0],
                     "values": ["Summary", table + 1, 1, table + len(counts), 1],
-                    "points": [{"fill": {"color": t.severity(name)}} for name, _ in counts],
+                    "points": [{"fill": {"color": severity_colour(t, name)}} for name, _ in counts],
                     "data_labels": {"value": True},
                 }
             )

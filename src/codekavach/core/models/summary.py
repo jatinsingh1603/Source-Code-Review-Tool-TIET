@@ -12,7 +12,8 @@ permutation of their input. The summary holds counts only: no paths, names or co
 import math
 from collections import Counter
 from collections.abc import Iterable
-from typing import ClassVar, Self
+from datetime import date
+from typing import ClassVar, Literal, Self
 
 from pydantic import Field, model_validator
 
@@ -104,6 +105,10 @@ class EgressTotals(KavachModel):
         )
 
 
+# How the operator's exploit snapshot was used: read, read but past its age limit, or not readable.
+SnapshotState = Literal["current", "stale", "unreadable"]
+
+
 class TaintCoverage(KavachModel):
     """What data-flow analysis did not follow, as counts (artefact ``taint.coverage``)."""
 
@@ -175,6 +180,13 @@ class ScanSummary(KavachModel):
     files_without_taint: tuple[tuple[str, int], ...] = Field(
         default=(), description="Scanned files that only pattern rules looked at, by language."
     )
+    exploit_snapshot: SnapshotState | None = Field(
+        default=None,
+        description="State of risk.exploit.snapshot_dir, when a dependency finding needed it.",
+    )
+    exploit_snapshot_date: date | None = Field(
+        default=None, description="Date of the oldest file that snapshot was read from."
+    )
     egress: EgressTotals
     duration_seconds: float = Field(ge=0.0, allow_inf_nan=False)
 
@@ -221,6 +233,8 @@ class ScanSummary(KavachModel):
         files_left_out: tuple[tuple[str, int], ...] = (),
         files_without_rules: tuple[tuple[str, int], ...] = (),
         files_without_taint: tuple[tuple[str, int], ...] = (),
+        exploit_snapshot: SnapshotState | None = None,
+        exploit_snapshot_date: date | None = None,
     ) -> Self:
         """Aggregate findings; the result does not depend on the order of ``findings``."""
         items = list(findings)
@@ -264,6 +278,8 @@ class ScanSummary(KavachModel):
             files_left_out=files_left_out,
             files_without_rules=files_without_rules,
             files_without_taint=files_without_taint,
+            exploit_snapshot=exploit_snapshot,
+            exploit_snapshot_date=exploit_snapshot_date,
             egress=egress,
             duration_seconds=duration_seconds,
         )

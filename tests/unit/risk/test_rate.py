@@ -20,6 +20,7 @@ from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.stage import FailurePolicy, StageCategory, describe_stage
 from codekavach.core.store.memory import InMemoryArtefactStore
 from codekavach.privacy.restore.models import RestoredContext, RestoredVerdict
+from codekavach.risk.confidence import compute_confidence
 from codekavach.risk.severity import map_severity
 from codekavach.risk.stage import RateStage
 from tests.support.factories import (
@@ -134,15 +135,17 @@ def test_a_dismissing_verdict_keeps_the_finding_open_and_records_the_reasoning(
     (finding,) = findings
     assert finding.status is FindingStatus.OPEN
     assert finding.severity is Severity.CRITICAL  # the model never moves the severity by default
-    assert finding.confidence is Confidence.LOW
+    assert finding.confidence is Confidence.LOW  # without the verdict it is medium
     assert finding.remediation == "Use a parameterised query."
     assert summary.findings_total == 1 and summary.candidates_reviewed_by_llm == 1
 
 
 def test_an_uncited_dismissal_leaves_a_high_confidence_finding_as_it_was(tmp_path: Path) -> None:
     sure = make_candidate(engine_confidence=Confidence.HIGH)
-    (finding,), _, _ = rate(tmp_path, [sure], [verdict(False)])
-    assert finding.confidence is Confidence.HIGH and finding.status is FindingStatus.OPEN
+    (alone,), _, _ = rate(tmp_path / "alone", [sure])
+    (finding,), _, _ = rate(tmp_path / "dismissed", [sure], [verdict(False)])
+    assert finding.confidence is alone.confidence is Confidence.MEDIUM
+    assert finding.status is FindingStatus.OPEN
 
 
 def test_a_cited_dismissal_still_lowers_the_confidence(tmp_path: Path) -> None:
@@ -231,7 +234,8 @@ def test_an_undecided_review_is_an_abstention_that_says_what_was_missing(tmp_pat
     ((kind, symbol, reason),) = [(r.kind, r.symbol, r.reason) for r in review.context_requests]
     assert (kind, symbol, reason) == (ContextKind.CALLER, "load_account", "Who calls it?")
     assert summary.candidates_abstained == 1 and summary.abstained_fact_kinds == ()
-    assert finding.confidence is Confidence.HIGH  # the engine's confidence is untouched
+    # what the deterministic evidence alone gives
+    assert finding.confidence is compute_confidence(sure, None) is Confidence.MEDIUM
 
 
 def test_the_summary_counts_the_context_rounds_of_the_scan(tmp_path: Path) -> None:

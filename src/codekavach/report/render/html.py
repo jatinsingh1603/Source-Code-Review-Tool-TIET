@@ -33,7 +33,13 @@ from codekavach.report.model.document import ReportDocument
 from codekavach.report.model.scope import Limitation, not_reviewed_label
 from codekavach.report.render.annex import STATUS_SEVERITY, annex_for
 from codekavach.report.render.base import RenderError
-from codekavach.report.render.charts import bar_chart, donut, risk_matrix, severity_chart
+from codekavach.report.render.charts import (
+    bar_chart,
+    bar_colour,
+    donut,
+    risk_matrix,
+    severity_chart,
+)
 from codekavach.report.render.snippets import css_rules, token_rows
 from codekavach.report.render.theme import DEFAULT_THEME, Theme
 
@@ -174,18 +180,25 @@ def _css_source(name: str, theme: Theme, **extra: str) -> str:
 
 def chart_set(document: ReportDocument, theme: Theme) -> dict[str, Markup]:
     """The report's charts as inline SVG, generated from the finding views."""
+    style = theme.chart_style
     facts = document.facts
     counts = list(facts.by_severity) if facts else [(name, 0) for name in SEVERITY_NAMES]
     cells: Counter[tuple[int, int]] = Counter(
         (view.likelihood, view.impact_level) for view in document.views
     )
-    cwe_rows = [(name, count, theme.brand) for name, count in (facts.top_cwes if facts else ())]
-    owasp_rows = [(name, count, theme.accent) for name, count in (facts.top_owasp if facts else ())]
-    wide: dict[str, Any] = {"width": 640, "label_width": 300, "theme": theme}
+    cwe_rows = [
+        (name, count, bar_colour(theme, theme.brand))
+        for name, count in (facts.top_cwes if facts else ())
+    ]
+    owasp_rows = [
+        (name, count, bar_colour(theme, theme.accent))
+        for name, count in (facts.top_owasp if facts else ())
+    ]
+    wide: dict[str, Any] = {"width": 640, "label_width": 300, "theme": theme, "style": style}
     return {
-        "donut": Markup(donut(counts, theme=theme)),  # noqa: S704 - generated, text escaped
-        "severity": Markup(severity_chart(counts, theme=theme)),  # noqa: S704
-        "matrix": Markup(risk_matrix(dict(cells), theme=theme)),  # noqa: S704
+        "donut": Markup(donut(counts, theme=theme, style=style)),  # noqa: S704 - generated, text escaped
+        "severity": Markup(severity_chart(counts, theme=theme, style=style)),  # noqa: S704
+        "matrix": Markup(risk_matrix(dict(cells), theme=theme, style=style)),  # noqa: S704
         "cwe": Markup(bar_chart(cwe_rows, title="Top CWE", **wide)),  # noqa: S704
         "owasp": Markup(bar_chart(owasp_rows, title="OWASP Top 10", **wide)),  # noqa: S704
     }

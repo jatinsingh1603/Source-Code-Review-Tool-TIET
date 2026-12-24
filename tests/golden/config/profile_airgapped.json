@@ -400,15 +400,11 @@
       "llm_weight": 0.4
     },
     "cvss": {
-      "allow_llm_vector": false,
       "emit_v31": true
     },
     "exploit": {
       "max_snapshot_age_days": 30,
       "snapshot_dir": null
-    },
-    "owasp": {
-      "enabled": true
     },
     "posture": {
       "weights": {}
