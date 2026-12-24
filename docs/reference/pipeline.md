@@ -145,9 +145,12 @@ Stages are wired together by key. A key matches `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9
 | `taint.reachable` | `analyse-taint` | Raw code: the project functions an entry point reaches; empty unless discovery is on. |
 | `authz.map` | `analyse-authz` | Raw code: every web route found, what guards it and whether the record it names is compared with the caller. An LLM stage may not read it and no integration gets it. |
 | `discovery.plan` | `privacy-prepare` | Raw code: the functions no rule flagged that discovery chose for the model. |
-| `discovery.payloads` | `privacy-prepare` | Transient; the sanitised slices of the plan. Beside `payloads.sanitised`, the other key an LLM stage may read. |
+| `discovery.payloads` | `privacy-prepare` | Transient; the sanitised slices of the plan. An LLM stage may read it, like `payloads.sanitised`. |
 | `discovery.raw` | `llm-review` | What the model suggested there, in pseudonym space. |
-| `discovery` | `restore` | The suggestions with real names and lines. They are not findings: `rate` counts them apart and no gate reads them. |
+| `authz.asked` | `privacy-prepare` | Raw code: the routers the model is to be asked about and which route each stand-in is; empty unless the `authz` task is on. |
+| `authz.payloads` | `privacy-prepare` | Transient; one table of stand-ins for each of those routers. An LLM stage may read it. |
+| `authz.raw` | `llm-review` | What the model suspects about the rows of those tables, in stand-ins. |
+| `discovery` | `restore` | The suggestions with real names and lines, those about routes included. They are not findings: `rate` counts them apart and no gate reads them. |
 | `privacy.disclosed` | `restore` | `privacy.disclosure` with the context rounds counted; consumers prefer it. |
 | `findings` | `rate` | |
 | `scan.summary` | `rate` | |

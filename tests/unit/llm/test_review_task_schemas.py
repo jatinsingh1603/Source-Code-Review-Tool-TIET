@@ -160,17 +160,18 @@ def test_an_authz_finding_must_cite_a_line_and_tokens_hold_no_sentence() -> None
         json.dumps({"analysis": "a", "findings": [{**finding, "cited_lines": [4]}]})
     )
     assert isinstance(ok.extras, AuthzAnswer)
-    with pytest.raises(ValueError):
-        AuthzMapEntry.model_validate(
-            {
-                "route_token": "GET /accounts where the owner is the CFO",
-                "method": "GET",
-                "handler": "fn_1",
-                "guards": [],
-                "resource_param": None,
-                "cited_lines": [1],
-            }
-        )
+    row = {
+        "route": "route_1",
+        "method": "GET",
+        "handler": "handler_1",
+        "guards": [],
+        "resource_param": None,
+        "owner_check": "no_record",
+        "cited_lines": [1],
+    }
+    assert AuthzMapEntry.model_validate(row).route == "route_1"
+    with pytest.raises(ValueError, match="route"):
+        AuthzMapEntry.model_validate({**row, "route": "GET /accounts where the owner is the CFO"})
 
 
 def _walk(node: Any) -> list[dict[str, Any]]:

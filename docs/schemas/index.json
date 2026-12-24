@@ -34,7 +34,7 @@
       "file": "finding.schema.json",
       "name": "Finding",
       "schema_version": 1,
-      "sha256": "4c529a529b0aa84175fdba21f18d4ff3852a85ad101644004d6a3347d8b9dfa1"
+      "sha256": "05901826ad40871f3e3d3dfaadaf3c816647387247f7baa130f0de796f4241f4"
     },
     {
       "file": "llm_verdict.schema.json",
@@ -70,13 +70,13 @@
       "file": "scan.schema.json",
       "name": "Scan",
       "schema_version": 1,
-      "sha256": "c7b0355b428d282dd3bd9484b98d67bb497a888ebf554e3bd76bc0f422868159"
+      "sha256": "bcb639d1f8b7e99593374ce4d9d03945116f12a2a932ef38b667e75ce8ab4fa4"
     },
     {
       "file": "scan_summary.schema.json",
       "name": "ScanSummary",
       "schema_version": 0,
-      "sha256": "ad9bd749a05a8339ded9f6908132965a4b3ba7c58778181324cb300b4df85d21"
+      "sha256": "81fee8026353dcc8dd231cdc556e7efae3eed2b331fbbe5f3a1905d84ff37d3f"
     },
     {
       "file": "taint_path.schema.json",

@@ -57,7 +57,7 @@ _COMPARATOR_TEXT = {
     "_switched_off": "may not switch it off",
     "_raised": "may not raise it",
     "_drops_items": "may not remove an entry",
-    "_adds_discovery": "may not add `discover`",
+    "_adds_disclosure": "may not add `discover` or `authz`",
 }
 HEADER = """# Configuration reference
 

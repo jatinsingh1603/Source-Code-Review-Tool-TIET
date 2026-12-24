@@ -58,7 +58,7 @@ def _mock_review(payload_hash: str, cwe: tuple[int, ...]) -> dict[str, object]:
 
 
 def mock_answer(
-    task: str, payload_hash: str, cwe: tuple[int, ...], *, line: int = 1
+    task: str, payload_hash: str, cwe: tuple[int, ...], *, line: int = 1, route: str = "/{id}"
 ) -> dict[str, object]:
     """The mock's JSON answer for ``task``.
 
@@ -111,7 +111,7 @@ def mock_answer(
             "analysis": f"Mock analysis {tag}: the object id from the request is not checked.",
             "findings": [
                 {
-                    "route_token": "/{id}",
+                    "route_token": route,
                     "missing_guard": False,
                     "broken_object_level": True,
                     "cwe": [639],

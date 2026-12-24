@@ -351,12 +351,14 @@ level = "L3"
 # require_zero_retention = false
 #~ Your own record of providers' retention and training terms (YAML, absolute path); its entries replace the shipped ones in every place that describes a provider.
 #? provider_terms_file = ""
-#~ LLM tasks to run. discover, classify and authz are opt-in: adding them changes the cost and what is sent. discover also shows the model functions no rule flagged (discovery_limit).
+#~ LLM tasks to run. discover, classify and authz are opt-in: adding them changes the cost and what is sent. discover also shows the model functions no rule flagged (discovery_limit); authz also asks about routes whose guard is unclear, in stand-ins (authz_groups).
 # tasks = ["triage", "explain", "remediate", "summarise"]
-#~ Largest share of the reviewed candidates for which each follow-up task may run (0 to 1; a task not listed may run for all). Triage is never limited, so a large discovery run cannot starve it. For functions no rule flagged, the share of discover is of llm.defence.max_candidates_per_scan.
+#~ Largest share of the reviewed candidates for which each follow-up task may run (0 to 1; a task not listed may run for all). Triage is never limited, so a large discovery run cannot starve it. For functions no rule flagged, the share of discover is of llm.defence.max_candidates_per_scan, and so is that of authz for routers.
 # task_shares = {discover = 0.25, authz = 0.25}
 #~ With the discover task on, how many functions that no rule flagged the model may look at in one scan: reachable from an entry point, the most exposed first; 0 for none. Each is code that a scan without the task does not send.
 # discovery_limit = 20
+#~ With the authz task on, about how many routers the model may be asked in one scan, one request each; 0 for none. It is shown a table of the routes for which the access-control analysis found no guard it could verify: stand-ins, HTTP methods and fixed words, never a route, a name or a line of code.
+# authz_groups = 10
 #~ Ask once more about each issue the discover task suggests in those functions, and say in the report whether it was confirmed; at most discovery_limit further requests, with the same payload.
 # discovery_verify = true
 #~ Sampling temperature, 0.0 to 2.0; unset sends none to a hosted provider, because current reasoning models refuse a request that carries one.

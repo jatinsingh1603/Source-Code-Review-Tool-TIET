@@ -114,10 +114,11 @@ is not in the scan answers `404 finding_not_in_scan`.
 
 `GET /scans/{id}/discoveries` (R): what the model suggested that no rule reported, as
 `{planned, reviewed, note, dropped, items[]}`. `dropped` counts the suggestions left out because
-their line or a name was not in the code the model was shown. `planned` and `reviewed` count the functions discovery chose and
+their line, route or a name was not in what the model was shown. `planned` and `reviewed` count the functions discovery chose and
 the model answered about, and are `null` when discovery was off. An item has `title`, `reason`, `cwe`,
 `path`, `line`, `source` (discovery or authorisation review), `verification` (`confirmed`,
-`not_confirmed` or `not_checked`), `status` (the same in words) and `finding_id`, the finding whose
+`not_confirmed` or `not_checked`: by a second question to the model, or for an unclear route by the
+access-control analysis), `status` (the same in words) and `finding_id`, the finding whose
 review named it, or `null`. Items are unconfirmed; they are not findings and are not counted as such.
 
 `GET /scans/{id}/access-map` (R): every web route the access-control analysis found, as

@@ -56,13 +56,18 @@ one the base has too, is not prepared: no slice, no mapping, no payload and no l
 keeps its deterministic result and is recorded with ``finding_suppressed``, ``finding_in_baseline``
 or ``existed_before_change``. Discovery then looks at functions the change alters only.
 
+**Routes (E17).** With the ``authz`` task on, routers with a route whose guard the analysis could
+not verify follow after everything else: one table of stand-ins and fixed words per router
+(``privacy.route_map``), at level L4 whatever the level of the scan. No code leaves with it.
+In a change scan only the unclear routes that were read from a changed file are asked about.
+
 The original slices are published under ``slices`` (raw code, never readable by an LLM stage) so
 that the restore stage and ``privacy inspect`` can show them beside the payloads.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -79,6 +84,7 @@ from codekavach.core.models import (
     ContextRequest,
     Language,
 )
+from codekavach.core.models.access import AccessMap, AskedRoutes
 from codekavach.core.models.disclosure import DisclosureRows
 from codekavach.core.models.discovery import ReachableFunction
 from codekavach.core.models.enums import (
@@ -109,6 +115,7 @@ from codekavach.parsing.callgraph import CallGraph
 from codekavach.parsing.imports import php_namespaces
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolsArtefact
+from codekavach.privacy import route_map
 from codekavach.privacy.context import ContextService, Publish, policy_view
 from codekavach.privacy.detect.build import DetectorSet, build_detectors, run_external
 from codekavach.privacy.egress.aggregation import (
@@ -234,6 +241,22 @@ class _Discovery:
         )
 
 
+@dataclass(slots=True)
+class _Routes:
+    """The routers the model is asked about, each with its table of stand-ins (E17)."""
+
+    asked: list[AskedRoutes] = field(default_factory=list)
+    payloads: list[SanitisedPayload] = field(default_factory=list)
+    decisions: list[PolicyDecisionRow] = field(default_factory=list)
+
+    def rows(self) -> tuple[tuple[str, str], ...]:
+        """The disclosure figures of the tables."""
+        return (
+            ("route_maps", str(len(self.asked))),
+            ("route_map_routes", str(sum(len(each.endpoints) for each in self.asked))),
+        )
+
+
 def _cwe_rank(cwes: tuple[int, ...]) -> int:
     for position, family in enumerate(_CWE_PRIORITY):
         if any(int(number) in family for number in cwes):
@@ -277,16 +300,20 @@ def _to_review(ctx: RunContext, candidates: list[Candidate]) -> list[Candidate]:
     return [c for c in candidates if str(c.id) not in settled]
 
 
+def _change(ctx: RunContext) -> ChangeSet | None:
+    """What a change scan compares with its base; ``None`` for a scan of the whole tree."""
+    if not ctx.artefacts.has(keys.CHANGE_SET):
+        return None
+    change = ctx.artefacts.get(keys.CHANGE_SET, ChangeSet)
+    return change if change.resolved else None
+
+
 def _altered(
     ctx: RunContext, functions: Iterable[ReachableFunction]
 ) -> Iterable[ReachableFunction]:
     """The functions discovery may choose from: those the change alters, in a change scan."""
-    change = (
-        ctx.artefacts.get(keys.CHANGE_SET, ChangeSet)
-        if ctx.artefacts.has(keys.CHANGE_SET)
-        else ChangeSet()
-    )
-    if not change.resolved:
+    change = _change(ctx)
+    if change is None:
         return functions
     files = change.by_path()
     return [
@@ -573,13 +600,21 @@ class PrivacyPrepareStage:
     version = "1"
     requires = frozenset({keys.CANDIDATES, keys.FILES, keys.SYMBOLS, keys.AST})
     optional_requires = frozenset(
-        {keys.CALL_GRAPH, keys.REACHABLE, keys.CHANGE_SET, keys.DECISIONS}
+        {
+            keys.CALL_GRAPH,
+            keys.REACHABLE,
+            keys.CHANGE_SET,
+            keys.DECISIONS,
+            keys.AUTHZ_MAP,
+        }
     )
     provides = frozenset(
         {
             keys.PAYLOADS_SANITISED,
             keys.DISCOVERY_PLAN,
             keys.DISCOVERY_PAYLOADS,
+            keys.AUTHZ_ASKED,
+            keys.AUTHZ_PAYLOADS,
             keys.SLICES,
             keys.DISCLOSURE,
             keys.PAYLOAD_INDEX,
@@ -593,7 +628,12 @@ class PrivacyPrepareStage:
     # keeps the payloads in memory; the slices, the index and the figures are written to disk. The
     # context service refers to the parsed repository and the pseudonym generator: memory only.
     transient_provides = frozenset(
-        {keys.PAYLOADS_SANITISED, keys.DISCOVERY_PAYLOADS, keys.CONTEXT_SERVICE}
+        {
+            keys.PAYLOADS_SANITISED,
+            keys.DISCOVERY_PAYLOADS,
+            keys.AUTHZ_PAYLOADS,
+            keys.CONTEXT_SERVICE,
+        }
     )
     category = StageCategory.PRIVACY
 
@@ -829,6 +869,9 @@ class PrivacyPrepareStage:
             extra.prepare(ctx, discover)
             extra.lines = disclosure.union_lines - before
             decisions += [PolicyDecisionRow.of(c.id, d, withheld=False) for c, d in extra.planned]
+        before_routes = len(payloads) + len(extra.payloads)
+        routes = self._routes(ctx, index, policy, tier, reviewed=before_routes, blocked=unavailable)
+        decisions += routes.decisions
         ctx.emit_progress(len(candidates), len(candidates), "candidates")
         account.save()
         by_id = {str(c.id): c for c in candidates}
@@ -881,6 +924,7 @@ class PrivacyPrepareStage:
             *detectors.rows(),
         )
         rows = (*rows, *(extra.rows() if ctx.config.llm.discovers else ()))
+        rows = (*rows, *(routes.rows() if ctx.config.llm.asks_about_routes else ()))
         # A context round may meet names and secrets no payload has yet, in an order that depends on
         # which review asks first: they are numbered by what they are (invariant I5).
         generator.seal()
@@ -910,10 +954,12 @@ class PrivacyPrepareStage:
         # every payload that may leave, so that the ledger can be checked against it
         ctx.artefacts.put(
             keys.PAYLOAD_INDEX,
-            [stub_of(payload) for payload in (*payloads, *extra.payloads)],
+            [stub_of(payload) for payload in (*payloads, *extra.payloads, *routes.payloads)],
         )
         ctx.artefacts.put(keys.DISCOVERY_PLAN, [candidate for candidate, _ in extra.planned])
         ctx.artefacts.put(keys.DISCOVERY_PAYLOADS, extra.payloads, persist=False)
+        ctx.artefacts.put(keys.AUTHZ_ASKED, routes.asked)
+        ctx.artefacts.put(keys.AUTHZ_PAYLOADS, routes.payloads, persist=False)
         ctx.artefacts.put(
             keys.REVIEW_HINTS, [_hint(by_id[str(each.candidate_id)]) for each in payloads]
         )
@@ -965,6 +1011,63 @@ class PrivacyPrepareStage:
         )
         chosen = [(each, decide(each.locations[0].path, each.rule_id)) for each in found]
         return [(each, decision) for each, decision in chosen if sendable(decision)]
+
+    @staticmethod
+    def _routes(
+        ctx: RunContext,
+        index: ParseIndex,
+        policy: PolicyEngine,
+        tier: TrustTier,
+        *,
+        reviewed: int,
+        blocked: bool,
+    ) -> _Routes:
+        """The routers whose unclear routes the model is asked about, as tables of stand-ins (E17).
+
+        Empty unless the authz task is on, and when ``blocked`` (a required detector is missing).
+        A router is left out when policy withholds any file its rows were read from. A table that
+        does not keep its closed shape is dropped (I4).
+        """
+        made = _Routes()
+        if not ctx.config.llm.asks_about_routes or blocked:
+            return made
+        if not ctx.artefacts.has(keys.AUTHZ_MAP):
+            _log.warning("routes_not_asked_about", reason="no_access_map")
+            return made
+
+        def decide(paths: Sequence[str]) -> PolicyDecision:
+            return policy.resolve_candidate(
+                paths,
+                tier,
+                language=index.language_of(paths[0]).value,
+                rule_id=route_map.RULE,
+                cwes=tuple(map(str, route_map.CWES)),
+            )
+
+        def allowed(paths: Sequence[str]) -> bool:
+            if any(index.is_excluded(path)[0] for path in paths):
+                return False
+            decision = decide(paths)
+            withheld = decision.never_send or decision.level is PrivacyLevel.L0
+            return not withheld and level_available(decision.level)
+
+        change = _change(ctx)
+        for asked in route_map.plan_route_maps(
+            ctx.artefacts.get(keys.AUTHZ_MAP, AccessMap),
+            limit=ctx.config.llm.authz_room(reviewed),
+            allowed=allowed,
+            changed=None if change is None else change.by_path(),
+        ):
+            try:
+                payload = route_map.route_map_payload(asked)
+            except route_map.RouteMapError:
+                _log.warning("route_map_not_prepared")
+                continue
+            row = PolicyDecisionRow.of(asked.candidate_id, decide(asked.files), withheld=False)
+            made.asked.append(asked)
+            made.payloads.append(payload)
+            made.decisions.append(row)
+        return made
 
     @staticmethod
     def _slice(

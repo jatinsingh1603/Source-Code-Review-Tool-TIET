@@ -127,7 +127,8 @@ class ModelDiscovery(KavachModel):
     verification: Verification = Field(
         default="not_checked",
         description=(
-            "Whether the model stood by the issue when it was asked about it alone; a confirmed "
+            "Whether the model stood by the issue when it was asked about it alone, or, for an "
+            "unclear route, whether the access-control analysis found the same; a confirmed "
             "suggestion is still not a finding."
         ),
     )

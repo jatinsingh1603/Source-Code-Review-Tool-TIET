@@ -239,9 +239,10 @@ Language models and their providers.
 | `llm.allow_command_providers` | bool | `false` | `CODEKAVACH_LLM__ALLOW_COMMAND_PROVIDERS` | restricted, tighten-only | Accept providers of kind cli-bridge, which run a program on this machine. CodeKavach cannot see what such a program sends, nor where; restricted and tighten-only. |
 | `llm.require_zero_retention` | bool | `false` | `CODEKAVACH_LLM__REQUIRE_ZERO_RETENTION` | restricted, tighten-only | True forbids every hosted provider not declared zero_retention; restricted and tighten-only. |
 | `llm.provider_terms_file` | path \| unset | unset | `CODEKAVACH_LLM__PROVIDER_TERMS_FILE` | restricted, volatile | Your own record of providers' retention and training terms (YAML, absolute path); its entries replace the shipped ones in every place that describes a provider. |
-| `llm.tasks` | list[triage \| discover \| explain \| remediate \| classify \| summarise \| authz] | `["triage", "explain", "remediate", "summarise"]` | `CODEKAVACH_LLM__TASKS` | tighten-only | LLM tasks to run. discover, classify and authz are opt-in: adding them changes the cost and what is sent. discover also shows the model functions no rule flagged (discovery_limit). |
-| `llm.task_shares` | table | `{ discover = 0.25, authz = 0.25 }` | `CODEKAVACH_LLM__TASK_SHARES` |  | Largest share of the reviewed candidates for which each follow-up task may run (0 to 1; a task not listed may run for all). Triage is never limited, so a large discovery run cannot starve it. For functions no rule flagged, the share of discover is of llm.defence.max_candidates_per_scan. |
+| `llm.tasks` | list[triage \| discover \| explain \| remediate \| classify \| summarise \| authz] | `["triage", "explain", "remediate", "summarise"]` | `CODEKAVACH_LLM__TASKS` | tighten-only | LLM tasks to run. discover, classify and authz are opt-in: adding them changes the cost and what is sent. discover also shows the model functions no rule flagged (discovery_limit); authz also asks about routes whose guard is unclear, in stand-ins (authz_groups). |
+| `llm.task_shares` | table | `{ discover = 0.25, authz = 0.25 }` | `CODEKAVACH_LLM__TASK_SHARES` |  | Largest share of the reviewed candidates for which each follow-up task may run (0 to 1; a task not listed may run for all). Triage is never limited, so a large discovery run cannot starve it. For functions no rule flagged, the share of discover is of llm.defence.max_candidates_per_scan, and so is that of authz for routers. |
 | `llm.discovery_limit` | int | `20` | `CODEKAVACH_LLM__DISCOVERY_LIMIT` | tighten-only | With the discover task on, how many functions that no rule flagged the model may look at in one scan: reachable from an entry point, the most exposed first; 0 for none. Each is code that a scan without the task does not send. |
+| `llm.authz_groups` | int | `10` | `CODEKAVACH_LLM__AUTHZ_GROUPS` | tighten-only | With the authz task on, about how many routers the model may be asked in one scan, one request each; 0 for none. It is shown a table of the routes for which the access-control analysis found no guard it could verify: stand-ins, HTTP methods and fixed words, never a route, a name or a line of code. |
 | `llm.discovery_verify` | bool | `true` | `CODEKAVACH_LLM__DISCOVERY_VERIFY` |  | Ask once more about each issue the discover task suggests in those functions, and say in the report whether it was confirmed; at most discovery_limit further requests, with the same payload. |
 | `llm.temperature` | float \| unset | unset | `CODEKAVACH_LLM__TEMPERATURE` |  | Sampling temperature, 0.0 to 2.0; unset sends none to a hosted provider, because current reasoning models refuse a request that carries one. |
 | `llm.max_output_tokens` | int | `8192` | `CODEKAVACH_LLM__MAX_OUTPUT_TOKENS` |  | Maximum output tokens per request, hidden reasoning included; an answer cut off at this limit is asked once more with twice the room. |
@@ -591,8 +592,9 @@ A project file, and a profile it selects, may tighten these keys but not loosen 
 | `llm.allow_remote` | a project file may not switch it on |
 | `llm.allow_command_providers` | a project file may not switch it on |
 | `llm.enabled` | a project file may not switch it on |
-| `llm.tasks` | a project file may not add `discover` |
+| `llm.tasks` | a project file may not add `discover` or `authz` |
 | `llm.discovery_limit` | a project file may not raise it |
+| `llm.authz_groups` | a project file may not raise it |
 | `scan.follow_symlinks` | a project file may not switch it on |
 | `scan.skip_stages` | a project file may not skip a protected stage |
 | `llm.require_zero_retention` | a project file may not switch it off |

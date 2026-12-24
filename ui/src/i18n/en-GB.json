@@ -633,7 +633,7 @@
   "scanAccessMap.who": "Who may call it",
   "scanDiscoveries.beside": "Beside a finding",
   "scanDiscoveries.issue": "Issue",
-  "scanDiscoveries.dropped": "Suggestions left out because their line or a name was not in the code the model was shown: {count}.",
+  "scanDiscoveries.dropped": "Suggestions left out because their line, route or a name was not in what the model was shown: {count}.",
   "scanDiscoveries.looked_at": "The model answered about {reviewed} of the {planned} functions chosen for it.",
   "scanDiscoveries.none": "The model suggested nothing more",
   "scanDiscoveries.none_is_no_proof": "This does not show that the code is free of other issues.",

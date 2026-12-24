@@ -24,6 +24,7 @@ slice and the stub of every further payload, and the disclosure figures with the
 from pydantic import BaseModel
 
 from codekavach.core.log import get_logger
+from codekavach.core.models.access import AskedRoutes, RouteAnswer
 from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.disclosure import DisclosureRows
 from codekavach.core.models.discovery import DiscoveryResults
@@ -44,6 +45,7 @@ from codekavach.privacy.restore.engine import RestoreEngine
 from codekavach.privacy.restore.errors import RestoreError
 from codekavach.privacy.restore.facts import restore_abstract
 from codekavach.privacy.restore.models import RestoredVerdict
+from codekavach.privacy.restore.routes import restore_routes
 from codekavach.privacy.vault.keys import KeySource
 from codekavach.privacy.vault.salt import vault_path
 from codekavach.privacy.vault.store import Vault
@@ -105,11 +107,10 @@ def _discovery(ctx: RunContext) -> DiscoveryResults:
 
     An answer that cannot be restored is dropped whole; no finding depends on it.
     """
-    planned = (
-        len(ctx.artefacts.get_list(keys.DISCOVERY_PLAN, Candidate))
-        if ctx.artefacts.has(keys.DISCOVERY_PLAN)
-        else 0
-    )
+    planned = None
+    if ctx.config.llm.discovers:
+        plan = keys.DISCOVERY_PLAN
+        planned = len(ctx.artefacts.get_list(plan, Candidate)) if ctx.artefacts.has(plan) else 0
     answers = (
         _read(ctx, keys.DISCOVERY_RAW, DiscoveryAnswer)
         if ctx.artefacts.has(keys.DISCOVERY_RAW)
@@ -153,6 +154,31 @@ def _discovery(ctx: RunContext) -> DiscoveryResults:
     )
 
 
+def _with_routes(ctx: RunContext, found: DiscoveryResults) -> DiscoveryResults:
+    """``found`` with what the model suspects about unclear routes, compared with the map (E17)."""
+    has = ctx.artefacts.has
+    if not (ctx.config.llm.asks_about_routes and has(keys.AUTHZ_RAW) and has(keys.AUTHZ_ASKED)):
+        return found
+    answers = _read(ctx, keys.AUTHZ_RAW, RouteAnswer)
+    asked = {str(each.candidate_id): each for each in _read(ctx, keys.AUTHZ_ASKED, AskedRoutes)}
+    issues: list[ModelDiscovery] = []
+    dropped = reviewed = 0
+    for answer in answers:
+        with guard_extra(lambda: _log.info("routes_not_restored")):
+            restored, unknown = restore_routes(answer, asked[str(answer.candidate_id)])
+            issues += restored
+            dropped += unknown
+            reviewed += 1
+    return found.model_copy(
+        update={
+            "issues": tuple(sorted((*found.issues, *issues), key=_discovery_order)),
+            "dropped": found.dropped + dropped,
+            "routers_planned": len(asked),
+            "routers_reviewed": reviewed,
+        }
+    )
+
+
 def _discovery_order(item: ModelDiscovery) -> tuple[int, str, int, int, str]:
     """What the model stood by first, then by place."""
     order = ("confirmed", "not_checked", "not_confirmed").index(item.verification)
@@ -172,6 +198,8 @@ class RestoreStage:
             keys.DISCOVERY_RAW,
             keys.DISCOVERY_PLAN,
             keys.DISCOVERY_PAYLOADS,
+            keys.AUTHZ_RAW,
+            keys.AUTHZ_ASKED,
         }
     )
     provides = frozenset(
@@ -190,7 +218,7 @@ class RestoreStage:
         """Restore each verdict, isolate failures per candidate and publish the restored list."""
         verdicts = _read(ctx, keys.VERDICTS_RAW, CandidateVerdict)
         expanded = _expansions(ctx)
-        ctx.artefacts.put(keys.DISCOVERY, _discovery(ctx))
+        ctx.artefacts.put(keys.DISCOVERY, _with_routes(ctx, _discovery(ctx)))
         if not verdicts:
             ctx.artefacts.put(keys.VERDICTS_RESTORED, [])
             return

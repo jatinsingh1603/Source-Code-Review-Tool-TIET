@@ -232,7 +232,13 @@ def map_of(found: Sequence[Assessed]) -> AccessMap:
 def _endpoint(item: Assessed) -> Endpoint:
     route = item.route
     guards = [
-        RouteGuard(name=judged.name[:512], kind=kind, status=judged.status, role=judged.role)
+        RouteGuard(
+            name=judged.name[:512],
+            kind=kind,
+            status=judged.status,
+            role=judged.role,
+            seen=judged.seen or bool(judged.functions),
+        )
         for kind, judged in item.guards
         if not judged.open
     ]
@@ -249,7 +255,20 @@ def _endpoint(item: Assessed) -> Endpoint:
         protection=item.protection,
         ownership=item.ownership,
         note=item.note,
+        files=_files(item),
     )
+
+
+def _files(item: Assessed) -> tuple[str, ...]:
+    """Every file the row was read from, so that policy can speak for all of them."""
+    found = {item.route.location.path}
+    if item.route.handler is not None:
+        found.add(item.route.handler[0])
+    for _, judged in item.guards:
+        found |= {path for path, _ in judged.functions}
+        if judged.location is not None:
+            found.add(judged.location.path)
+    return tuple(sorted(found))
 
 
 __all__ = [

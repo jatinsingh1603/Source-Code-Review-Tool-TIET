@@ -21,7 +21,7 @@
       "l3_only": 0
     },
     "CWE-639": {
-      "both": 3,
+      "both": 2,
       "l1_only": 0,
       "l3_only": 0
     },
@@ -36,7 +36,7 @@
       "l3_only": 0
     },
     "CWE-862": {
-      "both": 1,
+      "both": 3,
       "l1_only": 0,
       "l3_only": 0
     },

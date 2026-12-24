@@ -57,6 +57,7 @@ from pydantic import BaseModel, ValidationError
 
 from codekavach.config.models.llm import LLMSettings
 from codekavach.core.log import get_logger
+from codekavach.core.models.access import RouteSuggestion
 from codekavach.core.models.enums import Confidence, PrivacyLevel
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.verdict import (
@@ -136,6 +137,7 @@ MAX_REMEDIATION: Final = 4000
 TRIAGE_TASK: Final = "triage"
 COMBINED_TASK: Final = "review"
 DISCOVER_TASK: Final = "discover"
+AUTHZ_TASK: Final = "authz"
 SECOND_LOOK_FILE: Final = "second_look"
 
 
@@ -274,6 +276,7 @@ class ReviewCounts:
     task_share_spent: int = 0
     discovered: int = 0
     authz_flagged: int = 0
+    routers_asked: int = 0  # about unclear routes, in stand-ins (E17)
     second_looks: int = 0
     second_looks_unanswered: int = 0
     undecided: int = 0
@@ -317,6 +320,15 @@ class Discovery:
 
     provenance: ReviewProvenance | None = None
     hotspots: tuple[DiscoveredHotspot, ...] = ()
+    failure: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class RouteLook:
+    """What one question about the unclear routes of a router came to, or the failure code."""
+
+    provenance: ReviewProvenance | None = None
+    suggestions: tuple[RouteSuggestion, ...] = ()
     failure: str | None = None
 
 
@@ -871,7 +883,7 @@ class Reviewer:
         if self._defence.too_long(payload):
             return Discovery(failure=TOO_LONG)
         for _ in range(self._repairs + 1):
-            sent = self._look(payload)
+            sent = self._look(DISCOVER_TASK, payload)
             if isinstance(sent, str):
                 return Discovery(failure=sent)
             request, result = sent
@@ -886,11 +898,40 @@ class Reviewer:
                 return Discovery(provenance=provenance, hotspots=found)
         return Discovery(failure="invalid")
 
-    def _look(self, payload: SanitisedPayload) -> tuple[PreparedRequest, Dispatch] | str:
-        """One discover request and its answer, or the failure code."""
+    def routes(self, payload: SanitisedPayload) -> RouteLook:
+        """Ask about the routes of one router whose guard the analysis could not verify (E17).
+
+        The answer names rows of the table by their stand-ins. It is a suggestion: the restore
+        stage compares it with what the analysis knows, and it never changes a finding.
+        """
+        for _ in range(self._repairs + 1):
+            sent = self._look(AUTHZ_TASK, payload)
+            if isinstance(sent, str):
+                return RouteLook(failure=sent)
+            request, result = sent
+            answer = self._read(AUTHZ_TASK, AuthzAnswer, result)
+            if answer is not None:
+                self._accept(result)
+                self.counts.routers_asked += 1
+                found = tuple(
+                    RouteSuggestion(
+                        route_token=item.route_token,
+                        missing_guard=item.missing_guard,
+                        broken_object_level=item.broken_object_level,
+                        confidence=item.confidence,
+                    )
+                    for item in answer.findings
+                    if item.missing_guard or item.broken_object_level
+                )
+                provenance = self._provenance(AUTHZ_TASK, request, result, payload)
+                return RouteLook(provenance=provenance, suggestions=found)
+        return RouteLook(failure="invalid")
+
+    def _look(self, name: str, payload: SanitisedPayload) -> tuple[PreparedRequest, Dispatch] | str:
+        """One request of a task that stands on its own and its answer, or the failure code."""
         if self._defence.halted:
             return HALTED
-        bound = _Bound(self._task(DISCOVER_TASK), canary=self._canary)
+        bound = _Bound(self._task(name), canary=self._canary)
         try:
             request, result = self._dispatch(bound, payload)
         except (PromptBoundaryError, BoundaryForgery):
@@ -949,10 +990,10 @@ class Reviewer:
         used without an ownership check, becomes one suggestion on its first cited line; the route
         token is a stand-in that restoration turns back into the real name.
         """
-        if "authz" not in self._enabled or not AUTHZ_CWES.intersection(facts.cwe):
+        if AUTHZ_TASK not in self._enabled or not AUTHZ_CWES.intersection(facts.cwe):
             return ()
         prior = f"is_vulnerable: {verdict.is_vulnerable}{_REASONING}{verdict.reasoning}"
-        answer = self._enrich_call("authz", AuthzAnswer, payload, facts, prior)
+        answer = self._enrich_call(AUTHZ_TASK, AuthzAnswer, payload, facts, prior)
         if answer is None:
             return ()
         found: list[DiscoveredHotspot] = []

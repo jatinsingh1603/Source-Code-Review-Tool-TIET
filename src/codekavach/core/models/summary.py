@@ -160,6 +160,15 @@ class ScanSummary(KavachModel):
     discovery_reviewed: int = Field(
         default=0, ge=0, description="How many of those functions the model answered about."
     )
+    routers_planned: int | None = Field(
+        default=None,
+        ge=0,
+        description="Routers with a route whose guard is unclear that the model was to be asked "
+        "about, in stand-ins; null when that was off.",
+    )
+    routers_reviewed: int = Field(
+        default=0, ge=0, description="How many of those routers the model answered about."
+    )
     context_rounds: int = Field(
         default=0,
         ge=0,
@@ -300,6 +309,8 @@ class ScanSummary(KavachModel):
             + (len(discovery.issues) if discovery is not None else 0),
             discovery_planned=None if discovery is None else discovery.planned,
             discovery_reviewed=0 if discovery is None else discovery.reviewed,
+            routers_planned=None if discovery is None else discovery.routers_planned,
+            routers_reviewed=0 if discovery is None else discovery.routers_reviewed,
             context_rounds=context_rounds,
             context_expansions=context_expansions,
             taint_calls_blocked=taint_calls_blocked,

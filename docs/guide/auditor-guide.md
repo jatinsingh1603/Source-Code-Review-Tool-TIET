@@ -46,7 +46,7 @@ An appendix of the HTML, PDF and Word reports, a sheet of the Excel workbook and
 | **No guard found** | Nothing in the code checks who is calling. A gateway in front of the service is not visible in the code. |
 | **Record it names** | Whether the record that an identifier in the request selects is compared with the caller, or the route is limited to a role. |
 
-Compare the map with what the application is meant to allow: a route that is guarded can still be open to the wrong people. The map holds route texts and names of the code, so it is not in the formats that are made to be passed on (SARIF, JSON, CSV, Markdown), no integration receives it, and no model is shown it.
+Compare the map with what the application is meant to allow: a route that is guarded can still be open to the wrong people. The map holds route texts and names of the code, so it is not in the formats that are made to be passed on (SARIF, JSON, CSV, Markdown), no integration receives it, and no model is shown it. When the operator switched on the `authz` task, the model was asked about the unclear routes in a table of stand-ins (`route_1`, `handler_1`, the method and the state of each guard). The attestation counts these tables, the ledger holds the text of each, and the answers stand among the issues suggested by the model.
 
 ## 2. Reading a finding
 
@@ -58,7 +58,7 @@ Each finding carries the same fields:
 - **Evidence.** For taint findings, the path from the untrusted **source** through each step to the dangerous **sink**. Follow it step by step: a break in the path means a possible sanitiser or a false positive.
 - **Model verdict.** Whether the model judged it vulnerable, its confidence, its reasoning, the impact and the suggested remediation, with the **provider and model** that produced it.
 - **Evidence check.** What this machine could confirm of the model's answer. "Needs review: the model called this not vulnerable, but ..." means that the reason did not hold, for example because the sanitiser it names is on another path; the finding then keeps its rank. "Rationale not supported" marks a confirmation in the same way. The corrected code in the remediation carries one of these labels: *the same rule no longer fires on this example*, or *could not be checked* with the reason. When the same flaw is still in it, only the guidance is shown. A silent rule is not a proof that the correction is right.
-- **Engine and rule.** Which deterministic engine or rule found the candidate. What only the model raised is not a finding: it stands in the section *Issues suggested by the model (unconfirmed)*, with a status that says whether the model stood by it when it was asked about it alone.
+- **Engine and rule.** Which deterministic engine or rule found the candidate. What only the model raised is not a finding: it stands in the section *Issues suggested by the model (unconfirmed)*, with a status that says whether the model stood by it when it was asked about it alone or, for a route, whether the access-control analysis found the same.
 - **Status and history.** open, confirmed, false positive, accepted risk or fixed, with who changed it and when.
 
 ### How much to trust a finding

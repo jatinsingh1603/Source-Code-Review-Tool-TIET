@@ -337,6 +337,7 @@ source_modules =
     codekavach.privacy.policy
     codekavach.privacy.pseudonymise
     codekavach.privacy.redact
+    codekavach.privacy.route_map
     codekavach.privacy.sanitise
     codekavach.privacy.slicing
 forbidden_modules =

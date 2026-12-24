@@ -58,14 +58,19 @@ PROJECT = {"helper.py": HELPER, "route.py": ROUTE, "old.py": OLD}
 
 
 def scan(
-    root: Path, since: str | None, *, target: Path | None = None, **options: object
+    root: Path,
+    since: str | None,
+    *,
+    target: Path | None = None,
+    stages: tuple[str, ...] = STAGES,
+    **options: object,
 ) -> ScanOutcome:
     env = {"CODEKAVACH_HOME": str(root.parent / "home")}
     return run_scan(
         load_settings(target=root, env=env),
         str(target or root),
         salt=ScanSalt.from_hex(SALT_HEX),
-        registry=stages_registry(*STAGES),
+        registry=stages_registry(*stages),
         persist=False,
         ingest_options={**({"diff_since": since} if since else {}), **options},
     )
@@ -112,6 +117,39 @@ def test_a_sanitiser_removed_elsewhere_exposes_an_unchanged_sink(tmp_path: Path)
     }
     assert not StateLayout(outcome.state_dir).base_dir(str(outcome.scan.id)).exists()
     assert not outcome.scan.partial
+
+
+def test_a_guard_that_stops_refusing_exposes_the_route_it_was_for(tmp_path: Path) -> None:
+    guard = """from functools import wraps
+from flask import abort, session
+
+
+def require_member(view):
+    @wraps(view)
+    def inner(*args, **kwargs):
+        if "member" not in session:
+            abort(401)
+        return view(*args, **kwargs)
+    return inner
+"""
+    app = """from flask import Flask
+from guard import require_member
+
+app = Flask(__name__)
+
+
+@app.post("/crates")
+@require_member
+def add_crate():
+    return "added"
+"""
+    repo = project(tmp_path, {"guard.py": guard, "web.py": app})
+    open_guard = guard.replace("            abort(401)", "            pass")
+    commit_files(repo, {"guard.py": open_guard}, "change")
+    outcome = scan(repo, "base", stages=(*STAGES[:4], "analyse-authz", *STAGES[4:]))
+    (finding,) = findings_of(outcome)
+    assert [engine.rule_id for engine in finding.provenance.engines] == ["authz.unverified_guard"]
+    assert finding.change is ChangeState.INTRODUCED
 
 
 def test_a_new_flaw_is_introduced_and_an_old_one_is_not(tmp_path: Path) -> None:

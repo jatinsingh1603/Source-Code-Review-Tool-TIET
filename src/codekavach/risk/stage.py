@@ -179,8 +179,8 @@ def _review_ref(usable: RestoredVerdict, check: EvidenceCheck | None = None) -> 
 
 
 def _discovery(ctx: RunContext) -> DiscoveryResults | None:
-    """What discovery came to, or ``None`` when it was off or the model stage did not run."""
-    if not ctx.config.llm.discovers or not ctx.artefacts.has(keys.DISCOVERY):
+    """What the model suggested where no rule fired; ``None`` when nothing was restored."""
+    if not ctx.artefacts.has(keys.DISCOVERY):
         return None
     return ctx.artefacts.get(keys.DISCOVERY, DiscoveryResults)
 

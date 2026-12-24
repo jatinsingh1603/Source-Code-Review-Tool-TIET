@@ -17,6 +17,9 @@ the number of requests and never reaches a prompt.
 ``discovery.payloads`` holds the functions no rule flagged (issue 247). They are asked about after
 every candidate, and what the model suggests goes to ``discovery.raw``, never to ``verdicts.raw``.
 
+``authz.payloads`` holds one table of stand-ins per router with routes whose guard is unclear (E17).
+They are asked about last of all, and the answers go to ``authz.raw``.
+
 **Fail closed (I4).** A request the guard blocks, a transport failure and an answer that is not a
 schema-valid verdict each fail that candidate (``fail_item``) and publish no verdict for it; the
 other candidates go on. ``llm.enabled = false`` publishes an empty list and opens nothing. With
@@ -39,6 +42,7 @@ from pydantic import BaseModel
 from codekavach.config import Settings
 from codekavach.config.models.llm import ProviderSettings, VerifyMode
 from codekavach.core.log import get_logger
+from codekavach.core.models.access import RouteAnswer
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.verdict import CandidateVerdict, DiscoveryAnswer, ReviewHint
 from codekavach.core.pipeline import keys
@@ -186,9 +190,10 @@ def _announce_estimate(
     provider: ProviderSettings,
     payloads: Sequence[SanitisedPayload],
     discovery: Sequence[SanitisedPayload] = (),
+    routes: Sequence[SanitisedPayload] = (),
 ) -> dict[str, object]:
     """Log and publish what the review is expected to use, before anything is sent."""
-    planned = preflight(payloads, ctx.config, provider, discovery)
+    planned = preflight(payloads, ctx.config, provider, discovery, routes)
     estimate = planned.estimate
     cost = estimate.cost_usd
     figures: dict[str, object] = {
@@ -335,14 +340,48 @@ def _discover(
     return answers
 
 
+def _routes(
+    ctx: RunContext, payloads: Sequence[SanitisedPayload], reviewer: Reviewer
+) -> list[RouteAnswer]:
+    """What the model suspects about the unclear routes of each router, one request each (E17).
+
+    A failure is counted and logged: no finding and no row of the access-control map depends on it.
+    """
+    answers: list[RouteAnswer] = []
+    failures: Counter[str] = Counter()
+    for payload in payloads:
+        ctx.check_cancelled()
+        with guard_extra(lambda: failures.update([ITEM_EXCEPTION])):
+            found = reviewer.routes(payload)
+            if found.provenance is None:
+                failures[found.failure or "unknown"] += 1
+                continue
+            answers.append(
+                RouteAnswer(
+                    candidate_id=payload.candidate_id,
+                    provenance=found.provenance,
+                    suggestions=found.suggestions,
+                )
+            )
+    if payloads:
+        _log.info(
+            "llm_routes_done",
+            routers=len(payloads),
+            answered=len(answers),
+            suggestions=sum(len(each.suggestions) for each in answers),
+            failures=dict(failures),
+        )
+    return answers
+
+
 class LlmReviewStage:
     """Asks the selected provider for a triage verdict on every payload."""
 
     name = "llm-review"
     version = "1"
     requires = frozenset({keys.PAYLOADS_SANITISED})
-    optional_requires = frozenset({keys.REVIEW_HINTS, keys.DISCOVERY_PAYLOADS})
-    provides = frozenset({keys.VERDICTS_RAW, keys.DISCOVERY_RAW})
+    optional_requires = frozenset({keys.REVIEW_HINTS, keys.DISCOVERY_PAYLOADS, keys.AUTHZ_PAYLOADS})
+    provides = frozenset({keys.VERDICTS_RAW, keys.DISCOVERY_RAW, keys.AUTHZ_RAW})
     category = StageCategory.LLM
 
     def run(self, ctx: RunContext) -> None:  # noqa: PLR0915 - one linear sequence of steps
@@ -353,9 +392,15 @@ class LlmReviewStage:
             if ctx.artefacts.has(keys.DISCOVERY_PAYLOADS)
             else []
         )
-        if not ctx.config.llm.enabled or not (payloads or discovery):
+        routes = (
+            _read(ctx, keys.AUTHZ_PAYLOADS, SanitisedPayload)
+            if ctx.artefacts.has(keys.AUTHZ_PAYLOADS)
+            else []
+        )
+        if not ctx.config.llm.enabled or not (payloads or discovery or routes):
             ctx.artefacts.put(keys.VERDICTS_RAW, [])
             ctx.artefacts.put(keys.DISCOVERY_RAW, [])
+            ctx.artefacts.put(keys.AUTHZ_RAW, [])
             return
         if ctx.state_dir is None:
             raise RuntimeError("llm-review needs the state directory of the ledger")
@@ -366,7 +411,7 @@ class LlmReviewStage:
         estimate = (
             None
             if isinstance(provider, OfflineProvider)
-            else _announce_estimate(ctx, provider_settings, payloads, discovery)
+            else _announce_estimate(ctx, provider_settings, payloads, discovery, routes)
         )
         verdicts: list[CandidateVerdict] = []
         with _open_session(ctx, request_timeout(ctx.config, provider_settings)) as opened:
@@ -473,6 +518,7 @@ class LlmReviewStage:
                         future.cancel()
             # Last, so that a limit of the budget is met by discovery before it is met by a finding
             suggested = _discover(ctx, discovery, pool, workers=workers, check=llm.discovery_verify)
+            routers = _routes(ctx, routes, pool[0])
             counts = ReviewCounts()
             for each in pool:
                 for name, value in each.counts.as_dict().items():
@@ -507,6 +553,7 @@ class LlmReviewStage:
         )
         ctx.artefacts.put(keys.VERDICTS_RAW, verdicts)
         ctx.artefacts.put(keys.DISCOVERY_RAW, suggested)
+        ctx.artefacts.put(keys.AUTHZ_RAW, routers)
 
 
 SUMMARY_NOT_SENT = "summary_not_sent"  # dry run, or the request was never answered

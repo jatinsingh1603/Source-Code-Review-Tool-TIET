@@ -1145,7 +1145,8 @@ class LLMSettings(SectionModel):
         description=(
             "LLM tasks to run. discover, classify and authz are opt-in: adding them changes "
             "the cost and what is sent. discover also shows the model functions no rule flagged "
-            "(discovery_limit)."
+            "(discovery_limit); authz also asks about routes whose guard is unclear, in stand-ins "
+            "(authz_groups)."
         ),
     )
     task_shares: dict[TaskName, float] = Field(
@@ -1154,7 +1155,8 @@ class LLMSettings(SectionModel):
             "Largest share of the reviewed candidates for which each follow-up task may run "
             "(0 to 1; a task not listed may run for all). Triage is never limited, so a large "
             "discovery run cannot starve it. For functions no rule flagged, the share of "
-            "discover is of llm.defence.max_candidates_per_scan."
+            "discover is of llm.defence.max_candidates_per_scan, and so is that of authz for "
+            "routers."
         ),
     )
     discovery_limit: Annotated[int, in_range(0, 500, "llm.discovery_limit")] = Field(
@@ -1165,6 +1167,16 @@ class LLMSettings(SectionModel):
             "none. Each is code that a scan without the task does not send."
         ),
         json_schema_extra=bounds(0, 500),
+    )
+    authz_groups: Annotated[int, in_range(0, 100, "llm.authz_groups")] = Field(
+        default=10,
+        description=(
+            "With the authz task on, about how many routers the model may be asked in one scan, "
+            "one request each; 0 for none. It is shown a table of the routes for which the "
+            "access-control analysis found no guard it could verify: stand-ins, HTTP methods and "
+            "fixed words, never a route, a name or a line of code."
+        ),
+        json_schema_extra=bounds(0, 100),
     )
     discovery_verify: bool = Field(
         default=True,
@@ -1412,6 +1424,22 @@ class LLMSettings(SectionModel):
         cap = self.defence.max_candidates_per_scan
         share = self.task_shares.get(TaskName.DISCOVER, 1.0)
         return max(0, min(self.discovery_limit, int(share * cap), cap - reviewed))
+
+    @property
+    def asks_about_routes(self) -> bool:
+        """Whether a scan asks the model about routes whose guard is unclear (E17)."""
+        on = self.enabled and TaskName.AUTHZ in self.tasks and not self.review_only
+        return on and self.authz_groups > 0
+
+    def authz_room(self, reviewed: int) -> int:
+        """How many routers the model may be asked about beside ``reviewed`` other payloads.
+
+        ``llm.authz_groups``, within the share of the authz task and what the cap on candidates
+        per scan leaves: findings and discovery go first.
+        """
+        cap = self.defence.max_candidates_per_scan
+        share = self.task_shares.get(TaskName.AUTHZ, 1.0)
+        return max(0, min(self.authz_groups, int(share * cap), cap - reviewed))
 
     def selected_provider(self) -> tuple[str, ProviderSettings]:
         """The provider this scan uses: the named default, or the first usable one for ``auto``.

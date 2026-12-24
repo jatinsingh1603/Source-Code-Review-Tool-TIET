@@ -100,6 +100,7 @@
   "llm": {
     "allow_command_providers": false,
     "allow_remote": false,
+    "authz_groups": 10,
     "budget": {
       "max_cost_usd": null,
       "max_cost_usd_per_day": null,

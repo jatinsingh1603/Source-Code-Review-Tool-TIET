@@ -6,7 +6,7 @@
 | Date | 2026-12-24 |
 | Deciders | analysis maintainers |
 | Issue | #235 |
-| Affects | `codekavach.analysis.authz`, `codekavach.analysis.taint` (shared project index and route recogniser), `codekavach.analysis.rules` (two matchers and three hotspot rules removed), reports, server and dashboard; invariants unchanged |
+| Affects | `codekavach.analysis.authz`, `codekavach.analysis.taint` (shared project index and route recogniser), `codekavach.analysis.rules` (two matchers and three hotspot rules removed), reports, `codekavach.privacy.route_map` (the optional question to the model), server and dashboard; invariants unchanged |
 
 ## Context and problem statement
 
@@ -39,6 +39,14 @@ Missing authorisation (CWE-862) and access to the records of others (CWE-639) we
 
 **The map.** The artefact `authz.map` holds every route with its guards and its state. It is shown on the page of the scan and in an annex of the report. It is a raw-code key, so an LLM stage may not read it, and it is not part of anything an integration receives.
 
+**A question about what stays unclear, only on request.** With `authz` in `llm.tasks` the model is asked about the routes for which no guard could be verified, one request for each router, at most `llm.authz_groups`. `privacy/route_map.py` writes the table that is sent. It has one line for each unclear route: `route_1`, the HTTP method, `handler_1`, what stands in front of it as a stand-in with its place and state (`guard_1:decorator:never_refuses`), whether the route names a record and whether an owner check was found, and a first line with the framework and four counts. The whole vocabulary is closed and checked against a grammar before the payload is built, so it is a payload of level L4 whatever the level of the scan. Three alternatives were rejected. Sending the handlers would disclose code no finding asked for, which is what `discover` is for. Sending pseudonymised route texts would show their structure. Asking about every route would spend requests on what the analysis already knows.
+
+- A router is left out as a whole when policy withholds one of the files its rows were read from (never-send or L0), or when such a file is vendored, generated or minified.
+- The routers with the most unclear routes that change something come first. They are asked about after all findings and all of discovery, within the share of `authz` and the cap on candidates.
+- In a change scan only the unclear routes that were read from a changed file are asked about, like the functions of discovery.
+- An answer is a suggestion. This machine marks it as confirmed only when the analysis found the same: no guard, or a guard whose code it read and that never refuses, or a record nobody compares with the caller. It never becomes a finding and never changes a row of the map.
+- A project may not switch the task on or raise the number of routers in its own configuration, because the request is about something no finding asked for.
+
 ### Consequences (positive, negative, neutral)
 
 - Positive: the findings hold for any kind of application, and a reviewer can check the map against what the application is meant to do.
@@ -54,11 +62,13 @@ Missing authorisation (CWE-862) and access to the records of others (CWE-639) we
 
 ### Compliance: how the decision is enforced (tests, contracts, CI checks)
 
-`tests/integration/authz` has a vulnerable and a safe form for each way to guard a route in each framework, the owner checks, both sample applications and a test that the cost grows with the number of functions. `tests/unit/analysis/authz/test_words.py` keeps kinds of records out of the word lists.
+`tests/integration/authz` has a vulnerable and a safe form for each way to guard a route in each framework, the owner checks, both sample applications and a test that the cost grows with the number of functions. `tests/integration/authz/test_route_questions.py` searches every payload in the ledger for the names of the project, and checks the withheld files, the limits, the comparison with the analysis and that a scan without the task sends nothing about routes. `tests/unit/privacy/test_route_map.py` checks the grammar. `tests/unit/analysis/authz/test_words.py` keeps kinds of records out of the word lists.
 
 ## Privacy impact (invariants I1 to I6: strengthened, unchanged, or weakened and why that is acceptable)
 
-Unchanged. The analysis imports neither the vault nor the LLM layer. Its findings are reviewed like any other candidate, over a sanitised slice.
+Unchanged. The analysis imports neither the vault nor the LLM layer. Its findings are reviewed like any other candidate, over a sanitised slice. The default scan sends exactly what it sent before.
+
+The optional table of a router is a `SanitisedPayload` like any other: it passes the egress guard and has a ledger entry (I1, I2). It holds no name, route text or line of code, only stand-ins numbered within the one table. What a provider learns is the framework, the number of routes and of guarded routes of a router, and the methods and guard states of the unclear ones. The key of the table (`authz.asked`) is raw code and stays on this computer. A table that does not fit its grammar is not sent (I4).
 
 ## Links
 

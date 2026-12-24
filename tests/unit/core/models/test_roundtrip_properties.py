@@ -1,7 +1,7 @@
 """Serialisation round-trip and invariant properties P1 to P8 for every exported model (E02-27)."""
 
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, get_args
 
 import pytest
 from hypothesis import given, settings
@@ -11,12 +11,15 @@ from pydantic import AwareDatetime, PlainSerializer
 
 from codekavach.core import models
 from codekavach.core.models import (
+    AccessMap,
+    AskedRoutes,
     CandidateVerdict,
     ConsensusSummary,
     ContextRequest,
     DiscoveredHotspot,
     DiscoveryAnswer,
     DiscoveryResults,
+    Endpoint,
     EngineRef,
     FingerprintBasis,
     FingerprintParts,
@@ -34,6 +37,9 @@ from codekavach.core.models import (
     ReviewContextRequest,
     ReviewHint,
     ReviewProvenance,
+    RouteAnswer,
+    RouteGuard,
+    RouteSuggestion,
     SampleVote,
     SnippetLine,
     StageResult,
@@ -43,6 +49,7 @@ from codekavach.core.models import (
     TaxonomyRef,
     TokenCounts,
 )
+from codekavach.core.models.access import GuardKind, GuardStatus, OwnershipState, Protection
 from codekavach.core.models.base import KavachModel, VersionedModel
 from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.change import (
@@ -150,6 +157,38 @@ DECISIONS = st.builds(
     line=st.none() | st.integers(1, 500),
     reason=st.none() | st.text(max_size=50),
 )
+ROUTE_GUARDS = st.builds(
+    RouteGuard,
+    name=st.text(alphabet="abc_.", min_size=1, max_size=40),
+    kind=st.sampled_from(get_args(GuardKind)),
+    status=st.sampled_from(get_args(GuardStatus)),
+    role=st.booleans(),
+    seen=st.booleans(),
+)
+ENDPOINTS = st.builds(
+    Endpoint,
+    method=st.sampled_from(["GET", "POST", "ANY"]),
+    path=st.text(alphabet="abc/<>:", max_size=40),
+    handler=st.text(alphabet="abc_.", max_size=40),
+    location=s.locations(),
+    framework=st.sampled_from(["flask", "express"]),
+    group=st.just("app/views.py:app"),
+    guards=st.lists(ROUTE_GUARDS, max_size=3).map(tuple),
+    parameters=st.lists(st.sampled_from(["order_id", "number"]), max_size=2).map(tuple),
+    changes_state=st.booleans(),
+    protection=st.sampled_from(get_args(Protection)),
+    ownership=st.sampled_from(get_args(OwnershipState)),
+    note=st.just(""),
+    files=st.lists(st.sampled_from(["app/a.py", "app/b.py"]), max_size=2).map(tuple),
+)
+SUGGESTIONS = st.builds(
+    RouteSuggestion,
+    route_token=st.integers(1, 40).map("route_{}".format),
+    missing_guard=st.booleans(),
+    broken_object_level=st.booleans(),
+    confidence=st.sampled_from(Confidence),
+)
+
 MODEL_STRATEGIES: dict[type[KavachModel], SearchStrategy[Any]] = {
     Location: s.locations(),
     CodeRegion: s.regions(),
@@ -275,6 +314,29 @@ MODEL_STRATEGIES: dict[type[KavachModel], SearchStrategy[Any]] = {
             max_size=3,
         ).map(tuple),
     ),
+    RouteGuard: ROUTE_GUARDS,
+    Endpoint: ENDPOINTS,
+    AccessMap: st.builds(
+        AccessMap,
+        endpoints=st.lists(ENDPOINTS, max_size=3).map(tuple),
+        omitted=st.integers(0, 500),
+    ),
+    AskedRoutes: st.builds(
+        AskedRoutes,
+        candidate_id=st.just(f.CANDIDATE_ID),
+        files=st.just(("app/views.py",)),
+        routes=st.integers(1, 500),
+        guarded=st.integers(0, 500),
+        public=st.integers(0, 500),
+        endpoints=st.lists(ENDPOINTS, min_size=1, max_size=3).map(tuple),
+    ),
+    RouteSuggestion: SUGGESTIONS,
+    RouteAnswer: st.builds(
+        RouteAnswer,
+        candidate_id=st.just(f.CANDIDATE_ID),
+        provenance=PROVENANCE,
+        suggestions=st.lists(SUGGESTIONS, max_size=3).map(tuple),
+    ),
     ReachableFunction: st.builds(
         ReachableFunction,
         function=st.text(alphabet="abc_.", min_size=1, max_size=40),
@@ -284,8 +346,10 @@ MODEL_STRATEGIES: dict[type[KavachModel], SearchStrategy[Any]] = {
     ),
     DiscoveryResults: st.builds(
         DiscoveryResults,
-        planned=st.integers(0, 500),
+        planned=st.none() | st.integers(0, 500),
         reviewed=st.integers(0, 500),
+        routers_planned=st.none() | st.integers(0, 500),
+        routers_reviewed=st.integers(0, 500),
         dropped=st.integers(0, 500),
         issues=st.lists(
             st.builds(

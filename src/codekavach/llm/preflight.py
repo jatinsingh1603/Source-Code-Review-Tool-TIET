@@ -24,6 +24,7 @@ from codekavach.llm.budget import Estimate, PlannedCalls, estimate_scan
 from codekavach.llm.providers.request import RequestSettings
 from codekavach.llm.review import (
     AUTHZ_CWES,
+    AUTHZ_TASK,
     COMBINED_TASK,
     DISCOVER_TASK,
     DISCOVERY_STRATEGY,
@@ -69,11 +70,13 @@ def preflight(
     settings: Settings,
     provider: ProviderSettings,
     discovery: Sequence[SanitisedPayload] = (),
+    routes: Sequence[SanitisedPayload] = (),
 ) -> Preflight:
     """The estimate for reviewing ``payloads`` with ``provider`` under ``settings``.
 
     ``discovery`` are the functions no rule flagged: one request each, and with
     ``llm.discovery_verify`` as many checks of what the model suggests as the setting allows.
+    ``routes`` are the tables of routers with unclear routes, one request each.
     """
     llm = settings.llm
     room = RequestSettings.resolve(provider, llm).max_output_tokens
@@ -113,7 +116,7 @@ def preflight(
     follow_ups["discover"] = [
         each for each in code if each.facts and each.facts.strategy == DISCOVERY_STRATEGY
     ]
-    follow_ups["authz"] = [
+    follow_ups[AUTHZ_TASK] = [
         each for each in code if each.facts and AUTHZ_CWES.intersection(each.facts.cwe)
     ]
     for name, wanted in follow_ups.items():
@@ -126,6 +129,8 @@ def preflight(
             largest = sorted(discovery, key=lambda each: len(each.text), reverse=True)
             checks = [largest[number % len(largest)] for number in range(most)]
             planned.append(calls(TRIAGE_TASK, checks))
+    if routes:
+        planned.append(calls(AUTHZ_TASK, routes))
     if settings.reporting.narrative.mode == "llm_assisted":
         summarise = task_of("summarise")
         size = len(summarise.rubric_text()) + SUMMARY_FACTS_BYTES

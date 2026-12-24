@@ -151,6 +151,8 @@ DISCLOSURE_LABELS: Final = {
     "discovery_slices": "Of the slices, for discovery",
     "discovery_lines": "Of the lines, disclosed for discovery only",
     "discovery_tokens": "Of the tokens, for discovery (estimated)",
+    "route_maps": "Routers asked about as a table of stand-ins",
+    "route_map_routes": "Routes in those tables",
     "strategy_enclosing_function": "Slices by enclosing function",
     "strategy_hotspot": "Slices by hotspot window",
     "detector_plugins": "Detector plugins used",

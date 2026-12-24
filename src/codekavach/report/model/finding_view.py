@@ -249,11 +249,19 @@ class FlowStep(KavachModel):
 
 DISCOVERY_NOTE: Final = (
     "No deterministic evidence supports these; they are not findings and each needs a manual "
-    "check. Verified means that the model stood by the issue when it was asked about it alone."
+    "check. Verified means that the model stood by the issue when it was asked about it alone, or, "
+    "for a route the access-control analysis could not settle, that the analysis found the same."
 )
 _VERIFICATION_WORDS: Final[dict[Verification, str]] = {
     "confirmed": "model-suggested, verified by a second question to the model",
     "not_confirmed": "model-suggested, unverified: a second question did not confirm it",
+    "not_checked": "model-suggested, unverified",
+}
+
+
+_ROUTE_WORDS: Final[dict[Verification, str]] = {
+    "confirmed": "model-suggested, and the access-control analysis found the same",
+    "not_confirmed": "model-suggested, unverified: the access-control analysis could not tell",
     "not_checked": "model-suggested, unverified",
 }
 
@@ -274,8 +282,9 @@ class DiscoveryView(KavachModel):
 
     @property
     def status(self) -> str:
-        """Whether the model stood by the issue when asked about it alone, in words."""
-        return _VERIFICATION_WORDS[self.verification]
+        """Whether anything but the first answer supports the issue, in words."""
+        words = _ROUTE_WORDS if self.task == "authz" else _VERIFICATION_WORDS
+        return words[self.verification]
 
     @property
     def source(self) -> str:
@@ -307,7 +316,7 @@ class DiscoveryView(KavachModel):
 
 
 def discoveries_dropped(findings: Iterable[Finding], results: DiscoveryResults) -> int:
-    """The suggestions left out because their line or a name was not in the code the model saw."""
+    """The suggestions left out because their line, route or a name was not in what it saw."""
     beside = sum(
         review.check.discoveries_dropped
         for finding in findings
@@ -322,7 +331,7 @@ def dropped_sentence(count: int) -> str:
     if not count:
         return ""
     these = "1 further suggestion was" if count == 1 else f"{count} further suggestions were"
-    return f"{these} left out: the line or a name was not in the code the model was shown."
+    return f"{these} left out: the line, route or a name was not in what the model was shown."
 
 
 # What a model asked for, as the start of a sentence part: "the callers of `load_account`".

@@ -8,6 +8,14 @@ from here, not from the submodules; ``__all__`` is curated, sorted and tested
 Owning epic: E02. Normative layout: docs/ARCHITECTURE.md section 3.
 """
 
+from codekavach.core.models.access import (
+    AccessMap,
+    AskedRoutes,
+    Endpoint,
+    RouteAnswer,
+    RouteGuard,
+    RouteSuggestion,
+)
 from codekavach.core.models.base import (
     DataClassification,
     KavachModel,
@@ -193,8 +201,10 @@ from codekavach.core.models.verdict import (
 )
 
 __all__ = [
+    "AccessMap",
     "ActorKind",
     "AggregateDecisions",
+    "AskedRoutes",
     "BaseAnalysis",
     "Candidate",
     "CandidateId",
@@ -221,6 +231,7 @@ __all__ = [
     "EgressRecordV1",
     "EgressRecordV2",
     "EgressTotals",
+    "Endpoint",
     "EngineRef",
     "Evidence",
     "EvidenceCheck",
@@ -265,6 +276,9 @@ __all__ = [
     "ReviewHint",
     "ReviewProvenance",
     "RiskRating",
+    "RouteAnswer",
+    "RouteGuard",
+    "RouteSuggestion",
     "SampleVote",
     "SanitisedPayload",
     "SanitisedText",

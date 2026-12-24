@@ -435,6 +435,27 @@
           "title": "Risk Matrix",
           "type": "array"
         },
+        "routers_planned": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Routers with a route whose guard is unclear that the model was to be asked about, in stand-ins; null when that was off.",
+          "title": "Routers Planned"
+        },
+        "routers_reviewed": {
+          "default": 0,
+          "description": "How many of those routers the model answered about.",
+          "minimum": 0,
+          "title": "Routers Reviewed",
+          "type": "integer"
+        },
         "taint_calls_blocked": {
           "anyOf": [
             {

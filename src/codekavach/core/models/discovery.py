@@ -38,8 +38,17 @@ class DiscoveryResults(KavachModel):
 
     DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.RAW
 
-    planned: int = Field(default=0, ge=0, description="Functions chosen for the model.")
+    planned: int | None = Field(
+        default=None, ge=0, description="Functions chosen for the model; null when it was off."
+    )
     reviewed: int = Field(default=0, ge=0, description="Functions the model answered about.")
+    routers_planned: int | None = Field(
+        default=None,
+        ge=0,
+        description="Routers with an unclear route the model was to be asked about; null when that "
+        "was off.",
+    )
+    routers_reviewed: int = Field(default=0, ge=0, description="Routers it answered about.")
     dropped: int = Field(
         default=0, ge=0, description="Issues left out because they name no line or name shown."
     )

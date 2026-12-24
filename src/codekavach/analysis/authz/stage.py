@@ -68,7 +68,7 @@ class AnalyseAuthzStage:
     """Access control of Python, JavaScript and TypeScript web applications."""
 
     name = "analyse-authz"
-    version = "1"
+    version = "2"  # 2: a row says which files it was read from
     requires = frozenset({keys.FILES, keys.SYMBOLS})
     # after the taint stage, which hands its project over
     optional_requires = frozenset({keys.AST, keys.TAINT_COVERAGE})

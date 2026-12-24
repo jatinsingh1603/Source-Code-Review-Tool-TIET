@@ -140,7 +140,7 @@ Optional stage metadata, the failure policy, caching and the threading model are
 
 `analyse-authz` finds who may call each web route and who may see the record it names ([ADR-0028](adr/0028-access-control-is-analysed-on-its-own.md)). It reads the lowered functions of the taint stage. `extract.py` lists the routes with the entry-point catalogues and collects what stands in front of each: decorators, dependencies, class settings, routers and what they are mounted on, application middleware. `guards.py` decides whether each of these can turn a request away, by its code or by the catalogue `access-control.yaml`. `flow.py` summarises each function once: what it looks up, what it compares and what it returns, across calls. `ownership.py` applies the summaries to one route and asks whether the record that an identifier of the request names is compared with the caller. `decide.py` turns the answers into the four `authz.*` rules and into the access-control map (`authz.map`).
 
-The map holds route texts, handler names and guard names. It is raw client data like the slices: it is shown in the dashboard and in the report, no LLM stage may read it, and no integration gets it.
+The map holds route texts, handler names and guard names. It is raw client data like the slices: it is shown in the dashboard and in the report, no LLM stage may read it, and no integration gets it. With the `authz` task on, the model is asked about the unclear routes in stand-ins (section 7.3).
 
 ## 5. Core data model (summary)
 
@@ -219,7 +219,7 @@ class LLMProvider(Protocol):
 
 Sending is done by the egress transport, not by the provider. An adapter is built from the effective request settings (the provider's options, then `llm`), refuses a prompt that does not fit the context window, and can rebuild a request once after the provider refused a setting or cut the answer off; the rebuilt request passes the guard and the ledger like any other. Adapters: LiteLLM, Anthropic, OpenAI, Google Gemini, xAI, AWS Bedrock, Azure OpenAI, Ollama, generic OpenAI-compatible (vLLM, SGLang, LM Studio), `mock` (deterministic, for tests and demos), `replay` (recorded cassettes, for CI), and a command line bridge (`cli-bridge`), which runs a program of the operator, off by default ([ADR-0019](adr/0019-command-line-providers-are-off-by-default.md)).
 
-Review tasks: `triage` (true or false positive with reasoning), `discover` (find issues in a function no rule flagged, section 7.3), `explain` (impact narrative), `remediate` (guidance and a secure example in pseudonym space), `classify` (CWE), `summarise` (executive summary from aggregated, non-code facts). A task may answer `needs_context`; the privacy layer then builds a wider payload, which goes through the same guard (section 7.1).
+Review tasks: `triage` (true or false positive with reasoning), `discover` (find issues in a function no rule flagged, section 7.3), `explain` (impact narrative), `remediate` (guidance and a secure example in pseudonym space), `classify` (CWE), `authz` (routes and guards), `summarise` (executive summary from aggregated, non-code facts). A task may answer `needs_context`; the privacy layer then builds a wider payload, which goes through the same guard (section 7.1).
 
 ### 7.1 Context rounds
 
@@ -248,6 +248,8 @@ The engine's severity decides whether to ask and is never part of a prompt, beca
 With `discover` in `llm.tasks` the model also looks where no rule fired ([ADR-0021](adr/0021-discovery-is-asked-for-and-kept-apart.md)). `analyse-taint` publishes the functions an entry point reaches (`taint.reachable`). `privacy-prepare` plans the most exposed of them that no code finding covers (`privacy/slicing/discovery.py`), up to `llm.discovery_limit`, and prepares each like any other slice, after all findings and within the same exposure budgets. `llm-review` asks about them last, then asks one question about each issue the model names, over the same payload (`llm.discovery_verify`). `restore` turns the pseudonyms and line numbers back.
 
 The result is the artefact `discovery`. It has its own section in the reports, says whether the model stood by each issue, and is never a finding: no gate, score or baseline reads it. Discovery is off by default because it discloses code that no finding asked for, and a scanned project's own configuration cannot switch it on.
+
+With `authz` in `llm.tasks` the model is also asked about routes whose guard the access-control analysis could not verify ([ADR-0028](adr/0028-access-control-is-analysed-on-its-own.md)). `privacy-prepare` turns the unclear rows of one router into a table of stand-ins and fixed words (`privacy/route_map.py`, level L4), for at most `llm.authz_groups` routers and never when policy withholds one of the files behind them. A change scan asks only about routes that were read from a changed file. `llm-review` sends one request for each table, last of all. `restore` finds the routes again from its own record, compares each answer with what the analysis found and adds it to the artefact `discovery`.
 
 ### 7.4 The check of an answer
 

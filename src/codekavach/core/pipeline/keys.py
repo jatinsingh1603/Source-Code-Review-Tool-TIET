@@ -29,6 +29,8 @@ Key                    Constant                Produced by                 Notes
 ``payloads.sanitised`` ``PAYLOADS_SANITISED``  privacy-prepare (E25)       sanitised
 ``discovery.plan``     ``DISCOVERY_PLAN``      privacy-prepare (247)       raw code
 ``discovery.payloads``  ``DISCOVERY_PAYLOADS``  privacy-prepare (247)       sanitised
+``authz.asked``        ``AUTHZ_ASKED``         privacy-prepare (E17)       raw code
+``authz.payloads``     ``AUTHZ_PAYLOADS``      privacy-prepare (E17)       sanitised
 ``privacy.facts``      ``FACT_RECORDS``        privacy-prepare (E27-02)    raw, L4 fact index
 ``privacy.disclosure``  ``DISCLOSURE``           privacy-prepare (E13-03)    metadata
 ``payloads.index``      ``PAYLOAD_INDEX``       privacy-prepare (E13-03)    metadata
@@ -37,6 +39,7 @@ Key                    Constant                Produced by                 Notes
 ``privacy.context``    ``CONTEXT_SERVICE``     privacy-prepare (E23-03)    transient, raw code
 ``verdicts.raw``       ``VERDICTS_RAW``        llm-review (E23)            pseudonym space
 ``discovery.raw``      ``DISCOVERY_RAW``       llm-review (247)            pseudonym space
+``authz.raw``          ``AUTHZ_RAW``           llm-review (E17)            pseudonym space
 ``discovery``          ``DISCOVERY``           restore (247)               raw code
 ``verdicts.restored``  ``VERDICTS_RESTORED``   restore (E10)
 ``verdicts.checks``    ``VERDICT_CHECKS``      verify (247)
@@ -87,8 +90,13 @@ DISCOVERY_PAYLOADS: Final = "discovery.payloads"
 DISCOVERY_RAW: Final = "discovery.raw"
 DISCOVERY: Final = "discovery"
 # The access-control map (E17): route texts and the names of handlers and guards. It is shown on
-# this computer and in the report annex; no integration reads it and the model never sees it.
+# this computer and in the report annex; no integration reads it and the model never sees it. With
+# the authz task on, the model is asked about unclear routes in stand-ins: ``authz.asked`` says
+# which routes those were, ``authz.payloads`` is what may leave and ``authz.raw`` what came back.
 AUTHZ_MAP: Final = "authz.map"
+AUTHZ_ASKED: Final = "authz.asked"
+AUTHZ_PAYLOADS: Final = "authz.payloads"
+AUTHZ_RAW: Final = "authz.raw"
 CANDIDATES_RAW: Final = "candidates.raw"
 CANDIDATES: Final = "candidates"
 SLICES: Final = "slices"
@@ -137,6 +145,7 @@ RAW_CODE_KEYS: Final = frozenset(
         CALL_GRAPH,
         REACHABLE,
         AUTHZ_MAP,
+        AUTHZ_ASKED,
         DISCOVERY_PLAN,
         CANDIDATES_RAW,
         CANDIDATES,
@@ -147,7 +156,7 @@ RAW_CODE_KEYS: Final = frozenset(
     }
 )
 SANITISED_KEYS: Final = frozenset(
-    {PAYLOADS_SANITISED, VERDICTS_RAW, DISCOVERY_PAYLOADS, DISCOVERY_RAW}
+    {PAYLOADS_SANITISED, VERDICTS_RAW, DISCOVERY_PAYLOADS, DISCOVERY_RAW, AUTHZ_PAYLOADS, AUTHZ_RAW}
 )
 
 DEFAULT_STAGE_ORDER: Final[tuple[str, ...]] = (

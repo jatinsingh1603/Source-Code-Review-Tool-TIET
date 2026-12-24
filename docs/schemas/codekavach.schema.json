@@ -1401,6 +1401,14 @@
           "title": "Allow Remote",
           "type": "boolean"
         },
+        "authz_groups": {
+          "default": 10,
+          "description": "With the authz task on, about how many routers the model may be asked in one scan, one request each; 0 for none. It is shown a table of the routes for which the access-control analysis found no guard it could verify: stand-ins, HTTP methods and fixed words, never a route, a name or a line of code.",
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Authz Groups",
+          "type": "integer"
+        },
         "budget": {
           "$ref": "#/$defs/BudgetSettings",
           "description": "Limits for one scan."
@@ -1603,7 +1611,7 @@
           "additionalProperties": {
             "type": "number"
           },
-          "description": "Largest share of the reviewed candidates for which each follow-up task may run (0 to 1; a task not listed may run for all). Triage is never limited, so a large discovery run cannot starve it. For functions no rule flagged, the share of discover is of llm.defence.max_candidates_per_scan.",
+          "description": "Largest share of the reviewed candidates for which each follow-up task may run (0 to 1; a task not listed may run for all). Triage is never limited, so a large discovery run cannot starve it. For functions no rule flagged, the share of discover is of llm.defence.max_candidates_per_scan, and so is that of authz for routers.",
           "propertyNames": {
             "$ref": "#/$defs/TaskName"
           },
@@ -1611,7 +1619,7 @@
           "type": "object"
         },
         "tasks": {
-          "description": "LLM tasks to run. discover, classify and authz are opt-in: adding them changes the cost and what is sent. discover also shows the model functions no rule flagged (discovery_limit).",
+          "description": "LLM tasks to run. discover, classify and authz are opt-in: adding them changes the cost and what is sent. discover also shows the model functions no rule flagged (discovery_limit); authz also asks about routes whose guard is unclear, in stand-ins (authz_groups).",
           "items": {
             "$ref": "#/$defs/TaskName"
           },

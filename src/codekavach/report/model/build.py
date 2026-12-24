@@ -22,7 +22,7 @@ from codekavach.config import Settings
 from codekavach.config.provider_terms import recipient_of, recorded_provider
 from codekavach.core.coverage import coverage_notes
 from codekavach.core.log import get_logger
-from codekavach.core.models.access import AccessMap
+from codekavach.core.models.access import AccessMap, AskedRoutes
 from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.disclosure import DisclosureRows
 from codekavach.core.models.discovery import DiscoveryResults
@@ -141,6 +141,9 @@ def _policy_groups(store: OnDiskArtefactStore) -> tuple[tuple[tuple[str, str, in
     paths = {
         str(candidate.id): candidate.locations[0].path for candidate in asked if candidate.locations
     }
+    if store.has(keys.AUTHZ_ASKED):  # routers asked about in stand-ins
+        for table in store.get_list(keys.AUTHZ_ASKED, AskedRoutes):
+            paths[str(table.candidate_id)] = table.files[0]
     groups: Counter[tuple[str, str]] = Counter()
     never_send = 0
     for row in store.get_list(keys.POLICY_DECISIONS, PolicyDecisionRow):

@@ -219,7 +219,7 @@ export interface Discoveries {
   planned: number | null;
   reviewed: number | null;
   note: string;
-  /** Suggestions left out: their line or a name was not in the code the model saw. */
+  /** Suggestions left out: their line, route or a name was not in what the model saw. */
   dropped: number;
   items: {
     /** The finding whose review named the issue; null for a function no rule flagged. */

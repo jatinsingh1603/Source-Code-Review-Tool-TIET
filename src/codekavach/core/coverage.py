@@ -140,6 +140,12 @@ def coverage_notes(summary: ScanSummary | None, settings: Settings | None) -> tu
             notes.append(f"Files and directories left out of the scan by choice: {narrowed}.")
         notes.extend(_taint_limits(summary))
         notes.extend(_discovery_limits(summary))
+        if summary.routers_planned:
+            notes.append(
+                "The model was asked about the unclear routes of "
+                f"{summary.routers_planned} router(s), in stand-ins, and "
+                f"{summary.routers_reviewed} were answered."
+            )
     return tuple(notes)
 
 

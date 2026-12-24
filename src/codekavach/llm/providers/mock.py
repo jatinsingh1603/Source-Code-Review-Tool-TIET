@@ -107,6 +107,8 @@ class MockProvider:
         metadata: dict[str, object] = {"cwe": list(cwe), "task": name}
         if name in {"discover", "authz"}:
             metadata["line"] = payload.line_map[0].payload_start_line if payload.line_map else 1
+        if payload.facts is not None and payload.facts.strategy == "route_map":
+            metadata["route"] = "route_1"  # the first row of a router's table
         return metadata
 
     def respond(self, request: PreparedRequest) -> RawResponse:
@@ -120,7 +122,11 @@ class MockProvider:
                 )
             else:
                 content = mock_answer(
-                    metadata["task"], request.payload_hash, cwe, line=int(metadata.get("line", 1))
+                    metadata["task"],
+                    request.payload_hash,
+                    cwe,
+                    line=int(metadata.get("line", 1)),
+                    route=str(metadata.get("route", "/{id}")),
                 )
         except (KeyError, TypeError, ValueError):
             raise ProviderError("mock_request_malformed") from None

@@ -344,10 +344,10 @@ def _skips_protected(candidate: Any, baseline: Any) -> bool:
     return any(stage in new and stage not in old for stage in PROTECTED_STAGES)
 
 
-def _adds_discovery(candidate: Any, baseline: Any) -> bool:
+def _adds_disclosure(candidate: Any, baseline: Any) -> bool:
     new = split_csv(candidate) if isinstance(candidate, list | str) else []
     old = split_csv(baseline) if isinstance(baseline, list | str) else []
-    return "discover" in new and "discover" not in old
+    return any(task in new and task not in old for task in ("discover", "authz"))
 
 
 TIGHTEN_ONLY: Mapping[str, Comparator] = MappingProxyType(
@@ -358,9 +358,10 @@ TIGHTEN_ONLY: Mapping[str, Comparator] = MappingProxyType(
         "llm.allow_remote": _switched_on,
         "llm.allow_command_providers": _switched_on,
         "llm.enabled": _switched_on,
-        # issue 247: discovery sends code that no finding asked for
-        "llm.tasks": _adds_discovery,
+        # these two tasks disclose something that no finding asked for (issue 247, E17)
+        "llm.tasks": _adds_disclosure,
         "llm.discovery_limit": _raised,
+        "llm.authz_groups": _raised,
         "scan.follow_symlinks": _switched_on,
         "scan.skip_stages": _skips_protected,
         # E24-01: the prompt-injection defence only ever gets stricter below the user file

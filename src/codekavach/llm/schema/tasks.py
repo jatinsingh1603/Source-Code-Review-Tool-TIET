@@ -162,16 +162,19 @@ class AuthzMapEntry(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    route_token: Token = Field(description="Stand-in token of the route.")
+    route: Token = Field(description="Stand-in token of the route.")
     method: Literal["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "ANY"] = Field(
         description="HTTP method."
     )
     handler: Token = Field(description="Stand-in name of the handler.")
     guards: Annotated[tuple[Token, ...], Field(max_length=8)] = Field(
-        description="Authorisation constructs on the path to the handler."
+        description="Guard candidates on the path to the handler: stand-in, place and state."
     )
     resource_param: Token | None = Field(
         description="Stand-in name of the request parameter that names a resource, if any."
+    )
+    owner_check: Literal["found", "not_found", "no_record"] = Field(
+        description="Whether the record the request names is compared with the caller."
     )
     cited_lines: Annotated[tuple[Line, ...], Field(max_length=10)] = Field(
         description="Payload lines of the route and handler."

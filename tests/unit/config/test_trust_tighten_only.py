@@ -116,6 +116,18 @@ MATRIX: list[tuple[str, dict[str, Any], dict[str, Any], dict[str, Any]]] = [
         {"llm": {"discovery_limit": 0}},
     ),
     (
+        "llm.tasks",
+        {"llm": {"tasks": ["triage", "discover"]}},
+        {"llm": {"tasks": ["triage", "discover", "authz"]}},
+        {"llm": {"tasks": ["triage"]}},
+    ),
+    (
+        "llm.authz_groups",
+        {"llm": {"authz_groups": 10}},
+        {"llm": {"authz_groups": 11}},
+        {"llm": {"authz_groups": 0}},
+    ),
+    (
         "llm.require_zero_retention",
         {"llm": {"require_zero_retention": True}},
         {"llm": {"require_zero_retention": False}},
@@ -153,6 +165,7 @@ def test_table_covers_the_documented_keys() -> None:
         "llm.enabled",
         "llm.tasks",
         "llm.discovery_limit",
+        "llm.authz_groups",
         "scan.follow_symlinks",
         "scan.skip_stages",
         "llm.defence.datamark",

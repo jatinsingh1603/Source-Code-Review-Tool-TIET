@@ -91,6 +91,8 @@
     "discovered_by_model": 0,
     "discovery_planned": null,
     "discovery_reviewed": 0,
+    "routers_planned": null,
+    "routers_reviewed": 0,
     "context_rounds": 0,
     "context_expansions": 0,
     "taint_calls_blocked": null,
