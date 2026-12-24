@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "fb11e17f888eb8ec5ebfa2b09abc2c89b2bf0b0680ced258ea8bcd14a6e2e72c",
+  "fingerprint": "3f491e239f7fb962148c43a6057f4ceba7f3cd5e54bf638508e65d999e8c4e8f",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -564,6 +564,12 @@
       "line": null,
       "source": null
     },
+    "llm.local_provider": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "llm.max_output_tokens": {
       "contributors": [],
       "layer": "default",
@@ -745,6 +751,12 @@
       "source": null
     },
     "llm.review_only": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.routing": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1923,6 +1935,7 @@
       "enabled": true,
       "few_shot": true,
       "few_shot_examples": 2,
+      "local_provider": null,
       "max_output_tokens": 8192,
       "max_repair_attempts": 1,
       "max_retries": 2,
@@ -1958,6 +1971,7 @@
       "review_limit": null,
       "review_mode": "combined",
       "review_only": [],
+      "routing": "by_level",
       "structured_output": "auto",
       "task_shares": {
         "authz": 0.25,

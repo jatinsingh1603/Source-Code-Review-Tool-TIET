@@ -37,7 +37,7 @@ def test_json_data(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert data["consent"] == {"source": "not-required"}
     assert data["provider"] == {
         "id": "mock", "kind": "mock", "remote": False, "model": None,
-        "fallback_reason": "no_provider_configured",
+        "fallback_reason": "no_provider_configured", "on_site": None,
     }  # fmt: skip
     assert set(data["summary"]["by_severity"]) == {"critical", "high", "medium", "low", "info"}
     assert data["summary"]["findings_total"] == sum(data["summary"]["by_severity"].values())

@@ -235,6 +235,26 @@ class PolicyEngine:
             self.resolve_many(distinct, tier, language=language, rule_id=rule_id, cwes=cwes)
         )
 
+    def level_on_site(self, decision: PolicyDecision) -> PrivacyLevel | None:
+        """The level a finding that may not leave is prepared at for the client's own model.
+
+        ``None`` when no model may see it at all: a never-send path, a copy of registered code,
+        or a local tier at L0. The levels that say how much may *leave* do not apply to a payload
+        that stays; what the operator set for the local tier, and code registered as L4, do.
+        """
+        if decision.never_send:
+            return None
+        levels = [self._settings.privacy.floor_on_site()]
+        if (tier := self._doc.provider_tiers.get(TrustTier.LOCAL)) is not None:
+            levels.append(tier)
+        levels += [
+            part.level
+            for part in decision.contributions
+            if part.axis is DecisionAxis.PROTECTED and part.level is not None
+        ]
+        level = PrivacyLevel.strictest(*levels)
+        return None if level is PrivacyLevel.L0 else level
+
     def _resolve(  # noqa: PLR0912 - one block per axis
         self,
         path: str,

@@ -77,6 +77,7 @@ src/codekavach/
     verify/            what a model's answer rests on, and its corrected code, tested on this machine (ADR-0024)
   privacy/
     sanitise.py        one slice through detection, redaction, pseudonymisation and validation
+    routing.py         which model may see a finding: the default provider, or only the one on the client's network (ADR-0038)
     context.py         the context rounds: a model's request becomes a new sanitised payload
     policy/            levels, policy-as-code, path overrides, provider trust tiers
     protect/           registered code and values, found again wherever they were copied to (ADR-0035)
@@ -168,7 +169,7 @@ Field-level detail, conventions and extensions to this table are recorded in ADR
 
 | Level | Transformation | Typical use |
 |-------|----------------|-------------|
-| L0 | Nothing leaves. Only local engines or a local model | Air-gapped |
+| L0 | Nothing leaves. Only local engines, or the model named in `llm.local_provider` ([ADR-0038](adr/0038-a-local-model-reviews-what-may-not-leave.md)) | Air-gapped |
 | L1 | Secrets and PII replaced by typed placeholders | Trusted local or private model |
 | L2 | L1 + identifiers, literals and comments pseudonymised | Private cloud tenancy |
 | L3 | L2 applied to the minimal slice only (default) | Public LLM APIs |

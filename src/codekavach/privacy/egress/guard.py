@@ -463,7 +463,7 @@ class EgressGuard:
         provider = settings.llm.providers.get(meta.provider)
         if provider is None or not self._provider_permitted(provider, settings):
             return "provider_not_allowed"
-        if not self._level_permitted(meta.level, provider, settings):
+        if not self._level_permitted(meta, provider, settings):
             return "level_not_permitted"
         if provider.is_remote and (consent is None or not consent.granted):
             return "consent_missing"
@@ -485,13 +485,15 @@ class EgressGuard:
         return endpoint_problem(provider, allowlist) is None
 
     @staticmethod
-    def _level_permitted(
-        level: PrivacyLevel, provider: ProviderSettings, settings: Settings
-    ) -> bool:
-        if level is PrivacyLevel.L0 and provider.is_remote:
+    def _level_permitted(meta: EgressMeta, provider: ProviderSettings, settings: Settings) -> bool:
+        if meta.level is PrivacyLevel.L0 and provider.is_remote:
             return False  # L0 sends nothing outside the machine
-        floor = settings.privacy.floor_for_tier(provider.effective_trust_tier)
-        return level.at_least(floor)
+        own = settings.llm.local_review()
+        if own is not None and meta.provider == own[0]:
+            floor = settings.privacy.floor_on_site()
+        else:
+            floor = settings.privacy.floor_for_tier(provider.effective_trust_tier)
+        return meta.level.at_least(floor)
 
     def _scan(
         self,

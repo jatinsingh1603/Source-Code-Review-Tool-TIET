@@ -1517,6 +1517,20 @@
           "title": "Few Shot Examples",
           "type": "integer"
         },
+        "local_provider": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A provider on this machine or your own network that reviews the findings no hosted one may see: those whose level is L0. It needs trust_tier local and an address that is loopback, or private and on privacy.egress.provider_host_allowlist. Unset, L0 findings are not shown to any model.",
+          "title": "Local Provider",
+          "x-ck-restricted": true
+        },
         "max_output_tokens": {
           "default": 8192,
           "description": "Maximum output tokens per request, hidden reasoning included; an answer cut off at this limit is asked once more with twice the room.",
@@ -1640,6 +1654,12 @@
           },
           "title": "Review Only",
           "type": "array"
+        },
+        "routing": {
+          "$ref": "#/$defs/RoutingMode",
+          "default": "by_level",
+          "description": "With local_provider set: by_level sends it the L0 findings only; local_first asks it about L1 to L3 findings too, and the default provider only where it could not decide.",
+          "x-ck-restricted": true
         },
         "structured_output": {
           "$ref": "#/$defs/StructuredOutput",
@@ -3267,6 +3287,15 @@
       },
       "title": "RiskSeveritySettings",
       "type": "object"
+    },
+    "RoutingMode": {
+      "description": "Which findings the local model answers first, when ``llm.local_provider`` names one.",
+      "enum": [
+        "by_level",
+        "local_first"
+      ],
+      "title": "RoutingMode",
+      "type": "string"
     },
     "SarifSettings": {
       "additionalProperties": false,

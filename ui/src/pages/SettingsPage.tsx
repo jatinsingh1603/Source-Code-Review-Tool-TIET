@@ -4,7 +4,7 @@ import { useSession } from "@/app/session";
 import { useQueryClient } from "@tanstack/react-query";
 import { useOptional, useProviders, useSaveSettings, useSettings } from "@/api/queries";
 import { endpoints } from "@/api/endpoints";
-import { PRIVACY_LEVELS, type PersonalToken, type PrivacyLevel, type Settings } from "@/api/types";
+import { PRIVACY_LEVELS, type LocalRouting, type PersonalToken, type PrivacyLevel, type Settings } from "@/api/types";
 import { roleLabel } from "@/lib/permissions";
 import { fmtDate, LEVEL_NAME } from "@/lib/display";
 import { atLeastAsStrict } from "@/lib/format";
@@ -435,6 +435,8 @@ function OrgDefaults() {
     if (settings.data) setForm(settings.data);
   }, [settings.data]);
   const prov = (providers.data ?? []).find((p) => p.id === form?.default_provider);
+  // Models that answer on the client's own machines; the offline doubles review nothing.
+  const onSite = (providers.data ?? []).filter((p) => (p.local && p.configured && !["mock", "replay"].includes(p.id)) || p.id === form?.local_provider);
   // The pair every new scan starts from: a level the provider refuses would open the scan form
   // already blocked ("needs L3 or stricter"), so say it here and do not save it.
   const floorBlocked =
@@ -451,6 +453,8 @@ function OrgDefaults() {
             default_provider: form.default_provider,
             default_model: form.default_model,
             default_privacy_level: form.default_privacy_level,
+            local_provider: form.local_provider || null,
+            ...(form.local_provider ? { local_routing: form.local_routing ?? "by_level" } : {}),
             org_name: (form.org_name ?? "").trim(),
             ...(form.report_title?.trim() ? { report_title: form.report_title.trim() } : {}),
             ...(form.classification?.trim() ? { classification: form.classification.trim() } : {}),
@@ -517,6 +521,31 @@ function OrgDefaults() {
                 {t("settingsPage.organisation_name_help")}
               </span>
             </div>
+          </div>
+          <div className="g g-2">
+            <div className="fld">
+              <label htmlFor="od-lp">{t("settingsPage.local_provider")}</label>
+              <select id="od-lp" className="inp" value={form.local_provider ?? ""} aria-describedby="od-lp-help" onChange={(e) => setForm({ ...form, local_provider: e.target.value || null })}>
+                <option value="">{t("settingsPage.local_provider_none")}</option>
+                {onSite.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              <span id="od-lp-help" className="xs faint">
+                {t("settingsPage.local_provider_help")}
+              </span>
+            </div>
+            {form.local_provider && (
+              <div className="fld">
+                <label htmlFor="od-lr">{t("settingsPage.local_routing")}</label>
+                <select id="od-lr" className="inp" value={form.local_routing ?? "by_level"} onChange={(e) => setForm({ ...form, local_routing: e.target.value as LocalRouting })}>
+                  <option value="by_level">{t("settingsPage.local_routing_by_level")}</option>
+                  <option value="local_first">{t("settingsPage.local_routing_local_first")}</option>
+                </select>
+              </div>
+            )}
           </div>
           <div className="g g-2">
             <Field label={t("settingsPage.report_title")}>

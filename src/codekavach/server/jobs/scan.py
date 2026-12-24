@@ -163,6 +163,10 @@ ITEM_FAILURE_WORDS: Final = {
         "the prompt did not fit the model's context window, so the model did not judge the code",
         "warning",
     ),
+    "llm_local_unavailable": (
+        "the model on your own network did not answer; no other provider was asked instead",
+        "warning",
+    ),
     "llm_output_truncated": ("the model's answer was cut off at the output limit", "warning"),
 }
 # Pipeline warning codes, worded for the scan log; an unknown code is shown as it is.
@@ -779,9 +783,15 @@ def _floor_words(scan: dict[str, Any], settings: Any) -> str | None:
     )
 
 
-def _opening_words(scan: dict[str, Any], *, remote: bool) -> str:
-    """The scan log's privacy line; an L0 scan says nothing goes to a model, not "payloads sent"."""
+def _opening_words(scan: dict[str, Any], *, remote: bool, own: str | None = None) -> str:
+    """The scan log's privacy line; an L0 scan says nothing goes to a model, not "payloads sent".
+
+    ``own`` is the model on the client's own network, which an L0 scan may still ask.
+    """
     if str(scan["level"]) == "L0":
+        if own is not None:
+            sent = "asked" if scan["send"] else "not asked (dry run)"
+            return f"Privacy level L0: nothing leaves your network; model review by {own}, {sent}"
         return "Privacy level L0; no model review: nothing is sent to a model (local engines only)"
     where = "remote" if remote else "local"
     sent = "sent" if scan["send"] else "recorded only"
@@ -877,6 +887,7 @@ def _run_pipeline(  # noqa: PLR0917 - the parts of one run
         llm = loaded.settings.llm
     consent = None
     remote = False
+    own = llm.local_review()
     if llm.enabled:
         if scan["provider"] == AUTO:  # the row keeps "auto" until the scan is stored
             scan["provider"], provider = llm.selected_provider()
@@ -892,7 +903,13 @@ def _run_pipeline(  # noqa: PLR0917 - the parts of one run
                 row.model = str(model)
         if remote and scan["send"]:
             consent = ConsentDecision(granted=True, source="flag")
-    progress.log.append("log", {"level": "info", "message": _opening_words(scan, remote=remote)})
+    progress.log.append(
+        "log",
+        {
+            "level": "info",
+            "message": _opening_words(scan, remote=remote, own=own[0] if own else None),
+        },
+    )
     if floor_words := _floor_words(scan, loaded.settings):
         progress.log.append("log", {"level": "warning", "message": floor_words})
     bus = InMemoryEventBus()

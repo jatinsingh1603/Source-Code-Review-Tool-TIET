@@ -236,6 +236,8 @@ Language models and their providers.
 | `llm.enabled` | bool | `true` | `CODEKAVACH_LLM__ENABLED` | tighten-only | False runs deterministic engines only; nothing leaves. |
 | `llm.default_provider` | str | `"auto"` | `CODEKAVACH_LLM__DEFAULT_PROVIDER` |  | A provider id, or auto to pick the first usable one. |
 | `llm.model` | str \| unset | unset | `CODEKAVACH_LLM__MODEL` |  | Overrides the model of the selected provider for this run. |
+| `llm.local_provider` | str \| unset | unset | `CODEKAVACH_LLM__LOCAL_PROVIDER` | restricted | A provider on this machine or your own network that reviews the findings no hosted one may see: those whose level is L0. It needs trust_tier local and an address that is loopback, or private and on privacy.egress.provider_host_allowlist. Unset, L0 findings are not shown to any model. |
+| `llm.routing` | by_level \| local_first | `"by_level"` | `CODEKAVACH_LLM__ROUTING` | restricted | With local_provider set: by_level sends it the L0 findings only; local_first asks it about L1 to L3 findings too, and the default provider only where it could not decide. |
 | `llm.allow_remote` | bool | `true` | `CODEKAVACH_LLM__ALLOW_REMOTE` | tighten-only | False forbids every provider that is remote. |
 | `llm.allow_command_providers` | bool | `false` | `CODEKAVACH_LLM__ALLOW_COMMAND_PROVIDERS` | restricted, tighten-only | Accept providers of kind cli-bridge, which run a program on this machine. CodeKavach cannot see what such a program sends, nor where; restricted and tighten-only. |
 | `llm.require_zero_retention` | bool | `false` | `CODEKAVACH_LLM__REQUIRE_ZERO_RETENTION` | restricted, tighten-only | True forbids every hosted provider not declared zero_retention; restricted and tighten-only. |

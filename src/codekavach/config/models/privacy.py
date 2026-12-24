@@ -768,3 +768,13 @@ class PrivacySettings(SectionModel):
     def floor_for_tier(self, tier: TrustTier) -> PrivacyLevel:
         """The stricter of ``min_level`` and the configured level for ``tier``."""
         return PrivacyLevel.strictest(self.min_level, self.provider_tier_levels[tier])
+
+    def floor_on_site(self) -> PrivacyLevel:
+        """The least a payload for ``llm.local_provider`` is prepared at, L1 or stricter.
+
+        A ``min_level`` of L0 says that nothing leaves; a payload that stays on the client's own
+        network keeps that promise, so it is the only ``min_level`` that does not apply here.
+        """
+        tier = self.provider_tier_levels[TrustTier.LOCAL]
+        floor = PrivacyLevel.L1 if self.min_level is PrivacyLevel.L0 else self.min_level
+        return PrivacyLevel.strictest(PrivacyLevel.L1, floor, tier)

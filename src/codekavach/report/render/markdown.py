@@ -283,6 +283,7 @@ def _tail_lines(doc: ReportDocument) -> list[str]:
         *([f"- Recipient of payloads: {md(att.provider_terms)}"] if att.provider_terms else []),
         f"- Ledger entries: {att.ledger_entries}; sent {att.requests_sent}, blocked "
         f"{att.requests_blocked}",
+        *(f"- Requests to {md(name)}: {md(asked)}" for name, asked in att.recipients),
         *([f"- Answers reused from the response cache, not sent: {reused}"] if reused else []),
         *(
             [f"- Told to coding assistants: {md(att.assistant_answers)}"]

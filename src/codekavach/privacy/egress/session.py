@@ -54,7 +54,12 @@ from codekavach.privacy.egress.answers import ANSWERS_KEY_LABEL, AnswerSeal
 from codekavach.privacy.egress.command import CommandRunner
 from codekavach.privacy.egress.guard import EgressGuard, ScannerRegistry, VaultOriginals
 from codekavach.privacy.egress.ledger import EgressDraft, LedgerWriter, open_writer
-from codekavach.privacy.egress.models import EgressBlocked, EgressMeta, EgressTicket
+from codekavach.privacy.egress.models import (
+    EgressBlocked,
+    EgressDecision,
+    EgressMeta,
+    EgressTicket,
+)
 from codekavach.privacy.egress.scanners import (
     NOTHING_PROTECTED,
     register_default_scanners,
@@ -137,7 +142,13 @@ class EgressSession:
         detectors: DetectorSet | None = None,
         answer_scope: str | None = None,
         protected: ValueMatcher | None = NOTHING_PROTECTED,
+        only_provider: str | None = None,
+        on_site: Collection[str] = (),
     ) -> None:
+        # the session of ``llm.local_provider`` names it here; any other session names the findings
+        # that only that provider may be shown
+        self._only_provider = only_provider
+        self._on_site = frozenset(on_site)
         # whose cached answers this scan may use; None: no salt is known, so none may be used
         self._answer_scope = answer_scope
         # the registered values no request may hold; None (they cannot be read) blocks them all
@@ -257,27 +268,7 @@ class EgressSession:
             structured=payload.structured,
         )
         text = payload.text
-        interval = 60.0 / max(self._settings.privacy.egress.rate_per_minute, 1)
-        waited = 0.0
-        while True:
-            with self._lock:
-                decision = guard.evaluate(
-                    request.body,
-                    meta,
-                    settings=self._settings,
-                    consent=self._consent,
-                    vault=self._vault,
-                    payload_text=text.expose(),
-                    static_text=static_text,
-                )
-            only_rate = bool(decision.hits) and all(
-                hit.block_code == "rate_budget" for hit in decision.hits
-            )
-            if decision.allowed or not only_rate or waited >= wait_seconds:
-                break
-            pause = min(interval, wait_seconds - waited)
-            self._sleep(pause)
-            waited += pause
+        decision = self._judge(guard, request, meta, payload, static_text, wait_seconds)
 
         def draft(
             outcome: EgressOutcome, *, block_code: str | None = None, ref_seq: int | None = None
@@ -347,6 +338,46 @@ class EgressSession:
         return Dispatch(
             "answered", status=status, body=body, headers=dict(headers), ledger_seq=sent.seq
         )
+
+    def _judge(  # noqa: PLR0917 - the request's context, passed explicitly
+        self,
+        guard: EgressGuard,
+        request: OutboundRequest,
+        meta: EgressMeta,
+        payload: SanitisedPayload,
+        static_text: Sequence[str],
+        wait_seconds: float,
+    ) -> EgressDecision:
+        """The guard's decision, asked for again while only the rate limit stands in the way."""
+        if self._misrouted(meta.provider, payload):
+            return EgressDecision(allowed=False, block_code="level_not_permitted")
+        interval = 60.0 / max(self._settings.privacy.egress.rate_per_minute, 1)
+        waited = 0.0
+        while True:
+            with self._lock:
+                decision = guard.evaluate(
+                    request.body,
+                    meta,
+                    settings=self._settings,
+                    consent=self._consent,
+                    vault=self._vault,
+                    payload_text=payload.text.expose(),
+                    static_text=static_text,
+                )
+            only_rate = bool(decision.hits) and all(
+                hit.block_code == "rate_budget" for hit in decision.hits
+            )
+            if decision.allowed or not only_rate or waited >= wait_seconds:
+                return decision
+            pause = min(interval, wait_seconds - waited)
+            self._sleep(pause)
+            waited += pause
+
+    def _misrouted(self, provider: str, payload: SanitisedPayload) -> bool:
+        """Whether ``provider`` is not the one this payload was routed to."""
+        if self._only_provider is not None:
+            return provider != self._only_provider
+        return str(payload.candidate_id) in self._on_site
 
     def _runs_command(self, provider_id: str) -> bool:
         provider = self._settings.llm.providers.get(provider_id)

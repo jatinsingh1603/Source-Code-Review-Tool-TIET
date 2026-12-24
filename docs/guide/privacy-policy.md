@@ -10,7 +10,7 @@ The vocabulary below is that of ISO/IEC 20889 (privacy enhancing data de-identif
 
 | Level | Technique | Removed | Still disclosed |
 |-------|-----------|---------|-----------------|
-| L0 | No disclosure | Everything: no payload is built for a remote provider | Nothing leaves; a local model may still run |
+| L0 | No disclosure | Everything: no payload is built for a remote provider | Nothing leaves; the model named in [`llm.local_provider`](providers.md#a-model-on-your-network-for-the-strictest-code) may still review it |
 | L1 | Masking | Secrets, personal data and listed domain terms, replaced by typed placeholders such as `<SECRET_1>` | Identifiers, comments, string literals and the full enclosing function |
 | L2 | L1 plus pseudonymisation | Client identifiers, replaced by consistent pseudonyms; the mapping stays in the local vault | Code structure, public API names, literal shapes, the enclosing function |
 | L3 | L2 plus data minimisation | Everything outside the minimal slice around the candidate | The slice: its structure, public API names and the kind of sink |
@@ -169,6 +169,7 @@ The report's privacy attestation states what left the machine, as recorded in th
 - the policy hash, which is a single value when one policy governed the whole run;
 - the number of candidates withheld because their path is never sent, as a count and not as a list;
 - the number of candidates kept back because they hold registered content;
+- the number of candidates that only the model on your own network was shown, and per provider the requests, with whether they stayed or were sent outside. The share of the repository disclosed and the privacy score count what may leave only;
 - whether any payload kept comments and literals (only possible at L1);
 - the number and kind of placeholders, the tokens sent and the ledger head hash;
 - the result of the zero-leak check, which searches every stored payload for the listed terms;

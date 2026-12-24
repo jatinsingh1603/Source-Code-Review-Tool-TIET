@@ -63,6 +63,11 @@ one the base has too, is not prepared: no slice, no mapping, no payload and no l
 keeps its deterministic result and is recorded with ``finding_suppressed``, ``finding_in_baseline``
 or ``existed_before_change``. Discovery then looks at functions the change alters only.
 
+**Two recipients.** With ``llm.local_provider`` a finding at L0 is prepared for that model and for
+nobody else, and with ``llm.routing = local_first`` one at L1 to L3 is shown to it first
+(``codekavach.privacy.routing``). Each recipient has its own budget and its own record of what it
+was shown. Without the setting nothing here changes: an L0 finding gets no payload.
+
 **Routes (E17).** With the ``authz`` task on, routers with a route whose guard the analysis could
 not verify follow after everything else: one table of stand-ins and fixed words per router
 (``privacy.route_map``), at level L4 whatever the level of the scan. No code leaves with it.
@@ -74,11 +79,13 @@ that the restore stage and ``privacy inspect`` can show them beside the payloads
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 from weakref import WeakValueDictionary
 
 from codekavach.config import Settings
@@ -105,7 +112,7 @@ from codekavach.core.models.payload import (
     SanitisedPayload,
 )
 from codekavach.core.models.slice import CodeSlice
-from codekavach.core.models.verdict import ReviewHint
+from codekavach.core.models.verdict import ReviewHint, ReviewRoute
 from codekavach.core.notices import BEFORE_CHANGE, KNOWN, SUPPRESSED
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import ConsentDecision, ProtectedStoreRef, RunContext
@@ -124,11 +131,10 @@ from codekavach.parsing.imports import php_namespaces
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolsArtefact
 from codekavach.privacy import route_map
-from codekavach.privacy.context import ContextService, Publish, policy_view
+from codekavach.privacy.context import ContextService, Publish, on_site_rows, policy_view
 from codekavach.privacy.detect.build import DetectorSet, build_detectors, run_external
 from codekavach.privacy.egress.aggregation import (
     ACCOUNT_FILE,
-    AggregationBudget,
     Denominators,
     ExposureAccount,
     key_from_salt,
@@ -167,13 +173,14 @@ from codekavach.privacy.pseudonymise.perturb import enabled_perturbations
 from codekavach.privacy.pseudonymise.policy import LiteralPolicy
 from codekavach.privacy.redact.numbering import PlaceholderNumbering
 from codekavach.privacy.restore.engine import RestoreEngine
+from codekavach.privacy.routing import Desk, Routed, route
 from codekavach.privacy.sanitise import SanitiseError, Sanitiser
 from codekavach.privacy.slicing.base import SlicingError
 from codekavach.privacy.slicing.budget import SliceBudget
 from codekavach.privacy.slicing.discovery import DISCOVERY_ENGINE, plan_discovery
 from codekavach.privacy.slicing.forms import form_of
 from codekavach.privacy.slicing.index import ParseIndex
-from codekavach.privacy.slicing.metrics import ScanDisclosure, function_keys
+from codekavach.privacy.slicing.metrics import ScanDisclosure
 from codekavach.privacy.slicing.select import StrategySelector
 from codekavach.privacy.vault.errors import VaultError
 from codekavach.privacy.vault.keys import KeySource
@@ -183,6 +190,7 @@ from codekavach.privacy.vault.store import Vault
 
 _log = get_logger("codekavach.privacy.stages")
 
+_ON_SITE_TIER: Final = TrustTier.LOCAL
 SLICE_FAILED: Final = "privacy_slice_failed"
 SLICE_LANGUAGE: Final = "privacy_slice_language"
 SLICE_UNAVAILABLE: Final = "privacy_slice_unavailable"
@@ -333,13 +341,14 @@ def _altered(
     ]
 
 
-def _hint(candidate: Candidate) -> ReviewHint:
+def _hint(candidate: Candidate, to: ReviewRoute = "default") -> ReviewHint:
     """What the review stage needs to know to size the review; it never enters a prompt."""
     path = candidate.taint_path
     return ReviewHint(
         candidate_id=candidate.id,
         engine_severity=candidate.engine_severity,
         complete_path=path is not None and not path.is_sanitised,
+        route=to,
     )
 
 
@@ -507,6 +516,22 @@ _POLICIES: dict[str, dict[str, tuple[str, str]]] = {}
 _OVER_BUDGET: dict[str, frozenset[str]] = {}
 # Whose cached answers each running scan may use: a digest of the salt of its pseudonyms (E22-03).
 _ANSWER_SCOPES: dict[str, str] = {}
+
+
+@dataclass(frozen=True, slots=True)
+class _OnSite:
+    """What the session of the client's own model needs besides what every session gets."""
+
+    desk: Desk
+    detectors: DetectorSet
+    policies: dict[str, tuple[str, str]]
+    scope: str | None
+
+
+# The local model's half of a scan with ``llm.local_provider``, handed over the same way, and the
+# findings nobody but that model may see: the session of any other provider refuses them.
+_LOCAL_DESKS: dict[str, _OnSite] = {}
+_ON_SITE: dict[str, frozenset[str]] = {}
 # The context service of each running scan. It refers to the parsed repository, so it lives only as
 # long as the scan's own artefact store holds it (``privacy.context``, never written to disk).
 _SERVICES: WeakValueDictionary[str, ContextService] = WeakValueDictionary()
@@ -523,6 +548,7 @@ def _open(
     consent: ConsentDecision | None,
     dry_run: bool,
     project_root: Path | None,
+    local: bool = False,
 ) -> Iterator[tuple[EgressSession, Vault]]:
     """The scan's vault and an ``EgressSession`` over it, closed together.
 
@@ -530,8 +556,30 @@ def _open(
     owns the vault for the prepare stage, because the LLM layer may not import the vault even
     indirectly (invariant I3, the record-locality contract); ``llm-review`` reaches it by name at
     run time and receives only the session, which has no way to read a mapping record.
+
+    ``local`` opens the session of ``llm.local_provider``. It sends to that provider only, and the
+    other one refuses every finding that is to stay on the client's network.
     """
     service = _SERVICES.get(scan_id)
+    if local:
+        handed = _LOCAL_DESKS.pop(scan_id)
+        given: dict[str, Any] = {
+            "disclosure": handed.desk.disclosure,
+            "policy": handed.policies,
+            "over_budget": frozenset(handed.desk.over_budget),
+            "detectors": handed.detectors,
+            "answer_scope": handed.scope,
+            "only_provider": handed.desk.provider_id,
+        }
+    else:
+        given = {
+            "disclosure": _DISCLOSURES.pop(scan_id, None),
+            "policy": _POLICIES.pop(scan_id, None),
+            "over_budget": _OVER_BUDGET.pop(scan_id, frozenset()),
+            "detectors": _DETECTORS.pop(scan_id, None),
+            "answer_scope": _ANSWER_SCOPES.pop(scan_id, None),
+            "on_site": _ON_SITE.pop(scan_id, frozenset()),
+        }
     with (
         Vault(
             vault_path(state_dir),
@@ -546,12 +594,8 @@ def _open(
             scan_id=scan_id,
             consent=consent,
             dry_run=dry_run,
-            disclosure=_DISCLOSURES.pop(scan_id, None),
-            policy=_POLICIES.pop(scan_id, None),
-            over_budget=_OVER_BUDGET.pop(scan_id, frozenset()),
             project_root=project_root,
-            detectors=_DETECTORS.pop(scan_id, None),
-            answer_scope=_ANSWER_SCOPES.pop(scan_id, None),
+            **given,
             protected=service.protected_values
             if service is not None
             else _values(_protection(settings, state_dir, None)),
@@ -593,12 +637,16 @@ def open_review_session(
     publish: Publish | None = None,
     stage: str = "llm-review",
     project_root: Path | None = None,
+    local: bool = False,
 ) -> Iterator[tuple[EgressSession, Expander]]:
     """The egress session of a scan and the callable that answers its context requests.
 
     The callable is all the review stage learns about the context service: it takes a payload and
     the model's requests and returns a wider payload or ``None``. It is bound to the open vault
-    here, in the one package that may hold both.
+    here, in the one package that may hold both. Asked for nothing, it returns the payload itself
+    when a finding the local model could not decide may now go to the default provider.
+
+    ``local`` opens the session of ``llm.local_provider`` for the findings routed to it.
 
     Raises:
         RuntimeError: the context loop is on and the prepare stage of this scan left no service.
@@ -614,6 +662,7 @@ def open_review_session(
         consent=consent,
         dry_run=dry_run,
         project_root=project_root,
+        local=local,
     ) as (session, vault):
         symbols = RestoreEngine(vault, scan_id=scan_id)
 
@@ -622,8 +671,16 @@ def open_review_session(
         ) -> SanitisedPayload | None:
             if service is None:
                 return None
+            if not requests:
+                return None if local else service.release(payload)
             return service.expand(
-                payload, requests, store=vault, symbols=symbols, publish=publish, stage=stage
+                payload,
+                requests,
+                store=vault,
+                symbols=symbols,
+                publish=publish,
+                stage=stage,
+                local=local,
             )
 
         yield session, expand
@@ -702,7 +759,9 @@ class PrivacyPrepareStage:
     )
     category = StageCategory.PRIVACY
 
-    def run(self, ctx: RunContext) -> None:  # noqa: PLR0915 - one linear sequence of steps
+    def run(  # noqa: PLR0912, PLR0915 - one linear sequence of steps
+        self, ctx: RunContext
+    ) -> None:
         """Publish one payload and one slice per candidate that succeeded, and fail the rest."""
         candidates = ctx.artefacts.get_list(keys.CANDIDATES, Candidate)
         files = {file.path: file for file in ctx.artefacts.get_list(keys.FILES, SourceFile)}
@@ -738,19 +797,12 @@ class PrivacyPrepareStage:
             never_send=policy.is_never_send,
             read_structured=_reader(ctx),
         )
-        disclosure = ScanDisclosure.for_index(index)
         egress = ctx.config.privacy.egress
-        ceiling = egress.aggregation_budget_pct
         provider_id, _ = ctx.config.llm.selected_provider()
-        budget_limit = AggregationBudget(
-            scan_pct=ceiling,
-            engagement_pct=ceiling
-            if egress.lifetime_budget_pct is None
-            else egress.lifetime_budget_pct,
-            provider_pct=egress.provider_budget_pct.get(provider_id, 100.0),
-            scope=egress.aggregation_scope,
-        )
-        over_budget: set[str] = set()
+        desk = Desk.of(provider_id, provider, ctx.config, index)
+        disclosure = desk.disclosure
+        own = ctx.config.llm.local_review()
+        local = None if own is None else Desk.of(*own, ctx.config, index)
         counted_files, counted_symbols, counted_lines = index.exposure_inventory()
         denominators = Denominators(
             files=counted_files, symbols=counted_symbols, lines=counted_lines
@@ -822,47 +874,66 @@ class PrivacyPrepareStage:
                 coarse=privacy.redact.coarse_for(tier),
             )
             resolved = []
+            routes_of: dict[str, Routed] = {}
             for candidate in candidates:
-                decision = policy.resolve_candidate(
+                decide = partial(
+                    policy.resolve_candidate,
                     [location.path for location in candidate.locations],
-                    tier,
                     language=candidate.language.value,
                     rule_id=candidate.rule_id,
                     cwes=tuple(str(c) for c in candidate.cwe),
                 )
+                told = decide(tier=tier)
+                routed = route(told, policy, ctx.config, local=partial(decide, tier=_ON_SITE_TIER))
+                routes_of[str(candidate.id)] = routed
+                decision = routed.decision
                 level = decision.level
                 skip = decision.never_send or level is PrivacyLevel.L0 or not level_available(level)
                 block = _withheld_code(decision)
                 decisions.append(
-                    PolicyDecisionRow.of(candidate.id, decision, withheld=skip, block_code=block)
+                    PolicyDecisionRow.of(
+                        candidate.id,
+                        told if routed.on_site else decision,
+                        withheld=skip,
+                        block_code=block,
+                        on_site=level if routed.on_site else None,
+                    )
                 )
                 resolved.append((candidate, decision, skip))
+            shares = Counter(each.route == "default" for each in routes_of.values())
             limit = ctx.config.llm.effective_review_limit(provider, candidates=len(resolved))
+            local_limit = (
+                None
+                if local is None
+                else ctx.config.llm.effective_review_limit(local.provider, candidates=shares[False])
+            )
             eligible = sorted(
                 (c for c, _, skip in resolved if not skip), key=review_rank
             )  # the fingerprint ends every tie
             # With a limit, candidates are prepared most severe first until ``limit`` payloads
             # exist, so a candidate that cannot be sliced (a secret, a dependency) takes no place.
-            queue = resolved if limit is None else sorted(resolved, key=lambda r: review_rank(r[0]))
+            limits = (limit, local_limit)
+            queue = (
+                resolved
+                if limits == (None, None)
+                else sorted(resolved, key=lambda r: review_rank(r[0]))
+            )
             limited = 0
 
             def keep(outcome: _Outcome) -> None:
                 """Account for what ``outcome`` discloses, then keep its payload."""
                 key = str(outcome.payload.candidate_id)
+                to = desk_of(key)
                 if outcome.record is not None:
                     records.append(outcome.record)  # L4: no code line leaves, none disclosed
-                elif account.would_exceed(
-                    budget_limit,
-                    ctx.scan_id,
-                    provider_id,
-                    outcome.slice_,
-                    shown := function_keys(outcome.slice_, index),
-                ):
-                    over_budget.add(key)  # not disclosed; the guard blocks and ledgers it
-                else:
-                    account.record(ctx.scan_id, provider_id, outcome.slice_, shown)
-                    disclosure.record(outcome.slice_, index)
+                elif not to.record(account, str(ctx.scan_id), outcome.slice_, index):
+                    to.over_budget.add(key)  # not disclosed; the guard blocks and ledgers it
+                to.prepared += 1
                 payloads.append(outcome.payload)
+
+            def desk_of(key: str) -> Desk:
+                """Who is shown the finding ``key`` first."""
+                return desk if local is None or routes_of[key].route == "default" else local
 
             for done, (candidate, decision, skip) in enumerate(queue, start=1):
                 level = decision.level
@@ -873,10 +944,14 @@ class PrivacyPrepareStage:
                 if (refusal := _refusal(candidate, unavailable=unavailable)) is not None:
                     ctx.fail_item(str(candidate.id), refusal)
                     continue
-                if limit is not None and len(payloads) >= limit:
+                key = str(candidate.id)
+                to = desk_of(key)
+                on_site = routes_of[key].on_site
+                most = limit if to is desk else local_limit
+                if most is not None and to.prepared >= most:
                     # A finding that has no slice would not have been sent without the limit, so
                     # the limit is not its reason.
-                    view = policy_view(index, policy, tier, candidate, level)
+                    view = policy_view(index, policy, tier, candidate, level, on_site=on_site)
                     refused = self._unsliceable(ctx, candidate, level, index=view, budget=budget)
                     ctx.fail_item(str(candidate.id), refused or REVIEW_LIMIT)
                     limited += refused is None  # kept, not sent
@@ -894,7 +969,9 @@ class PrivacyPrepareStage:
                             ctx,
                             candidate,
                             decision,
-                            index=policy_view(index, policy, tier, candidate, level),
+                            index=policy_view(
+                                index, policy, tier, candidate, level, on_site=on_site
+                            ),
                             extractor=extractor,
                             budget=budget,
                             sanitiser=sanitiser,
@@ -939,13 +1016,8 @@ class PrivacyPrepareStage:
                     generator=previous,
                     vault=vault,
                 )
-                shown = function_keys(outcome.slice_, index)
-                if account.would_exceed(
-                    budget_limit, ctx.scan_id, provider_id, outcome.slice_, shown
-                ):
+                if not desk.record(account, str(ctx.scan_id), outcome.slice_, index):
                     return None  # no finding needs it: no request is made and nothing leaves
-                account.record(ctx.scan_id, provider_id, outcome.slice_, shown)
-                disclosure.record(outcome.slice_, index)
                 return outcome
 
             extra.prepare(ctx, discover)
@@ -986,12 +1058,19 @@ class PrivacyPrepareStage:
         )
         _DISCLOSURES[ctx.scan_id] = disclosure
         _DETECTORS[ctx.scan_id] = detectors
-        _OVER_BUDGET[ctx.scan_id] = frozenset(over_budget)
-        _POLICIES[ctx.scan_id] = {
-            str(row.candidate_id): (row.policy_hash, row.rule_key) for row in decisions
-        }
+        _OVER_BUDGET[ctx.scan_id] = frozenset(desk.over_budget)
+        policies = {str(row.candidate_id): (row.policy_hash, row.rule_key) for row in decisions}
+        _POLICIES[ctx.scan_id] = policies
+        on_site_ids = frozenset(key for key, each in routes_of.items() if each.on_site)
+        if local is not None and local.prepared:
+            scope = _ANSWER_SCOPES.get(ctx.scan_id)
+            _LOCAL_DESKS[ctx.scan_id] = _OnSite(local, detectors, policies, scope)
+        if on_site_ids:
+            _ON_SITE[ctx.scan_id] = on_site_ids
         exposure = account.attestation_rows(provider_id, ctx.scan_id)
-        linkability = measure_linkability([*payloads, *extra.payloads])
+        # what one recipient could link; a payload that stays on the client's network is not of them
+        may_leave = [each for each in payloads if str(each.candidate_id) not in on_site_ids]
+        linkability = measure_linkability([*may_leave, *extra.payloads])
         exposure = (
             *exposure,
             ("link_mode", link_mode.value),
@@ -1002,9 +1081,10 @@ class PrivacyPrepareStage:
         rows = (
             *disclosure.as_attestation_rows(),
             *exposure,
-            ("budget_blocked", str(len(over_budget))),
+            ("budget_blocked", str(len(desk.over_budget))),
             *detectors.rows(),
         )
+        rows = (*rows, *(() if local is None else on_site_rows(local, len(on_site_ids))))
         rows = (*rows, *(extra.rows() if ctx.config.llm.discovers else ()))
         rows = (*rows, *(routes.rows() if ctx.config.llm.asks_about_routes else ()))
         # A context round may meet names and secrets no payload has yet, in an order that depends on
@@ -1018,15 +1098,17 @@ class PrivacyPrepareStage:
             tier=tier,
             sanitiser=sanitiser,
             generator=generator,
-            disclosure=disclosure,
             account=account,
-            budget=budget_limit,
-            provider_id=provider_id,
+            desk=desk,
             scan_id=str(ctx.scan_id),
             candidates=by_id,
             prepared=ranked,
             rows=rows,
             protected_values=_values(protection),
+            local=local,
+            on_site=on_site_ids,
+            first=[key for key, each in routes_of.items() if each.route == "local_first"],
+            release_limit=limit,
         )
         _SERVICES[ctx.scan_id] = service
         ctx.artefacts.put(keys.CONTEXT_SERVICE, service, persist=False)
@@ -1044,7 +1126,11 @@ class PrivacyPrepareStage:
         ctx.artefacts.put(keys.AUTHZ_ASKED, routes.asked)
         ctx.artefacts.put(keys.AUTHZ_PAYLOADS, routes.payloads, persist=False)
         ctx.artefacts.put(
-            keys.REVIEW_HINTS, [_hint(by_id[str(each.candidate_id)]) for each in payloads]
+            keys.REVIEW_HINTS,
+            [
+                _hint(by_id[str(each.candidate_id)], routes_of[str(each.candidate_id)].route)
+                for each in payloads
+            ],
         )
         ctx.artefacts.put(keys.PAYLOADS_SANITISED, payloads, persist=False)
 

@@ -36,6 +36,9 @@ class PolicyDecisionRow(KavachModel):
     # deliver (L4 fails closed, E25-02).
     block_code: WithheldCode | None = None
     protected: tuple[str, ...] = ()  # the labels of the registered code the candidate touches
+    # Shown to ``llm.local_provider`` and to nobody else; ``level`` is then the one it was
+    # prepared at, and the policy itself said L0.
+    on_site: bool = False
 
     @field_validator("rule_key")
     @classmethod
@@ -52,15 +55,17 @@ class PolicyDecisionRow(KavachModel):
         *,
         withheld: bool,
         block_code: WithheldCode | None = None,
+        on_site: PrivacyLevel | None = None,
     ) -> PolicyDecisionRow:
-        """The row of ``decision`` for ``candidate_id``."""
+        """The row of ``decision`` for ``candidate_id``; ``on_site`` is the level it stays at."""
         return cls(
             candidate_id=candidate_id,
-            level=decision.level,
+            level=on_site or decision.level,
             withheld=withheld,
             rule_key=decision.rule_key,
             policy_hash=decision.policy_hash,
             classifications=decision.classifications,
             block_code=block_code,
             protected=decision.protected_labels,
+            on_site=on_site is not None,
         )

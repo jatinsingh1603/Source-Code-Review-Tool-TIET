@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { t } from "@/i18n";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useCurrentProject } from "@/app/project-context";
-import { useProject, useProviders, useScans, useSettings, useStartScan, useTestProvider } from "@/api/queries";
+import { useProject, useProviders, useProviderSelection, useScans, useSettings, useStartScan, useTestProvider } from "@/api/queries";
 import { PRIVACY_LEVELS, type PrivacyLevel, type ProviderTestResult } from "@/api/types";
 import { atLeastAsStrict } from "@/lib/format";
 import { fmtDate, LEVEL_NAME, scanLabel } from "@/lib/display";
-import { egressSummary } from "@/lib/egress";
+import { egressSummary, reviewRequest } from "@/lib/egress";
 import { isFullScan, shortProviderName, sortScans } from "@/lib/domain";
 import { Button, Content, ErrorBanner, PageHeader, Skeleton, useToast } from "@/components/ui";
 import { ENGINE_GROUPS, STAGES } from "@/lib/pipeline";
@@ -20,6 +20,7 @@ export default function ScanLaunchPage() {
   const { projects, setCurrentId } = useCurrentProject();
   const providers = useProviders();
   const settings = useSettings();
+  const own = useProviderSelection().data?.local;
   const start = useStartScan();
   const test = useTestProvider();
   const toast = useToast();
@@ -71,7 +72,7 @@ export default function ScanLaunchPage() {
   }, [project.data?.id, setCurrentId]);
 
   const floorBlocked = !!provider?.min_level && level !== "L0" && !atLeastAsStrict(level, provider.min_level);
-  const summary = egressSummary(level, provider, !dryRun);
+  const summary = egressSummary(level, provider, !dryRun, own);
   const configuredLimit = provider?.review_limit ?? 0;
 
   const lastFull = sortScans(scansQ.data ?? []).find(isFullScan);
@@ -87,9 +88,7 @@ export default function ScanLaunchPage() {
         projectId: id,
         body: {
           privacy_level: level,
-          provider: level === "L0" ? "none" : providerId,
-          model: level === "L0" ? undefined : model || undefined,
-          send: level === "L0" ? false : !dryRun,
+          ...reviewRequest(level, own, { provider: providerId, model: model || undefined, dryRun }),
           ...(diff ? { mode: "diff" as const, ...(byRef ? { diff_ref: diffRef.trim() } : {}) } : {}),
           ...(level === "L0" ? {} : { ...(reviewLimit === null ? {} : { review_limit: reviewLimit }), discovery_limit: lookFurther }),
         },
@@ -272,7 +271,7 @@ export default function ScanLaunchPage() {
           </div>
           <div className="hr" />
           <label className="swrow">
-            <input type="checkbox" className="sw" checked={dryRun || level === "L0"} disabled={level === "L0"} onChange={(e) => setDryRun(e.target.checked)} />{" "}
+            <input type="checkbox" className="sw" checked={dryRun || (level === "L0" && !own)} disabled={level === "L0" && !own} onChange={(e) => setDryRun(e.target.checked)} />{" "}
             No-send (dry run)
           </label>
           <div className="row">
@@ -319,7 +318,7 @@ export default function ScanLaunchPage() {
                   <div key={s.n} className={`stage wait${s.guard ? " guardz" : ""}`}>
                     <span className="sn">{s.n}</span>
                     <span className="st-t">{s.title}</span>
-                    <span className={`loc${s.n === "05" ? " rem" : ""}`}>{s.n === "05" ? (level === "L0" ? "Off at L0" : provider?.local ? "Local model" : "Remote or local") : s.n === "09" ? "Optional" : "Local"}</span>
+                    <span className={`loc${s.n === "05" ? " rem" : ""}`}>{s.n === "05" ? (level === "L0" ? (own ? "Local model" : "Off at L0") : provider?.local ? "Local model" : "Remote or local") : s.n === "09" ? "Optional" : "Local"}</span>
                   </div>
                 ))}
               </div>

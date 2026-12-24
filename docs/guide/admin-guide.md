@@ -97,6 +97,7 @@ Rules of thumb:
 - Whoever runs the server can instead set the provider's environment variable, or name a file, for every organisation that saved no key of its own. The server stores such references, not the values.
 - A key reference set through the API may name only the variable documented for that provider, for example `env:OPENAI_API_KEY` for `openai`. To allow others, list them in `CODEKAVACH_SERVER_PROVIDER_KEY_REFS`, for example `env:TEAM_LLM_KEY,file:/run/secrets/` (a final slash allows every file in that directory). A key alone does not enable a provider that has no model: [define it](deploy.md#hosted-providers) first, or make it the default provider with a default model. Only an operator is shown where such a key is kept. The server's own secrets (`CODEKAVACH_SERVER_*`, the admin password, sign-in client secrets, everything in the data directory) are refused even when listed, because a provider key is sent to that provider.
 - `mock` and `replay` answer on the machine and send nothing. Use them to try the product and to check the pipeline.
+- **Model on your own network** (under **Settings**, **Organisation defaults**) names the provider that reviews the findings at level L0, which no hosted provider may see, for every organisation. It must have the trust tier `local`. It cannot be deleted or disabled while it is chosen. See [the rules](providers.md#a-model-on-your-network-for-the-strictest-code).
 - A provider's trust tier sets the minimum privacy level it may receive.
 
 ## 5. Organisation settings and reports

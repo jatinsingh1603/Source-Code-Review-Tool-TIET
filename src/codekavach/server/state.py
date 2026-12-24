@@ -81,6 +81,8 @@ DEFAULT_SETTINGS: Final[dict[str, Any]] = {
     "default_provider": "mock",
     "default_model": None,
     "default_privacy_level": "L3",
+    "local_provider": None,
+    "local_routing": "by_level",
     "org_name": "",
     "report_title": "Secure Source Code Review Report",
     "classification": "Confidential",
@@ -105,6 +107,17 @@ class ProviderIncompleteError(ValueError):
             f"does not enable it: set CODEKAVACH_LLM__PROVIDERS__{name}__MODEL (and __KIND or "
             "__PRESET), or make it the default provider with a default model"
         )
+
+
+def local_review_overrides(values: dict[str, Any]) -> dict[str, Any]:
+    """The ``llm`` keys of the local model the operator chose on the dashboard, if one is chosen.
+
+    Without one the configuration of the server (its environment) decides.
+    """
+    chosen = values.get("local_provider")
+    if not chosen:
+        return {}
+    return {"local_provider": chosen, "routing": values.get("local_routing") or "by_level"}
 
 
 class RateLimiter:
@@ -287,7 +300,7 @@ class ServerState:
         providers: dict[str, Any] = {AGENTROUTER: {"preset": AGENTROUTER}, **added}
         for provider_id, entry in self._referenced_providers(self.get_settings(), added).items():
             providers.setdefault(provider_id, {}).update(entry)
-        return {"llm": {"providers": providers}}
+        return {"llm": {"providers": providers, **local_review_overrides(self.get_settings())}}
 
     def _referenced_providers(
         self, values: dict[str, Any], added: dict[str, dict[str, Any]]

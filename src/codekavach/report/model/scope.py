@@ -98,6 +98,9 @@ NOT_REVIEWED_LABELS: dict[str, str] = {
     "llm_output_truncated": "the model's answer was cut off at the output limit",
     "llm_output_invalid": "the model's answer did not match the schema or failed a safety check",
     "llm_request_failed": "the request to the provider failed",
+    "llm_local_unavailable": (
+        "the model on your own network did not answer; no other provider was asked instead"
+    ),
     "llm_refused": "the model declined to answer",
     "llm_defence_halted": "model calls stopped after a canary leaked (llm.defence)",
 }

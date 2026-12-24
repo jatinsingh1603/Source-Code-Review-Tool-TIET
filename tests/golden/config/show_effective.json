@@ -218,6 +218,8 @@
       "enabled": true,
       "default_provider": "auto",
       "model": null,
+      "local_provider": null,
+      "routing": "by_level",
       "allow_remote": true,
       "allow_command_providers": false,
       "require_zero_retention": false,
@@ -237,6 +239,7 @@
       "discovery_verify": true,
       "temperature": null,
       "max_output_tokens": 8192,
+      "structured_output": "auto",
       "reasoning_effort": null,
       "timeout_seconds": 120,
       "max_retries": 2,
@@ -288,6 +291,7 @@
           "base_url": null,
           "allow_insecure_http": false,
           "api_key": null,
+          "adapter": null,
           "trust_tier": null,
           "zero_retention": false,
           "terms": null,
@@ -1088,6 +1092,12 @@
       "line": null,
       "contributors": []
     },
+    "llm.local_provider": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "llm.max_output_tokens": {
       "layer": "default",
       "source": null,
@@ -1119,6 +1129,12 @@
       "contributors": []
     },
     "llm.provider_terms_file": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.providers.mock.adapter": {
       "layer": "default",
       "source": null,
       "line": null,
@@ -1269,6 +1285,18 @@
       "contributors": []
     },
     "llm.review_only": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.routing": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.structured_output": {
       "layer": "default",
       "source": null,
       "line": null,

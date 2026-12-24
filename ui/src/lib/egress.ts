@@ -1,4 +1,4 @@
-import type { PrivacyLevel, ProviderInfo } from "@/api/types";
+import type { LocalReview, PrivacyLevel, ProviderInfo } from "@/api/types";
 
 /** What a person must read before code leaves at L1. The command line says the same sentence
  *  (L1_SENDS_TERMS in src/codekavach/core/notices.py; a repository test compares them). */
@@ -6,12 +6,19 @@ export const L1_SENDS_TERMS =
   "At L1 your code is sent with its own names, comments and text, and a business term is hidden only when it is listed or was recognised: expect every other business term to reach the provider.";
 
 /** Plain-language summary of what leaves at a level, for a provider. */
-export function egressSummary(level: PrivacyLevel, provider: ProviderInfo | undefined, send: boolean): {
+export function egressSummary(level: PrivacyLevel, provider: ProviderInfo | undefined, send: boolean, own?: LocalReview | null): {
   tone: "success" | "info" | "warning";
   title: string;
   body: string;
   remains?: string;
 } {
+  if (level === "L0" && own) {
+    return {
+      tone: "success",
+      title: "Nothing leaves your network",
+      body: `At level L0 no hosted provider is asked. ${own.name}, the model on your own network, reviews the findings from sanitised payloads, and each request is recorded in the ledger.`,
+    };
+  }
   if (level === "L0") {
     return {
       tone: "success",
@@ -52,4 +59,10 @@ export function egressSummary(level: PrivacyLevel, provider: ProviderInfo | unde
           ? "Still visible to the provider: the public API names on each path, the framework, the kind of weakness asked about, and how many candidates were sent and when."
           : "Still visible to the provider: the structure of the code sent, the technology stack through public library names, and the kind of weakness suspected.",
   };
+}
+
+/** What a scan is started with: at L0 only the model on the client's own network may be asked. */
+export function reviewRequest(level: PrivacyLevel, own: LocalReview | null | undefined, chosen: { provider: string; model?: string; dryRun: boolean }): { provider: string; model?: string; send: boolean } {
+  if (level !== "L0") return { provider: chosen.provider, model: chosen.model, send: !chosen.dryRun };
+  return own ? { provider: own.provider, model: undefined, send: !chosen.dryRun } : { provider: "none", model: undefined, send: false };
 }

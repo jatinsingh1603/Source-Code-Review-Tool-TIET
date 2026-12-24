@@ -45,7 +45,7 @@ from codekavach.server.providers import list_providers
 from codekavach.server.rbac import Permission
 from codekavach.server.results import SEVERITY_ORDER
 from codekavach.server.schemas import PolicyBody, ProviderTestBody, SettingsBody
-from codekavach.server.state import ProviderIncompleteError, ServerState
+from codekavach.server.state import ProviderIncompleteError, ServerState, local_review_overrides
 
 _log = get_logger("codekavach.server.system")
 router = APIRouter(tags=["system"])
@@ -371,6 +371,10 @@ def put_settings(
     )
     if body.default_model is None and (switched or "default_model" in body.model_fields_set):
         values["default_model"] = None
+    if "local_provider" in body.model_fields_set and not body.local_provider:
+        values |= {"local_provider": None, "local_routing": "by_level"}
+    if values.get("local_provider") or values.get("local_routing") == "local_first":
+        _check_local_review(state, {**state.get_settings(), **values})
     try:
         updated = state.put_settings(values)
     except KeyRefNotAllowedError as error:
@@ -388,6 +392,27 @@ def put_settings(
     audit.record(state.db, actor=principal.username, action="settings.update",
                  client=client_of(request), detail={"fields": sorted(values)})  # fmt: skip
     return updated
+
+
+def _check_local_review(state: ServerState, values: dict[str, Any]) -> None:
+    """Refuse a local model that the configuration of a scan would refuse, and say why.
+
+    Raises:
+        ApiError: no such provider, not in the local trust tier, or an address no request may go to.
+    """
+    from codekavach.config import ConfigError  # noqa: PLC0415
+
+    chosen = local_review_overrides(values)
+    if not chosen:
+        raise ApiError(400, "local_provider_missing", "choose the model on your network first")
+    base = described(state, None)
+    try:
+        load_server_settings(state, {**base, "llm": {**(base.get("llm") or {}), **chosen}})
+    except ConfigError as error:
+        issues = getattr(error, "issues", None) or ()
+        raise ApiError(400, "local_provider_refused",
+                       issues[0].message if issues else "the configuration refuses it",
+                       hint=issues[0].hint if issues else None) from None  # fmt: skip
 
 
 def policy_path(state: ServerState) -> Path:

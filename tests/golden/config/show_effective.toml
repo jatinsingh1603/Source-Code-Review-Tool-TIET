@@ -202,6 +202,7 @@ enabled = true
 [llm]
 enabled = true
 default_provider = "auto"
+routing = "by_level"
 allow_remote = true
 allow_command_providers = false
 require_zero_retention = false
@@ -215,6 +216,7 @@ discovery_limit = 20
 authz_groups = 10
 discovery_verify = true
 max_output_tokens = 8192
+structured_output = "auto"
 timeout_seconds = 120
 max_retries = 2
 max_repair_attempts = 1

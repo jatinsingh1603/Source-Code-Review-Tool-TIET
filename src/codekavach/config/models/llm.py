@@ -111,6 +111,13 @@ class ReviewMode(StrEnum):
     AUTO = "auto"
 
 
+class RoutingMode(StrEnum):
+    """Which findings the local model answers first, when ``llm.local_provider`` names one."""
+
+    BY_LEVEL = "by_level"
+    LOCAL_FIRST = "local_first"
+
+
 class VerifyMode(StrEnum):
     """Whether an answer that matters and is not sure gets a second, adversarial look."""
 
@@ -194,6 +201,7 @@ _REGION = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+){0,5}")
 _VERTEX_HOST = "aiplatform.googleapis.com"
 
 AGENTROUTER = "agentrouter"
+_LOCAL_KEY: Final = "llm.local_provider"
 OPENROUTER_HOST: Final = "openrouter.ai"
 COMMANDS_NOT_ALLOWED: Final = "command_providers_not_allowed"  # llm.allow_command_providers is off
 
@@ -1196,6 +1204,24 @@ class LLMSettings(SectionModel):
     model: ModelName = Field(
         default=None, description="Overrides the model of the selected provider for this run."
     )
+    local_provider: ProviderId | None = Field(
+        default=None,
+        description=(
+            "A provider on this machine or your own network that reviews the findings no hosted "
+            "one may see: those whose level is L0. It needs trust_tier local and an address that "
+            "is loopback, or private and on privacy.egress.provider_host_allowlist. Unset, L0 "
+            "findings are not shown to any model."
+        ),
+        json_schema_extra=restricted(),
+    )
+    routing: RoutingMode = Field(
+        default=RoutingMode.BY_LEVEL,
+        description=(
+            "With local_provider set: by_level sends it the L0 findings only; local_first asks it "
+            "about L1 to L3 findings too, and the default provider only where it could not decide."
+        ),
+        json_schema_extra=restricted(),
+    )
     allow_remote: bool = Field(
         default=True, description="False forbids every provider that is remote."
     )
@@ -1423,7 +1449,7 @@ class LLMSettings(SectionModel):
         for builtin in BUILTIN_PROVIDERS:
             if builtin in added:
                 continue
-            named = value.get("default_provider") == builtin
+            named = builtin in {value.get("default_provider"), value.get("local_provider")}
             if named or _builtin_enabled(builtin):
                 added[builtin] = _builtin_entry(builtin)
         _add_named_preset(value, added)
@@ -1466,7 +1492,36 @@ class LLMSettings(SectionModel):
                 raise ValueError(_unknown_provider(self.default_provider))
             if not chosen.enabled:
                 raise ValueError(f"{UNKNOWN_PROVIDER} llm.default_provider names a disabled one")
+        self._check_local_provider()
         return self
+
+    def _check_local_provider(self) -> None:
+        """``local_provider`` is one whose answers can be shown to stay on the client's network."""
+        if self.local_provider is None:
+            if self.routing is RoutingMode.LOCAL_FIRST:
+                raise ValueError(f"{MISSING_FIELD} llm.routing = local_first needs {_LOCAL_KEY}")
+            return
+        chosen = self.providers.get(self.local_provider)
+        if chosen is None:
+            raise ValueError(f"{UNKNOWN_PROVIDER} {_LOCAL_KEY} must be a key of llm.providers")
+        if not chosen.enabled:
+            raise ValueError(f"{UNKNOWN_PROVIDER} {_LOCAL_KEY} names a disabled one")
+        if chosen.kind is ProviderKind.CLI_BRIDGE or chosen.kind in AGGREGATOR_KINDS:
+            raise ValueError(
+                f"{INVALID} {_LOCAL_KEY} cannot be of kind {chosen.kind}: where a "
+                "command or a gateway passes a payload on cannot be checked"
+            )
+        if chosen.effective_trust_tier is not TrustTier.LOCAL:
+            raise ValueError(
+                f"{INVALID} {_LOCAL_KEY} needs trust_tier local, not "
+                f"{chosen.effective_trust_tier.value}: it is given code that may not leave"
+            )
+
+    def local_review(self) -> tuple[str, ProviderSettings] | None:
+        """The id and settings of ``local_provider``; ``None`` without one or with the LLM off."""
+        if not self.enabled or self.local_provider is None:
+            return None
+        return self.local_provider, self.providers[self.local_provider]
 
     def permits_command(self, provider: ProviderSettings) -> bool:
         """False for a provider that runs a program while ``allow_command_providers`` is off."""

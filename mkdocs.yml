@@ -303,3 +303,4 @@ nav:
           - "ADR-0035: registered content is kept back wherever it is found": adr/0035-registered-content-is-kept-back-wherever-it-is.md
           - "ADR-0036: configuration files and SQL are sent word by word": adr/0036-configuration-files-are-sent-word-by-word.md
           - "ADR-0037: provider adapters of other distributions are named, not guessed": adr/0037-provider-adapters-of-other-distributions-are-named-not.md
+          - "ADR-0038: a local model reviews what may not leave": adr/0038-a-local-model-reviews-what-may-not-leave.md

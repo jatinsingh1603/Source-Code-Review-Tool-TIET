@@ -790,7 +790,9 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
     if (b === "selection") {
       const usable = known.find((p) => p.configured && p.kind !== "mock" && p.kind !== "replay");
       const chosen = known.find((p) => p.id === state.settings.default_provider);
+      const own = known.find((p) => p.id === state.settings.local_provider);
       return delay({
+        local: own ? { provider: own.id, name: own.name, model: own.default_model, routing: state.settings.local_routing ?? "by_level" } : null,
         default: { provider: state.settings.default_provider, name: chosen?.name ?? state.settings.default_provider, reason: chosen?.configured ? null : "no_key_available" },
         auto: {
           provider: usable?.id ?? "mock",

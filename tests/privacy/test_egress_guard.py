@@ -215,7 +215,7 @@ def test_the_ticket_tag_stays_out_of_its_repr() -> None:
 
 
 def test_the_code_order_names_every_code_once() -> None:
-    assert len(BLOCK_CODE_ORDER) == len(BLOCK_CODES) == 15
+    assert len(BLOCK_CODE_ORDER) == len(BLOCK_CODES) == 16
 
 
 def _callee(node: ast.Call) -> str | None:

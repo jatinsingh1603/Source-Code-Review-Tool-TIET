@@ -63,7 +63,10 @@ COMMAND_HINT = (
     "CodeKavach cannot see what the command sends. If the terms of its vendor permit this use, set "
     "llm.allow_command_providers = true in your user configuration."
 )
-L0_HINT = "choose a local provider, set llm.enabled = false, or use a level from L1 to L4."
+L0_HINT = (
+    "choose a local provider, name one as llm.local_provider, set llm.enabled = false, or use a "
+    "level from L1 to L4."
+)
 
 
 def _origin(origins: Mapping[str, Origin], key: str) -> Origin:
@@ -139,7 +142,12 @@ def _llm_rules(settings: Settings, out: _Collector) -> None:
             f"llm.require_zero_retention is true but llm.default_provider '{name}' is a hosted "
             "provider not declared zero_retention",
         )
-    if settings.privacy.level is PrivacyLevel.L0 and settings.llm.enabled and provider.is_remote:
+    if (
+        settings.privacy.level is PrivacyLevel.L0
+        and settings.llm.enabled
+        and provider.is_remote
+        and settings.llm.local_review() is None  # else it reviews every finding, and this one none
+    ):
         out.add(
             ConfigErrorCode.CK_CFG_032,
             "privacy.level",
@@ -155,6 +163,23 @@ def _llm_rules(settings: Settings, out: _Collector) -> None:
             ConfigErrorCode.CK_CFG_034,
             f"llm.providers.{name}.base_url",
             f"llm.default_provider '{name}' cannot be reached at host {provider.host}: "
+            f"{problem.value}, so every request would be blocked",
+            hint=endpoint_hint(problem, name, provider),
+        )
+
+
+def _local_provider_rules(settings: Settings, out: _Collector) -> None:
+    """``llm.local_provider`` has an address that a request may be sent to."""
+    chosen = settings.llm.local_review()
+    if chosen is None:
+        return
+    name, provider = chosen
+    problem = endpoint_problem(provider, settings.privacy.egress.provider_host_allowlist)
+    if provider.host and problem is not None:
+        out.add(
+            ConfigErrorCode.CK_CFG_034,
+            f"llm.providers.{name}.base_url",
+            f"llm.local_provider '{name}' cannot be reached at host {provider.host}: "
             f"{problem.value}, so every request would be blocked",
             hint=endpoint_hint(problem, name, provider),
         )
@@ -466,6 +491,7 @@ def semantic_checks(
     """Every cross-section problem of ``settings``: errors and warnings, in rule order."""
     out = _Collector(origins)
     _llm_rules(settings, out)
+    _local_provider_rules(settings, out)
     _terms_rules(settings, out)
     _adapter_rules(settings, out)
     _request_rules(settings, out)

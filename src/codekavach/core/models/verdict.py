@@ -297,6 +297,11 @@ class ReviewProvenance(KavachModel):
     )
 
 
+ReviewRoute = Literal["default", "local", "local_first"]
+"""Who answers for a finding: the default provider, the client's own model and nobody else, or that
+model first and the default provider only when it could not decide."""
+
+
 class ReviewHint(KavachModel):
     """What the review stage may know about a candidate and must never tell the model.
 
@@ -313,6 +318,7 @@ class ReviewHint(KavachModel):
         default=False,
         description="A taint path reaches the sink and no sanitiser was found on it.",
     )
+    route: ReviewRoute = "default"
 
 
 MAX_SAMPLES = 6  # llm.consensus allows five, and one second look may follow

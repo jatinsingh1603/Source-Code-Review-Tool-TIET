@@ -15,7 +15,8 @@ In ``enforcement = "clamp"`` mode (E03-30, ``clamp_policy``) clampable violation
 instead: a level is raised to the floor, an extra allow-list is emptied, remote use or the GitHub
 integration is switched off, a provider is disabled, or a locked key is set. Clamping only moves
 a value in the stricter direction and never enables anything. A provider that the configuration
-names as ``llm.default_provider`` is not clamped, because the operator asked for it by name.
+names as ``llm.default_provider`` or ``llm.local_provider`` is not clamped, because the operator
+asked for it by name.
 """
 
 import re
@@ -377,7 +378,7 @@ def _clamp_target(data: Mapping[str, Any], violation: Violation) -> tuple[str, A
     provider_id = _provider_of(violation.key)
     if provider_id is None:
         return violation.key, violation.clamp_to
-    if provider_id == _get(data, "llm.default_provider"):
+    if provider_id in {_get(data, "llm.default_provider"), _get(data, "llm.local_provider")}:
         return None  # the operator asked for this provider by name: disabling it would be a lie
     return f"llm.providers.{provider_id}.enabled", False
 

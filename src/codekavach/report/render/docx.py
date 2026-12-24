@@ -607,6 +607,7 @@ def _privacy(b: _Builder, doc: ReportDocument) -> None:
             ("Payloads sent / blocked", f"{att.requests_sent} / {att.requests_blocked}"),
             *((("Told to coding assistants", att.assistant_answers),)
               if att.assistant_answers else ()),
+            *((f"Requests to {name}", asked) for name, asked in att.recipients),
             ("Tokens (prompt / completion)", f"{att.tokens_prompt} / {att.tokens_completion}"),
             ("Placeholders", ", ".join(f"{k}: {n}" for k, n in att.placeholders_by_type)
              or ("none" if att.placeholders_counted else "not counted")),

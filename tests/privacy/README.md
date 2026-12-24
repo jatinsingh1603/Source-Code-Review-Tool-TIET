@@ -30,6 +30,7 @@ Rules:
 | What a coding assistant is told over MCP: by tier, within the policy, and recorded or not told | `test_mcp_exit.py` |
 | Git runs no program that the scanned repository names, and fetches nothing for it | `test_hostile_git_repository.py` |
 | Copies of registered code and registered values do not leave, and a store that cannot be trusted stops egress | `test_protected_content.py` |
+| Findings at L0 go to the model on the client's network only, and no failure or answer of it reaches a hosted one | `test_local_routing.py` |
 | Policy can only tighten | `test_policy_floor.py` |
 | The guard suite bites (planted defects fail named tests) | `test_guard_bites.py`, `test_mutation_harness.py` |
 | Minimisation does not quietly cost findings | `test_level_differential.py` |

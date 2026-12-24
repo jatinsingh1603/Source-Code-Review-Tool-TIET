@@ -269,6 +269,39 @@ Every address the host name resolves to must be loopback or private (10/8, 172.1
 
 A `private` provider is still remote: it needs consent, and its minimum privacy level is that of the private tier. Use `local` only when the server is on the same machine as CodeKavach. Over HTTPS too, a `local` provider that is not at a loopback address must be on the allow-list, and its name must resolve to loopback or private addresses only.
 
+### A model on your network for the strictest code
+
+At level L0 no hosted provider is asked, so by default those findings are rated from the analysis alone. Name a model of your own and it reviews them, in the same scan in which a hosted provider reviews the rest:
+
+```toml
+[llm]
+default_provider = "anthropic"
+local_provider = "lab"          # an entry below, with trust_tier = "local"
+routing = "by_level"            # or "local_first"
+
+[llm.providers.lab]
+kind = "openai-compatible"
+model = "qwen2.5-coder-32b"
+base_url = "https://gpu.example.org/v1"
+trust_tier = "local"
+
+[privacy.egress]
+provider_host_allowlist = ["gpu.example.org"]
+```
+
+These are settings of your own configuration, not of the project's. On a server, choose the model under **Settings**, **Organisation defaults**, **Model on your own network**.
+
+- `by_level`: the local model gets the findings at L0. Everything else goes to the default provider as before.
+- `local_first`: it gets the findings at L1, L2 and L3 as well, first. The default provider is asked only where the answer left the finding open or could not be used. Findings at L4 go to the default provider directly.
+- An L0 finding is never passed on, and a `never_send` path is shown to no model at all.
+- When the local model does not answer, nothing is sent elsewhere instead. The finding keeps its rating from the analysis, with the reason `llm_local_unavailable`.
+- Your model gets a sanitised payload too. It is prepared at the level of the `local` tier (`privacy.provider_tier_levels`), at least L1.
+- Each provider has its own `llm.budget`, exposure budget and ledger entries. `llm.model` and `--model` change the default provider's model only.
+
+The address must be loopback, or private and on the allow-list. A command and an aggregator are refused here, because nobody can check where they pass a payload on. The same is true of a gateway of your own that forwards to a hosted service: do not declare it `local`.
+
+`codekavach privacy explain <file>` says which model reviews a file, and `codekavach doctor` probes both. In the JSON of a scan, `data.provider.on_site` names the local model and `data.llm_usage.on_site` holds its figures. The summary of the scan and the privacy attestation count what stayed on your network and what was sent apart.
+
 ### A provider that is a command
 
 Kind `cli-bridge` runs a program on your machine and takes its answer from what it prints. Use it when a model can be reached only through a command line tool.
@@ -384,6 +417,7 @@ The estimate printed before the first request is an upper figure for the request
 | `llm_prompt_too_large` | The prompt does not fit the context window. It was not sent, or the provider refused it for its length. | Set `context_window` to the model's real window, or use a model with a larger one. |
 | `llm_refused` | The model, or a content filter in front of it, declined. | Use another model for this code. Claude models apply safeguards of their own to security topics: finding vulnerabilities in source code is allowed, but an ordinary review can be declined. Anthropic's [Cyber Verification Program](https://support.claude.com/en/articles/14604842) is for organisations whose work this blocks. If you pinned `llm.prompt_version`, remove the pin: older prompts ask for the model's reasoning, which current Claude models may decline. |
 | `llm_output_invalid` | The answer did not match the schema, also when asked again. | Use a model with structured output, or another `structured_mode`. |
+| `llm_local_unavailable` | The model named in `llm.local_provider` did not answer. No other provider was asked instead. | Start it, or run `codekavach providers test <id>`. |
 | `llm_request_failed` | The provider could not be reached or answered with an error. | Run `codekavach providers test`. For a command it says `command_failed` when the program exited with an error, and `command_not_found` when it is not installed. |
 
 ### Notices about the model review
@@ -409,7 +443,8 @@ The same places also show `engine_note.<engine>`: what an external engine did no
 | Situation | Suggestion |
 |-----------|------------|
 | Trying the product, a smoke test in CI | `mock` or `replay`. |
-| Client code that must not leave the network | `ollama` or another local server at any level from L1 to L4; or L0, at which no model is asked. |
+| Client code that must not leave the network | `ollama` or another local server at any level from L1 to L4; or L0, at which only a model named in `llm.local_provider` is asked. |
+| Most code may go to a hosted model, some may not leave | A hosted default provider, L0 for those paths, and `llm.local_provider` for [their review](#a-model-on-your-network-for-the-strictest-code). |
 | Client code, hosted model allowed | A hosted provider at **L3** or **L4**, with the minimum level enforced by organisation policy. |
 | Open-source code you own | Any provider at L1 or L2 is acceptable. |
 

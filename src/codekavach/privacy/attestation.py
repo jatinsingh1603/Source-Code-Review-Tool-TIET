@@ -69,6 +69,19 @@ class ZeroLeakResult(BaseModel):
         return self.checked and self.occurrences == 0
 
 
+class Recipient(BaseModel):
+    """What one provider was asked in the scan, by the ledger."""
+
+    model_config = ConfigDict(frozen=True)
+
+    provider: str
+    tier: str
+    stayed: bool  # inside the client's trust boundary
+    requests: int = 0
+    blocked: int = 0
+    tokens: int = 0
+
+
 class Attestation(BaseModel):
     """What was prepared, under which policy, what left, and how private it was."""
 
@@ -85,6 +98,8 @@ class Attestation(BaseModel):
     withheld: int = 0
     never_send: int = 0  # candidates withheld because their path is never sent
     protected_content: int = 0  # candidates withheld because their file holds registered code
+    on_site: int = 0  # candidates only the client's own model was shown (llm.local_provider)
+    recipients: tuple[Recipient, ...] = ()  # in the order they were first asked
     comments_retained: bool = False  # a payload kept comments and literals (L1)
     placeholders_by_type: dict[str, int] = Field(default_factory=dict)
     pseudonyms: int = 0
@@ -141,6 +156,8 @@ class Attestation(BaseModel):
             "provider_tier": self.provider_tier,
             "provider_terms": self.provider_terms,
             "withheld": self.withheld,
+            "on_site": self.on_site,
+            "recipients": [each.model_dump() for each in self.recipients],
             "levels_by_candidate": self.levels_by_candidate,
             "policy_hash": self.policy_hash,
             "policy_rules": self.policy_rules,
@@ -211,6 +228,24 @@ def _policy_lines(att: dict[str, Any]) -> list[str]:
     return lines
 
 
+def _recipient_lines(recipients: tuple[Recipient, ...], on_site: int) -> list[str]:
+    """Who was asked, when the client's own model took part; nothing leaves with its requests."""
+    lines = []
+    if on_site:
+        lines.append(
+            f"{on_site} candidate(s) were shown only to the model on the client's own network, "
+            "and to no hosted provider."
+        )
+    if len(recipients) > 1:
+        each = ", ".join(
+            f"{r.requests} to {r.provider} "
+            f"({'stayed inside' if r.stayed else 'sent outside'} the trust boundary)"
+            for r in recipients
+        )
+        lines.append(f"Requests: {each}.")
+    return lines
+
+
 def _chain_line(att: dict[str, Any]) -> str:
     check: ChainCheck = att["chain"]
     policy = f"Policy hash: {att['policy_hash'] or 'none'}."
@@ -250,6 +285,7 @@ def _text(att: dict[str, Any]) -> str:
         f"Disclosed {att['pct']}% of repository lines; residual-term check: {att['leak']}.",
         *_policy_lines(att),
         *_answers_lines(att),
+        *_recipient_lines(att["recipients"], att["on_site"]),
         _chain_line(att),
         _score_line(att["score"]),
     ]
@@ -261,6 +297,18 @@ def _text(att: dict[str, Any]) -> str:
             "left the environment, not what did."
         )
     return " ".join(lines)
+
+
+def _recipient(provider: str, seen: Counter[str], settings: Settings) -> Recipient:
+    tier = recorded_tier(provider, settings)
+    return Recipient(
+        provider=provider,
+        tier=tier.value,
+        stayed=tier is TrustTier.LOCAL,
+        requests=seen["requests"],
+        blocked=seen["blocked"],
+        tokens=seen["tokens"],
+    )
 
 
 def _gather(
@@ -323,6 +371,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
         _log.info("attestation_no_provider")
 
     entries, head, blocked, tokens = 0, None, 0, 0
+    asked: dict[str, Counter[str]] = {}
     chain = check_chain(layout, (scan_id,), settings)
     ledger = open_reader(layout, settings=settings)
     reader: LedgerReader | None = ledger
@@ -331,10 +380,14 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
             entries += 1
             head = record.entry_hash
             provider, model = record.provider, record.model
+            seen = asked.setdefault(record.provider, Counter())
             # A response record repeats its request's prompt count; count each request once.
             if record.outcome.value == "sent":
                 tokens += record.token_counts.prompt
+                seen["tokens"] += record.token_counts.prompt
+                seen["requests"] += record.ref_seq is None
             blocked += record.outcome.value == "blocked"
+            seen["blocked"] += record.outcome.value == "blocked"
     except Exception:  # noqa: BLE001 - the chain check above has said that it is broken
         _log.info("attestation_ledger_unreadable")
         reader = None
@@ -347,6 +400,12 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
     answers = told.totals(scan_id)
     answers_ok = told.verify().ok if told.exists else None
 
+    recipients = tuple(_recipient(name, seen, settings) for name, seen in asked.items())
+    stays = {row.candidate_id for row in rows if row.on_site}
+    if all(each.stayed for each in recipients):
+        only_here: set[str] = set()  # nothing left at all: every payload is measured alike
+    else:
+        only_here = {str(each) for each in stays}
     payload_levels: list[PrivacyLevel] = []
     placeholders: Counter[str] = Counter()
     pseudonyms = 0
@@ -354,7 +413,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
     terms = _terms(settings)
     occurrences = 0
     checked = False
-    count = 0
+    count = measured = 0
     clear_names: set[str] = set()
     share_sum = 0.0
     cooccurrence: list[int] = []
@@ -364,19 +423,22 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
 
             for payload in open_payload_source(layout, scan_id, settings).payloads(scan_id):
                 count += 1
-                payload_levels.append(payload.level)
                 pseudonyms += payload.pseudonym_count
                 for ref in payload.placeholders:
                     placeholders[ref.exact] += ref.occurrences
-                    token_owners[ref.token] += 1
-                names, pseudo, share = surface_of(payload.text.expose())
-                clear_names |= names
-                share_sum += share
-                cooccurrence.extend(len(names) for _token in pseudo)
+                    token_owners[ref.token] += str(payload.candidate_id) not in only_here
                 if terms:
                     checked = True
                     text = payload.text.expose().lower()
                     occurrences += sum(text.count(t.lower()) for t in terms)
+                if str(payload.candidate_id) in only_here:
+                    continue  # the score is about what may leave
+                measured += 1
+                payload_levels.append(payload.level)
+                names, pseudo, share = surface_of(payload.text.expose())
+                clear_names |= names
+                share_sum += share
+                cooccurrence.extend(len(names) for _token in pseudo)
         except Exception:  # noqa: BLE001 - attest what can be read
             _log.info("attestation_payloads_unreadable")
     if not terms and count:
@@ -388,7 +450,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
         if store.has(keys.EXPANDED_INDEX):
             stubs += store.get_list(keys.EXPANDED_INDEX, PayloadStub)
         count = len(stubs)
-        payload_levels = [s.level for s in stubs]
+        payload_levels = [s.level for s in stubs if str(s.candidate_id) not in only_here]
         pseudonyms = sum(s.pseudonym_count for s in stubs)
     if terms and not count and not entries and chain.ok is not False:
         checked = True  # nothing was recorded, so no listed term can be in a payload
@@ -415,7 +477,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
             chain_ok=chain.ok,
             placeholders_by_subtype=tuple(sorted(placeholders.items())),
             clear_names=len(clear_names),
-            clear_token_share=share_sum / count if count else 0.0,
+            clear_token_share=share_sum / measured if measured else 0.0,
             naming_cooccurrence=(sum(cooccurrence) / len(cooccurrence) if cooccurrence else None),
         )
     )
@@ -440,6 +502,8 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
             "withheld": withheld,
             "unavailable": unavailable,
             "never_send": never_send,
+            "recipients": recipients,
+            "on_site": len(stays),
             "protected_content": protected,
             "comments_retained": comments_retained,
             "pct": f"{pct:.2f}",
@@ -465,6 +529,8 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
         blocked=blocked,
         withheld=withheld,
         never_send=never_send,
+        on_site=len(stays),
+        recipients=recipients,
         protected_content=protected,
         comments_retained=comments_retained,
         placeholders_by_type=dict(sorted(placeholders.items())),

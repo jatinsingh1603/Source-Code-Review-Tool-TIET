@@ -110,9 +110,9 @@ The codes are grouped by block: 00x files and syntax, 01x secrets, 02x profiles,
 
 ### CK-CFG-032
 
-**Meaning.** The privacy level is L0 (nothing leaves the machine) but the default provider is remote.
+**Meaning.** The privacy level is L0 (nothing leaves the machine) but the default provider is remote, and no `llm.local_provider` is named that could review instead.
 **Typical cause.** A floor of L0 combined with a named remote provider.
-**Fix.** Select a local provider, or lower the level where policy permits it.
+**Fix.** Select a local provider, name one as `llm.local_provider`, or lower the level where policy permits it.
 
 ### CK-CFG-033
 
@@ -122,7 +122,7 @@ The codes are grouped by block: 00x files and syntax, 01x secrets, 02x profiles,
 
 ### CK-CFG-034
 
-**Meaning.** A URL is malformed or insecure, or the default provider's host is one that nothing may be sent to.
+**Meaning.** A URL is malformed or insecure, or the host of the default or the local provider is one that nothing may be sent to.
 **Typical cause.** An `http://` endpoint for a remote host, a URL that contains a user name or password, or a provider whose host is not on `privacy.egress.provider_host_allowlist`.
 **Fix.** Use `https://` without credentials in the URL and add the host named in the message to the allow-list. For a server on your own network that has no TLS, see [plain HTTP](../guide/providers.md#a-model-server-on-your-own-network).
 

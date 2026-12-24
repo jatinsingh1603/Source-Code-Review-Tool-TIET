@@ -112,7 +112,8 @@ def test_032_l0_with_remote_provider() -> None:
         "provider"
     )
     assert issues[0].hint == (
-        "choose a local provider, set llm.enabled = false, or use a level from L1 to L4."
+        "choose a local provider, name one as llm.local_provider, set llm.enabled = false, or use "
+        "a level from L1 to L4."
     )
     assert codes(build(deep_merge(data, {"llm": {"enabled": False}}))) == []
     assert codes(build(deep_merge(data, {"llm": {"default_provider": "auto"}}))) == []

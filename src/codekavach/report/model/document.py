@@ -200,6 +200,8 @@ class PrivacyAttestation(KavachModel):
     policy_hashes_seen: int = Field(default=0, ge=0)
     levels_by_path_group: tuple[tuple[str, str, int], ...] = ()
     levels_by_provider: tuple[tuple[str, str], ...] = ()
+    # Provider and what it was asked, when the client's own model took part (llm.local_provider).
+    recipients: tuple[tuple[str, str], ...] = ()
     never_send_paths: int = Field(default=0, ge=0)
     comments_retained: bool = False
 

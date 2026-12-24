@@ -143,6 +143,7 @@ EXTRA_CANDIDATES: dict[str, list[Any]] = {
     "privacy.vault.kms.key_id": ["vault-key"],
     "privacy.vault.kms.host_allowlist": [["kms.example.test"]],
     "llm.default_provider": ["mock"],
+    "llm.local_provider": ["mock"],
     "engines.enabled": [["semgrep"]],
     "engines.disabled": [["semgrep"]],
     "ingest.legacy_encoding": ["latin-1"],
@@ -188,6 +189,10 @@ def _swept_keys() -> list[Any]:
     return refs
 
 
+# A field whose other values are valid only beside another setting, which is then set on both sides.
+BESIDE: dict[str, dict[str, Any]] = {"llm.routing": {"llm": {"local_provider": "mock"}}}
+
+
 def _with(key: str, value: Any) -> dict[str, Any]:
     head, *rest = key.split(".")
     return {head: _with(".".join(rest), value) if rest else value}
@@ -213,14 +218,17 @@ def test_every_field_is_either_volatile_or_counted() -> None:
                     Settings.model_validate(deep_merge(DEFAULTS, _with(ref.key, candidate)))
             checked += 1
             continue
+        defaults = deep_merge(DEFAULTS, BESIDE.get(ref.key, {}))
+        unchanged = Settings.model_validate(defaults)
+        before = settings_fingerprint(unchanged) if ref.key in BESIDE else base
         for candidate in candidates:
             try:
-                mutated = Settings.model_validate(deep_merge(DEFAULTS, _with(ref.key, candidate)))
+                mutated = Settings.model_validate(deep_merge(defaults, _with(ref.key, candidate)))
             except ValidationError:
                 continue
-            if mutated == Settings():
+            if mutated == unchanged:
                 continue
-            changed = settings_fingerprint(mutated) != base
+            changed = settings_fingerprint(mutated) != before
             assert changed is not has_marker(Settings, ref.key, "volatile"), ref.key
             checked += 1
             break

@@ -348,6 +348,10 @@ level = "L3"
 # default_provider = "auto"
 #~ Overrides the model of the selected provider for this run.
 #? model = ""
+#~ A provider on this machine or your own network that reviews the findings no hosted one may see: those whose level is L0. It needs trust_tier local and an address that is loopback, or private and on privacy.egress.provider_host_allowlist. Unset, L0 findings are not shown to any model.
+#? local_provider = ""
+#~ With local_provider set: by_level sends it the L0 findings only; local_first asks it about L1 to L3 findings too, and the default provider only where it could not decide.
+# routing = "by_level"
 #~ False forbids every provider that is remote.
 # allow_remote = true
 #~ Accept providers of kind cli-bridge, which run a program on this machine. CodeKavach cannot see what such a program sends, nor where; restricted and tighten-only.

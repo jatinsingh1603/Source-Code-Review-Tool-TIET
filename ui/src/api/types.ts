@@ -849,8 +849,19 @@ export interface ProviderSelection {
     fallback: string | null;
     tried: { provider: string; name: string; state: "chosen" | "usable" | "skipped"; reason: string | null }[];
   };
+  /** The model on the client's own network that reviews what may not leave (llm.local_provider). */
+  local: LocalReview | null;
   allow_remote: boolean;
   require_zero_retention: boolean;
+}
+
+export type LocalRouting = "by_level" | "local_first";
+
+export interface LocalReview {
+  provider: string;
+  name: string;
+  model?: string | null;
+  routing: LocalRouting;
 }
 
 export interface ProviderTerms {
@@ -902,6 +913,8 @@ export interface Settings {
   default_provider: string;
   default_model?: string | null;
   default_privacy_level: PrivacyLevel;
+  local_provider?: string | null;
+  local_routing?: LocalRouting;
   org_name: string;
   /** Printed on every report. */
   report_title?: string;

@@ -19,7 +19,7 @@ from typing import Any, Final
 
 from codekavach import __version__
 from codekavach.config import Settings
-from codekavach.config.provider_terms import recipient_of, recorded_provider
+from codekavach.config.provider_terms import recipient_of, recorded_provider, recorded_tier
 from codekavach.core.coverage import coverage_notes
 from codekavach.core.log import get_logger
 from codekavach.core.models.access import AccessMap, AskedRoutes
@@ -28,7 +28,7 @@ from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.change import AggregateDecisions, ChangeSet
 from codekavach.core.models.disclosure import DisclosureRows, PayloadStub
 from codekavach.core.models.discovery import DiscoveryResults
-from codekavach.core.models.enums import EgressOutcome
+from codekavach.core.models.enums import EgressOutcome, TrustTier
 from codekavach.core.models.finding import Finding
 from codekavach.core.models.payload import PLACEHOLDER_PATTERN
 from codekavach.core.models.scan import Scan
@@ -121,6 +121,7 @@ class LedgerSummary:
     model: str | None = None
     policy_hashes: tuple[str, ...] = ()
     levels_by_provider: tuple[tuple[str, str], ...] = ()
+    recipients: tuple[tuple[str, str], ...] = ()
     comments_retained: bool = False
     level_groups: tuple[tuple[str, str, int], ...] = ()
     never_send: int = 0
@@ -176,6 +177,33 @@ def _policy_figures(
     levels = {(str(record.provider), record.level.value) for record in sent}
     comments = any(plan_for(record.level).comments_retained for record in sent)
     return tuple(sorted(hashes)), tuple(sorted(levels)), comments
+
+
+def _recipients(records: Sequence[Any], settings: Settings) -> tuple[tuple[str, str], ...]:
+    """What each provider was asked, and whether that left the client's network.
+
+    Empty for one provider: the figures of the scan are its figures.
+    """
+    asked: dict[str, Counter[str]] = {}
+    for record in records:
+        seen = asked.setdefault(str(record.provider), Counter())
+        if record.outcome is EgressOutcome.SENT and record.ref_seq is None:
+            seen["requests"] += 1
+            seen["tokens"] += record.token_counts.prompt
+    if len(asked) < 2:
+        return ()
+    return tuple(
+        (
+            name,
+            f"{seen['requests']} requests, {seen['tokens']:,} prompt tokens; "
+            + (
+                "stayed on the client's network"
+                if recorded_tier(name, settings) is TrustTier.LOCAL
+                else "sent outside the client's network"
+            ),
+        )
+        for name, seen in asked.items()
+    )
 
 
 def _exact_labels(state_dir: Path, scan_id: str) -> dict[str, dict[str, str]]:
@@ -286,6 +314,7 @@ def summarise_ledger(
     placeholders: tuple[tuple[str, int], ...] | None = None
     endpoints: Counter[tuple[str, str]] = Counter()
     policy: tuple[tuple[str, ...], tuple[tuple[str, str], ...], bool] = ((), (), False)
+    recipients: tuple[tuple[str, str], ...] = ()
     chain = check_chain(StateLayout(state_dir), (scan_id,), settings)
     try:
         reader = open_reader(state_dir, settings=settings)
@@ -303,6 +332,7 @@ def summarise_ledger(
             completion += record.token_counts.completion or 0
         placeholders = _placeholder_counts(reader, records, _exact_labels(state_dir, scan_id))
         policy = _policy_figures(records)
+        recipients = _recipients(records, settings)
     except Exception:  # noqa: BLE001 - a scan that sent nothing has no ledger to read
         _log.info("report_ledger_unreadable")
     disclosure: tuple[tuple[str, str], ...] = ()
@@ -352,6 +382,7 @@ def summarise_ledger(
         model=endpoints.most_common(1)[0][0][1] if endpoints else None,
         policy_hashes=policy[0],
         levels_by_provider=policy[1],
+        recipients=recipients,
         comments_retained=policy[2],
         level_groups=groups,
         never_send=never_send,
@@ -430,6 +461,7 @@ def _attestation(
         policy_hashes_seen=len(summary.policy_hashes),
         levels_by_path_group=summary.level_groups,
         levels_by_provider=summary.levels_by_provider,
+        recipients=summary.recipients,
         never_send_paths=summary.never_send,
         comments_retained=summary.comments_retained,
     )

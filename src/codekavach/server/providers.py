@@ -232,6 +232,15 @@ def _reason(llm: "LLMSettings", provider_id: str) -> str | None:
     return next((reason for applies, reason in rules if applies), None)
 
 
+def _local(settings: "Settings") -> dict[str, Any] | None:
+    """The model on the client's own network that reviews what may not leave, if there is one."""
+    own = settings.llm.local_review()
+    if own is None:
+        return None
+    return {"provider": own[0], "name": NAMES.get(own[0], own[0]), "model": own[1].model,
+            "routing": settings.llm.routing.value}  # fmt: skip
+
+
 def selection(settings: "Settings", default: str | None) -> dict[str, Any]:
     """Which provider a scan uses, worked out by the same code that chooses it for a scan.
 
@@ -267,6 +276,7 @@ def selection(settings: "Settings", default: str | None) -> dict[str, Any]:
         },
         "auto": {"provider": chosen, "name": NAMES.get(chosen, chosen), "fallback": fallback,
                  "tried": tried},
+        "local": _local(settings),
         "allow_remote": llm.allow_remote,
         "require_zero_retention": llm.require_zero_retention,
     }  # fmt: skip

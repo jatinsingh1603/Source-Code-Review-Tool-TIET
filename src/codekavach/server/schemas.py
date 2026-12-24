@@ -132,6 +132,9 @@ class SettingsBody(BaseModel):
     default_provider: str | None = None
     default_model: str | None = None
     default_privacy_level: LevelName | None = None
+    # The model on the client's own network that reviews what may not leave; null for none.
+    local_provider: str | None = Field(default=None, max_length=64)
+    local_routing: Literal["by_level", "local_first"] | None = None
     # Trimmed. Empty means not set: the reports then name nobody under "Prepared by".
     org_name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
     report_title: str | None = Field(default=None, max_length=200)

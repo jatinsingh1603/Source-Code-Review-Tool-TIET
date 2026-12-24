@@ -245,6 +245,9 @@ _UNREVIEWED_REASONS: Final[Mapping[str, str]] = MappingProxyType(
         "llm_output_truncated": "the answer was cut off at the output limit",
         "llm_output_invalid": "the answer could not be used",
         "llm_request_failed": "the request to the provider failed",
+        "llm_local_unavailable": (
+            "the model on your own network did not answer; no other provider was asked instead"
+        ),
         "llm_refused": "the model declined to answer",
         "no_answer": "no answer was recorded",
         "llm_defence_halted": "requests stopped after a canary leaked (llm.defence)",

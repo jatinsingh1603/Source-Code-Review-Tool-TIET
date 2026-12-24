@@ -23,7 +23,7 @@ import contextlib
 import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Final, Literal
@@ -118,6 +118,16 @@ class ProviderChoice:
     model: str | None
     fallback_reason: str | None = None  # why ``auto`` chose ``mock``
     passed_over: tuple[tuple[str, str], ...] = ()  # the providers it could not use, with why
+    on_site: "OnSiteChoice | None" = None  # the client's own model (``llm.local_provider``)
+
+
+@dataclass(frozen=True)
+class OnSiteChoice:
+    """The model on the client's network, and which findings it is asked about."""
+
+    id: str
+    model: str | None
+    routing: str
 
 
 @dataclass(frozen=True)
@@ -331,6 +341,7 @@ def resolve_provider(cli_ctx: "CliContext") -> ProviderChoice:
     if not llm.enabled:
         return ProviderChoice(id=None, kind=None, remote=False, model=None)
     provider_id, provider, reason = llm.select_provider()
+    own = llm.local_review()
     return ProviderChoice(
         id=provider_id,
         kind=provider.kind.value,
@@ -339,6 +350,7 @@ def resolve_provider(cli_ctx: "CliContext") -> ProviderChoice:
         # at L0 nothing is prepared for a model, so it does not matter which one was chosen
         fallback_reason=reason if str(cli_ctx.privacy_level.value) != "L0" else None,
         passed_over=llm.passed_over(),
+        on_site=None if own is None else OnSiteChoice(own[0], own[1].model, llm.routing.value),
     )
 
 
@@ -521,6 +533,18 @@ def usage_line(usage: "Mapping[str, Any] | None") -> str | None:
     return ", ".join(parts)
 
 
+def usage_lines(usage: "Mapping[str, Any] | None") -> list[str]:
+    """The usage of the default provider and, on its own line, of the client's own model."""
+    own = (usage or {}).get("on_site")
+    lines = [usage_line(usage)]
+    if isinstance(own, dict):
+        if own.get("provider") == (usage or {}).get("provider"):
+            lines = []  # only the local model was asked: its figures are the scan's
+        text = usage_line(own)
+        lines.append(None if text is None else f"{own.get('provider')} (your network): {text}")
+    return [line for line in lines if line is not None]
+
+
 def execute_scan(
     cli_ctx: "CliContext",
     target: str,
@@ -651,6 +675,7 @@ def scan_data(
             "remote": provider.remote,
             "model": provider.model,
             "fallback_reason": provider.fallback_reason,
+            "on_site": None if provider.on_site is None else asdict(provider.on_site),
         },
         "notices": (result.llm_usage or {}).get("notices", []),
         "summary": {
@@ -742,8 +767,10 @@ def _renderer(
             f"{result.egress_sent}, blocked by guard: {result.egress_blocked}",
             markup=False,
         )
-        usage = usage_line(result.llm_usage)
-        if usage is not None:
+        if (own := provider.on_site) is not None:
+            asked = "first" if own.routing == "local_first" else "about L0 findings"
+            console.print(f"model on your network: {own.id}, asked {asked}", markup=False)
+        for usage in usage_lines(result.llm_usage):
             console.print(usage, markup=False, soft_wrap=True)
         if provider.kind in LOCAL_KINDS:
             console.print(
@@ -1027,6 +1054,8 @@ def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         out.info(f"remote egress to {provider.id} accepted via {consent.source}")
     if provider.id is not None and not no_llm:
         _check_provider_key(out, cli_ctx, provider.id)
+        if provider.id == "mock" and provider.on_site is not None:
+            _check_vault_key(out, cli_ctx, provider.on_site.id)
         _check_vault_key(out, cli_ctx, provider.id)
         _check_cost_limits(out, cli_ctx)
     result = execute_scan(

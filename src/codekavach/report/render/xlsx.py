@@ -382,6 +382,7 @@ class XlsxRenderer:
                     if att.assistant_answers
                     else ()
                 ),
+                *((f"Requests to {name}", asked) for name, asked in att.recipients),
                 ("Tokens (prompt)", str(att.tokens_prompt)),
                 ("Ledger head hash", att.ledger_head_hash or "none"),
                 ("Chain verification", att.chain_text),

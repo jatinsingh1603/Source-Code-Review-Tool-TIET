@@ -165,6 +165,7 @@ forbidden_modules =
     codekavach.privacy.slicing
     codekavach.privacy.detect
     codekavach.privacy.redact
+    codekavach.privacy.routing
     codekavach.privacy.sanitise
     codekavach.privacy.context
     codekavach.privacy.pseudonymise
@@ -340,6 +341,7 @@ source_modules =
     codekavach.privacy.pseudonymise
     codekavach.privacy.redact
     codekavach.privacy.route_map
+    codekavach.privacy.routing
     codekavach.privacy.sanitise
     codekavach.privacy.slicing
 forbidden_modules =

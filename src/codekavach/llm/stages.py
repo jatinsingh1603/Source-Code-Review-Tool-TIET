@@ -36,7 +36,7 @@ import math
 import os
 import queue
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
@@ -54,6 +54,8 @@ from codekavach.config.models.llm import (
 )
 from codekavach.core.log import get_logger
 from codekavach.core.models.access import RouteAnswer
+from codekavach.core.models.enums import TrustTier
+from codekavach.core.models.ids import CandidateId
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.verdict import CandidateVerdict, DiscoveryAnswer, ReviewHint
 from codekavach.core.notices import ANSWERS_REUSED, answers_reused
@@ -112,6 +114,7 @@ from codekavach.llm.review import (
     strings_of,
     task_shares,
 )
+from codekavach.llm.routing import split, undecided
 from codekavach.llm.schema.summarise import SummaryFacts
 from codekavach.llm.schema.tasks import SummariseAnswer
 from codekavach.llm.tasks import build_task
@@ -151,7 +154,7 @@ def _cache_state(enabled: bool, *, no_send: bool, fresh_names: bool) -> str:
 
 
 def _open_session(
-    ctx: RunContext, settings: Settings | None = None
+    ctx: RunContext, settings: Settings | None = None, *, local: bool = False
 ) -> AbstractContextManager[tuple[EgressSession, ContextExpander]]:
     """The egress session and the context expander of this scan, built by the privacy package.
 
@@ -175,10 +178,18 @@ def _open_session(
         publish=ctx.events.publish,
         stage=ctx.stage or LlmReviewStage.name,
         project_root=ctx.project_root,
+        **({"local": True} if local else {}),
     )
 
 
+def _label_tier(settings: Settings) -> TrustTier:
+    """Whose placeholders every payload of a scan has: they are made once, for both models."""
+    return settings.llm.selected_provider()[1].effective_trust_tier
+
+
 LLM_REQUEST_FAILED = "llm_request_failed"
+LLM_LOCAL_UNAVAILABLE = "llm_local_unavailable"  # the client's own model; asked nowhere else
+NOT_RELEASED = "not_released"  # the privacy layer had no room to show it to a second provider
 LLM_REFUSED = "llm_refused"  # the model declined; recorded, never retried (E22-03)
 LLM_DEFENCE_HALTED = "llm_defence_halted"  # a canary leaked; no further calls (E24-01)
 LLM_PAYLOAD_TOO_LONG = "llm_payload_too_long"  # over llm.defence.max_payload_lines; not sent
@@ -205,11 +216,19 @@ def _write_usage(
     """Keep the scan's request, token and cache-hit counts, its pace and its notices (E22-03)."""
     try:
         write_usage(state_dir, scan_id, usage)
-        add_notices(state_dir, scan_id, managed.notices)
         hits, sent = managed.budget.cache_hits, managed.budget.requests
         replace_notice(
             state_dir, scan_id, ANSWERS_REUSED, answers_reused(hits, sent) if hits else None
         )
+    except Exception as error:  # noqa: BLE001 - the summary line is a convenience, not a result
+        _log.info("llm_usage_not_written", error_type=type(error).__name__)
+    _keep_notices(state_dir, scan_id, managed)
+
+
+def _keep_notices(state_dir: Path, scan_id: str, managed: ManagedSession) -> None:
+    """Keep what the reader must know about a provider's answers, and how long they took."""
+    try:
+        add_notices(state_dir, scan_id, managed.notices)
         if managed.timed:
             record_pace(state_dir, *managed.pace_key, managed.answer_seconds / managed.timed)
     except Exception as error:  # noqa: BLE001 - the summary line is a convenience, not a result
@@ -430,7 +449,7 @@ class LlmReviewStage:
     provides = frozenset({keys.VERDICTS_RAW, keys.DISCOVERY_RAW, keys.AUTHZ_RAW})
     category = StageCategory.LLM
 
-    def run(self, ctx: RunContext) -> None:  # noqa: PLR0915 - one linear sequence of steps
+    def run(self, ctx: RunContext) -> None:
         """Publish one raw verdict per candidate that was sent, answered and parsed."""
         payloads = _read(ctx, keys.PAYLOADS_SANITISED, SanitisedPayload)
         discovery = (
@@ -443,177 +462,305 @@ class LlmReviewStage:
             if ctx.artefacts.has(keys.AUTHZ_PAYLOADS)
             else []
         )
-        if not ctx.config.llm.enabled or not (payloads or discovery or routes):
+        llm = ctx.config.llm
+        if not llm.enabled or not (payloads or discovery or routes):
             ctx.artefacts.put(keys.VERDICTS_RAW, [])
             ctx.artefacts.put(keys.DISCOVERY_RAW, [])
             ctx.artefacts.put(keys.AUTHZ_RAW, [])
             return
         if ctx.state_dir is None:
             raise RuntimeError("llm-review needs the state directory of the ledger")
-        provider_id, provider_settings = ctx.config.llm.selected_provider()
-        provider = build_provider(
-            provider_id,
-            provider_settings,
-            model=ctx.config.llm.model,
-            llm=ctx.config.llm,
-            plugins=ctx.config.plugins,
+        hints = _hints(ctx)
+        sorted_ = split(payloads, hints)
+        settled = _Settled(ctx, len(payloads))
+        here: _Reviewed | None = None
+        # The local model first, to its end: what it settles is not sent, and by the time the
+        # default provider is asked nothing of the first answers is left to go with a request.
+        if sorted_.local:
+            own = llm.local_review()
+            if own is None:
+                raise RuntimeError("findings are routed to a local model that is not configured")
+            here = _review(
+                ctx,
+                _Recipient(*own, model=None, local=True),
+                _Work(sorted_.local),
+                hints,
+                lambda item, outcome: (
+                    None
+                    if item in sorted_.may_go_on and undecided(outcome)
+                    else settled.take(item, outcome, local=True)
+                ),
+            )
+        first = here.outcomes if here is not None else {}
+        again = tuple(
+            payload
+            for payload in sorted_.local
+            if (item := str(payload.candidate_id)) in sorted_.may_go_on
+            and item in first
+            and undecided(first[item])
         )
-        offline = isinstance(provider, OfflineProvider)
-        workers = concurrency(provider_settings, offline=offline)
-        estimate = None
-        if not offline:
-            model = ctx.config.llm.model or provider_settings.model or ""
-            pace = seconds_per_request(ctx.state_dir, provider_id, provider_settings, model)
-            estimate = _announce_estimate(
-                ctx, provider_settings, payloads, discovery, routes, pace, workers
+        asked = sorted_.default + again
+
+        def settle(item: str, outcome: Outcome) -> None:
+            if outcome.verdict is None and item in first:  # what the local model said stands
+                settled.take(item, first[item], local=True)
+            else:
+                settled.take(item, outcome)
+
+        there: _Reviewed | None = None
+        if asked or discovery or routes:
+            there = _review(
+                ctx,
+                _Recipient(*llm.selected_provider(), model=llm.model),
+                _Work(asked, discovery, routes, frozenset(first)),
+                hints,
+                settle,
             )
-        verdicts: list[CandidateVerdict] = []
-        with _open_session(ctx, request_timeout(ctx.config, provider_settings)) as opened:
-            egress, expand = opened
-            # E22-03: the response cache, the scan budget and retries wrap the egress session
-            llm = ctx.config.llm
-            # per_request pseudonyms make every payload unique, so a cached verdict never matches
-            fresh_names = ctx.config.privacy.pseudonym.link_mode == "per_request"
-            if fresh_names and llm.cache:
-                _log.info(
-                    "llm_cache_disabled",
-                    reason="link_mode_per_request",
-                    cost="every payload is sent and paid for, even on a rerun of the same scan",
-                )
-            seal = egress.answer_seal()
-            cached = llm.cache and not ctx.no_send and not fresh_names and seal is not None
-            managed = ManagedSession.for_settings(
-                egress,
-                provider_settings,
-                limits=llm.budget,
-                cache=ResponseCache(ctx.state_dir / ANSWERS_DIR, seal, ttl_days=llm.cache_ttl_days)
-                if cached
-                else None,
-                max_retries=llm.max_retries,
-                state_dir=ctx.state_dir,
-                labels="coarse"
-                if ctx.config.privacy.redact.coarse_for(provider_settings.effective_trust_tier)
-                else "exact",
-                before_send=ctx.check_cancelled,
-                sleep=ctx.cancellation.wait,  # an interrupt ends a pause before a retry
-            )
-            session = cast("EgressSession", managed)
-
-            combined = llm.combined_review(provider_settings)
-            # one defence for every reviewer, so a leaked canary stops all of them (E24-01)
-            defence = ReviewDefence(
-                canary=llm.defence.canary,
-                canary_fail_closed=llm.defence.canary_fail_closed,
-                datamark=llm.defence.datamark,
-                max_payload_lines=llm.defence.max_payload_lines,
-            )
-
-            # E23-02: follow-up tasks share a per-scan quota, so one cannot starve triage
-            quota = TaskQuota(task_shares(llm), len(payloads), {CHECKS: llm.discovery_limit})
-            hints = _hints(ctx)
-
-            def make_reviewer() -> Reviewer:
-                return Reviewer(
-                    provider,
-                    session,
-                    tasks=frozenset(task.value for task in llm.tasks) | {"triage"},
-                    consensus=llm.consensus,
-                    wait_seconds=float(llm.timeout_seconds),
-                    build_task=lambda name: build_task(
-                        name,
-                        version=llm.prompt_version,
-                        few_shot_limit=llm.few_shot_examples if llm.few_shot else 0,
-                    ),
-                    repair_attempts=llm.max_repair_attempts,
-                    combined=combined,
-                    second_look=llm.verify is VerifyMode.AUTO,
-                    keep_tie=llm.consensus_tie == "keep_candidate",
-                    defence=defence,
-                    quota=quota,
-                    expand=expand,
-                    max_context_rounds=ctx.config.privacy.slice.max_needs_context_rounds,
-                )
-
-            # One reviewer per worker: a reviewer's tasks keep per-call state (the injection
-            # report of the last render), so reviewers are never shared between threads.
-            reviewers: queue.SimpleQueue[Reviewer] = queue.SimpleQueue()
-            pool = [make_reviewer() for _ in range(workers)]
-            for each in pool:
-                reviewers.put(each)
-
-            def review(payload: SanitisedPayload) -> Outcome:
-                ctx.check_cancelled()
-                reviewer = reviewers.get()
-                try:
-                    return reviewer.review(payload, hints.get(str(payload.candidate_id)))
-                finally:
-                    reviewers.put(reviewer)
-
-            with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="llm-review") as pool_:
-                futures = [pool_.submit(review, payload) for payload in payloads]
-                try:
-                    for done, (payload, future) in enumerate(
-                        zip(payloads, futures, strict=True), start=1
-                    ):
-                        item = str(payload.candidate_id)
-                        with guard_item(ctx, item, ITEM_EXCEPTION):
-                            outcome = future.result()
-                            if outcome.verdict is not None:
-                                verdicts.append(
-                                    CandidateVerdict(
-                                        candidate_id=payload.candidate_id,
-                                        verdict=outcome.verdict,
-                                        provenance=outcome.provenance,
-                                        exploit_preconditions=outcome.preconditions,
-                                        discovered=outcome.discovered,
-                                        consensus=outcome.consensus,
-                                    )
-                                )
-                                _announce(ctx, item, outcome, done, len(payloads))
-                            elif (code := _FAILURE_CODES.get(outcome.failure or "")) is not None:
-                                ctx.fail_item(item, code)
-                        ctx.emit_progress(done, len(payloads), "candidates")
-                finally:
-                    for future in futures:
-                        future.cancel()
-            # Last, so that a limit of the budget is met by discovery before it is met by a finding
-            suggested = _discover(ctx, discovery, pool, workers=workers, check=llm.discovery_verify)
-            routers = _routes(ctx, routes, pool[0])
-            counts = ReviewCounts()
-            for each in pool:
-                for name, value in each.counts.as_dict().items():
-                    setattr(counts, name, getattr(counts, name) + value)
-            prompts = {name: value for each in pool for name, value in each.prompts.items()}
         ctx.emit_progress(len(payloads), len(payloads), "candidates")
-        _log.info(
-            "llm_review_done",
-            provider=provider.id,
-            prompts={name: f"{ver}:{digest[:12]}" for name, (ver, digest) in prompts.items()},
-            workers=workers,
-            mode="combined" if combined else "separate",
-            **counts.as_dict(),
-            usage=managed.budget.summary(),
-            retries=managed.retries,
-            adjusted=managed.adjusted,
-            cache=_cache_state(llm.cache, no_send=ctx.no_send, fresh_names=fresh_names),
+        _record_usage(ctx.state_dir, str(ctx.scan_id), here, there)
+        ctx.artefacts.put(keys.VERDICTS_RAW, settled.in_order(payloads))
+        ctx.artefacts.put(keys.DISCOVERY_RAW, there.suggested if there else [])
+        ctx.artefacts.put(keys.AUTHZ_RAW, there.routers if there else [])
+
+
+@dataclass(frozen=True)
+class _Recipient:
+    """A provider and how this scan uses it."""
+
+    provider_id: str
+    settings: ProviderSettings
+    model: str | None  # overrides the entry's own
+    local: bool = False  # ``llm.local_provider``
+
+
+@dataclass(frozen=True)
+class _Work:
+    """What one provider is asked about, in order."""
+
+    payloads: Sequence[SanitisedPayload]
+    discovery: Sequence[SanitisedPayload] = ()
+    routes: Sequence[SanitisedPayload] = ()
+    # Findings the local model saw first: the privacy layer counts each as disclosed when it lets
+    # it go on, and may refuse.
+    second: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
+class _Reviewed:
+    """What came of asking one provider."""
+
+    outcomes: dict[str, Outcome]
+    suggested: list[DiscoveryAnswer]
+    routers: list[RouteAnswer]
+    usage: dict[str, object]
+    managed: ManagedSession
+
+
+class _Settled:
+    """The final answer of each finding, whoever gave it; announced and counted once."""
+
+    def __init__(self, ctx: RunContext, total: int) -> None:
+        self._ctx = ctx
+        self._total = total
+        self._done = 0
+        self._verdicts: dict[str, CandidateVerdict] = {}
+
+    def take(self, item: str, outcome: Outcome, *, local: bool = False) -> None:
+        """Keep the verdict of ``outcome``, or record why the finding has none."""
+        self._done += 1
+        if outcome.verdict is not None:
+            self._verdicts[item] = CandidateVerdict(
+                candidate_id=CandidateId(item),
+                verdict=outcome.verdict,
+                provenance=outcome.provenance,
+                exploit_preconditions=outcome.preconditions,
+                discovered=outcome.discovered,
+                consensus=outcome.consensus,
+            )
+            _announce(self._ctx, item, outcome, self._done, self._total)
+        elif local and outcome.failure == "failed":
+            self._ctx.fail_item(item, LLM_LOCAL_UNAVAILABLE)
+        elif (code := _FAILURE_CODES.get(outcome.failure or "")) is not None:
+            self._ctx.fail_item(item, code)
+        self._ctx.emit_progress(self._done, self._total, "candidates")
+
+    def in_order(self, payloads: Sequence[SanitisedPayload]) -> list[CandidateVerdict]:
+        """The verdicts in the order of ``payloads``."""
+        found = (self._verdicts.get(str(payload.candidate_id)) for payload in payloads)
+        return [verdict for verdict in found if verdict is not None]
+
+
+def _record_usage(
+    state_dir: Path, scan_id: str, here: _Reviewed | None, there: _Reviewed | None
+) -> None:
+    """Keep the default provider's figures, with those of the local model beside them."""
+    main = there or here
+    if main is None:
+        return
+    usage = main.usage if here is None else {**main.usage, "on_site": here.usage}
+    _write_usage(state_dir, scan_id, usage, main.managed)
+    if here is not None and here is not main:
+        _keep_notices(state_dir, scan_id, here.managed)
+
+
+def _review(  # noqa: PLR0915 - one linear sequence of steps
+    ctx: RunContext,
+    to: _Recipient,
+    work: _Work,
+    hints: Mapping[str, ReviewHint],
+    settle: Callable[[str, Outcome], None],
+) -> _Reviewed:
+    """Ask one provider about ``work`` through an egress session of its own.
+
+    ``settle`` is called with each finding's outcome in the order of the payloads.
+    """
+    if ctx.state_dir is None:
+        raise RuntimeError("llm-review needs the state directory of the ledger")
+    payloads, provider_settings = work.payloads, to.settings
+    provider = build_provider(
+        to.provider_id,
+        provider_settings,
+        model=to.model,
+        llm=ctx.config.llm,
+        plugins=ctx.config.plugins,
+    )
+    offline = isinstance(provider, OfflineProvider)
+    workers = concurrency(provider_settings, offline=offline)
+    estimate = None
+    if not offline:
+        model = to.model or provider_settings.model or ""
+        pace = seconds_per_request(ctx.state_dir, to.provider_id, provider_settings, model)
+        estimate = _announce_estimate(
+            ctx, provider_settings, payloads, work.discovery, work.routes, pace, workers
         )
-        _write_usage(
-            ctx.state_dir,
-            str(ctx.scan_id),
-            {
-                "provider": provider.id,
-                "retries": managed.retries,
-                "adjusted": managed.adjusted,
-                "over_budget": counts.over_budget,
-                "follow_ups_over_budget": counts.follow_ups_over_budget,
-                "estimate": estimate,
-                **managed.budget.summary(),
-            },
-            managed,
+    outcomes: dict[str, Outcome] = {}
+    configured = request_timeout(ctx.config, provider_settings)
+    with _open_session(ctx, configured, local=to.local) as opened:
+        egress, expand = opened
+        # E22-03: the response cache, the scan budget and retries wrap the egress session
+        llm = ctx.config.llm
+        # per_request pseudonyms make every payload unique, so a cached verdict never matches
+        fresh_names = ctx.config.privacy.pseudonym.link_mode == "per_request"
+        if fresh_names and llm.cache:
+            _log.info(
+                "llm_cache_disabled",
+                reason="link_mode_per_request",
+                cost="every payload is sent and paid for, even on a rerun of the same scan",
+            )
+        seal = egress.answer_seal()
+        cached = llm.cache and not ctx.no_send and not fresh_names and seal is not None
+        managed = ManagedSession.for_settings(
+            egress,
+            provider_settings,
+            limits=llm.budget,
+            cache=ResponseCache(ctx.state_dir / ANSWERS_DIR, seal, ttl_days=llm.cache_ttl_days)
+            if cached
+            else None,
+            max_retries=llm.max_retries,
+            state_dir=ctx.state_dir,
+            labels="coarse"
+            if ctx.config.privacy.redact.coarse_for(_label_tier(ctx.config))
+            else "exact",
+            before_send=ctx.check_cancelled,
+            sleep=ctx.cancellation.wait,  # an interrupt ends a pause before a retry
         )
-        ctx.artefacts.put(keys.VERDICTS_RAW, verdicts)
-        ctx.artefacts.put(keys.DISCOVERY_RAW, suggested)
-        ctx.artefacts.put(keys.AUTHZ_RAW, routers)
+        session = cast("EgressSession", managed)
+
+        combined = llm.combined_review(provider_settings)
+        # one defence for every reviewer, so a leaked canary stops all of them (E24-01)
+        defence = ReviewDefence(
+            canary=llm.defence.canary,
+            canary_fail_closed=llm.defence.canary_fail_closed,
+            datamark=llm.defence.datamark,
+            max_payload_lines=llm.defence.max_payload_lines,
+        )
+
+        # E23-02: follow-up tasks share a per-scan quota, so one cannot starve triage
+        quota = TaskQuota(task_shares(llm), len(payloads), {CHECKS: llm.discovery_limit})
+
+        def make_reviewer() -> Reviewer:
+            return Reviewer(
+                provider,
+                session,
+                tasks=frozenset(task.value for task in llm.tasks) | {"triage"},
+                consensus=llm.consensus,
+                wait_seconds=float(llm.timeout_seconds),
+                build_task=lambda name: build_task(
+                    name,
+                    version=llm.prompt_version,
+                    few_shot_limit=llm.few_shot_examples if llm.few_shot else 0,
+                ),
+                repair_attempts=llm.max_repair_attempts,
+                combined=combined,
+                second_look=llm.verify is VerifyMode.AUTO,
+                keep_tie=llm.consensus_tie == "keep_candidate",
+                defence=defence,
+                quota=quota,
+                expand=expand,
+                max_context_rounds=ctx.config.privacy.slice.max_needs_context_rounds,
+            )
+
+        # One reviewer per worker: a reviewer's tasks keep per-call state (the injection
+        # report of the last render), so reviewers are never shared between threads.
+        reviewers: queue.SimpleQueue[Reviewer] = queue.SimpleQueue()
+        pool = [make_reviewer() for _ in range(workers)]
+        for each in pool:
+            reviewers.put(each)
+
+        def review(payload: SanitisedPayload) -> Outcome:
+            ctx.check_cancelled()
+            key = str(payload.candidate_id)
+            if key in work.second and expand(payload, ()) is None:
+                return Outcome(failure=NOT_RELEASED)
+            reviewer = reviewers.get()
+            try:
+                return reviewer.review(payload, hints.get(key))
+            finally:
+                reviewers.put(reviewer)
+
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="llm-review") as pool_:
+            futures = [pool_.submit(review, payload) for payload in payloads]
+            try:
+                for payload, future in zip(payloads, futures, strict=True):
+                    item = str(payload.candidate_id)
+                    with guard_item(ctx, item, ITEM_EXCEPTION):
+                        outcome = outcomes[item] = future.result()
+                        settle(item, outcome)
+            finally:
+                for future in futures:
+                    future.cancel()
+        # Last, so that a limit of the budget is met by discovery before it is met by a finding
+        suggested = _discover(
+            ctx, work.discovery, pool, workers=workers, check=llm.discovery_verify
+        )
+        routers = _routes(ctx, work.routes, pool[0])
+        counts = ReviewCounts()
+        for each in pool:
+            for name, value in each.counts.as_dict().items():
+                setattr(counts, name, getattr(counts, name) + value)
+        prompts = {name: value for each in pool for name, value in each.prompts.items()}
+    _log.info(
+        "llm_review_done",
+        provider=provider.id,
+        prompts={name: f"{ver}:{digest[:12]}" for name, (ver, digest) in prompts.items()},
+        workers=workers,
+        mode="combined" if combined else "separate",
+        **counts.as_dict(),
+        usage=managed.budget.summary(),
+        retries=managed.retries,
+        adjusted=managed.adjusted,
+        cache=_cache_state(llm.cache, no_send=ctx.no_send, fresh_names=fresh_names),
+    )
+    usage: dict[str, object] = {
+        "provider": provider.id,
+        "retries": managed.retries,
+        "adjusted": managed.adjusted,
+        "over_budget": counts.over_budget,
+        "follow_ups_over_budget": counts.follow_ups_over_budget,
+        "estimate": estimate,
+        **managed.budget.summary(),
+    }
+    return _Reviewed(outcomes, suggested, routers, usage, managed)
 
 
 SUMMARY_NOT_SENT = "summary_not_sent"  # dry run, or the request was never answered

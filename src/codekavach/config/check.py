@@ -76,14 +76,16 @@ def report_from_error(error: ConfigError, **loader_kwargs: Any) -> ValidationRep
 
 
 def _secret_issues(loaded: LoadedConfig, env: Mapping[str, str] | None) -> list[ConfigIssue]:
-    """Code 012 for the default provider's key and each enabled integration's token."""
+    """Code 012 for the keys of the two chosen providers and each enabled integration's token."""
     issues: list[ConfigIssue] = []
     root = loaded.project_root
     llm = loaded.settings.llm
-    provider = llm.providers.get(llm.default_provider)
-    if provider is not None and str(provider.kind) not in NO_KEY_KINDS:
+    for name in dict.fromkeys((llm.default_provider, llm.local_provider)):
+        provider = llm.providers.get(name) if name is not None else None
+        if name is None or provider is None or str(provider.kind) in NO_KEY_KINDS:
+            continue
         try:
-            resolve_provider_key(llm.default_provider, provider, env=env, project_root=root)
+            resolve_provider_key(name, provider, env=env, project_root=root)
         except SecretResolutionError as error:
             issues.extend(error.issues)
     github = loaded.settings.integrations.github

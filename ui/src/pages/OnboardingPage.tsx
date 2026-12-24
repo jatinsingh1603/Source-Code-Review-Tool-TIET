@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState } from "react";
 import { t } from "@/i18n";
+import { reviewRequest } from "@/lib/egress";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCurrentProject } from "@/app/project-context";
 import { useShell } from "@/app/shell-context";
-import { qk, useCreateProject, useIntake, useOptional, usePolicy, useProject, useProviders, useSettings, useStartScan } from "@/api/queries";
+import { qk, useCreateProject, useIntake, useOptional, usePolicy, useProject, useProviders, useProviderSelection, useSettings, useStartScan } from "@/api/queries";
 import { endpoints, uploadArchive } from "@/api/endpoints";
 import type { PrivacyLevel, Project, ProviderInfo, SourceType } from "@/api/types";
 import { atLeastAsStrict } from "@/lib/format";
@@ -108,6 +109,7 @@ export default function OnboardingPage() {
   useShell({ projectPill: project?.name ?? "New project", projectIcon: true, levelPill: `${level} · ${LEVEL_NAME[level]}` });
 
   const providers = providersQ.data ?? [];
+  const own = useProviderSelection().data?.local;
   const provider = providers.find((p) => p.id === providerId);
   const belowFloor = !!provider?.min_level && level !== "L0" && !atLeastAsStrict(level, provider.min_level);
   const doc = policyDoc(policy);
@@ -179,9 +181,7 @@ export default function OnboardingPage() {
         projectId,
         body: {
           privacy_level: level,
-          provider: level === "L0" ? "none" : providerId,
-          model: level === "L0" ? undefined : provider?.default_model ?? undefined,
-          send: level === "L0" ? false : !dryRun,
+          ...reviewRequest(level, own, { provider: providerId, model: provider?.default_model ?? undefined, dryRun }),
         },
       });
       toast.success("Scan started");
@@ -508,7 +508,7 @@ export default function OnboardingPage() {
       )}
 
       {step === 4 && level === "L0" && (
-        <div className="banner sm">{t("onboardingPage.at_l0_nothing_leaves_this")}</div>
+        <div className="banner sm">{own ? t("scanLaunchPage.reviewed_on_your_network", { name: own.name }) : t("onboardingPage.at_l0_nothing_leaves_this")}</div>
       )}
       {step === 4 && (
         <section className="g g-3" role="radiogroup" aria-label={t("onboardingPage.provider")} style={level === "L0" ? { opacity: 0.55 } : undefined}>
@@ -558,7 +558,7 @@ export default function OnboardingPage() {
                 </span>
               </dd>
               <dt>{t("onboardingPage.provider")}</dt>
-              <dd>{level === "L0" ? "None · local engines only" : `${provider?.name ?? "—"}${provider?.local ? " · no key" : ""}`}</dd>
+              <dd>{level === "L0" ? (own ? own.name : "None · local engines only") : `${provider?.name ?? "—"}${provider?.local ? " · no key" : ""}`}</dd>
               <dt>{t("onboardingPage.engines")}</dt>
               <dd>{t("onboardingPage.rules_external_engines_when_installed")}</dd>
               <dt>{t("onboardingPage.policy")}</dt>
@@ -572,7 +572,7 @@ export default function OnboardingPage() {
               </dd>
             </dl>
             {level === "L0" ? (
-              <div className="banner sm">{t("onboardingPage.at_l0_no_connection_is")}</div>
+              <div className="banner sm">{own ? t("scanLaunchPage.reviewed_on_your_network", { name: own.name }) : t("onboardingPage.at_l0_no_connection_is")}</div>
             ) : (
               <>
                 <label className="swrow" style={{ alignItems: "flex-start" }}>

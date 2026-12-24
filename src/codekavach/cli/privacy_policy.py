@@ -6,8 +6,9 @@ the operator's terminal) and nowhere outside it. ``score`` prints the attestatio
 component labelled measured, indicative or not computed.
 """
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 import typer
 
@@ -15,6 +16,11 @@ from codekavach.cli.context import get_context, with_target
 from codekavach.cli.errors import UsageError
 from codekavach.cli.output import get_output
 from codekavach.cli.protect import opened, parsed_files
+
+if TYPE_CHECKING:
+    from codekavach.config import Settings
+    from codekavach.privacy.policy.decision import PolicyDecision
+    from codekavach.privacy.policy.engine import PolicyEngine
 
 NOT_COMPUTED = "not computed"
 
@@ -60,6 +66,29 @@ def _path_inputs(
     return language, rule_id, cwes
 
 
+def _routing(
+    data: dict[str, Any],
+    decision: "PolicyDecision",
+    engine: "PolicyEngine",
+    settings: "Settings",
+    local: "Callable[[], PolicyDecision]",
+) -> str | None:
+    """Add to ``data`` which model reviews the finding; one line about it when it stays here."""
+    from codekavach.privacy.routing import route  # noqa: PLC0415
+
+    own = settings.llm.local_review()
+    if own is None:
+        return None
+    routed = route(decision, engine, settings, local=local)
+    data["route"], data["on_site_provider"] = routed.route, own[0]
+    level = routed.decision.level.value
+    return {
+        "local": f"reviewed only by {own[0]} on your network, at {level}",
+        "local_first": f"reviewed by {own[0]} first, at {level}; the default provider is "
+        "asked only where it does not decide",
+    }.get(routed.route)
+
+
 def explain_command(
     ctx: typer.Context,
     subject: Annotated[str, typer.Argument(help="A project file path or a candidate id.")],
@@ -81,6 +110,7 @@ def explain_command(
     from codekavach.cli.privacy import resolve_scan  # noqa: PLC0415
     from codekavach.config.paths import resolve_state_dir  # noqa: PLC0415
     from codekavach.core.models.candidate import Candidate  # noqa: PLC0415
+    from codekavach.core.models.enums import TrustTier  # noqa: PLC0415
     from codekavach.core.pipeline import keys  # noqa: PLC0415
     from codekavach.core.store.artefacts import OnDiskArtefactStore  # noqa: PLC0415
     from codekavach.core.store.layout import StateLayout  # noqa: PLC0415
@@ -122,10 +152,21 @@ def explain_command(
         language, rule_id, cwes = _path_inputs(loaded.project_root, subject, rule, language)
     decision = engine.resolve(path, tier, language=language, rule_id=rule_id, cwes=cwes)
     data = _decision_json(path, decision)
+    stays = _routing(
+        data,
+        decision,
+        engine,
+        settings,
+        lambda: engine.resolve(
+            path, TrustTier.LOCAL, language=language, rule_id=rule_id, cwes=cwes
+        ),
+    )
 
     def human(console: Any) -> None:
         verdict = "NEVER SENT" if decision.never_send else decision.level.value
         console.print(f"{path}: effective level {verdict} (provider tier {tier.value})")
+        if stays is not None:
+            console.print(stays, markup=False)
         console.print(f"decided by {decision.winner.axis}: {decision.winner.detail or '-'}")
         for item in decision.contributions:
             mark = "*" if item is decision.winner else " "

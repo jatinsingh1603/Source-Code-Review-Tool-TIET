@@ -35,7 +35,7 @@ findings asked for (invariant I5).
 
 import re
 import threading
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final, Protocol
 
@@ -47,12 +47,13 @@ from codekavach.core.models.enums import PrivacyLevel, TrustTier
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.verdict import MAX_CONTEXT_REQUESTS
 from codekavach.core.pipeline.events import Event, ItemContext
-from codekavach.privacy.egress.aggregation import AggregationBudget, ExposureAccount
+from codekavach.privacy.egress.aggregation import ExposureAccount
 from codekavach.privacy.levels import plan_for
 from codekavach.privacy.policy.engine import PolicyEngine
 from codekavach.privacy.protect.values import ValueMatcher
 from codekavach.privacy.pseudonymise.generator import PseudonymGenerator
 from codekavach.privacy.pseudonymise.mapping import MappingBatch
+from codekavach.privacy.routing import Desk
 from codekavach.privacy.sanitise import Sanitiser
 from codekavach.privacy.slicing.base import SlicingError
 from codekavach.privacy.slicing.context import (
@@ -65,7 +66,7 @@ from codekavach.privacy.slicing.context import (
 )
 from codekavach.privacy.slicing.expand import merge_slices
 from codekavach.privacy.slicing.index import ParseIndex
-from codekavach.privacy.slicing.metrics import ScanDisclosure, function_keys
+from codekavach.privacy.slicing.metrics import function_keys
 
 _log = get_logger("codekavach.privacy.context")
 _WRAPPING: Final = "`'\"* \t"
@@ -101,18 +102,33 @@ class ContextCounts:
     refused: int = 0
 
 
+def on_site_rows(desk: Desk, findings: int) -> tuple[tuple[str, str], ...]:
+    """What the client's own model was shown, for the attestation; counts only."""
+    seen = desk.disclosure
+    return (
+        ("on_site_findings", str(findings)),
+        ("on_site_files", str(seen.files)),
+        ("on_site_functions", str(seen.functions)),
+        ("on_site_lines", str(seen.union_lines)),
+        ("on_site_fraction_pct", f"{seen.repo_pct:.2f}"),
+    )
+
+
 def policy_view(
     index: ParseIndex,
     policy: PolicyEngine,
     tier: TrustTier,
     candidate: Candidate,
     level: PrivacyLevel,
+    *,
+    on_site: bool = False,
 ) -> ParseIndex:
     """``index`` without the files that may not be sent at ``level`` for ``candidate``.
 
     The policy of a candidate is folded over its own locations. A taint path, a stub or a context
     round can reach further files, and each has its own policy: one that is never-send or under a
-    stricter level than the candidate's is treated as if it could not be read.
+    stricter level than the candidate's is treated as if it could not be read. ``on_site`` is for a
+    payload that only the client's own model gets: there a file at L0 has the level of that model.
     """
     known: dict[str, bool] = {}
 
@@ -125,7 +141,8 @@ def policy_view(
                 rule_id=candidate.rule_id,
                 cwes=tuple(str(c) for c in candidate.cwe),
             )
-            known[path] = decision.never_send or not level.at_least(decision.level)
+            needed = policy.level_on_site(decision) if on_site else decision.level
+            known[path] = decision.never_send or needed is None or not level.at_least(needed)
         return known[path]
 
     return index.withholding(withheld)
@@ -166,16 +183,24 @@ class ContextService:
         tier: TrustTier,
         sanitiser: Sanitiser,
         generator: PseudonymGenerator,
-        disclosure: ScanDisclosure,
         account: ExposureAccount,
-        budget: AggregationBudget,
-        provider_id: str,
+        desk: Desk,
         scan_id: str,
         candidates: Mapping[str, Candidate],
         prepared: Sequence[tuple[SanitisedPayload, CodeSlice]],
         rows: tuple[tuple[str, str], ...] = (),
         protected_values: ValueMatcher | None = None,
+        local: Desk | None = None,
+        on_site: Collection[str] = (),
+        first: Collection[str] = (),
+        release_limit: int | None = None,
     ) -> None:
+        # the default provider, and the client's own model when the settings name one
+        self._desk = desk
+        self._local = local
+        self._on_site = frozenset(on_site)  # findings nobody but the local model may see
+        self._first = set(first)  # findings the default provider has not been shown yet
+        self._release_limit = release_limit
         # what the guard of this scan's requests searches for; None blocks every request
         self.protected_values = protected_values
         self._settings = settings
@@ -184,11 +209,8 @@ class ContextService:
         self._tier = tier
         self._sanitiser = sanitiser
         self._generator = generator
-        self._disclosure = disclosure
         self._account = account
-        self._budget = budget
         self._ceiling = ScanCeiling(settings.privacy.egress.aggregation_budget_pct)
-        self._provider_id = provider_id
         self._scan_id = scan_id
         self._candidates = candidates
         self._rows = rows
@@ -213,12 +235,43 @@ class ContextService:
         by its value now.
         """
         with self._lock:
-            now = dict(self._disclosure.as_attestation_rows())
-            now.update(self._account.attestation_rows(self._provider_id, self._scan_id))
+            now = dict(self._desk.disclosure.as_attestation_rows())
+            now.update(self._account.attestation_rows(self._desk.provider_id, self._scan_id))
+            if self._local is not None:
+                now.update(on_site_rows(self._local, len(self._on_site)))
             now["context_requests"] = str(self.counts.requests)
             now["context_requests_refused"] = str(self.counts.refused)
         kept = [(name, now.pop(name, value)) for name, value in self._rows]
         return DisclosureRows(rows=(*kept, *now.items()))
+
+    def _of(self, *, local: bool) -> Desk:
+        if not local:
+            return self._desk
+        if self._local is None:
+            raise RuntimeError("the scan has no local model")
+        return self._local
+
+    def release(self, payload: SanitisedPayload) -> SanitisedPayload | None:
+        """``payload``, when the default provider may now be shown what the local model saw first.
+
+        ``None`` for a finding that must stay, and when a budget or the review limit has no room.
+        What is released is counted as shown to the default provider before it can be sent.
+        """
+        key = str(payload.candidate_id)
+        with self._lock:
+            if key not in self._first or key in self._on_site:
+                return None
+            slice_ = self._slices.get((key, payload.payload_hash))
+            full = self._release_limit is not None and self._desk.prepared >= self._release_limit
+            if slice_ is None or full:
+                return None
+            if not self._desk.record(self._account, self._scan_id, slice_, self._index):
+                _log.info("finding_not_released", reason="aggregation_budget")
+                return None
+            self._account.save()
+            self._first.discard(key)
+            self._desk.prepared += 1
+        return payload
 
     def expand(
         self,
@@ -229,17 +282,19 @@ class ContextService:
         symbols: SymbolSource,
         publish: Publish | None = None,
         stage: str = "llm-review",
+        local: bool = False,
     ) -> SanitisedPayload | None:
         """A payload holding ``payload``'s slice and the requested code, or ``None``.
 
         ``None`` for every refusal and for every failure; the reason stays in this package.
+        ``local`` says that the client's own model is asking.
         """
         asked = requests[:MAX_CONTEXT_REQUESTS]
         with self._lock:
             made: Expansion | None = None
             added = 0
             try:
-                made, added = self._expand(payload, asked, store, symbols)
+                made, added = self._expand(payload, asked, store, symbols, self._of(local=local))
             except Exception as error:  # noqa: BLE001 - fail closed; the text may quote code
                 _log.warning("context_round_failed", error_type=type(error).__name__)
                 made, added = None, 0
@@ -250,7 +305,7 @@ class ContextService:
                 self._made.append(made)
                 key = (str(made.payload.candidate_id), made.payload.payload_hash)
                 self._slices[key] = made.slice_
-            round_number = self._disclosure.rounds_used(str(payload.candidate_id))
+            round_number = self._of(local=local).disclosure.rounds_used(str(payload.candidate_id))
         if publish is not None:
             publish(
                 ItemContext(
@@ -273,25 +328,28 @@ class ContextService:
         requests: tuple[ContextRequest, ...],
         store: MappingStore,
         symbols: SymbolSource,
+        desk: Desk,
     ) -> tuple[Expansion | None, int]:
         """The expansion and how many of ``requests`` it answers (called under the lock)."""
         plan = plan_for(payload.level)
         if not plan.sends_code:
             return None, 0  # L4 states facts and L0 sends nothing: neither may be widened
         key = str(payload.candidate_id)
+        if desk is self._desk and (key in self._on_site or key in self._first):
+            return None, 0  # the default provider was never shown it, so it cannot ask for more
         candidate = self._candidates[key]
         base = self._slices[key, payload.payload_hash]
         if payload.structured:
             return None, 0  # a configuration file calls no function that could be shown
         view = self._view(candidate, payload.level)
         resolver = ContextResolver(
-            candidate=candidate, index=view, disclosure=self._disclosure, settings=self._settings
+            candidate=candidate, index=view, disclosure=desk.disclosure, settings=self._settings
         )
         shown = _PayloadSymbols(payload, symbols, names_retained=plan.names_retained)
         wider, added = base, 0
         for request in requests:
             found = resolver.cut(request, vault=shown, budget=self._ceiling).slice
-            joined = None if found is None else self._join(candidate, wider, found, view)
+            joined = None if found is None else self._join(candidate, wider, found, view, desk)
             if joined is not None:
                 wider, added = joined, added + 1
         if added == 0:
@@ -305,20 +363,32 @@ class ContextService:
             return None, 0
         store.put(batch)
         self._account.record(
-            self._scan_id, self._provider_id, wider, function_keys(wider, self._index)
+            self._scan_id, desk.provider_id, wider, function_keys(wider, self._index)
         )
         self._account.save()
-        self._disclosure.record(wider, self._index, expansion=True, added=added)
+        desk.disclosure.record(wider, self._index, expansion=True, added=added)
         return Expansion(made, wider), added
 
     def _view(self, candidate: Candidate, level: PrivacyLevel) -> ParseIndex:
         key = str(candidate.id)
         if key not in self._views:
-            self._views[key] = policy_view(self._index, self._policy, self._tier, candidate, level)
+            self._views[key] = policy_view(
+                self._index,
+                self._policy,
+                self._tier,
+                candidate,
+                level,
+                on_site=key in self._on_site,
+            )
         return self._views[key]
 
     def _join(
-        self, candidate: Candidate, wider: CodeSlice, found: CodeSlice, view: ParseIndex
+        self,
+        candidate: Candidate,
+        wider: CodeSlice,
+        found: CodeSlice,
+        view: ParseIndex,
+        desk: Desk,
     ) -> CodeSlice | None:
         """``wider`` with ``found``, or ``None`` when it adds nothing, breaks or costs too much."""
         try:
@@ -329,9 +399,9 @@ class ContextService:
             if joined.segments == wider.segments:
                 refusal = "already_shown"
             elif self._account.would_exceed(
-                self._budget,
+                desk.budget,
                 self._scan_id,
-                self._provider_id,
+                desk.provider_id,
                 joined,
                 function_keys(joined, self._index),
             ):

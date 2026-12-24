@@ -663,7 +663,7 @@ def _tell_unreviewed(
     llm = ctx.config.llm
     if ctx.state_dir is None or not llm.enabled or llm.review_only:
         return
-    if ctx.config.privacy.level is PrivacyLevel.L0:
+    if ctx.config.privacy.level is PrivacyLevel.L0 and llm.local_review() is None:
         return
     if ctx.no_send and llm.selected_provider()[1].kind in OFFLINE_KINDS:
         return

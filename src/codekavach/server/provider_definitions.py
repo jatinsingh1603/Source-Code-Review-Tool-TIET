@@ -342,6 +342,12 @@ def _forget_keys(state: "ServerState", provider_id: str) -> int:
         return len(rows)
 
 
+def _check_not_local_review(state: "ServerState", provider_id: str) -> None:
+    if state.get_settings().get("local_provider") == provider_id:
+        raise ApiError(409, "provider_in_use", "this model reviews the code that may not leave: "
+                       "choose another in the server settings first")  # fmt: skip
+
+
 def save(
     state: "ServerState", provider_id: str, body: ProviderDefinitionBody, *, by: str, create: bool
 ) -> int:
@@ -361,6 +367,8 @@ def save(
     if not body.enabled and state.get_settings().get("default_provider") == provider_id:
         raise ApiError(409, "provider_in_use", "this is the server's default provider: choose "
                        "another default first")  # fmt: skip
+    if not body.enabled:
+        _check_not_local_review(state, provider_id)
     _checked(state, provider_id, body)
     record = {
         "body": body.model_dump(mode="json", exclude_none=True),
@@ -385,6 +393,7 @@ def delete(state: "ServerState", provider_id: str) -> int:
     if state.get_settings().get("default_provider") == provider_id:
         raise ApiError(409, "provider_in_use", "this is the server's default provider: choose "
                        "another default first")  # fmt: skip
+    _check_not_local_review(state, provider_id)
     # The keys of a provider that the configuration file defines by now are not this definition's.
     kept = provider_id in _operator_providers(state)
     dropped = 0 if kept else _forget_keys(state, provider_id)

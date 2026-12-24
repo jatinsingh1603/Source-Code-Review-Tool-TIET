@@ -140,6 +140,7 @@
     "enabled": true,
     "few_shot": true,
     "few_shot_examples": 2,
+    "local_provider": null,
     "max_output_tokens": 8192,
     "max_repair_attempts": 1,
     "max_retries": 2,
@@ -176,6 +177,7 @@
     "review_limit": null,
     "review_mode": "combined",
     "review_only": [],
+    "routing": "by_level",
     "structured_output": "auto",
     "task_shares": {
       "authz": 0.25,
