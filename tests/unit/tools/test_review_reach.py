@@ -80,7 +80,7 @@ def test_a_project_is_scanned_from_its_verified_archive(
         len(data),
         hashlib.sha256(data).hexdigest(),
     )
-    monkeypatch.setattr(review_reach, "LEVELS", ("L3",))
+    monkeypatch.setattr(review_reach, "LEVELS", ("L2", "L3"))  # one scan after the other
     out = tmp_path / "out"
     results = run([project], out, archives)
     entry = results["projects"]["ledger"]["levels"]["L3"]

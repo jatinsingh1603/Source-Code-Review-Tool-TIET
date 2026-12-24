@@ -63,7 +63,7 @@ from codekavach.parsing.symbols import Symbol, SymbolTable
 from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist
 from codekavach.privacy.pseudonymise.classify import IdentifierClass, IdentifierClassifier
 from codekavach.privacy.slicing.assemble import assemble
-from codekavach.privacy.slicing.budget import estimate
+from codekavach.privacy.slicing.budget import SliceBudget, estimate
 from codekavach.privacy.slicing.elide import comment_prefix, standalone
 from codekavach.privacy.slicing.index import ParseIndex
 from codekavach.privacy.slicing.languages import SHAPES, LanguageShape, shape_of
@@ -1379,19 +1379,19 @@ def fit_stubs(
     *,
     language: Language,
     labels: Callable[[str], str],
-    max_tokens: int,
+    budget: SliceBudget,
 ) -> tuple[StubSet, int]:
-    """The stubs that parse and, with the segments, fit ``max_tokens``; and the assembled estimate.
+    """The stubs that parse and, with the segments, fit ``budget``; and the assembled estimate.
 
     A stub whose text does not parse is dropped (fail closed: a smaller slice, never a broken
     one). Then the lowest-priority stubs are dropped until the assembled text fits. Everything
     dropped here is added to the statistics.
     """
     kept = [stub for stub in stub_set.stubs if _parses(stub, language)]
-    total = estimate(assemble(segments, kept, language=language, labels=labels))
-    while kept and total > max_tokens:
+    total = budget.cost(assemble(segments, kept, language=language, labels=labels))
+    while kept and total > budget.max_tokens:
         kept.pop()
-        total = estimate(assemble(segments, kept, language=language, labels=labels))
+        total = budget.cost(assemble(segments, kept, language=language, labels=labels))
     dropped: dict[str, int] = dict(stub_set.stats.omitted_reasons)
     left_out = [stub for stub in stub_set.stubs if stub not in kept]
     for stub in left_out:

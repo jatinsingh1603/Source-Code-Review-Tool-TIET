@@ -925,7 +925,7 @@ class PrivacyPrepareStage:
             literals=LiteralPolicy.from_settings(privacy.literals),
             perturbations=enabled_perturbations(privacy.perturb),
         )
-        budget = SliceBudget(ctx.config.privacy.slice.max_tokens)
+        budget = SliceBudget.from_settings(ctx.config)
         payloads: list[SanitisedPayload] = []
         slices: list[CodeSlice] = []
         records: list[FactRecord] = []
@@ -1358,7 +1358,7 @@ class PrivacyPrepareStage:
             ceiling = plan_for(level).strategy_ceiling
             if ceiling is not None:  # L1 and L2 work on whole files, not the thin slice
                 selector = StrategySelector(ceiling=ceiling)
-                budget = SliceBudget(budget.max_tokens * UNIT_BUDGET_FACTOR)
+                budget = SliceBudget.from_settings(ctx.config, factor=UNIT_BUDGET_FACTOR)
             return selector.build(candidate, index, budget=budget)
         except (SlicingError, KeyError) as error:
             reason = error.reason if isinstance(error, SlicingError) else "unknown_file"

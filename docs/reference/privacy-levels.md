@@ -16,7 +16,7 @@ Strictness order: L1 < L2 < L3 < L4 < L0. The default is L3. `privacy.level`, `p
 
 ## Units
 
-- **file** (L1, L2): every file the candidate touches, whole. A unit may use 4 times `privacy.slice.max_tokens`. A file over that budget is not truncated: it falls back to the enclosing function, then the sink window, and the slice records `fallback_reason = "over_budget"`.
+- **file** (L1, L2): every file the candidate touches, whole. A unit may use 4 times `privacy.slice.max_tokens`. A file over that budget, or with more lines than one payload may have (`llm.defence.max_payload_lines`), is not truncated: it falls back to the enclosing function, then the sink window, and the slice records `fallback_reason = "over_budget"`.
 - **slice** (L3): the minimal slice of the M1 strategies (taint path, backward slice, enclosing function, sink window).
 - **none** (L0, L4): no code is sent. At L0 the LLM review stage is dropped unless the provider's trust tier is `local`. At L4 the payload is a closed-vocabulary fact bundle and one question from a fixed set, reviewed by the `abstract_triage` task; see [privacy-level-l4.md](privacy-level-l4.md). A candidate whose facts cannot be proven closed fails with `privacy_validation_failed` and is never downgraded to L3. A never-send path records the block code `policy_never_send`; `level_unavailable` is kept for a level no pipeline delivers, and no level is in that state today.
 

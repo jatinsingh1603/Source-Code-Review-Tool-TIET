@@ -48,7 +48,7 @@ from codekavach.core.models import (
 from codekavach.core.models.text import split_lines
 from codekavach.privacy.slicing.assemble import assemble, numbered_labels
 from codekavach.privacy.slicing.base import SlicingError
-from codekavach.privacy.slicing.budget import SliceBudget, estimate
+from codekavach.privacy.slicing.budget import SliceBudget
 from codekavach.privacy.slicing.cutting import (
     Range,
     context_ranges,
@@ -353,7 +353,7 @@ def _fit(  # noqa: PLR0917 - one call site; the pieces of one build
     while True:
         segments = state.segments(active, imports=imports)
         labels = numbered_labels(sorted({s.path for s in segments}))
-        used = estimate(assemble(segments, (), language=language, labels=labels))
+        used = budget.cost(assemble(segments, (), language=language, labels=labels))
         if used <= budget.max_tokens:
             break
         truncated = True
@@ -378,9 +378,7 @@ def _fit(  # noqa: PLR0917 - one call site; the pieces of one build
         known = {stub.symbol for stub in stub_set.stubs}
         extra = tuple(s for s in plan.extra_stubs if s.symbol not in known)
         stub_set = StubSet(stubs=extra + stub_set.stubs, stats=stub_set.stats)
-    stub_set, total = fit_stubs(
-        stub_set, segments, language=language, labels=labels, max_tokens=budget.max_tokens
-    )
+    stub_set, total = fit_stubs(stub_set, segments, language=language, labels=labels, budget=budget)
     slice_ = CodeSlice(
         id=slice_id_for(candidate, segments, plan.strategy),
         candidate_id=candidate.id,

@@ -27,7 +27,7 @@ from codekavach.core.models import (
 from codekavach.core.models.text import split_lines
 from codekavach.privacy.slicing.assemble import assemble, numbered_labels
 from codekavach.privacy.slicing.base import SlicingError
-from codekavach.privacy.slicing.budget import SliceBudget, estimate
+from codekavach.privacy.slicing.budget import SliceBudget
 from codekavach.privacy.slicing.cutting import supported_language, trim_blank
 from codekavach.privacy.slicing.index import ParseIndex
 from codekavach.privacy.slicing.shape import Lines
@@ -82,7 +82,7 @@ class WholeFileStrategy:
         if not segments:
             raise SlicingError("no_enclosing_code")
         labels = numbered_labels(sorted(s.path for s in segments))
-        used = estimate(assemble(segments, (), language=language, labels=labels))
+        used = budget.cost(assemble(segments, (), language=language, labels=labels))
         if used > budget.max_tokens:
             raise SlicingError("over_budget")
         stub_set = build_stubs(
@@ -93,7 +93,7 @@ class WholeFileStrategy:
             budget_tokens=budget.max_tokens - used,
         )
         stub_set, total = fit_stubs(
-            stub_set, segments, language=language, labels=labels, max_tokens=budget.max_tokens
+            stub_set, segments, language=language, labels=labels, budget=budget
         )
         slice_ = CodeSlice(
             id=slice_id_for(candidate, segments, self.name),

@@ -1,0 +1,1 @@
+Privacy: at L1 and L2 a file with more lines than one payload may have (`llm.defence.max_payload_lines`, 400) is cut down to the function of the finding. Before, the whole file was prepared, refused at the last step, and the finding got no review.

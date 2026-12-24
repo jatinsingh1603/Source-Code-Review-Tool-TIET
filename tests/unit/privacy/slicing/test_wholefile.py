@@ -2,10 +2,12 @@
 
 import pytest
 
-from codekavach.core.models import PrivacyLevel, SegmentRole, SliceStrategy
+from codekavach.config import Settings
+from codekavach.core.models import CodeSlice, PrivacyLevel, SegmentRole, SliceStrategy
 from codekavach.privacy.levels import plan_for
+from codekavach.privacy.slicing.assemble import assemble, numbered_labels
 from codekavach.privacy.slicing.base import SlicingError
-from codekavach.privacy.slicing.budget import SliceBudget
+from codekavach.privacy.slicing.budget import LINE_RESERVE, SliceBudget, estimate
 from codekavach.privacy.slicing.select import UNIT_CHAIN, StrategySelector
 from codekavach.privacy.slicing.strategies.wholefile import WholeFileStrategy
 from tests.support.slicing import candidate_at, make_index
@@ -84,3 +86,51 @@ def test_the_whole_file_is_deterministic() -> None:
     first = WholeFileStrategy().build(candidate_at("svc.py", 13), index, budget=BIG)
     second = WholeFileStrategy().build(candidate_at("svc.py", 13), index, budget=BIG)
     assert first == second
+
+
+def text_of(slice_: CodeSlice) -> str:
+    labels = numbered_labels(sorted({s.path for s in slice_.segments}))
+    return assemble(slice_.segments, slice_.stubs, language=slice_.language, labels=labels)
+
+
+def test_a_file_with_too_many_lines_falls_back_to_the_function() -> None:
+    """A payload over ``max_payload_lines`` is not sent, so a long file would get no review."""
+    long = "\n".join(f"A{number} = {number}" for number in range(100)) + "\n\n\n" + SERVICE
+    at = long[: long.index("cursor.execute")].count("\n") + 1
+    index = make_index({"svc.py": long})
+    selector = StrategySelector(ceiling=SliceStrategy.WHOLE_FILE)
+    lines = len(long.strip("\n").splitlines()) + 1  # and the label of the file
+    whole = selector.build(candidate_at("svc.py", at), index, budget=SliceBudget(100_000, lines))
+    assert whole.strategy is SliceStrategy.WHOLE_FILE
+    cut = selector.build(candidate_at("svc.py", at), index, budget=SliceBudget(100_000, lines - 1))
+    assert cut.strategy is SliceStrategy.ENCLOSING_FUNCTION
+    assert cut.fallback_reason == "over_budget"
+    assert "def accrue" in text_of(cut) and "A50" not in text_of(cut)
+
+
+def test_a_function_with_too_many_lines_is_shortened_and_stubs_go_first() -> None:
+    body = "".join(f"    step_{number}(value)\n" for number in range(200))
+    calls = "".join(f"def step_{number}(x):\n    return x\n\n\n" for number in range(200))
+    source = f"{calls}def work(db, value):\n    db.execute(value)\n{body}"
+    at = source[: source.index("db.execute")].count("\n") + 1
+    index = make_index({"svc.py": source})
+    for ceiling in (SliceStrategy.WHOLE_FILE, SliceStrategy.TAINT_PATH):
+        slice_ = StrategySelector(ceiling=ceiling).build(
+            candidate_at("svc.py", at), index, budget=SliceBudget(100_000, 60)
+        )
+        text = text_of(slice_)
+        assert len(text.splitlines()) <= 60 and "db.execute(value)" in text
+
+
+def test_the_budget_of_a_scan_leaves_room_for_the_frame_of_the_payload() -> None:
+    settings = Settings()
+    budget = SliceBudget.from_settings(settings, factor=4)
+    assert budget.max_tokens == 4 * settings.privacy.slice.max_tokens
+    assert budget.max_lines == settings.llm.defence.max_payload_lines - LINE_RESERVE
+    few = Settings.model_validate({"llm": {"defence": {"max_payload_lines": 3}}})
+    assert SliceBudget.from_settings(few).max_lines == 1
+    text = "a\nb\nc"
+    assert SliceBudget(100, 3).cost(text) == SliceBudget(100).cost(text) == estimate(text)
+    assert SliceBudget(100, 2).cost(text) == 101
+    with pytest.raises(ValueError, match="at least one line"):
+        SliceBudget(100, 0)

@@ -19,6 +19,7 @@ import hashlib
 import json
 import os
 import secrets
+import shutil
 import tempfile
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
@@ -157,6 +158,8 @@ def reach(
 def measure(source: Path, level: str) -> dict[str, Any]:
     """Scan ``source`` at ``level`` with the default settings and count what could be shown."""
     with tempfile.TemporaryDirectory(prefix="kavach-reach-") as room:
+        target = Path(room, source.name)  # a scan leaves its state, and the next is a new one
+        shutil.copytree(source, target, symlinks=True)
         env = {
             "PATH": os.environ.get("PATH", ""),
             "HOME": room,
@@ -175,8 +178,8 @@ def measure(source: Path, level: str) -> dict[str, Any]:
             },
         }
         with unlocked(secrets.token_hex(24)):
-            loaded = load_settings(target=source, env=env, cli_overrides=overrides)
-            outcome = run_scan(loaded, str(source), salt=ScanSalt.from_hex(EVAL_SALT_HEX))
+            loaded = load_settings(target=target, env=env, cli_overrides=overrides)
+            outcome = run_scan(loaded, str(target), salt=ScanSalt.from_hex(EVAL_SALT_HEX))
         store = OnDiskArtefactStore.open_existing(StateLayout(outcome.state_dir), outcome.scan.id)
         verdicts = store.get_list(keys.VERDICTS_RESTORED, RestoredVerdict)
         return reach(

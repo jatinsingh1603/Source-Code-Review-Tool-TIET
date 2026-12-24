@@ -351,14 +351,14 @@ def type_slice(
         and (stub := function_stub(parsed, path, function, StubReason.CLASS_CONTEXT)) is not None
     ][:MAX_METHOD_STUBS]
     labels = numbered_labels([path])
-    if estimate(assemble(segments, (), language=language, labels=labels)) > budget.max_tokens:
+    if budget.cost(assemble(segments, (), language=language, labels=labels)) > budget.max_tokens:
         raise SlicingError("over_budget")
     fitted, total = fit_stubs(
         StubSet(stubs=tuple(stubs)),
         segments,
         language=language,
         labels=labels,
-        max_tokens=budget.max_tokens,
+        budget=budget,
     )
     return CodeSlice(
         id=slice_id_for(candidate, segments),

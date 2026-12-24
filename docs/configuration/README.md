@@ -310,7 +310,7 @@ The prompt-injection defence, `[llm.defence]`, is restricted as a whole, because
 - `datamark` (off): prefixes every line of extra context and earlier answers with a per-request mark. The payload itself is never changed, because the egress guard checks its exact bytes (`test_datamarking_touches_only_codekavach_text`).
 - `dismissal_requires_citation` (on): a model that calls a high-confidence engine finding "not vulnerable" without citing a line of the material leaves the finding as it was.
 - `injection_finding` (on) and `instruction_globs`: report text addressed to a model in code, configuration and the files coding agents read as instructions (`AGENTS.md`, `CLAUDE.md`, `.cursorrules` and the rest of the default list).
-- `max_candidates_per_scan` (500): the most candidates one scan sends for review, most severe first; the rest are recorded as not reviewed. `max_payload_lines` (400): a longer payload is not sent and is recorded as `llm_payload_too_long`.
+- `max_candidates_per_scan` (500): the most candidates one scan sends for review, most severe first; the rest are recorded as not reviewed. `max_payload_lines` (400): a longer payload is not sent and is recorded as `llm_payload_too_long`. A slice is cut to fit: at L1 and L2 a file that is longer falls back to the function of the finding.
 
 The material is always fenced with a delimiter built from a fresh 128-bit nonce; this is not a setting. If the material already contains the delimiter after one regeneration, the request is refused rather than sent with an ambiguous boundary.
 

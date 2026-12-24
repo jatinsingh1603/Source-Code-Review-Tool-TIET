@@ -32,7 +32,7 @@ from codekavach.core.models import (
 from codekavach.core.models.text import split_lines
 from codekavach.privacy.slicing.assemble import assemble, numbered_labels
 from codekavach.privacy.slicing.base import SlicingError
-from codekavach.privacy.slicing.budget import SliceBudget, estimate
+from codekavach.privacy.slicing.budget import SliceBudget
 from codekavach.privacy.slicing.cutting import trim_blank
 from codekavach.privacy.slicing.forms import StructuredForm
 from codekavach.privacy.slicing.index import ParseIndex
@@ -181,7 +181,8 @@ class StructuredStrategy:
         language = parsed.language_of(path)
 
         def cost(segments: list[SliceSegment]) -> int:
-            return estimate(assemble(segments, language=language, labels=numbered_labels([path])))
+            text = assemble(segments, language=language, labels=numbered_labels([path]))
+            return budget.cost(text)
 
         def made(
             segments: list[SliceSegment], strategy: SliceStrategy, *, over: bool = False

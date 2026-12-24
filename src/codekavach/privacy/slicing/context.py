@@ -293,7 +293,7 @@ class ContextResolver:
 
     def _types(self, names: list[str]) -> CodeSlice | ContextRefusal:
         primary = self._candidate.locations[0].path
-        budget = SliceBudget(self._settings.privacy.slice.max_tokens)
+        budget = SliceBudget.from_settings(self._settings)
         made: list[CodeSlice] = []
         for name in dict.fromkeys(names):
             located = type_named(self._index, name, primary)
@@ -324,5 +324,5 @@ class ContextResolver:
         )
         wanted = self._candidate.evolve(locations=locations, taint_path=None)
         return self._strategy.build(
-            wanted, self._index, budget=SliceBudget(self._settings.privacy.slice.max_tokens)
+            wanted, self._index, budget=SliceBudget.from_settings(self._settings)
         )

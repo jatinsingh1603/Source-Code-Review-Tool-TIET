@@ -57,7 +57,7 @@ from codekavach.parsing.functions import FunctionRange
 from codekavach.parsing.models import ParsedFile
 from codekavach.privacy.slicing.assemble import assemble, numbered_labels
 from codekavach.privacy.slicing.base import SlicingError
-from codekavach.privacy.slicing.budget import SliceBudget, estimate
+from codekavach.privacy.slicing.budget import SliceBudget
 from codekavach.privacy.slicing.cutting import (
     Range,
     context_ranges,
@@ -275,7 +275,7 @@ class EnclosingFunctionStrategy:
             segments = job.segments(flags)
             if not job.coherent(segments):
                 raise SlicingError("not_coherent")
-            used = estimate(assemble(segments, (), language=language, labels=labels))
+            used = budget.cost(assemble(segments, (), language=language, labels=labels))
             if used <= budget.max_tokens:
                 stub_set = build_stubs(
                     segments,
@@ -289,7 +289,7 @@ class EnclosingFunctionStrategy:
                     segments,
                     language=language,
                     labels=labels,
-                    max_tokens=budget.max_tokens,
+                    budget=budget,
                 )
                 slice_ = CodeSlice(
                     id=slice_id_for(candidate, segments),
