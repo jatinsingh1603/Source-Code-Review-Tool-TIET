@@ -1,8 +1,9 @@
 """Propose CVSS v4.0 and v3.1 Base vectors for a finding from its weakness family and context.
 
 Owning epic: E29. Each weakness family in ``data/cwe/families.yaml`` carries a default vector for a
-typical, network-reachable instance. ``base_vectors_for`` adjusts it with deterministic evidence
-only and records a rationale per changed metric:
+typical, network-reachable instance, and a weakness that its family does not describe carries its
+own in ``data/cwe/catalogue.yaml``, with the reason. ``base_vectors_for`` adjusts it with
+deterministic evidence only and records a rationale per changed metric:
 
 - untrusted data enters locally (command line, environment, files): AV becomes Local;
 - the code sits behind an authentication guard: PR becomes Low (unless already High);
@@ -20,12 +21,13 @@ from typing import Final
 
 from codekavach.core.log import get_logger
 from codekavach.core.models.enums import CandidateKind, Severity
+from codekavach.core.models.taxonomy import format_cwe
 from codekavach.risk.context import RatingContext
 from codekavach.risk.cvss.v4 import Cvss4Vector
 from codekavach.risk.cvss.v4 import try_parse as parse4
 from codekavach.risk.cvss.v31 import Cvss31Vector
 from codekavach.risk.cvss.v31 import try_parse as parse31
-from codekavach.risk.taxonomy.loader import Family
+from codekavach.risk.taxonomy.loader import CweEntry, Family
 
 _log = get_logger(__name__)
 
@@ -68,7 +70,7 @@ SEVERITY_LADDER: Final[dict[Severity, tuple[str, str]]] = {
 
 
 def base_vectors_for(
-    context: RatingContext, family: Family | None
+    context: RatingContext, family: Family | None, entry: CweEntry | None = None
 ) -> tuple[Cvss4Vector, Cvss31Vector, tuple[tuple[str, str], ...], tuple[str, ...]]:
     """The v4.0 and v3.1 vectors, a per-metric rationale and the adjustments applied."""
     rationale: list[tuple[str, str]] = []
@@ -77,7 +79,10 @@ def base_vectors_for(
     engine31 = parse31(context.cvss31_vector)
     base4 = Cvss4Vector.parse(family.cvss4 if family else GENERIC_CVSS4)
     base31 = Cvss31Vector.parse(family.cvss31 if family else GENERIC_CVSS31)
-    label = family.key if family else "generic"
+    basis = f"default Base vector of the {family.key if family else 'generic'} weakness family"
+    if entry is not None and entry.cvss4 is not None and entry.cvss31 is not None:
+        base4, base31 = Cvss4Vector.parse(entry.cvss4), Cvss31Vector.parse(entry.cvss31)
+        basis = f"default Base vector of {format_cwe(entry.id)}: {entry.cvss_reason}"
     ladder = context.engine_severity if engine4 is None and context.kind in LADDER_KINDS else None
     if engine4 is not None:
         rationale.append(("vector", "CVSS v4.0 vector supplied by the reporting engine"))
@@ -96,7 +101,7 @@ def base_vectors_for(
         v4 = Cvss4Vector.parse(ladder4)
         base31 = Cvss31Vector.parse(ladder31)
     else:
-        rationale.append(("vector", f"default Base vector of the {label} weakness family"))
+        rationale.append(("vector", basis))
         v4 = base4
     v31 = engine31 if engine31 is not None else base31
     if context.kev and v4.get("E") == "X":

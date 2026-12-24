@@ -101,6 +101,20 @@ class CweEntry(_Data):
     deprecated: bool = False
     summary_basis: Basis = "derived"
     """``official`` when the summary is MITRE's own definition, to be quoted with its source."""
+    cvss4: str | None = None
+    cvss31: str | None = None
+    """Default Base vectors of this weakness, where those of its family do not describe it."""
+    cvss_reason: str | None = Field(default=None, min_length=1, max_length=300)
+
+    @model_validator(mode="after")
+    def _check_vectors(self) -> "CweEntry":
+        given = (self.cvss4, self.cvss31, self.cvss_reason)
+        if any(given) and not all(given):
+            raise ValueError(f"CWE-{self.id}: cvss4, cvss31 and cvss_reason must be given together")
+        if self.cvss4 is not None and self.cvss31 is not None:
+            Cvss4Vector.parse(self.cvss4)
+            Cvss31Vector.parse(self.cvss31)
+        return self
 
     @property
     def url(self) -> str:

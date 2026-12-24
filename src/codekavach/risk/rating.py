@@ -108,7 +108,7 @@ class RatingEngine:
         kb = self.knowledge_base
         entry = kb.primary(context.cwe) if kb is not None else None
         family = kb.family_for(context.cwe) if kb is not None else None
-        cvss4, cvss31, rationale, adjustments = base_vectors_for(context, family)
+        cvss4, cvss31, rationale, adjustments = base_vectors_for(context, family, entry)
         score4 = cvss4.score()
         owasp = rate_owasp(
             context,

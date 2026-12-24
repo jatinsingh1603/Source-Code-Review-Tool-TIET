@@ -22,11 +22,10 @@ Not fixed:
 - **CWE names and definitions follow release 4.15 (informational).** Release 5.1 shortened some
   names and deprecated CWE-377, CWE-391 and CWE-613 in favour of narrower entries. Those keep their
   4.15 meaning here; the weaknesses that 5.1 introduced are known.
-- **Default CVSS vectors are per family, not per CWE (low).** Open redirect (CWE-601) shares the
-  CSRF vector (v3.1 `UI:R/S:U/C:N/I:H/A:N`, 6.5) where `S:C/C:L/I:L` (6.1) is the usual scoring;
-  LDAP and XPath injection share the SQL injection vector; CWE-208 (timing) shares the
-  weak-cryptography vector. The vectors are labelled "derived"
-  and the rate stage adjusts them with code evidence, but they are defaults, not NVD scores.
+- **Default CVSS vectors are defaults (low).** They describe a typical instance of a weakness family,
+  or of one weakness where its family does not fit (`cvss_reason` in `data/cwe/catalogue.yaml`). They
+  are labelled "derived" and the rate stage adjusts them with code evidence, but they are not NVD
+  scores: the review of a finding decides.
 - **SEBI CSCRF, RBI and CERT-In rows are cited at category or section level (low).** The SEBI rows
   use function.category codes (ID.RA, PR.AA, PR.DS, PR.PS, DE.CM) and the RBI rows name Annex 1
   sections, as the titles say; they are not numbered requirements, and the SEBI category codes were

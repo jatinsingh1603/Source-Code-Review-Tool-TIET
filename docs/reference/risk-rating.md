@@ -36,7 +36,9 @@ The vector comes, in order of precedence, from:
 1. a vector the reporting engine supplied (SARIF property `cvss4_vector` / `cvss31_vector`);
 2. for dependency and misconfiguration findings, whose engines rate each instance, a
    representative vector for the engine's severity (`SEVERITY_LADDER` in `risk/templates.py`);
-3. the default vector of the CWE's weakness family (`data/cwe/families.yaml`), adjusted with
+3. the default vector of the CWE itself, where its family does not describe it (`cvss4`, `cvss31`
+   and the reason in `data/cwe/catalogue.yaml`; an open redirect scores 6.1, not the 6.5 of a forged
+   request), else that of its weakness family (`data/cwe/families.yaml`), adjusted with
    deterministic code evidence only:
    - untrusted data enters from a local source (argv, environment, files): `AV:L`;
    - the handler sits behind an authentication guard (`login_required`, `Depends(get_current_user)`,

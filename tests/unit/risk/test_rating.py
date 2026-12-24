@@ -23,7 +23,7 @@ from codekavach.risk.severity import (
     step_down,
 )
 from codekavach.risk.stage import RateStage
-from codekavach.risk.taxonomy.loader import default_data_dir, parse_knowledge_base
+from codekavach.risk.taxonomy.loader import CweEntry, default_data_dir, parse_knowledge_base
 from codekavach.risk.taxonomy.mapper import StandardsAnnotator
 from codekavach.risk.templates import base_vectors_for
 from tests.support.factories import SAMPLE_LINE, SAMPLE_PATH, make_candidate
@@ -96,6 +96,67 @@ def test_engine_vector_wins_over_the_template() -> None:
     vector = "CVSS:4.0/AV:P/AC:H/AT:P/PR:H/UI:A/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N"
     v4, *_ = base_vectors_for(RatingContext(cvss4_vector=vector), KB.families["xss"])
     assert v4.to_string() == vector
+
+
+@pytest.mark.parametrize(
+    ("cwe", "cvss31", "cvss4"),
+    [
+        (601, 6.1, 5.1),  # open redirect, the usual scoring, not that of a forged request
+        (90, 8.2, 8.8),
+        (643, 7.5, 8.7),
+        (208, 3.7, 6.3),
+        (295, 7.4, 9.1),
+        (776, 7.5, 8.7),
+        (89, 9.4, 9.3),  # a weakness its family describes keeps the family's vector
+        (352, 6.5, 6.9),
+    ],
+)
+def test_a_weakness_its_family_does_not_describe_has_its_own_vector(
+    cwe: int, cvss31: float, cvss4: float
+) -> None:
+    rating = RatingEngine(KB).rate(RatingContext(cwe=(cwe,)), confidence=Confidence.HIGH)
+    assert (rating.cvss31_score, rating.cvss4_score) == (cvss31, cvss4)
+    entry = KB.weaknesses[cwe]
+    said = dict(rating.metric_rationale)["vector"]
+    assert said == (
+        f"default Base vector of CWE-{cwe}: {entry.cvss_reason}"
+        if entry.cvss_reason
+        else f"default Base vector of the {entry.family} weakness family"
+    )
+
+
+def test_own_vectors_are_adjusted_like_those_of_the_family_and_give_way_to_the_engine() -> None:
+    entry, family = KB.weaknesses[601], KB.families["csrf"]
+    guarded, guarded31, _, steps = base_vectors_for(
+        RatingContext(authentication_required=True), family, entry
+    )
+    assert (guarded.get("PR"), guarded31.as_dict["PR"]) == ("L", "L")
+    assert steps == ("authentication_required",)
+    vector = "CVSS:4.0/AV:P/AC:H/AT:P/PR:H/UI:A/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N"
+    v4, *_ = base_vectors_for(RatingContext(cvss4_vector=vector), family, entry)
+    assert v4.to_string() == vector
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"cvss31": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N"},
+        {
+            "cvss4": KB.families["csrf"].cvss4,
+            "cvss31": KB.families["csrf"].cvss31,
+        },
+        {
+            "cvss4": "CVSS:4.0/AV:N",
+            "cvss31": KB.families["csrf"].cvss31,
+            "cvss_reason": "a vector without its metrics",
+        },
+    ],
+)
+def test_an_incomplete_own_vector_fails_the_load(fields: dict[str, str]) -> None:
+    with pytest.raises(ValueError, match=r"together|CVSS|metric"):
+        CweEntry.model_validate(
+            {"id": 601, "name": "Open redirect", "abstraction": "base", "family": "csrf", **fields}
+        )
 
 
 def test_context_reads_entry_point_and_auth_guard() -> None:
