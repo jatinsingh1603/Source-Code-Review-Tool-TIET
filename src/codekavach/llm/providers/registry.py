@@ -4,7 +4,8 @@ Owning epic: E22.
 
 Every member of ``ProviderKind`` has a metadata row (``load_provider_metadata``): its wire format,
 whether it runs on this machine and whether it needs a key. A test fails when a kind is added
-without a row. How far a kind was verified is read from the recordings (``docgen``) and never
+without a row. How far a kind was verified is read from the recordings
+(``tools/docs/gen_provider_page.py``) and never
 written here. What a provider retains is in ``data/llm/providers.yaml``
 (``codekavach.config.provider_terms``), with the page it was read from.
 

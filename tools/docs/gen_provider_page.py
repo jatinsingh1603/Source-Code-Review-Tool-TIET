@@ -2,7 +2,7 @@
 
 Owning epic: E22.
 
-Run ``uv run python -m codekavach.llm.providers.docgen`` after changing an adapter, a capability, a
+Run ``uv run python tools/docs/gen_provider_page.py`` after changing an adapter, a capability, a
 metadata row, a preset or a conformance recording; ``tests/unit/llm/test_providers_doc.py`` fails
 while the committed file differs from what this module renders, so a kind can never be missing from
 the page.
@@ -122,7 +122,7 @@ def render(cassettes: Path = CASSETTES) -> str:
     lines = [
         "# LLM providers",
         "",
-        "<!-- Written by `uv run python -m codekavach.llm.providers.docgen`; do not edit. -->",
+        "<!-- Written by `uv run python tools/docs/gen_provider_page.py`; do not edit. -->",
         "",
         "Every provider kind CodeKavach knows, the wire format its adapter speaks, and how far it "
         "has been verified. Adapters build requests and parse answers only; every request leaves "

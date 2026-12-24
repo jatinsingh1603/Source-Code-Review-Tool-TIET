@@ -37,7 +37,7 @@ A run asks each named provider for one verdict. It sends at most 4 requests to i
 
 ```console
 $ uv run python tools/record_conformance.py groq --model openai/gpt-oss-120b --name groq-chat
-$ uv run python -m codekavach.llm.providers.docgen
+$ uv run python tools/docs/gen_provider_page.py
 ```
 
 The recorder sends the snippet through the guard, the ledger and the transport, and writes the body of the answer to `tests/conformance/cassettes/<name>/`. It writes no header, replaces account and request identifiers, and refuses an answer that names an authorisation header. Read the file before you commit it. The second command updates the provider reference; a test fails until it is committed.

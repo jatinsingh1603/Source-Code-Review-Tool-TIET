@@ -722,7 +722,10 @@ ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
         "codekavach.llm.lifecycle",
         "codekavach.llm.providers.anthropic_api",
         "codekavach.llm.providers.bedrock",
-        "codekavach.llm.providers.docgen",
+        # The command provider (ADR-0019).
+        "codekavach.config.command_clients",
+        "codekavach.llm.providers.cli_bridge",
+        "codekavach.privacy.egress.command",
         "codekavach.llm.providers.gemini_api",
         "codekavach.llm.providers.http",
         "codekavach.llm.providers.openai_api",

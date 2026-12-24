@@ -5,9 +5,9 @@ import shutil
 from pathlib import Path
 
 import pytest
+from tools.docs import gen_provider_page as docgen
 
 from codekavach.config.models.llm import PRESETS, ProviderKind
-from codekavach.llm.providers import docgen
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -15,8 +15,7 @@ ROOT = Path(__file__).resolve().parents[3]
 def test_the_committed_page_is_current() -> None:
     committed = (ROOT / docgen.OUTPUT).read_text(encoding="utf-8")
     assert committed == docgen.render(ROOT / docgen.CASSETTES), (
-        "docs/reference/providers.md is stale; run: "
-        "uv run python -m codekavach.llm.providers.docgen"
+        "docs/reference/providers.md is stale; run: uv run python tools/docs/gen_provider_page.py"
     )
 
 
