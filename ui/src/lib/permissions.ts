@@ -89,17 +89,14 @@ const PERMISSION_WORDS: Record<string, string> = {
 /**
  * A refusal (HTTP 403) worded for a person: the server's "the role viewer lacks the permission
  * settings:write" becomes "Your role (Viewer) cannot do this: it needs the Admin role. ...".
- * Text that is already worded is kept, and so is a refusal that has nothing to do with the role
- * (`account_shared`, `operator_required`, `no_organisation`): its own code says so.
+ * Every other reason the server gives is kept (a shared account, a setting of the whole server, a
+ * path on its disk, a missing CSRF header): asking for another role would not help there. Only an
+ * answer without a reason of the server (`http_403`, for example from a proxy) gets a general text.
  */
 export function forbiddenText(message: string, code = "forbidden"): string {
-  if (code !== "forbidden" && !code.startsWith("http_")) return message;
+  if (code.startsWith("http_")) return "Your role cannot do this. Ask an administrator if you need access.";
   const m = /role (\w+) lacks the permission ([\w:]+)/i.exec(message);
-  if (!m) {
-    return message.startsWith("Your role")
-      ? message
-      : "Your role cannot do this. Ask an administrator if you need access.";
-  }
+  if (!m) return message;
   const need = PERMISSION_WORDS[m[2]!] ?? "a role with more access";
   return `Your role (${roleLabel(m[1]!.toLowerCase() as Role)}) cannot do this: it needs ${need}. Ask an administrator if you need access.`;
 }

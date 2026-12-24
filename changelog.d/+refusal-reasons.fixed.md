@@ -1,0 +1,1 @@
+The dashboard shows the server's own reason for a refused request, for example that only an administrator of the default organisation may use a directory on the server. It said that the role was not allowed to do it, also to administrators.

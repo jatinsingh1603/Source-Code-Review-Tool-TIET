@@ -171,6 +171,8 @@ describe("errorText", () => {
   it("keeps the reason of a refusal that has nothing to do with the role", () => {
     const shared = "This account also belongs to another organisation.";
     expect(errorText(new ApiError(403, "account_shared", shared))).toBe(shared);
+    const path = "Only an admin of the default organisation may point a project at a directory on the server.";
+    expect(errorText(new ApiError(403, "forbidden", path))).toBe(path);
     expect(errorText(new ApiError(403, "http_403", "Forbidden"))).toMatch(/^Your role cannot do this/);
   });
 
