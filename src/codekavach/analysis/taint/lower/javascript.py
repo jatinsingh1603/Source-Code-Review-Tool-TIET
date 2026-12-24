@@ -49,6 +49,7 @@ from codekavach.analysis.taint.lower.common import (
     captured_names,
     const_of,
     function_const,
+    number_const,
     unknown,
     variables_of,
     with_step,
@@ -58,7 +59,7 @@ from codekavach.core.models import Language
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolTable
 
-VERSION: Final = "7"
+VERSION: Final = "8"
 IDENTIFIERS: Final = frozenset({"identifier", "shorthand_property_identifier"})
 FUNCTION_TYPES: Final = frozenset(
     {
@@ -442,6 +443,8 @@ class _Lowerer:
             name=qualname,
             bases=self.class_bases(node),
             implements=self.class_interfaces(node),
+            decorators=self.class_decorators(node),
+            location=self.ctx.loc(node),
             fields=tuple(fields),
         )
 
@@ -463,6 +466,14 @@ class _Lowerer:
             fields=tuple(fields),
         )
         self.ctx.classes.setdefault(qualname, described)  # a class may have the same name
+
+    def class_decorators(self, node: Node) -> tuple[str, ...]:
+        """The decorators of a class; those of an exported class stand before ``export``."""
+        holders = [node]
+        if node.parent is not None and node.parent.type == "export_statement":
+            holders.insert(0, node.parent)
+        found = [c for holder in holders for c in holder.named_children if c.type == "decorator"]
+        return tuple(self.ctx.text(item).lstrip("@").strip() for item in found)
 
     def class_interfaces(self, node: Node) -> tuple[str, ...]:
         """The interfaces a TypeScript class says it implements, as written."""
@@ -1000,9 +1011,9 @@ class _Lowerer:
         if kind == "template_string":
             return self.template(node)
         if kind == "number":
-            return const_of("int")
+            return number_const(self.ctx.text(node))
         if kind in {"true", "false"}:
-            return const_of("bool")
+            return const_of("bool", kind)
         if kind in {"null", "undefined"}:
             return const_of("none")
         if kind == "regex":

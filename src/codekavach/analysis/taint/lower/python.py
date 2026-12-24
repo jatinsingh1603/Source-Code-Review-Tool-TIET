@@ -46,6 +46,7 @@ from codekavach.analysis.taint.lower.common import (
     const_of,
     function_const,
     mentions_of,
+    number_const,
     unknown,
     variables_of,
     with_step,
@@ -55,7 +56,7 @@ from codekavach.core.models import Language
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolTable
 
-VERSION: Final = "8"
+VERSION: Final = "9"
 IDENTIFIERS: Final = frozenset({"identifier"})
 TRIVIA: Final = frozenset(
     {"comment", "pass_statement", "import_statement", "import_from_statement"}
@@ -66,6 +67,7 @@ SKIPPED_STATEMENTS: Final = frozenset(
 FUNCTIONS: Final = frozenset({"function_definition"})
 FUNCTION_NODES: Final = FUNCTIONS | {"lambda"}
 MAX_NAME: Final = 1024
+MAX_SETTINGS: Final = 64  # most class attributes kept with their value
 COLLECTIONS: Final = frozenset({"list", "tuple", "set", "expression_list", "pattern_list"})
 COMPREHENSIONS: Final = frozenset(
     {"list_comprehension", "set_comprehension", "generator_expression", "dictionary_comprehension"}
@@ -629,13 +631,13 @@ class _Lowerer:
                 return
             target = definition
         if target.type == "class_definition":
-            self.class_definition(target)
+            self.class_definition(target, tuple(decorators))
             return
         name = self.ctx.text(target.child_by_field_name("name"))
         qualname = f"{self.scope}.{name}" if self.scope else name
         self.queue_inner(target, qualname, tuple(decorators))
 
-    def class_definition(self, node: Node) -> None:
+    def class_definition(self, node: Node, decorators: tuple[str, ...] = ()) -> None:
         name = self.ctx.text(node.child_by_field_name("name"))
         previous = self.scope
         self.scope = f"{previous}.{name}" if previous else name
@@ -649,10 +651,26 @@ class _Lowerer:
                 if base.type in {"identifier", "attribute", "subscript"}
             ),
             fields=self.class_fields(body),
+            decorators=decorators,
+            settings=self.class_settings(body),
+            location=self.ctx.loc(node),
         )
         if body is not None:
             self.statements(body.named_children)
         self.scope = previous
+
+    def class_settings(self, body: Node | None) -> tuple[tuple[str, str], ...]:
+        """The names the class body gives a value, each with that value as written."""
+        found: list[tuple[str, str]] = []
+        for statement in body.named_children if body is not None else []:
+            for child in (
+                statement.named_children if statement.type == "expression_statement" else ()
+            ):
+                left, right = child.child_by_field_name("left"), child.child_by_field_name("right")
+                written = self.ctx.clip(right) if child.type == "assignment" else None
+                if left is not None and left.type == "identifier" and written is not None:
+                    found.append((self.ctx.text(left), written))
+        return tuple(found[:MAX_SETTINGS])
 
     def class_fields(self, body: Node | None) -> tuple[tuple[str, str], ...]:
         """Fields of the class body with a declared type or a constructor call as their value."""
@@ -708,9 +726,9 @@ class _Lowerer:
         if kind in {"string", "concatenated_string"}:
             return self.string(node)
         if kind in {"integer", "float"}:
-            return const_of("int")
+            return number_const(self.ctx.text(node))
         if kind in {"true", "false"}:
-            return const_of("bool")
+            return const_of("bool", kind)
         if kind == "none":
             return const_of("none")
         if kind == "binary_operator":

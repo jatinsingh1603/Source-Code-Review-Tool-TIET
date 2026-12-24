@@ -81,6 +81,9 @@ class Place(_IRModel):
 class Const(_IRModel):
     """A literal. ``shape`` is the skeleton of a string (its text with values blanked).
 
+    For a number that can be an HTTP status it is the number, and for a truth value ``true`` or
+    ``false``: whether a function can turn a request away depends on them.
+
     ``name`` is the qualified name a ``function`` (a callback or a lambda) was lowered under.
     """
 
@@ -242,6 +245,9 @@ class IRClass(_IRModel):
 
     ``abstract`` are the methods it declares without a body, as an interface does, and
     ``library_fields`` the fields whose type is a library class, with its qualified name.
+
+    ``decorators`` are as written, and ``settings`` are the names a Python class body gives a value
+    and that value as written (``permission_classes = [IsAuthenticated]``).
     """
 
     name: str = Field(max_length=1024)
@@ -250,6 +256,9 @@ class IRClass(_IRModel):
     fields: tuple[tuple[str, str], ...] = ()
     abstract: tuple[str, ...] = ()
     library_fields: tuple[tuple[str, str], ...] = ()
+    decorators: tuple[str, ...] = ()
+    settings: tuple[tuple[str, str], ...] = ()
+    location: Location | None = None
 
 
 class IRImport(_IRModel):

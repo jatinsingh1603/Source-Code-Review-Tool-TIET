@@ -298,6 +298,7 @@ class FunctionBuilder:
 
 
 MAX_CAPTURED: Final = 32
+STATUS_DIGITS: Final = 3
 
 
 def _names_by_function(root: Node, functions: frozenset[str]) -> dict[int, frozenset[str]]:
@@ -360,6 +361,12 @@ def has_error(node: Node) -> bool:
 def const_of(kind: str, shape: str | None = None) -> Const:
     """A literal of ``kind`` (``str``, ``int``, ``bool``, ``none``, ``regex`` or ``other``)."""
     return Const(kind=kind, shape=shape)  # type: ignore[arg-type]
+
+
+def number_const(text: str) -> Const:
+    """A number; its value is kept only when it can be an HTTP status."""
+    status = len(text) == STATUS_DIGITS and text.isdecimal() and "1" <= text[0] <= "5"
+    return const_of("int", text if status else None)
 
 
 def function_const(qualname: str) -> Const:
