@@ -196,6 +196,8 @@ def run_read_only(
         f"core.hooksPath={os.devnull}",
         "-c",
         "core.fsmonitor=false",
+        "-c",
+        "safe.bareRepository=explicit",
         "--no-optional-locks",
         "-C",
         str(root),

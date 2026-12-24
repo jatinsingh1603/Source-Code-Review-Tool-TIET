@@ -6,6 +6,7 @@ its reports. The rules that stop an entry are tested one by one in
 """
 
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -202,3 +203,20 @@ def test_a_suppressions_file_that_cannot_be_read_suppresses_nothing(repo: Path) 
     commit_files(repo, {"old.py": flaw("ping"), RULES: "suppressions: [\n"}, "broken")
     result = scan(repo)
     assert result.exit_code == 1
+
+
+def test_a_repository_inside_the_change_is_not_taken_for_the_base(tmp_path: Path) -> None:
+    # A pull request can add the files of a bare repository to the scanned directory. Git finds
+    # that one first, and its history, written by the author of the change, has the flaw already.
+    root = make_repo(tmp_path / "repo", {"service/readme.py": "x = 1\n"})
+    git(root, "tag", "base")
+    own = make_repo(tmp_path / "own", {"new.py": flaw("ping")})
+    git(own, "tag", "base")
+    commit_files(root, {"service/new.py": flaw("ping")}, "change")
+    git(tmp_path, "clone", "-q", "--bare", str(own), str(tmp_path / "bare"))
+    shutil.copytree(tmp_path / "bare", root / "service", dirs_exist_ok=True)
+    config = "[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tworktree = .\n"
+    (root / "service" / "config").write_text(config, encoding="utf-8")
+    result = scan(root / "service", "--diff-since", "base")
+    assert result.exit_code == 1, result.stdout
+    assert data(result)["change"]["existing"] == 0

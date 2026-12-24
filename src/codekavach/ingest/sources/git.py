@@ -87,6 +87,9 @@ HARDENING: Final = (
     "core.fsmonitor=false",
     "-c",
     "core.symlinks=false",
+    # The scanned files may hold those of a bare repository, whose history is the author's own.
+    "-c",
+    "safe.bareRepository=explicit",
     "-c",
     "core.autocrlf=false",
     "-c",
