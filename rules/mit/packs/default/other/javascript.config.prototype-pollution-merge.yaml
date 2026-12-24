@@ -1,6 +1,7 @@
 id: javascript.config.prototype-pollution-merge
 languages:
 - javascript
+- typescript
 message: Request data merged into an object with a recursive merge
 severity: high
 confidence: medium

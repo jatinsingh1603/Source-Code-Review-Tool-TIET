@@ -66,6 +66,8 @@ from codekavach.core.models.taint import TaintPath
 from codekavach.parsing.models import ParsedFile
 
 MATCHER_VERSION: Final = "3"
+_CATALOGUE_LANGUAGE: Final = {Language.TYPESCRIPT: Language.JAVASCRIPT}
+"""TypeScript code calls the APIs of the JavaScript catalogues."""
 CALL_NODES: Final = frozenset({"call", "call_expression"})
 DEFAULT_RULE_SECONDS: Final = 2.0
 MAX_STEPS_PER_CLOCK_CHECK: Final = 512
@@ -177,7 +179,7 @@ class Matcher:
         self._deadline = 0.0
         self._steps = 0
         self._rules: dict[str, RuleDef] = {}
-        self._language = Language.PYTHON
+        self._language = self._catalogue_language = Language.PYTHON
         self._stack: list[str] = []
         self._patterns: dict[tuple[str, Language], CompiledPattern] = {}
         self._aliases: dict[str, str] = {}
@@ -426,8 +428,8 @@ class Matcher:
                 constraint,
                 binding.nodes,
                 rule.compiled_regexes,
-                self._catalogue_test(self._language),
-                self._inadequate_test(self._language),
+                self._catalogue_test(self._catalogue_language),
+                self._inadequate_test(self._catalogue_language),
             )
             if not ok:
                 return False
@@ -537,6 +539,7 @@ class Matcher:
         if parsed.tree is None:
             return FileResult(matches, failures)
         self._language = parsed.language
+        self._catalogue_language = _CATALOGUE_LANGUAGE.get(parsed.language, parsed.language)
         self._aliases = import_aliases(parsed.tree.root_node, parsed.language)
         self._rules = {rule.id: rule for rule in rules}
         applicable = [rule for rule in rules if parsed.language.value in rule.languages]

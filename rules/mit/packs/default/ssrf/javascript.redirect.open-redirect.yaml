@@ -1,6 +1,7 @@
 id: javascript.redirect.open-redirect
 languages:
 - javascript
+- typescript
 message: Redirect to an address taken from the request
 severity: medium
 confidence: medium

@@ -15,6 +15,7 @@ from tests.support.rule_files import rule_data
 EXTENSIONS = {
     Language.PYTHON: "py",
     Language.JAVASCRIPT: "js",
+    Language.TYPESCRIPT: "ts",
     Language.JAVA: "java",
     Language.GO: "go",
 }

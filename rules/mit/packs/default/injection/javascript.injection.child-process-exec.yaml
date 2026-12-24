@@ -1,6 +1,7 @@
 id: javascript.injection.child-process-exec
 languages:
 - javascript
+- typescript
 message: Shell command built from variable data
 severity: high
 confidence: medium

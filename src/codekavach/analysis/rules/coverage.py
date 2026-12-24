@@ -79,7 +79,8 @@ ABSENT_NOTES: Final = {
 MEMORY_CWES: Final = frozenset({787, 416, 125, 476, 120, 121, 122})
 MEMORY_UNSAFE: Final = frozenset({"c", "cpp"})
 LANGUAGE_ORDER: Final = (
-    "python", "javascript", "java", "go", "php", "csharp", "ruby", "kotlin", "c", "cpp"
+    "python", "javascript", "typescript", "java", "go", "php", "csharp", "ruby", "kotlin", "c",
+    "cpp",
 )  # fmt: skip
 
 

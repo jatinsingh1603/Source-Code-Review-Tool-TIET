@@ -1,6 +1,7 @@
 id: javascript.xss.dom-sink
 languages:
 - javascript
+- typescript
 message: Value assigned to innerHTML, outerHTML or written with document.write
 severity: high
 confidence: medium

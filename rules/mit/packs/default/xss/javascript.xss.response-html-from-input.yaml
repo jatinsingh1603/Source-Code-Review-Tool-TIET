@@ -1,6 +1,7 @@
 id: javascript.xss.response-html-from-input
 languages:
 - javascript
+- typescript
 message: HTML response built from variable or request data
 severity: high
 confidence: medium

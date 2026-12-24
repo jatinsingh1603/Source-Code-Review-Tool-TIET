@@ -1,6 +1,7 @@
 id: javascript.xss.react-dangerously-set
 languages:
 - javascript
+- typescript
 message: dangerouslySetInnerHTML given data that is not a constant
 severity: medium
 confidence: medium

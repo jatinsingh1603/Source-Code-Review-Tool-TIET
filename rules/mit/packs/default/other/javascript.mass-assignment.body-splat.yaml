@@ -1,6 +1,7 @@
 id: javascript.mass-assignment.body-splat
 languages:
 - javascript
+- typescript
 message: Model built or updated from the whole request body
 severity: medium
 confidence: medium

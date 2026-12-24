@@ -1,6 +1,7 @@
 id: javascript.ssrf.request-derived-url
 languages:
 - javascript
+- typescript
 message: Outgoing request to an address that comes from the caller
 severity: high
 confidence: medium

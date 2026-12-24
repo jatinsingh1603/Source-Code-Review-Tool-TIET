@@ -1,6 +1,7 @@
 id: javascript.ssti.template-from-input
 languages:
 - javascript
+- typescript
 message: Template source built from variable or request data
 severity: high
 confidence: medium

@@ -1,6 +1,7 @@
 id: javascript.session.cookie-flags-missing
 languages:
 - javascript
+- typescript
 message: Cookie set with secure or httpOnly turned off
 severity: medium
 confidence: medium

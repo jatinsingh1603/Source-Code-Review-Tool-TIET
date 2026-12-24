@@ -1,6 +1,7 @@
 id: javascript.nosql.mongo-operator-injection
 languages:
 - javascript
+- typescript
 message: MongoDB query takes the request body or query as the filter
 severity: high
 confidence: medium

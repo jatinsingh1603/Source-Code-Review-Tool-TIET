@@ -1,10 +1,10 @@
 """A finding in every supported language reaches the model, and no planted text does (I6, #253).
 
 ``tests/fixtures/privacy_languages`` has one file per language, each with a rule finding and with
-synthetic client text in every place its grammar has for it. The default rule pack finds most of
-them; ``rules`` holds one rule for each language it does not cover. The scan runs through the real
-stages with the mock provider and refuses sockets. For each language and level the model must
-return a verdict, and the ledger, which holds exactly what was sent, must hold none of the text.
+synthetic client text in every place its grammar has for it. The default rule pack finds them. The
+scan runs through the real stages with the mock provider and refuses sockets. For each language and
+level the model must return a verdict, and the ledger, which holds exactly what was sent, must hold
+none of the text.
 """
 
 import re
@@ -100,7 +100,6 @@ def reviewed(
             cli_overrides={
                 "llm": {"tasks": ["triage"]},
                 "privacy": {"level": level.value},
-                "engines": {"rule_paths": [str(PROJECT / "rules" / "mit")]},
             },
         )
         result.settings = loaded.settings

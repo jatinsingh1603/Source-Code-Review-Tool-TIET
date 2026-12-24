@@ -1,6 +1,7 @@
 id: javascript.logging.sensitive-data
 languages:
 - javascript
+- typescript
 message: Log call that names a password, token or similar value
 severity: medium
 confidence: low

@@ -11,6 +11,7 @@ answer the small questions a matcher's explicit sink list and safe-form predicat
 
 import re
 from collections.abc import Iterator
+from types import MappingProxyType
 from typing import Final
 
 from tree_sitter import Node
@@ -211,6 +212,9 @@ def function_name(function: Node) -> str | None:
     return None
 
 
+_TS_HARMLESS: Final = frozenset({"number", "boolean", "bigint", "Date"})
+
+
 def function_parameters(function: Node) -> set[str]:
     """The parameter names of ``function`` that can carry caller input."""
     holder = function.child_by_field_name("parameters") or function.child_by_field_name("parameter")
@@ -229,29 +233,53 @@ def function_parameters(function: Node) -> set[str]:
         return {name for name, kind in declared.items() if not is_harmless(kind)}
     names: set[str] = set()
     for child in holder.named_children:
-        target = child
-        if child.type in {"default_parameter", "typed_parameter", "typed_default_parameter"}:
-            target = child.child_by_field_name("name") or (
-                child.named_children[0] if child.named_children else child
-            )
-        elif child.type in {"assignment_pattern", "rest_pattern"}:
-            target = child.child_by_field_name("left") or (
-                child.named_children[0] if child.named_children else child
-            )
-        elif child.type in {"simple_parameter", "property_promotion_parameter", "parameter"}:
-            target = child.child_by_field_name("name") or next(
-                (n for n in child.named_children if n.type in IDENTIFIER_TYPES | {"variable_name"}),
-                child,
-            )
-            if target.type == "variable_name":
-                target = next((n for n in target.named_children if n.type == "name"), target)
-        elif child.type in {"list_splat_pattern", "dictionary_splat_pattern"}:
-            target = child.named_children[0] if child.named_children else child
+        target = _parameter_name(child)
         if target.type in IDENTIFIER_TYPES:
             names.add(text_of(target))
         elif target.type == "object_pattern":
-            names.update(identifiers_in(target))
+            names.update(
+                text_of(item)
+                for item in walk(target)
+                if item.type in IDENTIFIER_TYPES
+                or item.type == "shorthand_property_identifier_pattern"
+            )
     return names - NON_INPUT_PARAMETERS
+
+
+_NAME_FIELDS: Final = MappingProxyType(
+    {
+        "required_parameter": "pattern",  # TypeScript
+        "optional_parameter": "pattern",
+        "default_parameter": "name",
+        "typed_default_parameter": "name",
+        "assignment_pattern": "left",
+        "simple_parameter": "name",
+        "property_promotion_parameter": "name",
+        "parameter": "name",
+    }
+)
+_WRAPPED_NAMES: Final = frozenset(
+    {"typed_parameter", "rest_pattern", "list_splat_pattern", "dictionary_splat_pattern"}
+)
+
+
+def _parameter_name(child: Node) -> Node:
+    """The node that names one entry of a parameter list; the entry itself when none does."""
+    if child.type in {"required_parameter", "optional_parameter"}:
+        annotation = child.child_by_field_name("type")
+        if annotation is not None and text_of(annotation).strip(": ") in _TS_HARMLESS:
+            return annotation  # a number holds no text of the caller
+    target = child
+    if child.type in _NAME_FIELDS:
+        target = child.child_by_field_name(_NAME_FIELDS[child.type]) or next(
+            (n for n in child.named_children if n.type in IDENTIFIER_TYPES | {"variable_name"}),
+            child,
+        )
+    if target.type in _WRAPPED_NAMES and target.named_children:
+        target = target.named_children[0]
+    if target.type == "variable_name":  # PHP ``$name``
+        target = next((n for n in target.named_children if n.type == "name"), target)
+    return target
 
 
 def assignments_of(scope: Node, name: str, *, module_level: bool = False) -> list[Node]:

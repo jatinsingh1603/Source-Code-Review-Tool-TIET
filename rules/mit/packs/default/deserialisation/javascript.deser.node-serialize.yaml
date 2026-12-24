@@ -1,6 +1,7 @@
 id: javascript.deser.node-serialize
 languages:
 - javascript
+- typescript
 message: 'node-serialize unserialize call: it executes functions inside the data'
 severity: critical
 confidence: high

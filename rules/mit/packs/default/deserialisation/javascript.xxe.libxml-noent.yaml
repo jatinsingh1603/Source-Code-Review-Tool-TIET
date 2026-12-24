@@ -1,6 +1,7 @@
 id: javascript.xxe.libxml-noent
 languages:
 - javascript
+- typescript
 message: XML parsed with entity substitution switched on
 severity: high
 confidence: high

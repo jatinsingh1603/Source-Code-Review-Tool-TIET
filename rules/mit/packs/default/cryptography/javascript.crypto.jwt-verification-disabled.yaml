@@ -1,6 +1,7 @@
 id: javascript.crypto.jwt-verification-disabled
 languages:
 - javascript
+- typescript
 message: JSON web token accepted without a verified signature
 severity: critical
 confidence: high

@@ -1,6 +1,7 @@
 id: javascript.crypto.weak-hash
 languages:
 - javascript
+- typescript
 message: MD5 or SHA-1 used as a hash
 severity: medium
 confidence: high

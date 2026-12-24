@@ -80,3 +80,19 @@ def test_a_java_method_name_is_not_mistaken_for_a_parameter() -> None:
     assert java_lines("s.executeQuery(config.name());", kind=REQUEST) == []
     assert java_lines("s.executeQuery(name.trim());", kind=REQUEST) == [1]
     assert java_lines("s.executeQuery(x);", parameters="final String... x", kind=REQUEST) == [1]
+
+
+def test_a_typescript_parameter_is_request_data_unless_it_is_a_number() -> None:
+    match = {"any": [{"pattern": "run($X)", "where": [REQUEST]}]}
+    code = (
+        "function a(id: string) { run(id); }\nfunction b(id: number) { run(id); }\n"
+        "function c({ id }: Query) { run(id); }\nfunction d(id?: string) { run(id); }\n"
+    )
+    found = matches_of(
+        code,
+        match,
+        language=Language.TYPESCRIPT,
+        id="javascript.sqli.typed",
+        languages=["javascript", "typescript"],
+    )
+    assert lines_of(code, found) == [1, 3, 4]

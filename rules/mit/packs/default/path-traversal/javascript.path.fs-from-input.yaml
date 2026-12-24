@@ -1,6 +1,7 @@
 id: javascript.path.fs-from-input
 languages:
 - javascript
+- typescript
 message: File system call with a path built from variable or request data
 severity: high
 confidence: medium

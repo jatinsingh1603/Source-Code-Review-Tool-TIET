@@ -1,6 +1,7 @@
 id: javascript.authz.route-without-auth
 languages:
 - javascript
+- typescript
 message: 'Route registered without an authentication middleware: worth checking who may call it'
 severity: medium
 confidence: low

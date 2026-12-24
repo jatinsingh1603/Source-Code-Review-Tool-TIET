@@ -37,6 +37,7 @@ def test_the_pack_loads_clean_and_stays_small(pack: RulePack) -> None:
     assert set(pack.languages) == {
         "python",
         "javascript",
+        "typescript",
         "c",
         "cpp",
         "php",
@@ -72,6 +73,7 @@ def test_every_rule_has_a_positive_and_a_negative_fixture(pack: RulePack) -> Non
             suffix = {
                 "python": "py",
                 "javascript": "js",
+                "typescript": "ts",
                 "c": "c",
                 "cpp": "cpp",
                 "php": "php",
@@ -114,6 +116,7 @@ def test_the_rule_ids_name_their_language_and_class(pack: RulePack) -> None:
         assert set(rule.languages) <= {
             "python",
             "javascript",
+            "typescript",
             "c",
             "cpp",
             "php",

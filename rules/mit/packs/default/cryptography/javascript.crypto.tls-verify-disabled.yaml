@@ -1,6 +1,7 @@
 id: javascript.crypto.tls-verify-disabled
 languages:
 - javascript
+- typescript
 message: Certificate verification switched off
 severity: high
 confidence: high

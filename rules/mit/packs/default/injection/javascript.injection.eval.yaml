@@ -1,6 +1,7 @@
 id: javascript.injection.eval
 languages:
 - javascript
+- typescript
 message: eval, Function or vm on variable data
 severity: high
 confidence: medium

@@ -1,6 +1,7 @@
 id: javascript.crypto.insecure-random
 languages:
 - javascript
+- typescript
 message: Math.random used where a secret or token is made
 severity: medium
 confidence: medium

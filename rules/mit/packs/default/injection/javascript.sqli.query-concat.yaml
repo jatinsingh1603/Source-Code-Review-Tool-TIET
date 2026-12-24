@@ -1,6 +1,7 @@
 id: javascript.sqli.query-concat
 languages:
 - javascript
+- typescript
 message: SQL query built by string concatenation or a template literal
 severity: high
 confidence: medium
