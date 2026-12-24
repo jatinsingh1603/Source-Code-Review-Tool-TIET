@@ -26,6 +26,7 @@ from codekavach.core.models import Language, Location, RawCode, RepoPath
 from codekavach.ingest.models import SourceFile
 from codekavach.parsing.callgraph import module_ids
 from codekavach.parsing.functions import FunctionRange, function_ranges
+from codekavach.parsing.imports import is_module_file, module_path
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.spec import REGISTRY, UnknownLanguageError
 from codekavach.parsing.symbols import SymbolTable
@@ -299,13 +300,13 @@ class ParseIndex:
         for ref in self.symbols_of(from_path).imports:
             if ref.bound != symbol_name or ref.origin != "internal":
                 continue
-            suffix = _module_suffix(ref.module)
+            suffix = module_path(ref.module)
             matches = [
                 path
                 for path in self._files
                 # The name test first: `in` on the lazy AST parses the file (cache of 32), so
                 # testing every file of a large project made each lookup re-parse all of it.
-                if suffix and _is_module(path, suffix) and path in self._ast
+                if suffix and is_module_file(path, suffix) and path in self._ast
             ]
             found = [
                 (path, r)
@@ -329,12 +330,12 @@ class ParseIndex:
         for ref in self.symbols_of(from_path).imports:
             if ref.bound != receiver:
                 continue
-            within = _module_suffix(ref.module)
+            within = module_path(ref.module)
             taken = ref.imported if ref.imported not in {None, "*", "default"} else None
             suffix = "/".join(part for part in (within, taken) if part)  # ``from app import db``
             here = from_path.rpartition("/")[0]
             beside = f"{here}/{suffix}" if here else suffix
-            paths = [path for path in self._files if suffix and _is_module(path, suffix)]
+            paths = [path for path in self._files if suffix and is_module_file(path, suffix)]
             near = [path for path in paths if path.rsplit(".", 1)[0] == beside]
             paths = near or (paths if ref.origin == "internal" else [])
             found = [
@@ -347,28 +348,3 @@ class ParseIndex:
             if len(found) == 1:
                 return found[0]
         return None
-
-
-_SCRIPT_EXTENSIONS: Final = (".d.ts", ".tsx", ".ts", ".jsx", ".js", ".mjs", ".cjs", ".mts", ".cts")
-
-
-def _module_suffix(module: str) -> str:
-    """The path tail a module name stands for, without extension.
-
-    A Python module (``a.b``, ``..pkg``) becomes ``a/b`` or ``pkg``. A script module that is a
-    path (``./util``, ``../lib/util.js``) loses its leading dots and slashes and its extension, so
-    both kinds can be compared with the path of a file.
-    """
-    if "/" not in module:
-        return module.lstrip(".").replace(".", "/")
-    tail = module.lstrip("./")
-    for extension in _SCRIPT_EXTENSIONS:
-        if tail.endswith(extension):
-            return tail[: -len(extension)]
-    return tail
-
-
-def _is_module(path: str, module_path: str) -> bool:
-    """Whether ``path`` (with its extension) is the file of the module ``module_path``."""
-    stem = path.rsplit(".", 1)[0]
-    return stem == module_path or stem.endswith("/" + module_path)

@@ -1258,7 +1258,9 @@ def import_stubs(
             ):
                 continue
             top = ref.module.lstrip(".").replace("/", ".").split(".")[0]
-            verbatim = ref.origin in {"stdlib", "third_party"} and resolved.is_public_module(top)
+            verbatim = ref.origin == "stdlib" or (
+                ref.origin == "third_party" and resolved.is_public_module(top)
+            )
             text = _import_line(ref, file.language, verbatim=verbatim)
             if text is None:
                 continue

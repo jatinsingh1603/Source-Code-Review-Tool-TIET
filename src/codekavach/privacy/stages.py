@@ -902,6 +902,7 @@ class PrivacyPrepareStage:
                 salt=ctx.scan_salt,
                 scan_id=str(ctx.scan_id),
                 coarse=privacy.redact.coarse_for(tier),
+                index=index,
             )
             resolved = []
             routes_of: dict[str, Routed] = {}

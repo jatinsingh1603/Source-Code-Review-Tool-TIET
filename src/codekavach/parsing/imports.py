@@ -1485,6 +1485,31 @@ def attach_imports(
     return table.model_copy(update={"imports": tuple(refs)})
 
 
+_SCRIPT_EXTENSIONS: Final = (".d.ts", ".tsx", ".ts", ".jsx", ".js", ".mjs", ".cjs", ".mts", ".cts")
+
+
+def module_path(module: str) -> str:
+    """The path tail a module name stands for, without extension.
+
+    A Python module (``a.b``, ``..pkg``) becomes ``a/b`` or ``pkg``. A script module that is a
+    path (``./util``, ``../lib/util.js``) loses its leading dots and slashes and its extension, so
+    both kinds can be compared with the path of a file.
+    """
+    if "/" not in module:
+        return module.lstrip(".\\").replace("\\", "/").replace(".", "/")
+    tail = module.lstrip("./")
+    for extension in _SCRIPT_EXTENSIONS:
+        if tail.endswith(extension):
+            return tail[: -len(extension)]
+    return tail
+
+
+def is_module_file(path: str, module: str) -> bool:
+    """Whether ``path`` (with its extension) is the file of ``module`` (a ``module_path``)."""
+    stem = path.rsplit(".", 1)[0]
+    return stem == module or stem.endswith("/" + module)
+
+
 __all__ = [
     "Classification",
     "DefaultImportResolver",
@@ -1498,7 +1523,9 @@ __all__ = [
     "c_header_names",
     "cpp_header_names",
     "extract_imports",
+    "is_module_file",
     "load_path_aliases",
+    "module_path",
     "node_builtin_names",
     "php_builtin_names",
     "php_namespaces",

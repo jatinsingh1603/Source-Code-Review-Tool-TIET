@@ -48,13 +48,15 @@ from codekavach.privacy.detect.runner import detect_all
 from codekavach.privacy.detect.terms import TERM_WORD
 from codekavach.privacy.errors import PseudonymError, RedactionError
 from codekavach.privacy.payload_facts import facts_of
-from codekavach.privacy.pseudonymise.engine import Pseudonymiser
+from codekavach.privacy.pseudonymise.engine import NameFacts, Pseudonymiser
 from codekavach.privacy.pseudonymise.generator import PseudonymGenerator
 from codekavach.privacy.pseudonymise.linemap import LineKind, PayloadLayout
 from codekavach.privacy.pseudonymise.mapping import MappingBatch, MappingEntry
 from codekavach.privacy.redact.numbering import PlaceholderNumbering
 from codekavach.privacy.redact.redactor import RedactionResult, Redactor
 from codekavach.privacy.slicing.elide import comment_prefix
+from codekavach.privacy.slicing.index import ParseIndex
+from codekavach.privacy.slicing.public_imports import with_public_imports
 from codekavach.privacy.slicing.stubs import PAYLOAD_VOCABULARY
 
 _RENAMED: Final = frozenset({PrivacyLevel.L2, PrivacyLevel.L3})
@@ -155,6 +157,8 @@ class Sanitiser:
     scan_id: str
     coarse: bool = False
     """Placeholders name the class of a value only (``privacy.redact.label_detail``)."""
+    index: ParseIndex | None = None
+    """The parsed files, for the public imports a slice had no room for."""
 
     def __repr__(self) -> str:
         return "Sanitiser(<scan>)"
@@ -165,20 +169,20 @@ class Sanitiser:
         level: PrivacyLevel,
         text: str,
         spans: tuple[TypedSpan, ...],
-    ) -> tuple[tuple[TypedSpan, ...], frozenset[str]]:
+    ) -> tuple[tuple[TypedSpan, ...], NameFacts | None]:
         """``spans`` without the terms in names and tags the pseudonymiser replaces.
 
-        The second value holds the public names it must replace for that.
+        The second value is what it must be given for that.
         """
         terms = [span for span in spans if span.kind is PlaceholderKind.TERM]
         if not terms or level not in _RENAMED:
-            return spans, frozenset()
-        names, hidden = self.engine.renamed_names(
+            return spans, None
+        names, facts = self.engine.renamed_names(
             slice_, text, [(span.start_byte, span.end_byte) for span in terms]
         )
         data = text.encode("utf-8")
         replaced = {span for span in terms if _in_names(data, span, names)}
-        return tuple(span for span in spans if span not in replaced), hidden
+        return tuple(span for span in spans if span not in replaced), facts
 
     def run(
         self,
@@ -194,6 +198,9 @@ class Sanitiser:
             SanitiseError: a step failed; nothing of the slice may be sent.
         """
         slice_ = without_markers(slice_)
+        # At L1 every name stays as it is, so none needs an import to be read as public.
+        if self.index is not None and level is not PrivacyLevel.L1:
+            slice_ = with_public_imports(slice_, self.index)
         try:
             layout = self.engine.layout(slice_, level)
             spans = detect_all(
@@ -204,7 +211,7 @@ class Sanitiser:
                 registry=self.registry,
             )
             spans = _in_client_text(layout, spans)
-            spans, hidden = self._without_renamed_terms(slice_, level, layout.text, spans)
+            spans, facts = self._without_renamed_terms(slice_, level, layout.text, spans)
             redaction = Redactor().redact(
                 layout.text, spans, numbering=self.numbering, coarse=self.coarse
             )
@@ -220,7 +227,7 @@ class Sanitiser:
                 level=level,
                 scan_id=self.scan_id,
                 generator=generator,
-                hidden=hidden,
+                facts=facts,
             )
         except (PseudonymError, NotImplementedError):
             raise SanitiseError(PRIVACY_PSEUDONYMISE_FAILED) from None

@@ -71,6 +71,7 @@ from codekavach.privacy.pseudonymise.mapping import MappingBatch, MappingEntry
 from codekavach.privacy.pseudonymise.perturb import apply_perturbations
 from codekavach.privacy.pseudonymise.plan import EditReason, file_labels
 from codekavach.privacy.pseudonymise.policy import DEFAULT_POLICY, LiteralPolicy, use_policy
+from codekavach.privacy.pseudonymise.project import ProjectNames, project_names
 from codekavach.privacy.pseudonymise.renamers.base import RenameReport
 from codekavach.privacy.pseudonymise.renamers.registry import RenamerRegistry, default_registry
 from codekavach.privacy.pseudonymise.structured import (
@@ -84,7 +85,7 @@ from codekavach.privacy.redact.redactor import RedactionResult
 from codekavach.privacy.slicing.elide import comment_prefix
 from codekavach.privacy.slicing.forms import StructuredForm, form_of
 
-PSEUDONYMISE_VERSION: Final = "e09.6"
+PSEUDONYMISE_VERSION: Final = "e09.7"
 """The version of the transformation. A change here invalidates cached verdicts, because a
 cached answer refers to the payload that a given version produced."""
 
@@ -121,6 +122,21 @@ class PseudonymisationResult:
 
     def __repr__(self) -> str:
         return f"PseudonymisationResult({self.provenance.level.value})"
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class NameFacts:
+    """What the names of a slice are, read before a redaction hides part of the text.
+
+    ``hidden`` holds the public names that contain a business word and are renamed for it.
+    ``project`` says which member calls name a function the slice defines.
+    """
+
+    hidden: frozenset[str]
+    project: ProjectNames
+
+    def __repr__(self) -> str:
+        return "NameFacts(<slice>)"
 
 
 class Pseudonymiser:
@@ -177,7 +193,7 @@ class Pseudonymiser:
         level: PrivacyLevel,
         scan_id: str,
         generator: PseudonymGenerator | None = None,
-        hidden: Collection[str] = (),
+        facts: "NameFacts | None" = None,
     ) -> PseudonymisationResult:
         """The payload, the mapping batch and the provenance of ``slice_``.
 
@@ -189,7 +205,7 @@ class Pseudonymiser:
         gets different tokens in different slices. The mapping batch holds only the tokens that
         appear in this payload, whatever else the generator has numbered.
 
-        ``hidden`` are the public names that ``renamed_names`` said to rename in this slice.
+        ``facts`` is what ``renamed_names`` read from this slice before its redaction.
 
         Raises:
             PseudonymError: any step failed; the message names the step and no text.
@@ -210,7 +226,7 @@ class Pseudonymiser:
                     level=level,
                     scan_id=scan_id,
                     generator=generator,
-                    hidden=frozenset(hidden),
+                    facts=facts,
                 )
             if self._perturbations:
                 result = apply_perturbations(result, self._perturbations, slice_)
@@ -222,23 +238,23 @@ class Pseudonymiser:
 
     def renamed_names(
         self, slice_: CodeSlice, text: str, terms: Sequence[tuple[int, int]] = ()
-    ) -> tuple[tuple[tuple[int, int], ...], frozenset[str]]:
-        """The byte ranges of ``text`` that ``process`` replaces, and the public names among them.
+    ) -> tuple[tuple[tuple[int, int], ...], "NameFacts | None"]:
+        """The byte ranges of ``text`` that ``process`` replaces when it is given the second value.
 
         ``text`` is the layout of ``slice_`` before its redaction and ``terms`` the byte ranges of
-        the business words in it. A public name that holds one of them is replaced as well, when
-        ``process`` is given it as ``hidden``: a placeholder inside a name is not code. Both are
-        empty when the text does not parse: then nothing may count on a name being replaced.
+        the business words in it. A public name that holds one of them is replaced as well: a
+        placeholder inside a name is not code. There are no ranges and no facts when the text does
+        not parse: then nothing may count on a name being replaced.
 
         Raises:
             PseudonymError: the names cannot be read.
         """
         try:
             if (form := _form(slice_)) is not None:
-                return replaced_words(text, form), frozenset()
-            parsed, classification, allowlist = self._classified(slice_, text)
+                return replaced_words(text, form), None
+            parsed, classification, allowlist, project = self._classified(slice_, text)
             if parsed.error_count or parsed.tree is None:
-                return (), frozenset()
+                return (), None
             data = text.encode("utf-8")
             words = [
                 (match.start(), match.end())
@@ -248,7 +264,8 @@ class Pseudonymiser:
             renamer = self._registry.get(slice_.language)
             hidden = renamer.public_names_at(parsed, classification, words)
             classification = classification.hiding(hidden)
-            return tuple(renamer.replaced_ranges(parsed, classification, allowlist)), hidden
+            ranges = tuple(renamer.replaced_ranges(parsed, classification, allowlist))
+            return ranges, NameFacts(hidden, project)
         except PseudonymError:
             raise
         except Exception as exc:  # noqa: BLE001 - fail closed: every failure aborts the candidate
@@ -257,9 +274,12 @@ class Pseudonymiser:
     # --- the steps -------------------------------------------------------------------------
 
     def _classified(
-        self, slice_: CodeSlice, text: str, hidden: frozenset[str] = frozenset()
-    ) -> tuple[ParsedFile, ClassificationResult, PublicAllowlist]:
-        """``text``, the layout of ``slice_``, parsed and with every name classified."""
+        self, slice_: CodeSlice, text: str, facts: "NameFacts | None" = None
+    ) -> tuple[ParsedFile, ClassificationResult, PublicAllowlist, ProjectNames]:
+        """``text``, a layout of ``slice_``, parsed and with every name classified.
+
+        Every level that is renamed has the layout of L3, so the lines of ``text`` are its lines.
+        """
         language = slice_.language
         # The payload is parsed under its own name, so the dialect (.tsx) comes from the slice.
         jsx = any(is_jsx_dialect(language, segment.path) for segment in slice_.segments)
@@ -271,8 +291,19 @@ class Pseudonymiser:
             project_root=self._root,
         )
         allowlist = PublicAllowlist.bundled(language, extra=self._extra)
-        classified = classify_all(parsed, table, allowlist=allowlist, hidden=hidden)
-        return parsed, classified, allowlist
+        project = (
+            project_names(slice_, layout_of(slice_, PrivacyLevel.L3), table)
+            if facts is None
+            else facts.project
+        )
+        classified = classify_all(
+            parsed,
+            table,
+            allowlist=allowlist,
+            hidden=() if facts is None else facts.hidden,
+            project=project,
+        )
+        return parsed, classified, allowlist, project
 
     def _process(
         self,
@@ -283,7 +314,7 @@ class Pseudonymiser:
         level: PrivacyLevel,
         scan_id: str,
         generator: PseudonymGenerator | None,
-        hidden: frozenset[str],
+        facts: NameFacts | None,
     ) -> PseudonymisationResult:
         layout = layout_of(slice_, level)
         _check_redaction(layout, redaction)
@@ -312,7 +343,7 @@ class Pseudonymiser:
             level=level,
             scan_id=scan_id,
             generator=generator,
-            hidden=hidden,
+            facts=facts,
         )
 
     @staticmethod
@@ -362,12 +393,12 @@ class Pseudonymiser:
         level: PrivacyLevel,
         scan_id: str,
         generator: PseudonymGenerator | None,
-        hidden: frozenset[str],
+        facts: NameFacts | None,
     ) -> PseudonymisationResult:
         language = slice_.language
         spec = REGISTRY.get(language)
         renamer = self._registry.get(language)
-        parsed, classification, allowlist = self._classified(slice_, redaction.text, hidden)
+        parsed, classification, allowlist, _ = self._classified(slice_, redaction.text, facts)
         generator = generator if generator is not None else PseudonymGenerator(salt)
         labels = file_labels(generator, (segment.path for segment in slice_.segments))
         plan, report = renamer.plan_with_report(

@@ -1,0 +1,24 @@
+{
+  "body": {
+    "content": {
+      "cited_lines": [],
+      "confidence": "high",
+      "cwe": [
+        502
+      ],
+      "explanation": "Mock analysis of payload 8d88f5e028cf: the data flow was not executed.",
+      "exploit_scenario": "",
+      "impact": "",
+      "is_vulnerable": false,
+      "needs_context": [],
+      "remediation": "",
+      "sanitiser": "",
+      "sanitiser_line": 0,
+      "secure_example": "",
+      "secure_example_language": "",
+      "severity": "info"
+    }
+  },
+  "payload_hash": "8d88f5e028cf5520a2f72ad2b8616928eeb829354c937a4e560a646fdc295618",
+  "status": 200
+}

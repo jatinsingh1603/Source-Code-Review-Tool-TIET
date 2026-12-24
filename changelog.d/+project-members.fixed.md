@@ -1,0 +1,1 @@
+Privacy: a call such as `accounts.close(conn, id)` or `self.close()` now carries the same stand-in as the project's own `close` in the same payload. It kept its name when a public library has a method of that name, so the model could not tell which function was called and the client's own name stayed readable.

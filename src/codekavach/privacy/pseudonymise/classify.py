@@ -66,6 +66,10 @@ their occurrences carry ``DYNAMIC_CODE`` so that a file containing one is treate
 schema is INTERNAL with ``SERIALISATION_FIELD``, so that E09-04 renames the definition and its
 string form together. JSON keys written as string literals are E09-03's concern.
 
+**A project function with a public name.** ``accounts.close(...)`` is renamed when the payload holds
+the project's own ``close``, so that call and definition carry one token (``pseudonymise.project``).
+``conn.close()`` on an object of unknown type stays a public name.
+
 **A public name that holds a business word.** A client may list ``ledger`` while the code calls a
 library's ``ledger_entries``. A placeholder inside the name is not code and the name in clear is
 refused by the guard, so the caller passes such names as ``hidden`` and they are renamed.
@@ -98,6 +102,7 @@ from codekavach.parsing.imports import DefaultImportResolver, ImportRef, ImportR
 from codekavach.parsing.scopes import UNRESOLVED
 from codekavach.parsing.symbols import Symbol, SymbolTable
 from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist
+from codekavach.privacy.pseudonymise.project import OWN_RECEIVERS, ProjectNames
 
 if TYPE_CHECKING:
     from codekavach.parsing.models import ParsedFile
@@ -152,6 +157,7 @@ class Rule(StrEnum):
     INCOMPLETE_TABLE = "incomplete_table"
     CLIENT_ALIAS = "client_alias"
     HIDDEN_TERM = "hidden_term"
+    PROJECT_MEMBER = "project_member"
     DEFAULT_INTERNAL = "default_internal"
 
 
@@ -244,6 +250,7 @@ class _Verdict(NamedTuple):
 _MAGIC_VERDICT: Final = _Verdict(IdentifierClass.PUBLIC, Rule.MAGIC)
 _EXTRA_VERDICT: Final = _Verdict(IdentifierClass.PUBLIC, Rule.EXTRA)
 _DEFAULT_VERDICT: Final = _Verdict(IdentifierClass.INTERNAL, Rule.DEFAULT_INTERNAL)
+_PROJECT_VERDICT: Final = _Verdict(IdentifierClass.INTERNAL, Rule.PROJECT_MEMBER)
 _LIBRARY_VERDICT: Final = _Verdict(IdentifierClass.PUBLIC, Rule.MEMBER_NAME, ("builtins",))
 _RECEIVER_VERDICT: Final = _Verdict(IdentifierClass.PUBLIC, Rule.RECEIVER, depends_on_table=True)
 
@@ -266,6 +273,11 @@ _GO_HOST_SEGMENTS: Final = 3  # github.com/owner/repo
 # receiver spelled after the client (``account``) is still renamed.
 _RECEIVER_NAMES: Final = frozenset({"self", "cls"})
 _NEWLINE: Final = chr(10)
+_NO_PROJECT: Final = ProjectNames()
+# What is written before a member: the word, and whether it is a member itself (``a.b.close``).
+_WRITTEN_BASE: Final = re.compile(r"(\.|->|::)?\s*(\$?[\w$]+)\s*(?:[?!]?\.|\??->|::)\s*$")
+_BASE_WINDOW: Final = 200
+_GO_RECEIVER: Final = re.compile(r"^func\s*\(\s*(\w+)\s", re.MULTILINE)
 
 
 class _Tally:
@@ -327,7 +339,7 @@ def _reaches_packages(verdict: "_Verdict") -> bool:
     return verdict.classification is IdentifierClass.PUBLIC or verdict.rule is Rule.CLIENT_ALIAS
 
 
-def _top_package(module: str, language: Language) -> str:
+def top_package(module: str, language: Language) -> str:
     """The package of a module string: ``flask.ext`` is ``flask``, ``@x/y/z`` is ``@x/y``.
 
     Java and Kotlin key a package by its first two segments (``java.sql``,
@@ -419,8 +431,14 @@ class _Run:
     """One classification of one file. Holds the memo and the counters; discarded afterwards."""
 
     def __init__(
-        self, table: SymbolTable, allowlist: PublicAllowlist, parsed: "ParsedFile | None"
+        self,
+        table: SymbolTable,
+        allowlist: PublicAllowlist,
+        parsed: "ParsedFile | None",
+        project: ProjectNames = _NO_PROJECT,
     ) -> None:
+        self._project = project
+        self._defined: frozenset[str] | None = None
         self._table = table
         self._symbols = table.symbols
         self._allowlist = allowlist
@@ -443,7 +461,7 @@ class _Run:
                 self._refs_by_name.setdefault(ref.bound, ref)
         self._listing = self._scope_listing()
         self._wildcards = frozenset(
-            _top_package(ref.module, self._language)
+            top_package(ref.module, self._language)
             for ref in table.imports
             if ref.imported == "*" and self._import(ref).classification is IdentifierClass.PUBLIC
         )
@@ -484,7 +502,7 @@ class _Run:
             if allowlist.kind_of(package) in ("builtin", "pseudo"):
                 scope.add(package)
         for ref in self._table.imports:
-            top = _top_package(ref.module, self._language)
+            top = top_package(ref.module, self._language)
             if self._is_internal(ref, top):
                 continue
             if ref.origin == "stdlib" or allowlist.is_public_module(top):
@@ -738,7 +756,7 @@ class _Run:
         return ref.conservative or ref.origin == "internal"
 
     def _import(self, ref: ImportRef) -> _Verdict:
-        top = _top_package(ref.module, self._language)
+        top = top_package(ref.module, self._language)
         if self._is_internal(ref, top):
             return _Verdict(IdentifierClass.INTERNAL, Rule.INTERNAL_IMPORT, depends_on_table=True)
         if ref.origin == "stdlib":
@@ -872,9 +890,58 @@ class _Run:
         if not resolved:
             self._tally.unresolved_base += 1
         named = self._name_level(symbol.name, listed=True)
-        if named is not None:
-            return named
-        return _DEFAULT_VERDICT
+        if named is None:
+            return _DEFAULT_VERDICT
+        if (base is None or not base.packages) and self._names_project_function(index, symbol):
+            return _PROJECT_VERDICT
+        return named
+
+    def _names_project_function(self, index: int, symbol: Symbol) -> bool:
+        """Whether the member is a function of the project whose definition this text renames.
+
+        ``accounts.close(...)`` and ``self.close()`` name the ``def close`` or its stub in the same
+        payload (``project.project_names``). A definition that stays in clear needs nothing: both
+        ends read the same. An object that the text binds (a parameter, a local) is no module.
+        """
+        project = self._project
+        if symbol.name not in project.methods and symbol.name not in project.functions:
+            return False
+        start = self._start_of(index)
+        offset = max(0, start - _BASE_WINDOW)
+        written = _WRITTEN_BASE.search(self._source[offset:start])
+        if written is None or written[1] is not None or symbol.name not in self._renamed():
+            return False
+        base = written[2]
+        if self._is_own_receiver(base):
+            return symbol.name in project.methods
+        return (base, symbol.name) in project.members and self._may_be_module(
+            self._by_end.get(offset + written.end(2))
+        )
+
+    def _is_own_receiver(self, base: str) -> bool:
+        return base in OWN_RECEIVERS or (
+            self._language is Language.GO and base in _GO_RECEIVER.findall(self._source)
+        )
+
+    def _may_be_module(self, index: int | None) -> bool:
+        """Whether the name at ``index`` is unbound, imported or a class: no local object."""
+        if index is None:
+            return True
+        owner = self._symbols[index]
+        bound = owner.scope_id != UNRESOLVED and owner.kind != "class"
+        return not bound or (owner.name, owner.scope_id) in self._refs
+
+    def _renamed(self) -> frozenset[str]:
+        """The names of the functions and methods whose definition in this text is INTERNAL."""
+        if self._defined is None:
+            self._defined = frozenset(
+                symbol.name
+                for index, symbol in enumerate(self._symbols)
+                if symbol.is_definition
+                and symbol.kind in {"function", "method"}
+                and self.verdict(index).classification is IdentifierClass.INTERNAL
+            )
+        return self._defined
 
     def _enclosing_paren(self, start: int) -> tuple[int | None, int]:
         """The ``(`` that encloses offset ``start``, and the top-level commas between it and start.
@@ -1143,9 +1210,14 @@ class IdentifierClassifier:
     """
 
     def __init__(
-        self, symbols: SymbolTable, imports: ImportResolver, allowlist: PublicAllowlist
+        self,
+        symbols: SymbolTable,
+        imports: ImportResolver,
+        allowlist: PublicAllowlist,
+        project: ProjectNames = _NO_PROJECT,
     ) -> None:
         self._symbols = symbols
+        self._project = project
         self._imports = imports
         self._allowlist = allowlist
         self._parsed: ParsedFile | None = None
@@ -1160,7 +1232,7 @@ class IdentifierClassifier:
     def classify_file(self) -> ClassificationResult:
         """The decisions of every occurrence of the table, computed once."""
         if self._result is None:
-            self._result = _Run(self._symbols, self._allowlist, self._parsed).run()
+            self._result = _Run(self._symbols, self._allowlist, self._parsed, self._project).run()
         return self._result
 
     def classify(self, symbol: Symbol) -> IdentifierClass:
@@ -1185,19 +1257,21 @@ def classify_all(
     allowlist: PublicAllowlist | None = None,
     imports: ImportResolver | None = None,
     hidden: Collection[str] = (),
+    project: ProjectNames = _NO_PROJECT,
 ) -> ClassificationResult:
     """Classify every identifier occurrence of ``parsed``, whose symbol table is ``symbols``.
 
     ``allowlist`` defaults to the bundled allowlist of the file's language; pass one built with
     ``PublicAllowlist.from_settings`` to apply ``privacy.public_allowlist_extra``. A name in
     ``hidden`` is INTERNAL even when it is public: it holds a business word of the client.
+    ``project`` says which member calls name a function that the text defines.
 
     Raises:
         NoAllowlistError: no allowlist is bundled for the file's language.
     """
     resolved = allowlist or PublicAllowlist.bundled(parsed.language)
     resolver = imports or DefaultImportResolver(parsed.language)
-    classifier = IdentifierClassifier(symbols, resolver, resolved)
+    classifier = IdentifierClassifier(symbols, resolver, resolved, project)
     classifier.attach(parsed)
     return classifier.classify_file().hiding(hidden)
 
@@ -1212,4 +1286,5 @@ __all__ = [
     "IdentifierClassifier",
     "Rule",
     "classify_all",
+    "top_package",
 ]

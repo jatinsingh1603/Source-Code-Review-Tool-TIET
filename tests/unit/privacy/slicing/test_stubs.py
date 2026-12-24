@@ -15,7 +15,14 @@ from hypothesis import strategies as st
 from tree_sitter import Node
 
 from codekavach.config import Settings
-from codekavach.core.models import CodeSlice, Language, StubReason
+from codekavach.core.models import (
+    CodeRegion,
+    CodeSlice,
+    Language,
+    RawCode,
+    SliceSegment,
+    StubReason,
+)
 from codekavach.parsing import parse
 from codekavach.parsing.functions import FunctionRange
 from codekavach.parsing.models import ParsedFile
@@ -31,6 +38,7 @@ from codekavach.privacy.slicing.stubs import (
     callees_of,
     effect_summary,
     function_node,
+    import_stubs,
     is_valid_summary,
     make_stubs,
     parameter_names,
@@ -429,6 +437,24 @@ def test_an_internal_import_loses_its_module_path_and_a_public_one_is_kept() -> 
     assert not any("billing" in t for t in texts)
     _, roomy, _ = build(sources, ("post.py", 7), budget=60)
     assert not [s for s in roomy.stubs if s.reason is StubReason.IMPORT_CONTEXT]  # imports are in
+
+
+def test_a_standard_import_outside_the_slice_keeps_its_name() -> None:
+    """``sqlite3.Connection`` read as ``var_43.Connection``: the import line said ``_internal``."""
+    sources = {
+        "store.py": (
+            "import contextlib\nimport sqlite3\nfrom hashlib import md5\n\n\n"
+            "def opened(path):\n    with contextlib.suppress(sqlite3.Error):\n"
+            "        return sqlite3.connect(md5(path))\n"
+        ),
+    }
+    body = SliceSegment(
+        path="store.py",
+        region=CodeRegion(start_line=6, end_line=8),
+        text=RawCode("\n".join(sources["store.py"].split("\n")[5:8])),
+    )
+    texts = [stub.signature.expose() for stub in import_stubs([body], make_index(sources))]
+    assert texts == ["import contextlib", "import sqlite3", "from hashlib import md5"]
 
 
 # --- budget, order, duplicates ----------------------------------------------------------------
