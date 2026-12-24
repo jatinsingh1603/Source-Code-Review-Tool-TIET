@@ -34,9 +34,9 @@ class TriageTask(TemplatedTask):
     def __init__(self, version: str = PROMPT_VERSION) -> None:
         super().__init__(TASK_NAME, version)
 
-    def answer_schema(self) -> dict[str, object]:
+    def answer_schema(self, *, limits: bool = False) -> dict[str, object]:
         """The triage wire schema, ``TriageAnswer`` (the explanation first)."""
-        return triage_answer_schema()
+        return triage_answer_schema(limits=limits)
 
     def parse_answer(self, text: str) -> ParsedAnswer:
         """The verdict and the exploit preconditions of a ``TriageAnswer`` body.

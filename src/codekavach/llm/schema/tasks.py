@@ -273,15 +273,18 @@ def _close(node: Any) -> None:
             _close(item)
 
 
-def schema_for(model: type[BaseModel]) -> dict[str, object]:
-    """The strict-mode JSON Schema of ``model`` (a fresh copy on every call)."""
+def schema_for(model: type[BaseModel], *, limits: bool = False) -> dict[str, object]:
+    """The strict-mode JSON Schema of ``model`` (a fresh copy on every call).
+
+    ``limits`` keeps the lengths and bounds, for a server that enforces them (``schema.portable``).
+    """
     raw = model.model_json_schema(mode="validation")
     definitions: dict[str, Any] = raw.get("$defs", {})
     offer_supported_context(definitions)
     schema: dict[str, Any] = _inline(raw, definitions)
     _close(schema)
     # JSON Schema keywords that strict modes reject: the length bounds stay in the prose.
-    strip_unsupported(schema)
+    strip_unsupported(schema, enforced=limits)
     return schema
 
 

@@ -174,8 +174,8 @@ class _Bound:
     def render_parts(self, payload: SanitisedPayload, facts: CandidateFacts) -> tuple[str, str]:
         return self._task.render_parts(payload, facts, **self._options)
 
-    def output_schema(self) -> dict[str, object]:
-        return self._task.output_schema()
+    def output_schema(self, *, limits: bool = False) -> dict[str, object]:
+        return self._task.output_schema(limits=limits)
 
     def static_text(self, payload: SanitisedPayload) -> tuple[str, ...]:
         return self._task.static_text(payload)

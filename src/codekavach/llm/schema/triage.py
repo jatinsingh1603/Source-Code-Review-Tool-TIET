@@ -139,10 +139,10 @@ class TriageAnswer(LLMVerdict):
 
 
 @cache
-def _built_answer() -> dict[str, object]:
+def _built_answer(limits: bool) -> dict[str, object]:
     schema = renamed_first(_reordered(TriageAnswer.llm_output_schema()), EXPLANATION)
     schema["properties"][EXPLANATION]["description"] = EXPLANATION_DESCRIPTION  # type: ignore[index]
-    strip_unsupported(schema, state_limits=True)
+    strip_unsupported(schema, state_limits=True, enforced=limits)
     return schema
 
 
@@ -161,9 +161,10 @@ def as_named_by(template: str, schema: dict[str, object]) -> dict[str, object]:
     return schema
 
 
-def triage_answer_schema() -> dict[str, object]:
+def triage_answer_schema(*, limits: bool = False) -> dict[str, object]:
     """The JSON Schema of the triage wire answer (``TriageAnswer``), the explanation first.
 
     Only keywords that every vendor's structured-output mode accepts (``schema.portable``).
+    ``limits`` adds the lengths and bounds, for a server that enforces them.
     """
-    return copy.deepcopy(_built_answer())
+    return copy.deepcopy(_built_answer(limits))

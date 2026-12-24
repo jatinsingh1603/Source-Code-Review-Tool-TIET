@@ -363,3 +363,27 @@ def test_a_pinned_mode_is_not_changed() -> None:
     vendor = Vendor(_refuses_forced_tool, ANSWERS["anthropic"])
     result = ask(managed(vendor), adapter("anthropic", structured_mode="forced_tool"))
     assert result.status == 400 and len(vendor.sent) == 1
+
+
+def test_only_ollama_is_sent_the_limits_its_grammar_enforces() -> None:
+    """Without them a small model writes, for example, six CWE numbers and the answer is lost."""
+
+    def keywords(node: Any) -> set[str]:
+        if isinstance(node, list):
+            return set().union(*map(keywords, node))
+        if not isinstance(node, dict):
+            return set()
+        return set(node).union(*map(keywords, node.values()))
+
+    schema = body("ollama")["format"]
+    fields = schema["properties"]
+    assert fields["cwe"]["maxItems"] == 5
+    assert (fields["cwe"]["items"]["minimum"], fields["cwe"]["items"]["maximum"]) == (1, 99999)
+    assert fields["cited_lines"]["maxItems"] == 20
+    assert fields["needs_context"]["items"]["properties"]["symbol"]["maxLength"] == 128
+    # a llama.cpp grammar refuses more than 2000 repetitions; validation still holds the length
+    assert "maxLength" not in fields["explanation"]
+    # the same fields otherwise, and every other vendor would answer 400 to a limit
+    assert set(fields) == set(TASK.output_schema()["properties"])  # type: ignore[call-overload]
+    for kind in sorted(FIELDS.keys() - {"ollama"}):
+        assert not keywords(body(kind)) & {"maxItems", "maxLength", "minimum", "maximum"}, kind

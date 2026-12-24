@@ -6,6 +6,10 @@ The vendors compile the answer schema into a grammar, and each refuses the keywo
 does not know: Anthropic, Bedrock and OpenAI's strict mode answer 400 to a numeric bound or an
 array length. The adapters therefore send schemas without them. Nothing is lost by it: the answer
 is validated against the Pydantic model afterwards, bounds included, whatever the vendor enforced.
+
+Ollama is the exception (``enforced``): its grammar holds a model to an array length and to a
+numeric bound. A small local model often breaks one that only the description states, and the whole
+answer is then rejected.
 """
 
 from typing import Any, Final
@@ -27,16 +31,27 @@ UNSUPPORTED: Final = frozenset(
 )
 
 
-def strip_unsupported(node: Any, *, state_limits: bool = False) -> None:
+# The limits a llama.cpp grammar enforces. It refuses more than 2000 repetitions, so the length of
+# a long text is left to validation.
+ENFORCEABLE: Final = frozenset({"maxItems", "maxLength", "maximum", "minimum"})
+MAX_ENFORCED_LENGTH: Final = 1000
+
+
+def _enforceable(key: str, limit: Any) -> bool:
+    return key in ENFORCEABLE and not (key == "maxLength" and limit > MAX_ENFORCED_LENGTH)
+
+
+def strip_unsupported(node: Any, *, state_limits: bool = False, enforced: bool = False) -> None:
     """Remove the unsupported keywords of ``node`` in place, at every depth.
 
     The keys of a ``properties`` map are field names, not keywords, and are left alone. With
     ``state_limits`` a removed array length is stated in the description, unless that names a limit
-    already, so the model is still told what validation will apply.
+    already, so the model is still told what validation will apply. ``enforced`` keeps the limits
+    that a grammar can hold the model to.
     """
     if isinstance(node, list):
         for item in node:
-            strip_unsupported(item, state_limits=state_limits)
+            strip_unsupported(item, state_limits=state_limits, enforced=enforced)
         return
     if not isinstance(node, dict):
         return
@@ -45,10 +60,11 @@ def strip_unsupported(node: Any, *, state_limits: bool = False) -> None:
         if not any(words in text.lower() for words in ("up to", "at most")):
             node["description"] = f"{text} At most {node['maxItems']} items.".strip()
     for key in UNSUPPORTED & node.keys():
-        del node[key]
+        if not (enforced and _enforceable(key, node[key])):
+            del node[key]
     for key, value in node.items():
         if key == "properties" and isinstance(value, dict):
             for schema in value.values():
-                strip_unsupported(schema, state_limits=state_limits)
+                strip_unsupported(schema, state_limits=state_limits, enforced=enforced)
         else:
-            strip_unsupported(value, state_limits=state_limits)
+            strip_unsupported(value, state_limits=state_limits, enforced=enforced)

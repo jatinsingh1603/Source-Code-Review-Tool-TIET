@@ -56,8 +56,11 @@ class ReviewTask(Protocol):
         """The user-visible prompt: the fixed rubric, then the delimited client material."""
         ...
 
-    def output_schema(self) -> dict[str, object]:
-        """The JSON Schema of the answer, with the free-text analysis field first."""
+    def output_schema(self, *, limits: bool = False) -> dict[str, object]:
+        """The JSON Schema of the answer, with the free-text analysis field first.
+
+        ``limits`` keeps the lengths and bounds, which only some servers accept in a schema.
+        """
         ...
 
     @property

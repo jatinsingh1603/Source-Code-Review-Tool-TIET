@@ -12,7 +12,8 @@ from the kind and the host in the settings (E03), and the egress guard applies t
 
 The request goes to ``<base_url>/api/chat`` with the rubric as the system message, the client
 material as the user message and the schema as ``format``, which Ollama uses for structured output.
-Sending is the transport's job.
+Sending is the transport's job. The schema keeps its array lengths and numeric bounds, which Ollama
+enforces while the model writes; without them a small model often gives an answer that is rejected.
 
 **The context is always sized.** Ollama loads a model with a context as small as 4096 tokens unless
 the request says otherwise, and cuts a longer prompt without an error: the model would then judge
@@ -115,7 +116,7 @@ class OllamaProvider(HttpProvider):
             },
         }
         if request.structured_mode == StructuredMode.JSON_SCHEMA:
-            document["format"] = task.output_schema()
+            document["format"] = task.output_schema(limits=True)
         elif request.structured_mode == StructuredMode.JSON_OBJECT:
             document["format"] = "json"
         if request.reasoning_effort is not None:

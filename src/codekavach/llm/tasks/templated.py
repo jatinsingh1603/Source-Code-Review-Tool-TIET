@@ -179,15 +179,15 @@ class TemplatedTask:
             return ""
         return examples_block(select_examples(candidate_facts.cwe, limit=self.few_shot_limit))
 
-    def output_schema(self) -> dict[str, object]:
+    def output_schema(self, *, limits: bool = False) -> dict[str, object]:
         """The answer schema, its first field named as this version of the prompt names it."""
-        return as_named_by(self._template.text, self.answer_schema())
+        return as_named_by(self._template.text, self.answer_schema(limits=limits))
 
-    def answer_schema(self) -> dict[str, object]:
+    def answer_schema(self, *, limits: bool = False) -> dict[str, object]:
         """The schema of the answer model (the analysis or explanation field first)."""
         if self.answer_model is None:
             raise NotImplementedError
-        return schema_for(self.answer_model)
+        return schema_for(self.answer_model, limits=limits)
 
     def parse_text(self, text: str) -> BaseModel:
         """Validate the model's JSON text as this task's answer.
@@ -346,7 +346,10 @@ class TemplatedTask:
         pieces.extend(PERSPECTIVES if "{{PERSPECTIVE}}" in self._template.text else ())
         pieces.extend((NOTICE_TAIL, CANARY_LINE, CLOSING_NOTICE.strip()))
         pieces.extend(text.strip() for text in CHALLENGES.values())
-        pieces.append(json.dumps(self.output_schema(), sort_keys=True, separators=(",", ":")))
+        pieces.extend(  # as either kind of server is sent it
+            json.dumps(self.output_schema(limits=limits), sort_keys=True, separators=(",", ":"))
+            for limits in (False, True)
+        )
         if not self.material_is_facts:
             candidate_facts = CandidateFacts.from_payload(payload)
             head = facts_header(candidate_facts)

@@ -231,7 +231,7 @@ def test_the_local_provider_declares_local_and_builds_a_chat_request() -> None:
     assert request.url == "http://127.0.0.1:11434/api/chat"
     body = json.loads(request.body)
     assert body["stream"] is False and body["model"] == "llama3:8b"
-    assert body["format"] == TASK.output_schema()
+    assert body["format"] == TASK.output_schema(limits=True)
     assert [each["role"] for each in body["messages"]] == ["system", "user"]
     assert "SELECT * FROM tbl_7" in body["messages"][1]["content"]
     assert "SELECT * FROM tbl_7" not in body["messages"][0]["content"]
