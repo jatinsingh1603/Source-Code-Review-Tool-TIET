@@ -8,6 +8,7 @@ scans anything.
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
@@ -33,9 +34,17 @@ def engine_options(settings: Settings, engine_id: str) -> EngineOptions | None:
 
 
 def executable_for(settings: Settings, engine_id: str, default: str) -> str:
-    """The executable to run: the operator's ``executable`` setting, else ``default`` on PATH."""
+    """The executable to run: the operator's ``executable`` setting, else ``default``.
+
+    ``default`` is looked up on PATH. When it is not there but was installed into the environment
+    of CodeKavach (``pipx inject codekavach bandit``), the copy beside our interpreter is used: a
+    tool installer puts only the commands of CodeKavach itself on PATH.
+    """
     options = engine_options(settings, engine_id)
-    return str(options.executable) if options and options.executable else default
+    if options and options.executable:
+        return str(options.executable)
+    beside = shutil.which(default, path=str(Path(sys.executable).parent))
+    return beside if beside and shutil.which(default) is None else default
 
 
 def extra_args(settings: Settings, engine_id: str) -> tuple[str, ...]:

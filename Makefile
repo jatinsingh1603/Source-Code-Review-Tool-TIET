@@ -17,6 +17,7 @@ PYTEST_ARGS ?=
 .PHONY: help setup fmt fmt-check lint type contracts test test-unit test-integration test-e2e \
 	test-privacy test-security test-fuzz fuzz hostile privacy privacy-nightly privacy-record release-tag cov cov-privacy perf check lock-check build adr clean hooks hooks-update schemas schemas-check licences telemetry-check \
 	security security-offline security-snapshot security-tools notices \
+	release-environment release-prepare release-check release-dashboard release-artefacts release-dry-run \
 	changelog-draft changelog-check docs-check docs docs-serve claims prepush
 
 help: ## Show this help
@@ -174,6 +175,35 @@ changelog-check: ## Check the names of the changelog fragments
 # rewrite files that check reads, and a failure should name the first broken gate.
 .NOTPARALLEL: prepush
 prepush: check hooks docs-check changelog-check licences telemetry-check ## Run check, hooks, docs-check, changelog-check, licences and telemetry-check in that order
+
+release-prepare: ## Set VERSION=X.Y.Z in every file and write the changelog; read the diff and commit it
+	uv run python -m tools.release.prepare "$(VERSION)" $(PREPARE_ARGS)
+	uv lock --check
+	$(MAKE) helm-goldens
+
+# The licences and the bill of materials are read from the installed packages of every extra.
+release-environment: ## Install the locked packages of every extra
+	uv sync --quiet --locked --all-extras
+
+release-check: release-environment lock-check schemas-check docs-check licences ## Say what TAG=vX.Y.Z still needs; tags nothing
+	uv run python tools/dev/release_gate.py check "$(TAG)"
+
+RELEASE_DIR ?= build/release
+release-dashboard: ## Build the dashboard that the wheel carries
+	npm --prefix ui ci --no-audit --no-fund
+	npm --prefix ui run build
+
+release-artefacts: release-environment release-dashboard ## Build the files of a release into RELEASE_DIR and check them
+	uv run python -m tools.release.notices --check
+	uv run python -m tools.release.build build "$(RELEASE_DIR)" $(RELEASE_ARGS)
+	cp NOTICE.md "$(RELEASE_DIR)/NOTICE.md"
+	uv run python -m tools.release.sbom "$(RELEASE_DIR)"
+	uv run python -m tools.release.sbom "$(RELEASE_DIR)" --spec spdx
+	uv run python -m tools.release.build manifest "$(RELEASE_DIR)"
+	uv run python -m tools.release.verify "$(RELEASE_DIR)"
+
+release-dry-run: release-artefacts ## Do what a release does without publishing: build, check, install, scan
+	uv run python -m tools.release.tryout "$(RELEASE_DIR)"
 
 build: ## Build the wheel and the sdist
 	uv build

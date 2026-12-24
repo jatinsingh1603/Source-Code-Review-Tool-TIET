@@ -96,7 +96,8 @@ Some pins are renewed by hand, before each release:
 
 - the digests that the images take from `ARG` lines: `deploy/docker/refresh-digests.sh`;
 - the images of the compose files, and the pinned tools of the first table;
-- the hooks of `.pre-commit-config.yaml`: `make hooks-update`.
+- the hooks of `.pre-commit-config.yaml`: `make hooks-update`;
+- the build backend, `tools/release/build-constraints.txt`, with the command in its first lines.
 
 ## Left out on purpose
 

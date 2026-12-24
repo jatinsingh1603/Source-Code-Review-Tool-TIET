@@ -132,6 +132,8 @@ nav:
   - Getting started:
       - getting-started/index.md
       - Installation: guide/install.md
+      - Installation reference: reference/installation.md
+      - Upgrading: UPGRADING.md
       - Offline self-test: guide/selftest.md
       - Hand-over: handover.md
       - Sample report: samples/README.md
@@ -217,6 +219,7 @@ nav:
       - Security: security/index.md
       - Hostile input review: security/hostile-input-review.md
       - Dependency policy: security/dependency-policy.md
+      - Release sign-off: security/release-signoff.md
       - Writing rules: developer/writing-rules.md
       - Publishing a plugin: developer/publishing-a-plugin.md
       - Process:
@@ -295,3 +298,4 @@ nav:
           - "ADR-0030: a change is judged by its base": adr/0030-a-change-is-judged-by-its-base.md
           - "ADR-0031: a provider added on the dashboard stays inside the machine's allow-list": adr/0031-providers-added-on-the-dashboard.md
           - "ADR-0032: findings about something missing show the whole function": adr/0032-findings-about-something-missing-show-the-whole-function.md
+          - "ADR-0033: release contents, versions and distribution": adr/0033-release-contents-versions-and-distribution.md

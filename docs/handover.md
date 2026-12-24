@@ -12,12 +12,13 @@ For the team that receives CodeKavach: what is delivered, how to check it, what 
 | Documentation | `README.md` and `docs/`; `make docs` builds the site for offline reading |
 | Sample report | Every format from one scan of the sample project, in [`docs/samples`](samples/README.md) |
 | Sample projects | `fixtures/kavachbank`, `fixtures/ledgerly`, `fixtures/shopfront` and `fixtures/polyglot`: synthetic, deliberately vulnerable, with the list of what was planted. Never deploy them |
+| Notices | [`NOTICE.md`](../NOTICE.md): the work of others in the product, and its licences |
 | Tests and measurements | `tests/`, the evaluation harness `codekavach eval`, and its [published results](research/results/README.md) |
 
 Not delivered:
 
 - **A model key.** Use your own, a model on your own network, or none: the engines work without a model.
-- **A published release.** No version has been tagged yet, so there are no files to download and no image to pull: the set-up scripts build from the checkout. [Releasing](process/releasing.md) describes how a maintainer makes one; a release carries the wheel, the extension, a sample report and `SHA256SUMS`.
+- **A published release.** No version has been tagged yet, so there are no files to download and no image to pull: the set-up scripts build from the checkout. [Releasing](process/releasing.md) describes how a maintainer makes one, with or without GitHub Actions, and `make release-dry-run` builds and tries the same files without publishing them. The first stable release also needs two people who sign the [checklist](security/release-signoff.md): that is still open.
 
 ## Check what you received
 

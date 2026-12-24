@@ -14,20 +14,13 @@ from pathlib import Path
 
 import pytest
 import yaml
+from tools.release.prepare import BUILD
 
 from codekavach import __version__
 
 ROOT = Path(__file__).resolve().parents[3]
 VERSION: str = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"]["version"]
 RELEASE = re.sub(r"(a|b|rc)\d+|\.dev\d+", "", VERSION)
-BUILD = {
-    "docker-compose.yml": r"\$\{CODEKAVACH_VERSION:-([^}]+)\}",
-    ".env.example": r"^#?CODEKAVACH_VERSION=(\S+)$",
-    "deploy/docker/Dockerfile.server": r"^ARG VERSION=(\S+)$",
-    "deploy/docker/Dockerfile.cli": r"^ARG VERSION=(\S+)$",
-    "deploy/docker/Dockerfile.full": r"^ARG VERSION=(\S+)$",
-    "docs/guide/deploy.md": r"^\| `VERSION`, `REVISION` \| `([^`]+)`",
-}
 # Ways to say "download the release", which is a dead end until there is one.
 DOWNLOAD = re.compile(
     r"gh release download|Source-Code-Review-Tool-TIET/releases|@v\d+\.\d+\.\d+|"

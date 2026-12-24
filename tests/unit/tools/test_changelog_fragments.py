@@ -87,7 +87,6 @@ def test_fragments_of_the_repository_are_valid() -> None:
     directory = REPO_ROOT / "changelog.d"
     assert directory == checker.DEFAULT_DIRECTORY
     assert (directory / "README.md").is_file()
-    assert (directory / "+scaffolding.added.md").is_file()
     assert checker.invalid_fragments(directory) == []
     assert checker.main([]) == 0
 
@@ -102,7 +101,9 @@ def test_towncrier_types_are_the_keep_a_changelog_categories() -> None:
     assert (towncrier["directory"], towncrier["filename"]) == ("changelog.d", "CHANGELOG.md")
     assert towncrier["start_string"] == "<!-- towncrier release notes start -->\n"
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.endswith(towncrier["start_string"])
+    released = changelog.partition(towncrier["start_string"])[2]
+    assert not released or released.lstrip("\n").startswith("## [")
+    assert towncrier["start_string"] in changelog
     assert "Keep a Changelog" in changelog
     assert "Semantic Versioning" in changelog
     groups = config["dependency-groups"]
@@ -145,13 +146,14 @@ def towncrier(directory: Path, *arguments: str) -> subprocess.CompletedProcess[s
 @pytest.mark.slow
 def test_draft_renders_a_keep_a_changelog_section(tmp_path: Path) -> None:
     copy = scratch_copy(tmp_path / "copy")
+    (copy / "changelog.d" / "+new.added.md").write_text("A new command.\n", encoding="utf-8")
     before = sorted(path.name for path in (copy / "changelog.d").iterdir())
     changelog = (copy / "CHANGELOG.md").read_bytes()
     completed = towncrier(copy, "--draft", "--version", "9.9.9")
     assert completed.returncode == 0, completed.stderr
     assert "## [9.9.9] - " in completed.stdout
     assert "### Added" in completed.stdout
-    assert "- Project scaffolding:" in completed.stdout
+    assert "- A new command." in completed.stdout
     assert sorted(path.name for path in (copy / "changelog.d").iterdir()) == before
     assert (copy / "CHANGELOG.md").read_bytes() == changelog
 
@@ -162,6 +164,7 @@ def test_build_inserts_the_section_below_the_marker_and_removes_fragments(tmp_pa
     (copy / "changelog.d" / "12.security.md").write_text(
         "Privacy: comments are removed at level L2.\n", encoding="utf-8"
     )
+    (copy / "changelog.d" / "+new.added.md").write_text("A new command.\n", encoding="utf-8")
     completed = towncrier(copy, "--version", "0.0.1", "--yes")
     assert completed.returncode == 0, completed.stderr
     text = (copy / "CHANGELOG.md").read_text(encoding="utf-8")

@@ -6,6 +6,7 @@ against what the program does.
 
 | Topic | Pages |
 |-------|-------|
+| Installation | [Requirements, extras and ways to install](installation.md), [upgrading](../UPGRADING.md) |
 | Command line | [Commands](cli.md), [global options](cli-global-options.md), [exit codes](exit-codes.md), [JSON output](cli-json-output.md) |
 | Configuration | [Every key](../configuration/reference.md), [error codes](../configuration/error-codes.md) |
 | Data model | [Domain model](domain-model.md), [schemas](../schemas/README.md), [model versioning](model-versioning.md), [database](database.md) |

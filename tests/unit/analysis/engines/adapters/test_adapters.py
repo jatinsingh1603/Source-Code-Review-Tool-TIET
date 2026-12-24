@@ -454,3 +454,24 @@ def test_the_rule_and_tool_directories_are_declared_for_a_container_mount(
     assert opengrep.read_only_paths == (str(tmp_path / "rules"),)
     assert eslint.read_only_paths == (str(tmp_path / "tools"),)
     assert BanditAdapter().build_invocation(tmp_path, FILES, settings) is not None
+
+
+def test_an_engine_beside_the_interpreter_is_found_when_path_has_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A tool installer puts only our own commands on PATH, not those it installed with us."""
+    beside, on_path = tmp_path / "environment", tmp_path / "bin"
+    for folder in (beside, on_path):
+        folder.mkdir()
+    monkeypatch.setattr(sys, "executable", str(beside / "python"))
+    monkeypatch.setenv("PATH", str(on_path))
+    assert common.executable_for(Settings(), "bandit", "bandit") == "bandit"
+    for folder in (beside, on_path):
+        (folder / "bandit").write_text("#!/bin/sh\n", encoding="utf-8")
+        (folder / "bandit").chmod(0o755)
+        expected = str(beside / "bandit") if folder == beside else "bandit"
+        assert common.executable_for(Settings(), "bandit", "bandit") == expected
+    chosen = Settings.model_validate(
+        {"engines": {"options": {"bandit": {"executable": "/opt/bandit"}}}}
+    )
+    assert common.executable_for(chosen, "bandit", "bandit") == "/opt/bandit"

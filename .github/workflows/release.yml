@@ -1,7 +1,11 @@
 name: Release
 
-# Tag v*  -> builds the artifacts and publishes a GitHub Release.
-# Manual  -> builds the same artifacts and creates a DRAFT release (never published automatically).
+# Tag v*  -> builds the artefacts, builds them again elsewhere and compares, and publishes a GitHub
+#            Release after somebody approved it in the environment "release".
+# Manual  -> the same, but the result is a DRAFT release, which nobody else can see.
+#
+# The steps are those of docs/process/releasing.md. `make release-dry-run` does the same on a
+# computer of your own, without publishing. No package index is used (ADR-0033).
 on:
   push:
     tags: ["v*"]
@@ -15,6 +19,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   DO_NOT_TRACK: "1"
   PYTHONUTF8: "1"
@@ -23,16 +31,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    permissions:
-      contents: write   # create the release and upload its assets
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0   # the sign-off names a commit of the history
 
-      - name: The tag names the version of the package
+      - name: The commit is ready for the tag (version, changelog, sign-off)
         if: ${{ github.event_name == 'push' }}
-        run: python3 tools/dev/release_gate.py version "$GITHUB_REF_NAME"
+        run: python3 tools/dev/release_gate.py check "$GITHUB_REF_NAME"
 
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
@@ -43,49 +50,123 @@ jobs:
           node-version: "22"
           package-manager-cache: false   # nothing another run left behind enters a release
 
-      - name: Build the dashboard (the wheel carries it)
-        working-directory: ui
-        run: |
-          npm ci --no-audit --no-fund
-          npm run build
-
-      - name: Build wheel and sdist
-        env:
-          CODEKAVACH_BUILD_REQUIRE_DASHBOARD: "1"   # no release without the dashboard
-        run: |
-          uv build --out-dir dist
-          ls -l dist
+      - run: uv sync --locked --all-extras
 
       - name: Build the VS Code extension (.vsix)
         run: |
+          mkdir -p build/release
           cd extensions/vscode
           npm ci --no-audit --no-fund
-          npm run package -- --out ../../dist/   # builds first; vsce comes from package-lock.json
-          ls -l "$GITHUB_WORKSPACE/dist"
+          npm run package -- --out ../../build/release/   # builds first; vsce comes from the lock file
 
       - name: Build the static sample report
         # Offline mock provider on the bundled fixture: no key, no network, no secrets.
         env:
           CODEKAVACH_LLM_API_KEY: ""
         run: |
-          uv sync --all-extras --frozen
-          uv run codekavach selftest --out sample-report-out
-          mkdir -p sample-report
-          cp sample-report-out/report.html sample-report/
-          cp sample-report-out/verification.txt sample-report/
-          (cd sample-report && zip -r ../dist/codekavach-sample-report.zip .)
+          uv run --no-sync codekavach selftest --out build/sample-report-out
+          mkdir -p build/sample-report
+          cp build/sample-report-out/report.html build/sample-report-out/verification.txt build/sample-report/
+          (cd build/sample-report && zip -r ../release/codekavach-sample-report.zip .)
 
-      - name: Checksums
+      - name: Wheel, source archive, bill of materials, notices and digests, checked against each other
+        run: make release-artefacts RELEASE_DIR=build/release
+
+      - name: The formula and the notes of the release
+        if: ${{ github.event_name == 'push' }}
         run: |
-          cd dist
-          sha256sum -- * | grep -v ' SHA256SUMS$' > SHA256SUMS
-          cat SHA256SUMS
+          uv run --no-sync python -m tools.release.homebrew build/release --tag "$GITHUB_REF_NAME"
+          uv run --no-sync python -m tools.release.build manifest build/release
+          python3 tools/dev/release_gate.py notes "$GITHUB_REF_NAME" > build/notes.md
+
+      - name: The notes of a draft
+        if: ${{ github.event_name != 'push' }}
+        run: echo "Draft from ${GITHUB_SHA}; not a release." > build/notes.md
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: release-assets
-          path: dist/*
+          path: |
+            build/release/*
+            build/notes.md
           if-no-files-found: error
+
+  verify:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: build/received
+
+      - run: uv sync --locked --all-extras
+
+      - name: This machine builds the same wheel and source archive
+        run: |
+          make release-dashboard
+          uv run --no-sync python -m tools.release.build build build/again
+          uv run --no-sync python -m tools.release.build compare build/received/release build/again
+
+      - name: The wheel works where nothing else is installed
+        run: |
+          uv run --no-sync python -m tools.release.tryout build/received/release --python 3.12
+          uv run --no-sync python -m tools.release.tryout build/received/release --python 3.13
+
+  publish:
+    needs: [build, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Protect it in the repository settings with the reviewers of the checklist behind the link.
+    environment:
+      name: release
+      url: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}/docs/security/release-signoff.md
+    permissions:
+      contents: write       # create the release and upload its assets
+      checks: read          # whether CI is green for this commit
+      id-token: write       # the identity the attestation is signed with
+      attestations: write   # record the build provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: CI is green for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit="$(git rev-parse HEAD)"
+          gh api "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs?check_name=ci-ok" > "$RUNNER_TEMP/checks.json"
+          python3 tools/dev/release_gate.py ci "$RUNNER_TEMP/checks.json" --commit "$commit"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: build
+
+      - name: The files are those that were built
+        working-directory: build/release
+        run: sha256sum --check --strict SHA256SUMS
+
+      - name: Attest who built them, from which commit
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: build/release/SHA256SUMS
 
       - name: Create the GitHub Release
         env:
@@ -93,12 +174,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
           EVENT: ${{ github.event_name }}
           INPUT_TAG: ${{ inputs.tag }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: |
+          cp "$BUNDLE" build/release/provenance.sigstore.jsonl
           if [ "$EVENT" = "push" ]; then
-            tag="$GITHUB_REF_NAME"; flags=""
+            set -- "$GITHUB_REF_NAME" --verify-tag --title "CodeKavach $GITHUB_REF_NAME"
+            case "$GITHUB_REF_NAME" in *-*) set -- "$@" --prerelease ;; esac
           else
-            tag="${INPUT_TAG:-v0.0.0-draft}"; flags="--draft --target $GITHUB_SHA"
+            tag="${INPUT_TAG:-v0.0.0-draft}"
+            set -- "$tag" --draft --target "$GITHUB_SHA" --title "CodeKavach $tag"
           fi
-          # shellcheck disable=SC2086
-          gh release create "$tag" dist/* $flags --title "CodeKavach $tag" \
-            --notes "Wheel, sdist, VS Code extension (.vsix, when present), sample report and SHA256SUMS. Verify with: sha256sum -c SHA256SUMS"
+          gh release create "$@" --notes-file build/notes.md build/release/*

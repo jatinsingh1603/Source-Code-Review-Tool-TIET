@@ -25,12 +25,16 @@ NOT_DELIVERED_COPY = {
     "src/codekavach/server/static/swagger-ui/": "third-party code",
     "ui/design/codekavach-dashboard.html": "the approved design prototype, kept as it was made",
 }
+# The fragment that names the earlier command; a release moves its text into the changelog.
+_RENAMED = "changelog.d/292.changed.md"
+if not (REPO_ROOT / _RENAMED).exists():
+    _RENAMED = "CHANGELOG.md"
 # A phrase that may stand in one file, with the reason.
 ALLOWED = {
     # The earlier names stay usable; the changelog and the code that maps them have to say them.
     "src/codekavach/cli/app.py": r'\{"demo": "selftest"\}',
     "src/codekavach/config/profiles.py": r'\{"demo": "offline"\}',
-    "changelog.d/292.changed.md": r'`(?:codekavach )?demo`|"demo"',
+    _RENAMED: r'`(?:codekavach )?demo`|"demo"',
     "docs/adr/0008-cli-conventions.md": r"`demo` until 2026-12",
     # The name of a milestone in a dated record, or as an argument.
     "docs/adr/0004-changelog-and-versioning.md": r"M1 Privacy layer MVP \+ Demo 1",

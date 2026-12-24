@@ -45,12 +45,3 @@ def test_every_workflow_named_in_a_tracked_file_exists() -> None:
         if not (WORKFLOWS / match[1]).is_file():
             missing.append(line)
     assert not missing, missing
-
-
-@pytest.mark.parametrize("name", ["release.yml", "images.yml"])
-def test_a_tag_publishes_only_the_version_it_names(name: str) -> None:
-    (job,) = load_workflow(WORKFLOWS / name)["jobs"].values()
-    runs = [step.get("run", "") for step in job["steps"]]
-    (check,) = (i for i, run in enumerate(runs) if "release_gate.py version" in run)
-    assert job["steps"][check]["if"] == "${{ github.event_name == 'push' }}"
-    assert check < min(i for i, step in enumerate(job["steps"]) if "setup-" in step.get("uses", ""))

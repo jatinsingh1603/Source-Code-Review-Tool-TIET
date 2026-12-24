@@ -31,7 +31,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A tag publishes, so somebody approves it once for all images, and the commit must be ready.
+  gate:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: release
+      url: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}/docs/security/release-signoff.md
+    permissions:
+      contents: read
+      checks: read   # whether CI is green for this commit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0   # the sign-off names a commit of the history
+
+      - name: The commit is ready for the tag (version, changelog, sign-off)
+        run: python3 tools/dev/release_gate.py check "$GITHUB_REF_NAME"
+
+      - name: CI is green for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit="$(git rev-parse HEAD)"
+          gh api "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs?check_name=ci-ok" > "$RUNNER_TEMP/checks.json"
+          python3 tools/dev/release_gate.py ci "$RUNNER_TEMP/checks.json" --commit "$commit"
+
   image:
+    needs: gate
+    if: ${{ !failure() && !cancelled() }}   # a manual run skips the gate
     name: ${{ matrix.image }} (${{ matrix.variant }})
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -67,10 +97,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: The tag names the version of the package
-        if: ${{ github.event_name == 'push' }}
-        run: python3 tools/dev/release_gate.py version "$GITHUB_REF_NAME"
 
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 

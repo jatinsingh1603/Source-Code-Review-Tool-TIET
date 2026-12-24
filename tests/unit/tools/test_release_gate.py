@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -36,6 +37,35 @@ def _git(repo: Path, *args: str) -> str:
     ).stdout.strip()
 
 
+def _changelog(root: Path, *versions: str) -> None:
+    sections = "".join(
+        f"\n## [{v}] - 2026-12-24\n\n### Added\n\n- What {v} brings.\n" for v in versions
+    )
+    (root / "CHANGELOG.md").write_text(f"# Changelog\n{sections}", encoding="utf-8")
+
+
+def _signed(tag: str, commit: str) -> str:
+    """The committed page, filled in the way two reviewers would."""
+    text = (ROOT / release_gate.SIGNOFF).read_text(encoding="utf-8")
+    text = text.replace("| Tag | open |", f"| Tag | {tag} |")
+    text = text.replace("| Commit reviewed | open |", f"| Commit reviewed | {commit} |")
+    text = text.replace(" | open | open |\n", " | pass | run of 2026-12-24 |\n")
+    head, _, _ = text.partition("| Name | Role | Date |")
+    return (
+        f"{head}| Name | Role | Date |\n|---|---|---|\n"
+        "| Reviewer One | Security lead | 2026-12-24 |\n"
+        "| Reviewer Two | Maintainer | 2026-12-24 |\n"
+    )
+
+
+def _sign(root: Path, tag: str) -> None:
+    page = root / release_gate.SIGNOFF
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text(_signed(tag, _git(root, "rev-parse", "HEAD")), encoding="utf-8")
+    _git(root, "add", ".")
+    _git(root, "commit", "-q", "-m", "sign")
+
+
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
@@ -46,9 +76,13 @@ def repo(tmp_path: Path) -> Path:
     _git(root, "config", "tag.gpgSign", "false")
     (root / "a.txt").write_text("a\n", encoding="utf-8")
     (root / "pyproject.toml").write_text('[project]\nversion = "1.2.3"\n', encoding="utf-8")
+    _changelog(root, "1.2.3")
+    (root / "changelog.d").mkdir()
+    (root / "changelog.d" / "README.md").write_text("How to write one.\n", encoding="utf-8")
     (root / ".gitignore").write_text("build/\n", encoding="utf-8")
     _git(root, "add", ".")
     _git(root, "commit", "-q", "-m", "a")
+    _sign(root, "v1.2.3")
     return root
 
 
@@ -158,13 +192,145 @@ def test_a_tag_of_another_version_than_the_package_is_refused(
         release_gate.tag("v2.0.0", _recorded(repo, GREEN), repo=repo)
     assert _git(repo, "tag", "--list") == ""
     monkeypatch.chdir(repo)
-    assert release_gate.main(["version", "v1.2.3"]) == 0
-    assert release_gate.main(["version", "v1.2.3-rc.1"]) == 1
+    assert release_gate.main(["check", "v1.2.3"]) == 0
+    assert release_gate.main(["check", "v1.2.3-rc.1"]) == 1
     assert "not 1.2.3rc1" in capsys.readouterr().err
     (repo / "pyproject.toml").write_text('[project]\nversion = "1.2.3rc1"\n', encoding="utf-8")
-    assert release_gate.main(["version", "v1.2.3-rc.1"]) == 0
+    release_gate.check_version("v1.2.3-rc.1", repo=repo)
     extension = repo / "extensions" / "vscode" / "package.json"
     extension.parent.mkdir(parents=True)
     extension.write_text('{"version": "0.1.0"}', encoding="utf-8")
-    assert release_gate.main(["version", "v1.2.3-rc.1"]) == 1
+    assert release_gate.main(["check", "v1.2.3-rc.1"]) == 1
     assert "package.json has version 0.1.0" in capsys.readouterr().err
+
+
+# the changelog
+
+
+def test_the_notes_are_the_section_of_the_version(repo: Path) -> None:
+    _changelog(repo, "1.2.4", "1.2.3", "1.2.2")
+    assert release_gate.notes("v1.2.3", repo=repo) == "### Added\n\n- What 1.2.3 brings."
+    with pytest.raises(release_gate.RefusedError, match=r"no section for 1\.2\.5"):
+        release_gate.notes("v1.2.5", repo=repo)
+    (repo / "CHANGELOG.md").write_text("## [1.2.3] - 2026-12-24\n\n", encoding="utf-8")
+    with pytest.raises(release_gate.RefusedError, match="empty"):
+        release_gate.notes("v1.2.3", repo=repo)
+
+
+def test_notes_too_long_for_a_release_end_after_an_entry_with_a_link(repo: Path) -> None:
+    entries = "".join(f"- Entry {i} of many.\n" for i in range(100))
+    text = f"## [1.2.3] - 2026-12-24\n\n### Added\n\n{entries}"
+    (repo / "CHANGELOG.md").write_text(text, encoding="utf-8")
+    assert release_gate.release_text("v1.2.3", repo=repo).endswith("- Entry 99 of many.")
+    cut = release_gate.release_text("v1.2.3", repo=repo, limit=500)
+    kept, _, link = cut.rpartition("\n\n")
+    assert len(kept) <= 500
+    assert kept.splitlines()[-1].endswith(" of many.")
+    assert "/blob/v1.2.3/CHANGELOG.md" in link
+
+
+def test_a_fragment_that_is_left_stops_the_release(repo: Path) -> None:
+    (repo / "changelog.d" / "12.fixed.md").write_text("Fixed.\n", encoding="utf-8")
+    with pytest.raises(release_gate.RefusedError, match=r"1 fragment\(s\), first 12\.fixed\.md"):
+        release_gate.check_ready("v1.2.3", repo=repo)
+
+
+# the sign-off
+
+
+def test_the_committed_page_is_open_and_refuses_a_stable_release() -> None:
+    text = (ROOT / release_gate.SIGNOFF).read_text(encoding="utf-8")
+    found = release_gate.open_items(text, "v1.0.0")
+    assert "0 of two reviewers signed with name, role and date" in found
+    assert {name for name in release_gate.SIGNOFF_CHECKS if f"{name}: the result is open" in found}
+    assert len(found) == len(release_gate.SIGNOFF_CHECKS) + 3
+    rows = [row[0] for row in release_gate._rows(text, "Checks")]
+    assert rows == list(release_gate.SIGNOFF_CHECKS)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "reason"),
+    [
+        ("| Tag | v1.2.3 |", "| Tag | v1.2.2 |", "it is for v1.2.2, not v1.2.3"),
+        (r"| Privacy suite | ", "| Privacy | ", "Privacy suite: the result is open"),
+        ("| pass | run of 2026-12-24 |", "| fail | run of 2026-12-24 |", "the result is fail"),
+        ("| pass | run of 2026-12-24 |", "| pass |  |", "no evidence is named"),
+        ("| Reviewer Two |", "| reviewer one |", "1 of two reviewers"),
+        ("| Maintainer | 2026-12-24 |", "| Maintainer | soon |", "1 of two reviewers"),
+    ],
+)
+def test_an_incomplete_sign_off_stops_a_stable_release(
+    repo: Path, old: str, new: str, reason: str
+) -> None:
+    page = repo / release_gate.SIGNOFF
+    text = page.read_text(encoding="utf-8")
+    assert old in text
+    release_gate.check_signoff("v1.2.3", repo=repo)
+    page.write_text(text.replace(old, new, 1), encoding="utf-8")
+    with pytest.raises(release_gate.RefusedError, match=re.escape(reason)):
+        release_gate.check_signoff("v1.2.3", repo=repo)
+    release_gate.check_signoff("v0.9.0", repo=repo)
+
+
+def test_a_change_after_the_review_or_an_unknown_commit_voids_the_sign_off(repo: Path) -> None:
+    (repo / "a.txt").write_text("changed after the review\n", encoding="utf-8")
+    _git(repo, "commit", "-q", "-am", "late")
+    with pytest.raises(release_gate.RefusedError, match=r"changed after .* first a\.txt"):
+        release_gate.check_signoff("v1.2.3", repo=repo)
+    page = repo / release_gate.SIGNOFF
+    page.write_text(_signed("v1.2.3", "0" * 40), encoding="utf-8")
+    with pytest.raises(release_gate.RefusedError, match="not in this history"):
+        release_gate.check_signoff("v1.2.3", repo=repo)
+    page.unlink()
+    with pytest.raises(release_gate.RefusedError, match="is missing"):
+        release_gate.check_signoff("v1.2.3", repo=repo)
+
+
+def test_every_reason_is_named_at_once(repo: Path) -> None:
+    (repo / "changelog.d" / "12.fixed.md").write_text("Fixed.\n", encoding="utf-8")
+    with pytest.raises(release_gate.RefusedError) as refused:
+        release_gate.check_ready("v2.0.0", repo=repo)
+    for part in ("pyproject.toml has version", "no section for 2.0.0", "it is for v1.2.3"):
+        assert part in str(refused.value)
+
+
+# the CI run
+
+
+def _run(**changes: object) -> dict[str, object]:
+    return {
+        "name": "ci-ok",
+        "head_sha": "a" * 40,
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-24T10:00:00Z",
+        "html_url": "https://example.invalid/run/1",
+        "app": {"slug": "github-actions"},
+        **changes,
+    }
+
+
+def test_a_green_ci_run_of_the_commit_is_accepted(tmp_path: Path) -> None:
+    older = _run(conclusion="failure", started_at="2026-12-24T09:00:00Z")
+    answer = tmp_path / "checks.json"
+    answer.write_text(json.dumps({"check_runs": [_run(), older]}), encoding="utf-8")
+    assert release_gate.main(["ci", str(answer), "--commit", "a" * 40]) == 0
+    assert release_gate.main(["ci", str(answer), "--commit", "b" * 40]) == 1
+
+
+@pytest.mark.parametrize(
+    ("runs", "reason"),
+    [
+        ([], "no ci-ok run"),
+        ([_run(name="lint")], "no ci-ok run"),
+        ([_run(app={"slug": "some-app"})], "no ci-ok run"),
+        ([_run(conclusion="failure")], "not green .* failure"),
+        ([_run(conclusion=None, status="in_progress")], "not green .* in_progress"),
+        ([_run(), _run(conclusion="cancelled", started_at="2026-12-24T11:00:00Z")], "cancelled"),
+    ],
+)
+def test_a_commit_without_a_green_ci_run_is_refused(
+    runs: list[dict[str, object]], reason: str
+) -> None:
+    with pytest.raises(release_gate.RefusedError, match=reason):
+        release_gate.check_ci({"check_runs": runs}, "a" * 40)

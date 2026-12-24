@@ -545,6 +545,16 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+all = [
+    { name = "fastapi" },
+    { name = "pygments" },
+    { name = "python-docx" },
+    { name = "python-multipart" },
+    { name = "tzdata", marker = "sys_platform == 'win32'" },
+    { name = "uvicorn" },
+    { name = "weasyprint" },
+    { name = "xlsxwriter" },
+]
 reports = [
     { name = "pygments" },
     { name = "python-docx" },
@@ -626,6 +636,7 @@ typecheck = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = ">=1.13,<2" },
+    { name = "codekavach", extras = ["server", "reports", "engines", "providers", "pii"], marker = "extra == 'all'" },
     { name = "cryptography", specifier = ">=44" },
     { name = "fastapi", marker = "extra == 'server'", specifier = ">=0.121,<1" },
     { name = "httpx", specifier = ">=0.28,<1" },
@@ -650,7 +661,7 @@ requires-dist = [
     { name = "weasyprint", marker = "extra == 'reports'", specifier = ">=70,<71" },
     { name = "xlsxwriter", marker = "extra == 'reports'", specifier = ">=3.2" },
 ]
-provides-extras = ["server", "reports", "providers", "pii", "eval"]
+provides-extras = ["server", "reports", "all", "engines", "providers", "pii", "eval"]
 
 [package.metadata.requires-dev]
 audit = [{ name = "zizmor", specifier = ">=1.10" }]

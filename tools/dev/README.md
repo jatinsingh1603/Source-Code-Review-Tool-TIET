@@ -17,4 +17,18 @@ Stand-alone scripts for contributors. They are not part of the shipped package a
 | `gen_cwe_catalogue.py` | Write `data/cwe/mitre.json` (every weakness of the CWE List, with MITRE's licence notice) from the XML archives MITRE publishes, downloaded beforehand; reads local files only | none; run when moving to a new CWE release (`data/README.md`) | #260 (E29-02) |
 | `importtime_report.py` | Run `python -X importtime` on the CLI start-up path (`--target`, default `codekavach.cli.app`) and print the slowest imports by cumulative time (`--top`, default 20); used when `tests/unit/test_import_budget.py` fails | none | #43 (E01-32) |
 | `new_adr.py` | Create the next numbered ADR from the template and register it in `docs/adr/README.md`; `--check` verifies the index against the record files | `make adr title="..."` (added by E01-16) | #20 (E01-09) |
-| `release_gate.py` | `record` writes the commit, test counts and run address of a green privacy-suite run (`build/privacy-suite.json`); `tag` refuses a release tag unless that record is for the clean `HEAD` with no failure, then creates an annotated tag naming the run | `make privacy-record`, `make release-tag` | #256 (E28-01) |
+| `release_gate.py` | `record` writes the commit, test counts and run address of a green privacy-suite run; `check` names everything in the commit that is not ready for a tag (version, changelog, sign-off); `ci` reads whether `ci-ok` is green for a commit; `notes` prints the changelog of a version; `tag` refuses a release tag unless the record is for the clean `HEAD` and `check` passes, then creates an annotated tag naming the run | `make privacy-record`, `make release-check`, `make release-tag`; the release and image workflows | #256 (E28-01), #287, #290 |
+
+## Release tools
+
+`tools/release/` builds and describes a release ([releasing](../../docs/process/releasing.md)). Run them as modules, for example `python -m tools.release.notices`.
+
+| Module | Purpose | Makefile target |
+|--------|---------|-----------------|
+| `prepare` | Set the version in every file and build the changelog from the fragments | `make release-prepare VERSION=X.Y.Z` |
+| `build` | Build the wheel and the source archive reproducibly, refuse private data in them, list the digests, compare two builds | `make release-artefacts` |
+| `notices` | Write `NOTICE.md` from the lock files, the licences and `third_party.toml`; `--check` compares | `make notices`, `make licences` |
+| `sbom` | Write the bill of materials (CycloneDX, SPDX) | `make release-artefacts` |
+| `verify` | Check digests, bill of materials, provenance and signature of the files of a release | `make release-artefacts` |
+| `tryout` | Install the wheel in a new environment and scan with it | `make release-dry-run` |
+| `homebrew` | Write the Homebrew formula | none; the release workflow |

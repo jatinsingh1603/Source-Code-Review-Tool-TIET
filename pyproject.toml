@@ -13,7 +13,7 @@ license-files = ["LICENSE", "NOTICE.md"]
 authors = [{ name = "CodeKavach contributors" }]
 keywords = ["security", "static-analysis", "code-review", "privacy", "llm", "sast"]
 classifiers = [
-  "Development Status :: 2 - Pre-Alpha",
+  "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
   "Intended Audience :: Information Technology",
   "Topic :: Security",
@@ -27,12 +27,18 @@ classifiers = [
 dependencies = ["typer>=0.27,<0.29", "rich>=15.0", "pydantic>=2.9,<3", "pydantic-settings>=2.3", "structlog>=24.4", "platformdirs>=4.2", "keyring>=25", "tomli-w>=1.0", "sqlalchemy>=2.0.30,<3", "alembic>=1.13,<2", "cryptography>=44", "tree-sitter>=0.25,<0.26", "tree-sitter-language-pack>=0.9,<0.10", "httpx>=0.28,<1", "jinja2>=3.1,<4", "pyyaml>=6.0,<7"]
 
 [project.optional-dependencies]
-# Reserved names. Later epics fill them; do not invent other extra names without an ADR.
+# Reserved names (ADR-0033); do not invent another extra name without an ADR.
 server = ["fastapi>=0.121,<1", "uvicorn>=0.30", "python-multipart>=0.0.9", "tzdata>=2024.1; sys_platform == 'win32'"]  # E32: REST API and dashboard server (SQLAlchemy is a core dependency)
 reports = ["weasyprint>=70,<71", "xlsxwriter>=3.2", "python-docx>=1.1", "pygments>=2.18"]     # E13-03 PDF; E31 XLSX, DOCX, snippet highlighting
-providers = []   # E22: provider SDKs and LiteLLM
-pii = []         # E08: PII detection models
-eval = []        # E36/E37: dataset and metrics tooling
+all = ["codekavach[server,reports,engines,providers,pii]"]  # what an installation can use; eval is for measurements
+# Empty, and accepted so that an installation command that names them keeps working. Engines are
+# programs of their own that the operator chooses (ADR-0002), providers are called over HTTPS without
+# an SDK, the name recogniser's model is installed by hand (docs/reference/detection-extras.md), and
+# the evaluation harness needs no other package.
+engines = []
+providers = []
+pii = []
+eval = []
 
 [project.scripts]
 codekavach = "codekavach.cli.app:main"
@@ -222,7 +228,7 @@ packages = ["src/codekavach"]
 # The sdist holds everything the wheel is built from, so a wheel can be built from it. ui/dist is
 # ignored by Git, so it is named as a build artefact; it is included when it exists.
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/data", "/rules", "/fixtures", "/docs/examples", "/ui/dist", "/tests", "/hatch_build.py", "/README.md", "/CHANGELOG.md", "/LICENSE", "/NOTICE.md", "/pyproject.toml"]
+include = ["/src", "/data", "/rules", "/fixtures", "/docs/examples", "/ui/dist", "/tests", "/hatch_build.py", "/README.md", "/CHANGELOG.md", "/LICENSE", "/NOTICE.md", "/pyproject.toml", "/uv.lock"]
 artifacts = ["/ui/dist"]
 
 # Ignore policy: `# type: ignore[code]  # reason` only; ignore-without-code enforces the

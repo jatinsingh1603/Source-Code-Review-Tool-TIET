@@ -1,6 +1,6 @@
 # Installing CodeKavach
 
-Owning epic: E39 (issues E39-01, E39-02). Deploying the dashboard on a server or a cluster: [`deploy.md`](deploy.md).
+Owning epic: E39 (issues E39-01, E39-02). Requirements, extras and further ways: [installation reference](../reference/installation.md). A newer version: [upgrading](../UPGRADING.md). Deploying the dashboard on a server or a cluster: [`deploy.md`](deploy.md).
 
 ## One command
 
