@@ -254,7 +254,10 @@ class UserUpdate(_Body):
 class GithubSyncBody(_Body):
     """``POST /scans/{id}/sync/github``."""
 
-    repo: str = Field(pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+    # Neither part is "." or "..": the name becomes part of the path that the token is sent to.
+    repo: str = Field(
+        pattern=r"^[A-Za-z0-9_-]+/\.{0,2}[A-Za-z0-9_-][A-Za-z0-9_.-]*$", max_length=200
+    )
     token_ref: str | None = Field(default=None, max_length=256)
     dry_run: bool = True
     finding_ids: list[str] | None = Field(default=None, max_length=500)

@@ -113,11 +113,8 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { can } = useSession();
   const { pathname } = useLocation();
   const version = useVersion().data?.version;
-  const { user } = useSession();
-  const orgName = useSettings().data?.org_name;
-  // The name in the settings is that of the default organisation.
-  const acting = user?.organisations?.find((o) => o.id === user.tenant_id);
-  const org = acting && acting.slug !== "default" ? acting.name : orgName;
+  // The settings hold the name that the acting organisation prints on its reports.
+  const org = useSettings().data?.org_name;
   // Hide a heading when every item under it is hidden for this role.
   const visible: NavEntry[] = [];
   NAV.forEach((e, i) => {
@@ -208,10 +205,9 @@ function OrganisationPill() {
   const { open, toggle, close, ref } = usePopover();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const orgName = useSettings().data?.org_name;
   const all = user?.organisations ?? [];
   if (all.length < 2) return null;
-  const nameOf = (o: (typeof all)[number]) => (o.slug === "default" && orgName) || o.name || o.slug || o.id;
+  const nameOf = (o: (typeof all)[number]) => o.name || o.slug || o.id;
   const current = all.find((o) => o.id === user?.tenant_id);
   const enter = async (id: string, name: string) => {
     close(true);

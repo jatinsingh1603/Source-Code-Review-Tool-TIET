@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from codekavach.server.auth.dependencies import Principal
 from codekavach.server.db.engine import as_utc
-from codekavach.server.db.models import Membership, Tenant, User
+from codekavach.server.db.models import Membership, SettingRow, Tenant, User
 from codekavach.server.db.tenancy import (
     DEFAULT_TENANT,
     TenantId,
@@ -56,11 +56,16 @@ def user_json(user: User, *, role: str, tenant_id: str) -> dict[str, Any]:
 
 def own_json(session: Session, user: User, principal: Principal) -> dict[str, Any]:
     """The caller's own account: the role they act with, and every organisation they belong to."""
+    from codekavach.server.state import SETTINGS_KEY  # noqa: PLC0415 - state imports this package
+
     names = {tenant.id: tenant for tenant in session.scalars(select(Tenant))}
+    settings = session.get(SettingRow, SETTINGS_KEY)
+    # The operator names the default organisation in the settings of the server.
+    ours = settings.value.get("org_name") if settings is not None else None
     organisations = [
         {
             "id": item.tenant_id,
-            "name": names[item.tenant_id].name,
+            "name": (item.tenant_id == DEFAULT_TENANT and ours) or names[item.tenant_id].name,
             "slug": names[item.tenant_id].slug,
             "role": item.role,
         }

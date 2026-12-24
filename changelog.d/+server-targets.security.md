@@ -1,0 +1,1 @@
+The server refuses clone addresses in the shared range 100.64.0.0/10 and private addresses written through NAT64 or 6to4, and a GitHub sync refuses a repository name with `.` or `..` as a part, which would have sent the token to another part of GitHub's API.

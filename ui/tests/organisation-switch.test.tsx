@@ -87,6 +87,8 @@ describe("the organisation switcher", () => {
     const project = (name: string) => ({ id: `p-${name}`, name, source_type: "upload", created_at: "2026-12-01T00:00:00Z" });
     await serveApi({
       "GET /auth/me": () => ({ id: "u1", username: "asha", role: organisations.find((o) => o.id === here())!.role, tenant_id: here(), organisations }),
+      // Each organisation has a name of its own on its reports.
+      "GET /settings": () => ({ org_name: here() === "tenant_acme" ? "Acme Ltd" : "Bank" }),
       "GET /projects": () => [project(here() === "tenant_acme" ? "Acme portal" : "Bank core")],
     });
   });
@@ -123,6 +125,9 @@ describe("the organisation switcher", () => {
     expect(api.getOrganisation()).toBe("tenant_acme");
     expect(screen.queryByText("Bank core")).toBeNull();
     expect(await screen.findByRole("button", { name: "Organisation: Acme" })).toBeTruthy();
+    // The way back carries the name of the organisation it leads to, not of this one.
+    fireEvent.click(await screen.findByRole("button", { name: /^Organisation:/ }));
+    expect((await screen.findAllByRole("option")).map((o) => o.firstChild?.textContent)).toEqual(["Default", "Acme"]);
   });
 
   it("is not there for somebody who belongs to one organisation", async () => {

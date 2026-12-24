@@ -241,18 +241,23 @@ def extract_archive(archive: Path, destination: Path, limits: ArchiveLimits | No
     return destination
 
 
+# NAT64 (RFC 6052): the last 32 bits are an IPv4 address that the network connects to.
+_NAT64: Final = ipaddress.ip_network("64:ff9b::/96")
+
+
 def _blocked_address(address: str) -> bool:
+    """Whether ``address`` is anything but one public host, whatever form it is written in.
+
+    ``is_global`` also refuses what ``is_private`` leaves out: the shared range 100.64.0.0/10,
+    where some clouds answer for the instance's credentials.
+    """
     ip = ipaddress.ip_address(address)
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
-        ip = ip.ipv4_mapped
-    return (
-        ip.is_private
-        or ip.is_loopback
-        or ip.is_link_local
-        or ip.is_multicast
-        or ip.is_reserved
-        or ip.is_unspecified
-    )
+    if isinstance(ip, ipaddress.IPv6Address):
+        inner = ip.ipv4_mapped or ip.sixtofour
+        if inner is None and ip in _NAT64:
+            inner = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+        ip = inner or ip
+    return not ip.is_global or ip.is_multicast or ip.is_reserved
 
 
 Resolver = Callable[[str], list[str]]

@@ -86,6 +86,7 @@ data:
   CODEKAVACH_ORG_NAME: ""
   CODEKAVACH_PUBLIC_URL: ""
   CODEKAVACH_SERVER_SAMPLE_PROJECT: "0"
+  CODEKAVACH_SERVER_TRUSTED_PROXIES: ""
 ---
 # Source: codekavach/templates/pvc.yaml
 apiVersion: v1
@@ -156,7 +157,7 @@ spec:
         app.kubernetes.io/name: codekavach
         app.kubernetes.io/instance: codekavach
       annotations:
-        checksum/config: bd90e1c24d1a163bdba40f541815c0139bc038e70674f81b7cd0665cd9ac42e4
+        checksum/config: 5235705d7c6919e9727d65b42e52bf5da2dc352a86ae44a9cd814a33c117aab9
     spec:
       serviceAccountName: codekavach
       automountServiceAccountToken: false
@@ -197,6 +198,12 @@ spec:
                 secretKeyRef:
                   name: codekavach-secrets
                   key: CODEKAVACH_SERVER_VAULT_PASSPHRASE
+                  optional: true
+            - name: CODEKAVACH_SERVER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: CODEKAVACH_SERVER_KEY
                   optional: true
             - name: CODEKAVACH_AGENTROUTER_API_KEY
               valueFrom:

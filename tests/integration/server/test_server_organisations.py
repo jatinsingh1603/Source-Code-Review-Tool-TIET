@@ -464,6 +464,12 @@ def test_reports_carry_the_text_of_their_own_organisation(
     assert saved.json()["org_name"] == "acme"
     assert printed(acme) == ("acme", "Acme review", "Confidential")
     assert printed(None) == tuple(ours.values())
+    # Whichever organisation is acted in, each keeps its own name in the list to choose from.
+    assert _member(client, admin, acme, client.get(f"{API}/me", headers=admin).json()["id"],
+                   "admin") == 200  # fmt: skip
+    for headers in (admin, _in(admin, acme)):
+        listed = client.get(f"{API}/auth/me", headers=headers).json()["organisations"]
+        assert {item["name"] for item in listed} == {"Operator Ltd", "acme"}
     # Acme's rendered files are out of date now, the operator's are not.
     assert state.reports_changed_at(None, acme) is not None
     assert state.reports_changed_at(None, None) == before
