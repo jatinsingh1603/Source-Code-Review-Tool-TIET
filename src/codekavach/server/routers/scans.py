@@ -71,6 +71,7 @@ from codekavach.server.results import (
     read_access_map,
     read_discoveries,
     read_findings,
+    settled_and_change,
     with_chain_status,
 )
 from codekavach.server.schemas import GithubSyncBody, ScanCreate
@@ -181,6 +182,8 @@ def scan_json(row: ScanRow, project: Project | None = None) -> dict[str, Any]:
         "mode": "diff" if row.is_diff else "branch" if from_git else "full",
         # What a diff scan was compared with: an earlier scan, or a branch, tag or commit.
         "diff": {"scan_id": row.base_scan_id, "ref": row.base_ref} if row.is_diff else None,
+        # How many findings the change introduced or exposed, and how many existed before it.
+        "change": dict((record.get("summary") or {}).get("by_change") or []) or None,
         "ref": ref,
         "commit": record.get("git_commit"),
         "payloads": privacy.get("payloads") if privacy else None,
@@ -516,6 +519,23 @@ def scan_discoveries(scan_id: str, state: StateDep, session: SessionDep) -> dict
     paths, core_id = _completed(row)
     settings = _scan_settings(state, row, paths)
     return read_discoveries(paths, core_id, planned=settings.llm.discovers)
+
+
+@router.get("/scans/{scan_id}/suppressions", dependencies=[ReadDep])
+def scan_suppressions(scan_id: str, session: SessionDep) -> dict[str, Any]:
+    """The suppressed and known findings of a scan: who, why and until when.
+
+    ``change`` says what a diff scan was compared with and what came of it. An entry without effect
+    is listed too, with the reason; ``problems`` names entries that match no finding at all.
+    """
+    row = get_scan_row(session, scan_id)
+    paths, core_id = _completed(row)
+    query = (
+        select(FindingRow)
+        .where(FindingRow.scan_id == row.id)
+        .order_by(FindingRow.severity_rank.desc(), FindingRow.path, FindingRow.line)
+    )
+    return settled_and_change(session.scalars(query), paths.state_dir, core_id)
 
 
 @router.get("/scans/{scan_id}/access-map", dependencies=[ReadDep])

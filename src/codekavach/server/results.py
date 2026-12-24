@@ -14,7 +14,7 @@ import json
 import os
 import re
 from collections import Counter
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
@@ -470,6 +470,9 @@ def finding_summary(row: Any) -> dict[str, Any]:
         "status": row.status,
         "assignee": row.assignee,
         "risk_expires_on": row.risk_expires_on.isoformat() if row.risk_expires_on else None,
+        # Against the base of a diff scan, and what a suppression or the baseline says about it.
+        "change": data.get("change"),
+        "decision": (data.get("decision") or {}).get("state"),
         "fingerprint": row.fingerprint,
         "cvss4_score": _score(data, "cvss4_score"),
         "cvss31_score": _score(data, "cvss31_score"),
@@ -633,6 +636,78 @@ def shown_frameworks(data: dict[str, Any], frameworks: Collection[str] | None) -
     return sorted(mapped & selected)
 
 
+def _change_label(state: str | None) -> str | None:
+    """What the change did, in the words of the reports."""
+    from codekavach.core.models.enums import ChangeState  # noqa: PLC0415
+    from codekavach.report.model.decisions import change_label  # noqa: PLC0415
+
+    return change_label(ChangeState(state)) if state else None
+
+
+def _suppression(raw: dict[str, Any]) -> dict[str, Any] | None:
+    """The entry that names the finding: who, why, until when, where and whether it has effect.
+
+    The copy in ``raw`` is masked like it.
+    """
+    from codekavach.core.models.change import FindingDecision  # noqa: PLC0415
+    from codekavach.report.model.decisions import DecisionView  # noqa: PLC0415
+
+    if not raw.get("decision"):
+        return None
+    view = DecisionView.of(FindingDecision.model_validate(raw["decision"]))
+    raw["decision"] = {
+        **raw["decision"],
+        "justification": view.justification,
+        "approved_by": view.approved_by,
+    }
+    said = {"why": view.why, "who": view.who, "until": view.until, "sentence": view.sentence}
+    return {**view.model_dump(mode="json"), **said}
+
+
+def settled_and_change(rows: Iterable[Any], state_dir: Path, core_scan_id: str) -> dict[str, Any]:
+    """What a scan was compared with, and its suppressed and known findings, for the API."""
+    from codekavach.core.models.finding import Finding  # noqa: PLC0415
+    from codekavach.report.model.build import stored_decisions  # noqa: PLC0415
+    from codekavach.report.model.decisions import (  # noqa: PLC0415
+        SETTLED_NOTE,
+        ChangeView,
+        SettledView,
+    )
+
+    change, decisions = stored_decisions(state_dir, core_scan_id)
+    # The status a reviewer gave it since is in the column.
+    findings = [Finding.model_validate({**row.data, "status": row.status}) for row in rows]
+    compared = ChangeView.of(change, findings)
+    settled = SettledView.of([(str(finding.id), finding) for finding in findings], decisions)
+    return {
+        "change": {**compared.model_dump(mode="json"), "summary": compared.sentence}
+        if compared.asked
+        else None,
+        "note": SETTLED_NOTE,
+        "summary": list(settled.sentences),
+        "problems": list(settled.problems),
+        "items": [
+            {
+                "finding_id": item.report_id,
+                "severity": item.severity,
+                "title": item.title,
+                "location": item.location,
+                "status": item.status,
+                "label": item.decision.label,
+                "in_effect": item.decision.in_effect,
+                "source": item.decision.source_label,
+                "rule": item.decision.rule,
+                "why": item.decision.why,
+                "who": item.decision.who,
+                "until": item.decision.until,
+                "place": item.decision.place,
+                "reason": item.decision.reason,
+            }
+            for item in settled.rows
+        ],
+    }
+
+
 def finding_detail(
     row: Any, source_root: Path | None = None, frameworks: Collection[str] | None = None
 ) -> dict[str, Any]:
@@ -653,6 +728,8 @@ def finding_detail(
         for item in shown
     ]
     detail = finding_summary(row)
+    detail["change_label"] = _change_label(raw.get("change"))
+    detail["suppression"] = _suppression(raw)
     cwes = _cwe_numbers(raw)
     entry = _kb_entry(cwes)
     offline = _offline_review_only(raw)

@@ -44,6 +44,7 @@ from codekavach.server.jobs.workspace import (
     clone_git,
     copy_tree,
     extract_archive,
+    keep_rule_files,
     mark_revision,
 )
 from codekavach.server.provider_keys import described, opened
@@ -84,6 +85,7 @@ STAGE_LABELS: Final = {
     "analyse-engines": "Running external engines",
     "analyse-rules": "Matching security rules",
     "analyse-taint": "Tracing tainted data flows",
+    "analyse-base": "Comparing with the base of the change",
     "aggregate": "Aggregating candidates",
     "privacy-prepare": "Sanitising payloads (redaction, pseudonymisation, slicing)",
     "llm-review": "LLM review through the egress guard",
@@ -101,6 +103,8 @@ _CHAIN_LABELS: Final = {
 TERMS_FILE: Final = Path("ground-truth") / "terms.txt"
 # Per-scan request options: review_limit and discovery_limit.
 OPTIONS_FILE: Final = "scan-options.json"
+# In the workspace of a diff scan, while it runs: the files of the git ref it is compared with.
+BASE_DIR: Final = "base"
 # Item failures that are expected on most code bases, worded for the scan log (reason, level).
 ITEM_FAILURE_WORDS: Final = {
     "privacy_slice_failed": (
@@ -125,6 +129,12 @@ ITEM_FAILURE_WORDS: Final = {
         "pseudonymisation did not succeed, so the request was aborted (fail closed, I4)",
         "info",
     ),
+    "existed_before_change": (
+        "the base of the change has the finding too, so it was not reviewed again",
+        "info",
+    ),
+    "finding_suppressed": ("suppressed; the reason is in the scan and its reports", "info"),
+    "finding_in_baseline": ("accepted as known in the baseline", "info"),
     "verify_failed": (
         "a dismissal among them does not count and an example is shown as not checked",
         "warning",
@@ -415,8 +425,9 @@ def _copy_directory(
         )
     original = Path(project.source_path or "")
     copy_tree(original, into)
+    keep_rule_files(into, original)
     if since is not None and since.ref is not None:
-        since.changes = since_ref(original, since.ref, name=since.ref)
+        since.changes = since_ref(original, since.ref, name=since.ref, into=since.into)
     return read_git_metadata(original, check_dirty=True)
 
 
@@ -425,7 +436,7 @@ def _materialise(
 ) -> GitMetadata:
     """Bring the project's source into the scan workspace; returns the revision it is of.
 
-    For a diff scan, ``since.changes`` then holds the files that differ from its base.
+    For a diff scan, ``since.changes`` then holds what differs from its base.
     """
     base_ref = since.ref if since is not None else None
     revision = GitMetadata()
@@ -453,37 +464,45 @@ def _materialise(
     elif project.source_type in {"git", "github"}:
         revision = _clone(project, source, config, base_ref)
         if since is not None and base_ref is not None:
-            since.changes = since_ref(source, BASE_REF, name=base_ref)
+            since.changes = since_ref(source, BASE_REF, name=base_ref, into=since.into)
     else:
         raise IntakeError("source_type_unknown", f"unknown source type {project.source_type}")
+    if project.source_type != "path":
+        keep_rule_files(source)
     if since is not None and base_ref is None:
-        since.changes = since_scan(source, since.state_dir, since.core_scan_id)
+        since.changes = since_scan(source, since.source, name=since.label)
     mark_revision(source, revision)
     return revision
 
 
 @dataclass
 class _Base:
-    """What a diff scan is compared with: a git ref, or an earlier scan's records."""
+    """What a diff scan is compared with: a git ref, or the code an earlier scan read.
 
+    ``into`` is where the files of a git ref are written, ``source`` where those of the scan are.
+    """
+
+    into: Path
     ref: str | None = None
     label: str = ""
-    state_dir: Path | None = None
-    core_scan_id: str | None = None
+    source: Path | None = None
     changes: Changes | None = None
 
 
 def _base_of(session: "Session", row: ScanRow) -> _Base | None:
     """The base of a diff scan; ``None`` for a scan of everything."""
+    into = Path(str(row.workspace)) / BASE_DIR
     if row.base_ref is not None:
-        return _Base(ref=row.base_ref, label=row.base_ref)
+        return _Base(into, ref=row.base_ref, label=row.base_ref)
     if row.base_scan_id is None:
         return None
     base = session.get(ScanRow, row.base_scan_id)
     return _Base(
+        into,
         label="SCN-" + row.base_scan_id.removeprefix("scn_")[:6].upper(),
-        state_dir=Path(base.state_dir) if base is not None and base.state_dir else None,
-        core_scan_id=base.core_scan_id if base is not None else None,
+        source=ScanPaths(Path(base.workspace)).source
+        if base is not None and base.workspace
+        else None,
     )
 
 
@@ -581,6 +600,23 @@ def _take_imports(
         log.append("log", {"level": "info", "message": import_words(imports)})
 
 
+def _intake(
+    job: ScanJob, scan: dict[str, Any], project: Project, paths: ScanPaths, since: _Base | None
+) -> dict[str, object]:
+    """Bring the source, its base and the uploaded logs into the workspace: the ingest options."""
+    log = job.state.hub.log(job.scan_id)
+    log.append("stage", {"name": "intake", "status": "started", "label": STAGE_LABELS["intake"]})
+    log.append("log", {"level": "info", "message": f"Source type: {project.source_type}"})
+    revision = _materialise(project, paths, job, since)
+    ingest: dict[str, object] = {} if revision.dirty is None else {"dirty": revision.dirty}
+    if since is not None and since.changes is not None:
+        ingest |= since.changes.ingest_options()
+        log.append("log", {"level": "info", "message": since.changes.words(since.label)})
+    _take_imports(job, scan, project, paths, log)
+    log.append("stage", {"name": "intake", "status": "completed", "label": "Source ready"})
+    return ingest
+
+
 def execute_scan(job: ScanJob) -> None:
     """Run the scan ``job.scan_id`` end to end; every failure ends in a ``failed`` status."""
     state = job.state
@@ -619,17 +655,7 @@ def execute_scan(job: ScanJob) -> None:
     paths = ScanPaths(Path(str(scan["workspace"])))
     progress = _Progress(job, log)
     try:
-        log.append(
-            "stage", {"name": "intake", "status": "started", "label": STAGE_LABELS["intake"]}
-        )
-        log.append("log", {"level": "info", "message": f"Source type: {project.source_type}"})
-        revision = _materialise(project, paths, job, since)
-        ingest: dict[str, object] = {} if revision.dirty is None else {"dirty": revision.dirty}
-        if since is not None and since.changes is not None:
-            ingest |= since.changes.ingest_options()
-            log.append("log", {"level": "info", "message": since.changes.words(since.label)})
-        _take_imports(job, scan, project, paths, log)
-        log.append("stage", {"name": "intake", "status": "completed", "label": "Source ready"})
+        ingest = _intake(job, scan, project, paths, since)
         if job.token.is_cancelled:
             raise ScanCancelled
         _run_and_store(job, scan, project, paths, progress, ingest)
@@ -652,6 +678,9 @@ def execute_scan(job: ScanJob) -> None:
         message = _safe_message(error)
         log.append("log", {"level": "error", "message": message})
         _finish(job, "failed", error=message)
+    finally:
+        if since is not None:
+            shutil.rmtree(since.into, ignore_errors=True)
 
 
 def _log_policy_withheld(outcome: Any, paths: ScanPaths, core_id: str, log: EventLog) -> None:

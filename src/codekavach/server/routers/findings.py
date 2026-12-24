@@ -71,7 +71,8 @@ BUILTIN_VIEWS: Final[tuple[tuple[str, str, dict[str, str]], ...]] = (
     ("mine", "Assigned to me", {"assignee": "me"}),
     ("llm-confirmed", "Confirmed by the LLM", {"verdict": "vulnerable"}),
     ("new", "New since the baseline", {"baseline_state": "new"}),
-    ("suppressed", "Suppressed", {"status": "accepted_risk,false_positive"}),
+    ("change", "Part of the change", {"change": "introduced,exposed,unknown"}),
+    ("suppressed", "Suppressed", {"status": "suppressed,accepted_risk,false_positive"}),
 )  # fmt: skip
 
 
@@ -121,6 +122,7 @@ def list_all_findings(
     assignee: str | None = None,
     baseline_state: str | None = None,
     baseline: str | None = None,
+    change: str | None = None,
     view: str | None = None,
     offset: int = 0,
     limit: int = 50,
@@ -129,11 +131,13 @@ def list_all_findings(
     """Findings of one scan, or of the latest scan of every project: ``{items, total, ...}``.
 
     ``view`` applies a built-in or saved view first; explicit filters override its values.
+    ``change`` keeps findings of a diff scan by what the change did: introduced, exposed, existing
+    or unknown.
     """
     given = FindingFilters(
         severity=severity, status=status, cwe=cwe, q=q, engine=engine, path=path,
         language=language, verdict=verdict, level=level, owasp=owasp, assignee=assignee,
-        baseline_state=baseline_state,
+        baseline_state=baseline_state, change=change,
     )  # fmt: skip
     values = _view_filters(session, principal, view) if view else {}
     values.update(given.as_dict())
@@ -183,7 +187,7 @@ def finding_json(
         }
         base_id, states, _fixed = baseline_states(session, scan, None)
         detail["baseline_scan_id"] = base_id
-        detail["baseline_state"] = states.get(row.id, "new") if base_id else None
+        detail["baseline_state"] = states.get(row.id, "new" if base_id else None)
         detail["engines"] = merged_engines(row, also_reported_by(scan))
     else:
         detail["baseline_scan_id"] = detail["baseline_state"] = None

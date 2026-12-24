@@ -14,7 +14,7 @@ from codekavach.core.pipeline.runner import run_scan
 from codekavach.core.pipeline.salt import ScanSalt
 from codekavach.ingest.gitmeta import GitMetadata, read_git_metadata
 from codekavach.server.jobs import workspace
-from codekavach.server.jobs.changes import since_ref
+from codekavach.server.jobs.changes import since_ref, since_scan
 from codekavach.server.jobs.scan import _materialise
 from codekavach.server.routers.scans import scan_json
 from tests.support.ingest import SALT_HEX, ingest_registry
@@ -118,12 +118,51 @@ def test_a_clone_is_compared_with_a_branch_a_tag_or_a_commit(
     ref = first if base == "commit" else base
     revision = workspace.clone_git(repo.as_uri(), into, base=ref)
     assert revision.branch == "release/2"
-    found = since_ref(into, workspace.BASE_REF, name=ref)
-    assert (found.base, found.changed, found.deleted) == (ref, ("new.py",), 0)
+    found = since_ref(into, workspace.BASE_REF, name=ref, into=tmp_path / "base").change
+    assert (found.base, found.kind, found.commit) == (ref, "tree", first)
+    assert [file.path for file in found.files] == ["new.py"] and not found.deleted
+    # The base is there as files, without its history.
+    assert (tmp_path / "base" / "app.py").is_file()
+    assert not (tmp_path / "base" / "new.py").exists()
+    assert not (tmp_path / "base" / ".git").exists()
     workspace.mark_revision(into, revision)
     assert not (into / ".git" / "config").exists()
     with pytest.raises(workspace.IntakeError, match="no branch, tag or commit named nowhere"):
         workspace.clone_git(repo.as_uri(), tmp_path / "other", base="nowhere")
+
+
+def test_of_a_state_directory_only_the_rules_of_the_client_are_kept(tmp_path: Path) -> None:
+    # An archive or a clone could bring a cache or a ledger of its own to the scan.
+    original = tmp_path / "bank"
+    (original / ".codekavach" / "cache").mkdir(parents=True)
+    (original / ".codekavach" / "cache" / "planted").write_text("x", encoding="utf-8")
+    (original / ".codekavach" / "suppressions.yaml").write_text("suppressions: []\n", "utf-8")
+    copied = workspace.copy_tree(original, tmp_path / "copy")
+    workspace.keep_rule_files(copied, original)
+    workspace.keep_rule_files(original)
+    for root in (copied, original):
+        assert [path.name for path in (root / ".codekavach").rglob("*")] == ["suppressions.yaml"]
+    (tmp_path / "plain").mkdir()
+    workspace.keep_rule_files(tmp_path / "plain")
+    assert not (tmp_path / "plain" / ".codekavach").exists()
+
+
+def test_a_scan_is_compared_with_the_copy_of_an_earlier_one(tmp_path: Path) -> None:
+    before, now = tmp_path / "before", tmp_path / "now"
+    for root, files in (
+        (before, {"same.py": "a\n", "old.py": "b\n", "gone.py": "c\n", "edit.py": "d\n"}),
+        (now, {"same.py": "a\n", "new/old.py": "b\n", "edit.py": "e\n", "add.py": "f\n"}),
+    ):
+        for name, text in files.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(text, encoding="utf-8")
+    found = since_scan(now, before, name="SCN-ABC123").change
+    assert (found.base, found.kind, found.tree) == ("SCN-ABC123", "tree", str(before))
+    assert {file.path: file.previous_path for file in found.files} == {
+        "add.py": None, "edit.py": None, "new/old.py": "old.py"}  # fmt: skip
+    assert found.deleted == ("gone.py",)
+    with pytest.raises(workspace.IntakeError, match="run a full scan first"):
+        since_scan(now, tmp_path / "removed", name="SCN-ABC123")
 
 
 def test_an_uploaded_git_directory_is_never_kept(tmp_path: Path) -> None:

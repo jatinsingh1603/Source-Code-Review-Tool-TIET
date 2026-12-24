@@ -115,7 +115,9 @@ def new_severe(session: Session, scan: ScanRow) -> int:
     if not severe:
         return 0
     base, states, _fixed = baseline_states(session, scan, None)
-    return len(severe) if base is None else sum(states.get(item, "new") == "new" for item in severe)
+    if base is None and not states:
+        return len(severe)
+    return sum(states.get(item, "new") == "new" for item in severe)
 
 
 def listed(

@@ -41,7 +41,8 @@ DEFAULT_SLA_DAYS: Final[dict[str, int | None]] = {
     "low": 180,
     "info": None,
 }
-CLOSED_STATUSES: Final = frozenset({"fixed", "false_positive", "accepted_risk"})
+# "suppressed" is set by the suppressions file, a marker or the baseline, never by a reviewer.
+CLOSED_STATUSES: Final = frozenset({"fixed", "false_positive", "accepted_risk", "suppressed"})
 ALSO_REPORTED_FILE: Final = "also_reported_by.json"
 _SCENARIO: Final = re.compile(r"Attack scenario:\s*(.+?)(?:\n\n|$)", re.DOTALL)
 _EXAMPLE: Final = re.compile(r"Secure example:\s*```([a-z0-9]*)\n(.*?)\n```", re.DOTALL)
@@ -53,8 +54,8 @@ _EXAMPLE: Final = re.compile(r"Secure example:\s*```([a-z0-9]*)\n(.*?)\n```", re
 def whole_project(stmt: Select[Any]) -> Select[Any]:
     """``stmt`` without the diff scans.
 
-    A diff scan says nothing about the files it left out, so it is never what a project looks
-    like now, nor what a later scan is compared with.
+    A diff scan is about a change that may never be merged, and leaves what existed before without
+    a review, so it is never what a project looks like now, nor what a later scan is compared with.
     """
     return stmt.where(ScanRow.base_scan_id.is_(None), ScanRow.base_ref.is_(None))
 
@@ -96,14 +97,30 @@ def fingerprints(session: Session, scan_id: str) -> dict[str, str]:
     return {str(fp): str(fid) for fp, fid in rows if fp}
 
 
+def _against_base(session: Session, scan: ScanRow) -> dict[str, str]:
+    """``new`` or ``unchanged`` by what the pipeline found in the base of a diff scan.
+
+    Empty for a scan from before the pipeline compared the two.
+    """
+    rows = session.execute(
+        select(FindingRow.id, FindingRow.data).where(FindingRow.scan_id == scan.id)
+    )
+    return {
+        finding_id: "unchanged" if data["change"] == "existing" else "new"
+        for finding_id, data in rows
+        if data and data.get("change")
+    }
+
+
 def baseline_states(
     session: Session, scan: ScanRow, baseline_id: str | None
 ) -> tuple[str | None, dict[str, str], list[str]]:
     """``(baseline scan id, finding id -> new|unchanged, fixed finding ids of the baseline)``.
 
     ``baseline_id`` names the scan to compare with; ``None`` picks the previous completed scan
-    of the project. Without a baseline every state is absent. A diff scan has no fixed findings:
-    it did not look at the other files.
+    of the project. Without a baseline every state is absent. A diff scan was compared with its own
+    base: unless ``baseline_id`` names another, "unchanged" is what the base has too, "new" is the
+    rest, and nothing is called fixed.
 
     Raises:
         ApiError: 404 when ``baseline_id`` is not a scan of the same project, whoever owns it.
@@ -116,6 +133,8 @@ def baseline_states(
     if base is not None and base.is_diff:
         raise ApiError(400, "baseline_partial", "a diff scan covers only some of the files, so "
                        "nothing can be compared with it", hint="choose a full scan")  # fmt: skip
+    if scan.is_diff and baseline_id is None and (compared := _against_base(session, scan)):
+        return base.id if base is not None else None, compared, []
     if base is None or base.id == scan.id:
         return None, {}, []
     before = fingerprints(session, base.id)

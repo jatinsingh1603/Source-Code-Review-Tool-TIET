@@ -80,6 +80,7 @@
         0
       ]
     ],
+    "by_change": [],
     "by_language": [
       [
         "python",
@@ -106,12 +107,17 @@
     "candidates_abstained": 0,
     "abstained_fact_kinds": [],
     "discovered_by_model": 0,
+    "discovery_planned": null,
+    "discovery_reviewed": 0,
+    "routers_planned": null,
+    "routers_reviewed": 0,
     "context_rounds": 0,
     "context_expansions": 0,
     "taint_calls_blocked": null,
     "taint_functions_unsummarised": 0,
     "taint_functions_skipped": 0,
     "files_left_out": [],
+    "analyses_failed": [],
     "files_without_rules": [],
     "files_without_taint": [],
     "exploit_snapshot": null,

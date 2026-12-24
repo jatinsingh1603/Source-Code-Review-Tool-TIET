@@ -29,11 +29,14 @@ from urllib.parse import urlsplit
 
 from pydantic import SecretStr
 
+from codekavach.config.paths import DEFAULT_STATE_DIR
 from codekavach.ingest.gitmeta import GitMetadata, read_git_metadata
 
 COPY_IGNORE: Final = (".git", ".codekavach", "node_modules", ".venv", "__pycache__", "ground-truth")
 SAMPLE_IGNORE: Final = (*COPY_IGNORE, "cassettes")
 GIT_TIMEOUT_SECONDS: Final = 300
+RULE_FILES: Final = ("suppressions.yaml", "baseline.json")
+MAX_RULE_BYTES: Final = 16 * 1024 * 1024
 BASE_REF: Final = "refs/codekavach/base"
 """Where ``clone_git`` puts the commit a diff scan compares the clone with."""
 ARCHIVE_SUFFIXES: Final = (".zip", ".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz")
@@ -82,6 +85,29 @@ def copy_tree(source: Path, destination: Path, *, ignore: Iterable[str] = COPY_I
             if total > MAX_COPY_BYTES:
                 raise IntakeError("source_too_large", "the source is larger than 1 GiB")
     return destination
+
+
+def keep_rule_files(root: Path, original: Path | None = None) -> None:
+    """Leave only the suppressions and the baseline in ``root/.codekavach``.
+
+    Those two belong to the client's code. Everything else there is the state of a scan: it is made
+    by this one, and what a source brings along, such as a cache, must not take its place.
+    ``original`` is where ``copy_tree`` read, which leaves the directory out.
+    """
+    state = root / DEFAULT_STATE_DIR
+    found = (original or root) / DEFAULT_STATE_DIR
+    kept: dict[str, bytes] = {}
+    if found.is_dir() and not found.is_symlink():
+        for name in RULE_FILES:
+            path = found / name
+            if path.is_file() and not path.is_symlink() and path.stat().st_size <= MAX_RULE_BYTES:
+                kept[name] = path.read_bytes()
+    if state.is_symlink() or state.is_file():
+        state.unlink()
+    shutil.rmtree(state, ignore_errors=True)
+    for name, content in kept.items():
+        state.mkdir(mode=0o700, exist_ok=True)
+        (state / name).write_bytes(content)
 
 
 def _safe_name(name: str, depth_limit: int) -> PurePosixPath:

@@ -135,7 +135,8 @@
         "exploit_preconditions": [],
         "missing_facts": [],
         "context_requests": [],
-        "discovered": []
+        "discovered": [],
+        "check": null
       }
     ],
     "codekavach_version": "0.1.0.dev0"
@@ -183,5 +184,7 @@
   "first_seen_scan_id": null,
   "cvss31_vector": null,
   "cvss31_score": null,
-  "risk": null
+  "risk": null,
+  "change": null,
+  "decision": null
 }

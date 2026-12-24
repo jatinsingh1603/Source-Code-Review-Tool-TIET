@@ -57,6 +57,7 @@ class FindingFilters:
     owasp: str | None = None
     assignee: str | None = None
     baseline_state: str | None = None
+    change: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
@@ -135,6 +136,7 @@ def _matches(item: dict[str, Any], data: dict[str, Any], filters: FindingFilters
         not filters.owasp
         or any(i.startswith(want) for want in _split(filters.owasp) for i in _owasp_ids(data)),
         not filters.baseline_state or item["baseline_state"] in _split(filters.baseline_state),
+        not filters.change or item["change"] in _split(filters.change),
     ]
     return all(checks)
 

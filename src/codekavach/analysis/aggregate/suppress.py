@@ -39,10 +39,11 @@ from codekavach.ingest.encoding import read_source_text
 _INLINE: Final = re.compile(
     r"codekavach:ignore(?:\[(?P<ids>[^\]]*)\])?"
     r"(?:\s++until\s++(?P<until>[0-9]{4}-[0-9]{2}-[0-9]{2})(?=\s|$|[-:*]))?"
-    r"\s*+(?:(?:--|:|-)\s*+(?P<why>\S+?(?:\s++\S+?)*?))?"
-    r"\s*+(?:\*/|-->)?\s*$",
+    # The end of a comment is tried first: the "--" of "-->" introduces no reason.
+    r"\s*+(?:(?:\*/|-->)?\s*+$|(?:--|:|-)(?P<why>.*))",
     re.I,
 )
+_COMMENT_ENDS: Final = ("*/", "-->")
 _COMMENT_STARTS: Final = ("#", "//", "--", "/*", "<!--", ";")
 _WILD: Final = re.compile(r"[*?\[]")
 DEFAULT_RELATIVE: Final = Path(".codekavach") / "suppressions.yaml"
@@ -238,6 +239,14 @@ class Marker:
     expires: date | None = None
 
 
+def _reason(match: re.Match[str]) -> str:
+    """The reason a marker gives, without the end of the comment it stands in."""
+    why = (match.group("why") or "").strip()
+    for end in _COMMENT_ENDS:
+        why = why.removesuffix(end).rstrip()
+    return why
+
+
 def inline_marker(
     lines: list[str], candidate: Candidate, *, today: date | None = None
 ) -> Marker | None:
@@ -255,7 +264,7 @@ def inline_marker(
         ids = (match.group("ids") or "").strip()
         if ids and not any(_matches(i, candidate) for i in ids.split(",") if i.strip()):
             continue
-        why = (match.group("why") or "").strip()
+        why = _reason(match)
         expires, valid = _expiry(match.group("until"))
         if not why or not valid or (expires is not None and expires < now):
             return None
@@ -403,7 +412,7 @@ def inline_markers(text: str, path: str, *, today: date | None = None) -> list[d
         match = _INLINE.search(line.rstrip())
         if match is None:
             continue
-        why = (match.group("why") or "").strip()
+        why = _reason(match)
         expires, valid = _expiry(match.group("until"))
         expired = expires is not None and expires < now
         rows.append(

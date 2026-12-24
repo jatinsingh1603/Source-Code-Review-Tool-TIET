@@ -24,8 +24,9 @@ New fields on every scan object (`GET /scans`, `GET /scans/{id}`, `last_scan` in
 
 | Field | Type | Source |
 |-------|------|--------|
-| `mode` | `"branch"` \| `"full"` \| `"diff"` | `diff` when only the files that differ from a base were scanned; otherwise `branch` for a git project and `full` for any other. |
+| `mode` | `"branch"` \| `"full"` \| `"diff"` | `diff` when the code was compared with a base; otherwise `branch` for a git project and `full` for any other. |
 | `diff` | `{scan_id, ref}` \| null | The base of a diff scan, one of the two: an earlier scan, or a branch, tag or commit. |
+| `change` | `{introduced, exposed, existing, unknown}` \| null | How many findings a diff scan found by what the change did; `null` for any other scan. |
 | `ref` | string \| null | The project's git ref, else the branch the scan record names. |
 | `commit` | string \| null | Git commit of the scanned tree, when known. |
 | `payloads` | int \| null | Sanitised payloads prepared (privacy summary). |
@@ -54,7 +55,7 @@ scan.
 | Parameter | Meaning |
 |-----------|---------|
 | `scan_id`, `project_id` | Scope (default: the latest completed scan of every project). |
-| `severity`, `status`, `language`, `engine`, `verdict`, `level`, `baseline_state` | Comma-separated lists. `engine` matches any engine that reported the finding; `verdict` is `vulnerable`, `not_vulnerable`, `uncertain` or `unreviewed`; `level` is the privacy level the finding's payload was reviewed at (the scan's level when it was not reviewed). |
+| `severity`, `status`, `language`, `engine`, `verdict`, `level`, `baseline_state`, `change` | Comma-separated lists. `status` is `open`, `confirmed`, `false_positive`, `accepted_risk`, `fixed` or `suppressed`; the last is set by the suppressions file, a marker in the code or the baseline, not by a reviewer. `engine` matches any engine that reported the finding; `verdict` is `vulnerable`, `not_vulnerable`, `uncertain` or `unreviewed`; `level` is the privacy level the finding's payload was reviewed at (the scan's level when it was not reviewed). |
 | `cwe`, `owasp`, `q`, `path`, `assignee` | `owasp` matches a category prefix (`A03`); `assignee=me` is the caller. |
 | `baseline` | Scan id to compare with (default: the previous completed scan of the same branch, or of the project when the branch has none or is not known). |
 | `view` | A built-in or saved view id; explicit parameters override its filters. |
@@ -73,14 +74,18 @@ New fields on every finding in a list and on the detail:
 | `verdict` | string | From the last LLM review (see above). |
 | `privacy_level` | string \| null | Level of the last review, else the scan's level. |
 | `language` | string \| null | From the finding. |
-| `baseline_state` | `"new"` \| `"unchanged"` \| `"fixed"` \| null | Fingerprint delta (`codekavach.analysis.aggregate.delta.compute_delta`) against the baseline scan; `null` without one. `baseline_state=fixed` returns the baseline's findings that disappeared. |
-| `sla_days`, `due_at`, `sla_state` | int \| null, datetime \| null, `"on_track"` \| `"due_soon"` \| `"overdue"` \| null | First seen plus the severity policy (`sla_days` in the server settings; defaults critical 7, high 30, medium 90, low 180, info none). `sla_state` is `null` once the finding is fixed, a false positive or an accepted risk. |
+| `baseline_state` | `"new"` \| `"unchanged"` \| `"fixed"` \| null | Fingerprint delta (`codekavach.analysis.aggregate.delta.compute_delta`) against the baseline scan; `null` without one. `baseline_state=fixed` returns the baseline's findings that disappeared. In a diff scan without a `baseline` parameter: `unchanged` when the base of the scan has the finding, otherwise `new`. |
+| `change` | `"introduced"` \| `"exposed"` \| `"existing"` \| `"unknown"` \| null | Against the base of a diff scan ([ADR-0030](../adr/0030-a-change-is-judged-by-its-base.md)); `null` in any other scan. |
+| `decision` | `"suppressed"` \| `"known"` \| `"proposed"` \| `"refused"` \| null | What a suppression or the baseline says about it; the last two have no effect ([ADR-0029](../adr/0029-a-change-cannot-silence-its-own-findings.md)). |
+| `sla_days`, `due_at`, `sla_state` | int \| null, datetime \| null, `"on_track"` \| `"due_soon"` \| `"overdue"` \| null | First seen plus the severity policy (`sla_days` in the server settings; defaults critical 7, high 30, medium 90, low 180, info none). `sla_state` is `null` once the finding is fixed, a false positive, an accepted risk or suppressed. |
 
 Extra fields on `GET /findings/{id}`:
 
 | Field | Source |
 |-------|--------|
 | `baseline_scan_id` | The scan compared with. |
+| `change_label` | `change` in words. |
+| `suppression` | The entry that names the finding, or `null`: `{state, label, in_effect, source, source_label, rule, why, who, until, place, reason, sentence}`. Credentials in the justification are masked. |
 | `llm.runs[]` | `{source, role, task, provider, model, level, verdict, is_vulnerable, confidence, ledger_seq, outcome?}`: one row per answer the finding records (`role` is `sample` or `second_look`), then (for L roles) the other ledger calls of its candidates. |
 | `llm.consensus` | `{samples, votes_vulnerable, votes_safe, abstained, agreement, tie, second_look}` over the answers. `second_look` is `agreed`, `disagreed`, `undecided`, `unsupported`, `unanswered` or `null`. |
 | `llm.check` | What this machine confirmed of the answer: `{rationale, problem, dismissal_set_aside, sanitiser, sanitiser_location, example, example_reason, discoveries_dropped}`, or `null` when the check did not run. `rationale` is `supported`, `unsupported` or `not_checked`; `example` is `no_longer_fires`, `still_present`, `not_checked` or `null`. |
@@ -92,7 +97,7 @@ Extra fields on `GET /findings/{id}`:
 Saved views (R, each user sees their own):
 
 - `GET /views?scan_id=&project_id=` returns built-in views (`all`, `open`, `critical-high`,
-  `mine`, `llm-confirmed`, `new`, `suppressed`) and the caller's saved views as
+  `mine`, `llm-confirmed`, `new`, `change`, `suppressed`) and the caller's saved views as
   `{id, name, filters, builtin, created_at, count}`.
 - `POST /views {name, filters}` saves one (unknown filter keys are dropped); `DELETE /views/{id}`.
 
@@ -120,6 +125,12 @@ the model answered about, and are `null` when discovery was off. An item has `ti
 `not_confirmed` or `not_checked`: by a second question to the model, or for an unclear route by the
 access-control analysis), `status` (the same in words) and `finding_id`, the finding whose
 review named it, or `null`. Items are unconfirmed; they are not findings and are not counted as such.
+
+`GET /scans/{id}/suppressions` (R): the suppressed and known findings with who approved them, why and until
+when, as `{change, note, summary[], problems[], items[]}`. An item has `finding_id`, `severity`, `title`, `location`,
+`status`, `label`, `in_effect`, `source`, `rule`, `why`, `who`, `until`, `place` (file and line of the entry) and
+`reason`, why an entry has no effect. `problems` names entries that are not valid. `change` says what a diff
+scan was compared with: `{base, commit, introduced, exposed, existing, unknown, summary}`, else `null`.
 
 `GET /scans/{id}/access-map` (R): every web route the access-control analysis found, as
 `{analysed, note, omitted, totals[], routes[]}`. `analysed` is false when the analysis was off for the scan or the

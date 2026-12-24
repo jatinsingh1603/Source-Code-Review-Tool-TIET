@@ -68,7 +68,8 @@ def build_examples() -> dict[str, str]:
         for model in EXPORTED_MODELS
     }
     verdict = factories.make_verdict()
-    files[OUTPUT_EXAMPLE] = verdict.model_dump_json(indent=2, exclude={"schema_version"}) + "\n"
+    unasked = {"schema_version", *verdict.NOT_ASKED}  # as in the schema the provider gets
+    files[OUTPUT_EXAMPLE] = verdict.model_dump_json(indent=2, exclude=unasked) + "\n"
     chain = factories.make_egress_chain(LEDGER_LENGTH)
     files[LEDGER_EXAMPLE] = "".join(record.model_dump_json() + "\n" for record in chain)
     return dict(sorted(files.items()))

@@ -52,5 +52,6 @@
   "message": "SQL query built by string concatenation",
   "engine_version": null,
   "engine_confidence": null,
-  "properties": []
+  "properties": [],
+  "change": null
 }

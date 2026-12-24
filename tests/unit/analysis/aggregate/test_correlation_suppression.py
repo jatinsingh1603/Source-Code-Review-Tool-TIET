@@ -88,6 +88,11 @@ def test_inline_suppression_for_another_rule_does_not_apply(tmp_path: Path) -> N
         ("y = q(x); /* codekavach:ignore[r1] -- fine */", "r1", "fine"),
         ("y = q(x)  # codekavach:ignore[r1] until 2999-01-31 -- fine", "r1", "fine"),
         ("y = q(x)  # codekavach:ignore -- fine", "*", "fine"),
+        ("<!-- codekavach:ignore[r1] -- fine -->", "r1", "fine"),
+        # The end of a comment is no reason.
+        ("<!-- codekavach:ignore[r1] -->", None, None),
+        ("y = q(x); /* codekavach:ignore[r1] -- */", None, None),
+        ("y = q(x); /* codekavach:ignore[r1] */", None, None),
         ("y = q(x)  # codekavach:ignore[r1] until 2020-01-31 -- fine", None, None),
         ("y = q(x)  # codekavach:ignore[r1] until 2999-99-99 -- fine", None, None),
     ],
