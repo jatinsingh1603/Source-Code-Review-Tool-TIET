@@ -52,7 +52,7 @@ Rationale: [ADR-0001](adr/0001-technology-stack.md) records the options consider
 
 ```
 src/codekavach/
-  cli/                 Typer app: scan, report, privacy, providers, vault, config, init, doctor, plugins, sync, eval, demo, completion (one module per group; conventions in ADR-0008)
+  cli/                 Typer app: scan, report, privacy, providers, vault, config, init, doctor, plugins, sync, eval, selftest, completion (one module per group; conventions in ADR-0008)
   config/              settings models, loader, profiles, key handling
   core/
     models/            Finding, Location, CodeRegion, TaintPath, Evidence, Candidate, Scan, Project ...
@@ -114,7 +114,7 @@ tests/                 unit, integration, e2e, privacy (property-based)
 deploy/                Docker, compose, Helm, air-gapped bundle
 tools/                 project tooling that is not part of the shipped package (status reports, board coordinates, release helpers)
 docs/                  plan, architecture, ADRs (adr/), threat model, research (research/), process guides (process/),
-                       weekly status notes (status/), JSON schemas (schemas/), demo runbooks (demo/), sample reports (samples/),
+                       weekly status notes (status/), JSON schemas (schemas/), sample reports (samples/),
                        security reviews (security/)
 ```
 

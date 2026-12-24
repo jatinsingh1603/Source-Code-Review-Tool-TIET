@@ -68,6 +68,6 @@ Test only against your own installation and with synthetic data. Do not test aga
 ## 8. Security-relevant design documents
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), section 6: the privacy layer, the invariants (6.3) and the threat model summary (6.4).
-- [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md): the full threat model, not written yet.
+- [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md): the full threat model.
 - [`docs/reference/cli-network-behaviour.md`](docs/reference/cli-network-behaviour.md): which commands can use the network, and through which component.
 - [`docs/adr/0003-single-egress.md`](docs/adr/0003-single-egress.md) and [`docs/adr/0005-logging-and-no-telemetry.md`](docs/adr/0005-logging-and-no-telemetry.md).

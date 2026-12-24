@@ -33,7 +33,7 @@ STANDARD_LIBRARY: Final = (
     "sqlite3", "ssl", "statistics", "subprocess", "tarfile", "tempfile", "tomllib", "unittest",
     "urllib", "uuid", "wsgiref", "xml", "xmlrpc", "zipfile",
 )  # fmt: skip
-SAMPLES: Final = ("kavachbank", "demo-ledgerly", "demo-shopfront", "polyglot")
+SAMPLES: Final = ("kavachbank", "ledgerly", "shopfront", "polyglot")
 SUFFIXES: Final = frozenset({".py", ".js", ".ts", ".java", ".go", ".rb", ".php", ".cs", ".kt"})
 MAX_FILES: Final = 60
 KINDS: Final = ("function", "class", "variable", "parameter", "field", "module", "constant")

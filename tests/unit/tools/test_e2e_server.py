@@ -1,4 +1,4 @@
-"""tools/seed_demo_server.py seeds users of every role, a token and a finished scan."""
+"""tools/e2e_server.py seeds users of every role, a token and a finished scan."""
 
 import importlib.util
 import json
@@ -8,13 +8,13 @@ import pytest
 
 pytest.importorskip("fastapi")
 
-TOOL = Path(__file__).resolve().parents[3] / "tools" / "seed_demo_server.py"
+TOOL = Path(__file__).resolve().parents[3] / "tools" / "e2e_server.py"
 
 
 def test_seed_only_prints_working_credentials(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    spec = importlib.util.spec_from_file_location("seed_demo_server", TOOL)
+    spec = importlib.util.spec_from_file_location("e2e_server", TOOL)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

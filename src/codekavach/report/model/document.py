@@ -233,7 +233,7 @@ class PrivacyAttestation(KavachModel):
 class ReportDocument(KavachModel):
     """The audit report: control, narrative, scope, method, findings, attestation, appendices.
 
-    The Demo 1 fields (title to tools) are kept; the audit fields that E30 adds all have
+    The first fields (title to tools) are kept; the audit fields that E30 adds all have
     defaults, so a renderer can rely on them and an older caller still validates.
     """
 

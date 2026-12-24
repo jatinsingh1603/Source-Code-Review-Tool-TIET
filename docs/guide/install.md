@@ -26,7 +26,7 @@ Run it again after `git pull` to update: it keeps the mode, port, settings and d
 | `--api-key-file FILE` | `-ApiKeyFile FILE` | Store the AgentRouter key from the first line of a file |
 | `--data-dir DIR` | `-DataDir DIR` | Local mode: where the data lives |
 | `--project-name NAME` | `-ProjectName NAME` | Docker mode: Compose project name, for a second installation |
-| `--check` | `-Check` | Run `codekavach doctor`, an offline self-test and a request to the server |
+| `--check` | `-Check` | Run `codekavach doctor`, an [offline self-test](selftest.md) and a request to the server |
 | `--status`, `--stop` | `-Status`, `-Stop` | Say where the server runs; stop it and keep the data |
 | `--uninstall` | `-Uninstall` | Remove it. The data goes only when you say so, or with `--purge` |
 
@@ -64,7 +64,7 @@ The same image runs the CLI:
 
 ```console
 $ docker compose exec -w /data codekavach codekavach doctor
-$ docker compose exec codekavach codekavach demo --out /data/demo-out
+$ docker compose exec codekavach codekavach selftest --out /data/selftest-out
 ```
 
 `make up`, `make down` and `make logs` are shortcuts for the compose commands.
@@ -76,7 +76,7 @@ $ git clone https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET.git c
 $ cd codekavach
 $ uv sync --all-extras
 $ uv run codekavach --version
-$ uv run codekavach demo --out demo-out             # offline, mock provider
+$ uv run codekavach selftest --out selftest-out     # offline, mock provider
 $ uv run codekavach serve --host 127.0.0.1 --port 8080   # dashboard (needs ui/dist: cd ui && npm ci && npm run build)
 ```
 

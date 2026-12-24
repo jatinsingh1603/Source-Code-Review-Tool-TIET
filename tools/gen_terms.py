@@ -2,11 +2,11 @@
 
 Usage: ``uv run python tools/gen_terms.py [--out PATH] [--check]``.
 
-The terms file is what Demo 1 hands to ``privacy.domain_terms_file``: the planted secrets (resolved
+The terms file is what the self-test hands to ``privacy.domain_terms_file``: the planted secrets (resolved
 from the manifest's ``value_ref`` names through ``tests/support/synthetic.py``, so each value lives
 in one place) followed by ``business_domain_dictionary``, one term per line in the format that
 ``codekavach.config.domain_terms`` reads (E05-18). A hand-maintained copy would drift from the
-manifest, and a stale file would let Demo 1 criterion 4 pass for the wrong reason, so ``--check``
+manifest, and a stale file would let its zero-leak check pass for the wrong reason, so ``--check``
 renders in memory, compares with the file on disk and exits 1 with a diff when they differ (2 when
 the file is missing). CI and pre-commit run it.
 

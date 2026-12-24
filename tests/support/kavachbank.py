@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Final, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, ValidationError
 
 from tests.support import synthetic
 
@@ -56,7 +56,6 @@ class PlantedVulnerability(_Strict):
     vuln_class: str = Field(alias="class", min_length=1)
     file: str = Field(min_length=1)
     line: StrictInt = Field(ge=1)
-    demo_1: StrictBool
 
 
 class PlantedSecret(_Strict):
@@ -108,9 +107,6 @@ class Manifest(_Strict):
     planted_misconfigurations: tuple[PlantedMisconfiguration, ...] = ()
     business_domain_dictionary: tuple[str, ...]
 
-    def demo_1_vulnerabilities(self) -> tuple[PlantedVulnerability, ...]:
-        """The weaknesses the Demo 1 candidate pass must find."""
-        return tuple(item for item in self.planted_vulnerabilities if item.demo_1)
 
 
 def resolve_value_ref(value_ref: str) -> str:

@@ -16,16 +16,16 @@ application:
     - services/web
 
 planted_vulnerabilities:
-  - {id: KB-VULN-001, cwe: 89, class: sql_injection, file: services/api/accounts.py, line: 11, demo_1: true}
-  - {id: KB-VULN-002, cwe: 78, class: command_injection, file: services/api/reports.py, line: 9, demo_1: true}
-  - {id: KB-VULN-003, cwe: 22, class: path_traversal, file: services/web/exporter.js, line: 9, demo_1: true}
-  - {id: KB-VULN-004, cwe: 918, class: ssrf, file: services/web/payments.js, line: 18, demo_1: true}
-  - {id: KB-VULN-005, cwe: 502, class: insecure_deserialisation, file: services/api/serialisation.py, line: 14, demo_1: true}
-  - {id: KB-VULN-006, cwe: 327, class: weak_cryptography, file: services/api/security.py, line: 15, demo_1: true}
-  - {id: KB-VULN-007, cwe: 329, class: weak_cryptography, file: services/api/security.py, line: 27, demo_1: true}
-  - {id: KB-VULN-008, cwe: 862, class: missing_authorization, file: services/api/handlers.py, line: 39, demo_1: true}
-  - {id: KB-VULN-009, cwe: 639, class: insecure_direct_object_reference, file: services/api/handlers.py, line: 34, demo_1: true}
-  - {id: KB-VULN-010, cwe: 79, class: reflected_xss, file: services/web/renderer.js, line: 18, demo_1: true}
+  - {id: KB-VULN-001, cwe: 89, class: sql_injection, file: services/api/accounts.py, line: 11}
+  - {id: KB-VULN-002, cwe: 78, class: command_injection, file: services/api/reports.py, line: 9}
+  - {id: KB-VULN-003, cwe: 22, class: path_traversal, file: services/web/exporter.js, line: 9}
+  - {id: KB-VULN-004, cwe: 918, class: ssrf, file: services/web/payments.js, line: 18}
+  - {id: KB-VULN-005, cwe: 502, class: insecure_deserialisation, file: services/api/serialisation.py, line: 14}
+  - {id: KB-VULN-006, cwe: 327, class: weak_cryptography, file: services/api/security.py, line: 15}
+  - {id: KB-VULN-007, cwe: 329, class: weak_cryptography, file: services/api/security.py, line: 27}
+  - {id: KB-VULN-008, cwe: 862, class: missing_authorization, file: services/api/handlers.py, line: 39}
+  - {id: KB-VULN-009, cwe: 639, class: insecure_direct_object_reference, file: services/api/handlers.py, line: 34}
+  - {id: KB-VULN-010, cwe: 79, class: reflected_xss, file: services/web/renderer.js, line: 18}
 
 planted_secrets:
   - {id: KB-SEC-001, subtype: connection_string, file: services/api/config.py, line: 14, value_ref: "secret:connection_string"}

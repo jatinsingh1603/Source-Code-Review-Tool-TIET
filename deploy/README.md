@@ -65,7 +65,7 @@ Ceilings in [`budgets.toml`](budgets.toml), checked by `tests/unit/repo/test_siz
 | `codekavach-full` image | 2500 MB | not yet measured |
 | `codekavach-server` image | 700 MB | 617 MB (2026-11-12), 624 MB (2026-11-13), linux/amd64 |
 
-The 2026-11 server-image measurements were taken with Docker 28.5. On that build a `--network none --read-only` mock scan completed all stages and `codekavach demo` wrote `report.pdf`; `docker compose up` reached `(healthy)`, the dashboard and `admin` login worked, and scans, users and the vault passphrase survived a restart. On 2026-12-18 the bundle was built and verified, installed with `install.sh --pip` into a fresh home, and the printed next steps (doctor, then a replay scan of KavachBank) ran under the no-egress wrapper with no connection attempt; the OSV check failed only because that bundle was built with `--no-osv`.
+The 2026-11 server-image measurements were taken with Docker 28.5. On that build a `--network none --read-only` mock scan completed all stages and the offline self-test wrote `report.pdf`; `docker compose up` reached `(healthy)`, the dashboard and `admin` login worked, and scans, users and the vault passphrase survived a restart. On 2026-12-18 the bundle was built and verified, installed with `install.sh --pip` into a fresh home, and the printed next steps (doctor, then a replay scan of KavachBank) ran under the no-egress wrapper with no connection attempt; the OSV check failed only because that bundle was built with `--no-osv`.
 
 ## Helm
 

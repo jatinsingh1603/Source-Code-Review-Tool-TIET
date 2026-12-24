@@ -111,7 +111,7 @@ python tools/status_report.py post-status --sprint 2 --post   # sends it to the 
 | Planning lead | Runs sprint planning and the mid-sprint check | To be named (E42-09) |
 | Status-note author | Writes the end-of-sprint note in `docs/status/` | To be named (E42-09) |
 | Board owner | Keeps fields, options and iterations in step with `tools/project/board.json`; regenerates that file when the board changes | To be named (E42-09) |
-| Supervisor contact | Receives the status note and attends demos | To be named (E42-09) |
+| Supervisor contact | Receives the status note and attends reviews | To be named (E42-09) |
 
 Until E42-09 names people, whoever closes the last issue of the week writes the note.
 
@@ -120,6 +120,6 @@ Until E42-09 names people, whoever closes the last issue of the week writes the 
 - Definition of Done: `AGENTS.md` section 7 and `docs/PLAN.md` section 7.
 - Choosing and closing an issue: `AGENTS.md` sections 2 and 6.
 - Board coordinates: `tools/project/README.md`.
-- Status notes: [`docs/status/`](../status/README.md). Demo 1 agenda: [`demo-1-agenda.md`](../status/demo-1-agenda.md).
+- Status notes: [`docs/status/`](../status/README.md).
 - Risk log: [`docs/status/risk-log.md`](../status/risk-log.md).
 - Other process guides: [`testing.md`](testing.md), [`cli-snapshots.md`](cli-snapshots.md).

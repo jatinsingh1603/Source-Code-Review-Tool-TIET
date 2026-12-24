@@ -4,17 +4,23 @@
 
 **Privacy-preserving, LLM-assisted secure source code review.**
 
-**Hosted preview:** <https://jatinsingh1603.github.io/Source-Code-Review-Tool-TIET/>, a preview of the dashboard: sample data only, answered in your browser, with no server and no model behind it. Sign in as `admin` / `kavach-admin` (a sample sign-in: no account exists there) or choose *Explore the preview*. To scan real code, [install CodeKavach](docs/demo/install.md).
 *Kavach* (कवच) means armour: CodeKavach lets an organisation get a standards-based security review of its source code from any large language model, **while keeping secrets and personal data local, and minimising and measuring how much business logic is disclosed to the LLM provider.**
 
-> Status: a working product for a local demonstration and hand-over: web dashboard, REST API, CLI, privacy layer with an egress ledger, audit reports and an evaluation harness. Known limits of the privacy approach are stated below and in the [whitepaper](docs/guide/whitepaper.md). Follow progress on the [project board](../../projects) and in the [issue tracker](../../issues).
+> Status: a working product: web dashboard, REST API, command line, VS Code extension, GitHub Action, privacy layer with an egress ledger, audit reports and an evaluation harness. You install it from this repository; no release has been tagged yet. What it does not protect is stated under [Known limits](#known-limits).
+
+**Hosted preview:** <https://jatinsingh1603.github.io/Source-Code-Review-Tool-TIET/> shows the dashboard on synthetic sample data. It is answered in your browser, with no server and no model behind it; choose *Explore the preview*. To scan code, [install CodeKavach](#quickstart).
 
 ## What it is
 
 CodeKavach finds vulnerabilities in source code with deterministic engines, lets a large language model judge and explain each candidate, and produces an audit-style report. Between the two it puts a **privacy layer**: secrets and personal data are redacted, identifiers are pseudonymised, only a minimal slice of code is prepared, an **egress guard** blocks anything that still contains a known secret or business term, and an **egress ledger** records every byte that left, so the claim "this is what the provider saw" can be checked.
 
-<!-- Screenshots: add docs/img/dashboard-overview.png, dashboard-finding.png and dashboard-ledger.png
-     (taken from the running dashboard), then add the image links here. -->
+![The Overview of a scanned sample project: open findings by severity, the privacy score and the risk matrix](docs/img/dashboard-overview.png)
+
+*Privacy Inspect: the original on the left, what the model receives on the right.*
+
+![Privacy Inspect: the original code next to the pseudonymised payload](docs/img/dashboard-inspect.png)
+
+The screens show the bundled KavachBank sample, scanned offline with the `mock` provider.
 
 ## Quickstart
 
@@ -33,11 +39,25 @@ It uses Docker when Docker is running, and otherwise sets up a local installatio
 
 ```bash
 uv sync --all-extras
-uv run codekavach demo --out demo-out                      # offline, mock provider, writes an HTML and PDF report
-uv run codekavach scan PATH --provider mock                    # scan your own project in the terminal
+uv run codekavach selftest --out selftest-out    # offline check on the sample project; writes a report
+uv run codekavach scan PATH --provider mock      # scan your own project; nothing leaves the machine
 ```
 
+The PDF report needs the Pango libraries ([table](docs/guide/install.md#from-a-checkout-with-uv)); without them the self-test says so and writes the other formats. To run the dashboard from a checkout by hand, build its pages first: `(cd ui && npm ci && npm run build)`, then `uv run codekavach serve`.
+
 A new server has no project: add your own under **Getting started**, or the bundled KavachBank sample with `./setup.sh --sample`. Without a key, scan with the `mock` or `replay` provider; nothing leaves the machine. With a key: `uv run codekavach scan PATH --provider agentrouter --accept-egress`. AgentRouter is a gateway: it receives every payload in addition to the vendor of the model, and its terms have not been verified by this project. Read [Using AgentRouter](docs/guide/providers.md#using-agentrouter) before you send client code.
+
+### If something fails
+
+| Problem | What to do |
+|---------|------------|
+| The port is in use | `./setup.sh --port 8090` |
+| The build cannot reach the network | Behind a proxy set `HTTPS_PROXY`, and configure Docker's proxy for the image build |
+| No usable keyring (WSL, a headless server) | Use a passphrase for the vault: in your user configuration set `privacy.vault.key_source = "passphrase"` and `privacy.vault.passphrase = "env:NAME"`. `setup.sh` does it for you in local mode |
+| No PDF report | Install the Pango libraries, or use the Docker image, which has them |
+| The dashboard address shows no web pages | They were not built: install Node 20 and run `./setup.sh` again |
+
+`./setup.sh --check` names the part that fails; the [installation guide](docs/guide/install.md#troubleshooting) has more.
 
 ## Documentation
 
@@ -50,7 +70,8 @@ A new server has no project: add your own under **Getting started**, or the bund
 | The privacy approach and its limits | [Whitepaper](docs/guide/whitepaper.md) |
 | Detection and leakage measurements | [Evaluation guide](docs/guide/evaluation.md), [results](docs/research/results/README.md) |
 | Commands and API | [CLI reference](docs/reference/cli.md), [REST API](docs/reference/rest-api.md) |
-| Demo day | [demo hub](docs/demo/README.md), [dashboard runbook](docs/demo/DEMO2.md) |
+| Taking over an installation | [Hand-over](docs/handover.md), [offline self-test](docs/guide/selftest.md) |
+| Questions a security team asks | [Security questions and answers](docs/guide/faq.md) |
 
 Build the documentation site locally with `make docs` (strict, offline build into `site/`) or preview it with `make docs-serve`; [tools/docs/README.md](tools/docs/README.md) describes how it is put together.
 
@@ -91,6 +112,8 @@ CodeKavach does the heavy lifting locally and sends the LLM only what it needs t
 | **L3 (default)** | L2, but only the minimal vulnerability-relevant slice of code | yes | reduced: names, literals, comments and domain words removed, no whole files; the slice's control flow, literal shapes and public API names are still disclosed |
 | L4 | No code at all, only abstract data-flow facts and questions | yes | strongest: only abstract facts are disclosed |
 
+The numbers are not the order: from the strictest to the most open it is L0, L4, L3, L2, L1.
+
 Pseudonymisation is reversible only with a mapping vault that never leaves the client's environment.
 
 ### Known limits
@@ -110,7 +133,7 @@ CodeKavach reduces and measures disclosure; it does not make disclosure impossib
 
 - **Any LLM**: Anthropic Claude, OpenAI, Google Gemini, xAI Grok, AWS Bedrock, Azure OpenAI, or self-hosted open models (Qwen, DeepSeek, GLM, Kimi, Llama) via Ollama or vLLM. Bring your own key.
 - **Runs anywhere**: CLI, CI (GitHub Action), GitHub App, REST API server, web dashboard, VS Code extension. Self-hosted, air-gapped, or hosted.
-- **Audit-style output**: reports structured the way professional audit firms deliver them, with executive summary, scope, methodology, risk matrix, evidence-backed findings, impact analysis, remediation guidance and compliance mapping.
+- **Audit-style output**: reports with executive summary, scope, methodology, risk matrix, evidence-backed findings, impact analysis, remediation guidance and compliance mapping.
 - **Standards-based**: OWASP Code Review Guide, ASVS, Top 10, MITRE CWE and CAPEC, NIST SSDF, CVSS v4.0, SARIF. See [REFERENCE.md](REFERENCE.md).
 - **Evidence-based**: built on published research and open-source engines. See [RESOURCE.md](RESOURCE.md).
 - **Measured, not claimed**: a leakage evaluation harness quantifies what an adversarial provider could reconstruct at each privacy level, and the results are published with the tool.
@@ -121,7 +144,7 @@ CodeKavach reduces and measures disclosure; it does not make disclosure impossib
 |------|----------|
 | `REFERENCE.md` | Frameworks, standards and methodologies the tool is built on |
 | `RESOURCE.md` | Research papers, datasets, open-source tools and documentation links |
-| `docs/` | Plan, architecture, [decision records](docs/adr/README.md), [domain model reference](docs/reference/domain-model.md), threat model, research notes, status notes, schemas, demo runbooks, sample reports |
+| `docs/` | Plan, architecture, [decision records](docs/adr/README.md), [domain model reference](docs/reference/domain-model.md), threat model, guides, research notes, status notes, schemas, sample reports |
 | `src/codekavach/` | Python core; package tree as in `docs/ARCHITECTURE.md` section 3 |
 | `tests/` | Unit, integration, end-to-end and privacy (property-based) tests; how they are organised: [`tests/README.md`](tests/README.md) |
 | `ui/` | Web dashboard; its approved design is [`ui/design/codekavach-dashboard.html`](ui/design/codekavach-dashboard.html) |
@@ -129,7 +152,7 @@ CodeKavach reduces and measures disclosure; it does not make disclosure impossib
 | `action/` | GitHub Action |
 | `rules/` | Native rule packs (YAML) |
 | `data/` | Taxonomy and compliance mapping tables |
-| `fixtures/kavachbank/` | Deliberately vulnerable sample application with fake planted secrets |
+| `fixtures/` | Deliberately vulnerable sample projects with fake planted secrets; KavachBank is the main one |
 | `deploy/` | Docker, Compose, Helm and the air-gapped bundle |
 | `tools/` | Project tooling that is not part of the shipped package |
 | `tools/dev/` | Developer scripts behind the Makefile targets and the pre-commit hooks; every script has a row in [`tools/dev/README.md`](tools/dev/README.md) |

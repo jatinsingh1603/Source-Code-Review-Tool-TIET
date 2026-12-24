@@ -2,7 +2,7 @@
 
 Owning epic: E13. MVP; extended by E22.
 
-For tests and for the first demo pass. ``prepare`` builds a real request body, so the egress guard
+For tests and for scans without a key. ``prepare`` builds a real request body, so the egress guard
 scans exactly the bytes a hosted provider would send; ``respond`` computes the answer locally. The
 answer is a pure function of the payload hash and the candidate's CWE, so a test can predict it:
 

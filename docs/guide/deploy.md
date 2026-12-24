@@ -96,7 +96,7 @@ The provider is called `ollama`. Its container has no published port; CodeKavach
 
 ```console
 $ docker compose --profile airgapped up -d      # dashboard on http://127.0.0.1:8081
-$ docker compose exec codekavach-airgapped codekavach demo --out /data/demo-out
+$ docker compose exec codekavach-airgapped codekavach selftest --out /data/selftest-out
 ```
 
 | Service | Networks | What it does |
@@ -147,13 +147,13 @@ Optional and off by default. With no `CODEKAVACH_GOOGLE_*` variable set the logi
 Sign-in is on only when the client ID and the client secret are set and somebody is allowed. With credentials but both lists empty it stays off, and the start-up banner says why. In the Google Cloud console (APIs & Services, Credentials, the OAuth client) register:
 
 - **Authorised redirect URI**: `<base>/api/v1/auth/google/callback`, where `<base>` is `CODEKAVACH_PUBLIC_URL` or the address in the browser. For compose on this machine that is `http://localhost:8080/api/v1/auth/google/callback`. It must match exactly, including scheme and port; `localhost` and `127.0.0.1` are different origins to Google.
-- **Authorised JavaScript origin**: `<base>` (for example `http://localhost:8080`). The server flow does not need it; the hosted demo's button does (below).
+- **Authorised JavaScript origin**: `<base>` (for example `http://localhost:8080`). The server flow does not need it; the button of the hosted preview does (below).
 
 Role mapping: a person's first sign-in creates a local account whose user name is their e-mail address, with the default role and no local password. An administrator changes the role under Admin, Users and roles; later sign-ins keep it. A local account whose user name is already that e-mail address is reused with its role. Disabling the account blocks Google sign-in too. Every sign-in, refusal and created account is in the audit log.
 
 The flow is OpenID Connect authorisation code with PKCE, `state` and `nonce`; the dashboard receives the same session token as a password login, in the URL fragment. The server calls `oauth2.googleapis.com` once per sign-in and the browser visits `accounts.google.com`. That is identity traffic: it carries a person's name and e-mail address, never source code, does not go through the egress transport and is not written to the egress ledger, which records only what is sent to an LLM provider. The `airgapped` profile cannot reach Google, so leave the variables empty there.
 
-The [hosted demo](../demo/README.md) on GitHub Pages has no server, so its Google button uses Google Identity Services in the browser with the public client ID only (`VITE_GOOGLE_CLIENT_ID` in the Pages workflow) and signs the visitor into the sample data under their own name. It needs the authorised JavaScript origin `https://jatinsingh1603.github.io` and no redirect URI.
+The [hosted preview](https://jatinsingh1603.github.io/Source-Code-Review-Tool-TIET/) on GitHub Pages shows the dashboard on synthetic sample data and has no server, so its Google button uses Google Identity Services in the browser with the public client ID only (`VITE_GOOGLE_CLIENT_ID` in the Pages workflow) and signs the visitor into the sample data under their own name. It needs the authorised JavaScript origin `https://jatinsingh1603.github.io` and no redirect URI.
 
 ## OpenID Connect sign-in
 

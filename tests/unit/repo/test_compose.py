@@ -98,10 +98,9 @@ def _tags_of_a_release() -> set[str]:
     return {tag for tag, when in raw if when == "startsWith(github.ref, 'refs/tags/v')"}
 
 
-@pytest.mark.parametrize("name", ["deploy/docker/compose.ghcr.yml", "scripts/demo-docker.sh"])
-def test_the_published_image_a_client_gets_by_default_is_the_newest_release(name: str) -> None:
+def test_the_published_image_a_client_gets_by_default_is_the_newest_release() -> None:
     """A tag that only a manual run moves would hand out whatever was last published by hand."""
-    text = (ROOT / name).read_text(encoding="utf-8")
+    text = (ROOT / "deploy/docker/compose.ghcr.yml").read_text(encoding="utf-8")
     defaults = re.findall(r"\$\{CODEKAVACH_IMAGE:-(ghcr\.io/[^}]+)\}", text)
     assert defaults
     assert {image.rpartition(":")[2] for image in defaults} <= _tags_of_a_release()

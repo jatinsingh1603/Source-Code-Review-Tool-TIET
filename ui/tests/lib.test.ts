@@ -157,7 +157,7 @@ describe("suggestName", () => {
     expect(suggestName("path", "fixtures/polyglot/", "", null)).toBe("polyglot");
     expect(suggestName("git", "", "https://github.com/octocat/Hello-World.git", null)).toBe("Hello-World");
     expect(suggestName("git", "", "git@github.com:org/repo.git", null)).toBe("repo");
-    expect(suggestName("upload", "", "", new File(["x"], "demo-shopfront.zip"))).toBe("demo-shopfront");
+    expect(suggestName("upload", "", "", new File(["x"], "shopfront.zip"))).toBe("shopfront");
     expect(suggestName("path", "", "", null)).toBe("");
     expect(validateGitUrl("github.com/octocat/Hello-World")).toMatch(/^Add https:\/\//);
   });

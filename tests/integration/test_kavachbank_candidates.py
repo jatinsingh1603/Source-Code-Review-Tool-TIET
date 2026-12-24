@@ -1,7 +1,7 @@
 """The KavachBank fixture through ``run_scan`` with the real stages (E13-01).
 
 ingest, parse, analyse-rules, analyse-authz and aggregate run on a copy of ``fixtures/kavachbank``;
-the candidates are compared with the ground-truth manifest: every ``demo_1`` entry is found at the
+the candidates are compared with the ground-truth manifest: every planted weakness is found at the
 right file and within a small line tolerance, no negative control produces a candidate, and nothing
 else is reported but one true finding the manifest does not list.
 """
@@ -125,10 +125,10 @@ def test_the_candidates_are_ordered_and_unique(candidates: list[Candidate]) -> N
     assert len({c.fingerprint for c in candidates}) == len(candidates)
 
 
-def test_every_demo_1_entry_is_found_at_the_right_place(candidates: list[Candidate]) -> None:
+def test_every_planted_weakness_is_found_at_the_right_place(candidates: list[Candidate]) -> None:
     missed = [
         entry.id
-        for entry in load_manifest().demo_1_vulnerabilities()
+        for entry in load_manifest().planted_vulnerabilities
         if not any(near(c, entry.file, entry.line) and entry.cwe in c.cwe for c in candidates)
     ]
     assert missed == []

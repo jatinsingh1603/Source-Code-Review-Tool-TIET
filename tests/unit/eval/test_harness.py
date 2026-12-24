@@ -174,10 +174,10 @@ def test_only_a_dataset_that_says_so_is_synthetic(tmp_path: Path) -> None:
     stated = "application: {name: Own, synthetic: true}"
     assert load_dataset(write_truth(tmp_path / "b", stated, manifest)).synthetic
     assert not load_dataset(write_truth(tmp_path / "c", '{"synthetic": "false"}')).synthetic
-    for name in ("kavachbank", "demo-shopfront", "demo-ledgerly", "polyglot"):
+    for name in ("kavachbank", "shopfront", "ledgerly", "polyglot"):
         assert resolve_dataset(name).synthetic, name
 
 
 def test_the_safe_controls_of_a_small_sample_are_read() -> None:
-    (control,) = resolve_dataset("demo-shopfront").controls
+    (control,) = resolve_dataset("shopfront").controls
     assert (control.file, control.line) == ("src/server.js", 29)

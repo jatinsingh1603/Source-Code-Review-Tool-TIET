@@ -1,13 +1,13 @@
-"""Start a demo server over a temporary database with seeded users, a token and a finished scan.
+"""Start a test server over a temporary database with seeded users, a token and a finished scan.
 
-For the dashboard's end-to-end tests and for demonstrations (E33-01). It creates a data directory
+For the dashboard's end-to-end tests (E33-01). It creates a data directory
 (or uses ``--data-dir``), signs in as the seeded admin, creates one user per role, an API token
 for the developer and a completed scan of the KavachBank sample with the mock provider, prints
 the base URL and every credential as JSON on stdout, and then serves the API and dashboard until
-Ctrl+C. With ``--seed-only`` it prints and exits. The passwords are demo values for a throwaway
+Ctrl+C. With ``--seed-only`` it prints and exits. The passwords are fixed values for a throwaway
 directory: never point this at a real server's data directory.
 
-    uv run python tools/seed_demo_server.py --port 8765
+    uv run python tools/e2e_server.py --port 8765
 """
 
 import argparse
@@ -45,7 +45,7 @@ def seed(data_dir: Path) -> dict[str, Any]:
             users[role] = {"username": role, "password": f"kavach-{role}"}
         dev = client.post(f"{API}/auth/login", json=users["developer"]).json()["token"]
         token = client.post(
-            f"{API}/me/tokens", json={"name": "demo", "expires_in_days": 7},
+            f"{API}/me/tokens", json={"name": "e2e", "expires_in_days": 7},
             headers={"Authorization": f"Bearer {dev}"},
         ).json()  # fmt: skip
         projects = client.get(f"{API}/projects", headers=admin).json()
@@ -81,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed-only", action="store_true")
     parser.add_argument("--ui-dir", type=Path, default=None, help="built dashboard to serve")
     args = parser.parse_args(argv)
-    data_dir = args.data_dir or Path(tempfile.mkdtemp(prefix="codekavach-demo-"))
+    data_dir = args.data_dir or Path(tempfile.mkdtemp(prefix="codekavach-e2e-"))
     info = seed(data_dir)
     info["base_url"] = f"http://127.0.0.1:{args.port}"
     sys.stdout.write(json.dumps(info, indent=2) + "\n")

@@ -2,7 +2,7 @@
 
 Usage: ``uv run python tools/gen_cassettes.py [--check]``.
 
-The demo scans under a fixed salt, so its payload hashes are stable; the replay provider answers
+The self-test scans under a fixed salt, so its payload hashes are stable; the replay provider answers
 from ``fixtures/kavachbank/cassettes/<payload_hash>.json``. After a change to the redactor, the
 pseudonymiser or the slicer the hashes change and the cassettes go stale. Without ``--check`` this
 rewrites the directory from a fresh scan; with ``--check`` it writes nothing and exits 1 listing

@@ -2,7 +2,7 @@
 
 Owning epic: E13. MVP; extended by E30, which adds the full audit report structure.
 
-``build_report_document`` is the seam ``codekavach report``, the demo and the server call. It is
+``build_report_document`` is the seam ``codekavach report``, the self-test and the server call. It is
 deterministic and model-free: given the same scan, findings, settings and ledger summary it
 produces the same document (apart from ``generated_at``). ``summarise_ledger`` gathers the figures
 of the privacy attestation from the ledger and the scan's stored artefacts; it reads counts,
@@ -767,7 +767,7 @@ def build_report_document(
             "Rate each weakness by severity, likelihood and impact, and map it to CWE, OWASP "
             "and the applicable compliance controls.",
             "Provide actionable remediation guidance prioritised by risk.",
-            "Demonstrate, through the egress ledger, exactly what code left the client "
+            "Show, through the egress ledger, exactly what code left the client "
             "environment during model-assisted review.",
         ),
         assumptions=(

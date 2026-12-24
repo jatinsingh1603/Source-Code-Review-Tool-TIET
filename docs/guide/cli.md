@@ -19,7 +19,7 @@ This is version 0.1.0.dev0. Some back ends belong to later epics. A command whos
 
 | Command | In this build | Epic |
 |---------|---------------|------|
-| `doctor`, `init`, `scan`, `providers list`, `privacy notice`, `privacy consent`, `privacy inspect`, `completion`, `config`, `report`, `demo` | yes | |
+| `doctor`, `init`, `scan`, `providers list`, `privacy notice`, `privacy consent`, `privacy inspect`, `completion`, `config`, `report`, `selftest` | yes | |
 | `privacy ledger show`, `privacy ledger verify`, `providers test` | yes | |
 | `vault status`, `vault rotate`, `vault destroy` | not in this build | E10 |
 
@@ -68,7 +68,7 @@ Versions, platform and the keyring line differ between machines. `doctor` diagno
 
 ## 2 First scan without any API key
 
-The `demo` profile uses the `mock` provider, so nothing leaves the machine and no key is needed.
+The `offline` profile uses the `mock` provider, so nothing leaves the machine and no key is needed.
 
 ```console
 $ codekavach init
@@ -79,7 +79,7 @@ Next steps:
   1. Provide a key: export ANTHROPIC_API_KEY=... or codekavach config key set primary
   2. Check the configuration: codekavach config validate
   3. Scan: codekavach scan .
-$ codekavach scan . --profile demo
+$ codekavach scan . --profile offline
          Scan
 scan_01M4AZVWZEBM2972Q1
        4GCY9GS8
@@ -102,7 +102,7 @@ next: codekavach report --scan scan_01M4AZVWZEBM2972Q14GCY9GS8
 
 `init` writes a commented `codekavach.toml` and changes nothing else; `--stdout` prints it instead and `--minimal` leaves out the comments. The caption of the table is the scan id, wrapped to the width of the table, and the rows are the findings by severity. Then come the threshold, the provider with its privacy level, and the number of payloads that were recorded or blocked by the egress guard. The `next:` lines name the commands that continue from this scan. When `auto` finds no provider it may use, the warning `provider_fallback_mock` gives the reason before the scan starts ([notices](providers.md#notices-about-the-model-review)). The warning `no_stages` goes to stderr, as every diagnostic does: stdout holds the result and stderr holds the rest.
 
-The `demo` profile switches the severity gate off (`threshold: none`). A scan with another profile has a gate, so its exit code can be 1 (section 7).
+The `offline` profile switches the severity gate off (`threshold: none`). A scan with another profile has a gate, so its exit code can be 1 (section 7).
 
 ### Other targets and narrower scans
 
@@ -426,7 +426,7 @@ They give, in this order: whether the run passed and with which code; the number
 `--progress json` writes one JSON object per line to stderr while the scan runs, for a dashboard or a log collector:
 
 ```console
-$ codekavach scan . --profile demo --progress json 2> progress.jsonl
+$ codekavach scan . --profile offline --progress json 2> progress.jsonl
 $ jq -r '.event' progress.jsonl
 scan.started
 plan.resolved

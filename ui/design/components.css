@@ -358,7 +358,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 .meter-row > .bar{margin-top:4px}
 .bar.ink i{background:var(--text)}
 
-/* Big numbers (Privacy score 44 px; Demo mode result cards 30 px). */
+/* Big numbers (Privacy score 44 px; result cards 30 px). */
 .big-num{font-size:44px;font-weight:500;letter-spacing:-.03em;line-height:1}
 .card-num{font-size:30px;font-weight:650}
 

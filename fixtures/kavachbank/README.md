@@ -1,6 +1,6 @@
 # `fixtures/kavachbank/`
 
-KavachBank is a small retail-banking application used as the sample for Demo 1. It is
+KavachBank is a small retail-banking application used as the sample project. It is
 **deliberately vulnerable. Never deploy it.** It carries **synthetic credentials and identifiers
 only**: every secret is a vendor-documented example or a value that matches a detector's pattern
 and fails its structural check, every identity number is built rather than issued, every email is
@@ -9,7 +9,7 @@ listed below, in `ground-truth/manifest.yaml`, and resolved against `tests/suppo
 
 The application exists to be scanned. Its business logic (tiered interest with a festival bonus, a
 fee schedule with waivers, a loan eligibility score and fraud thresholds by channel) is written to
-read like a bank's code, because the demonstration shows what the privacy layer hides from the
+read like a bank's code, because the sample is meant to show what the privacy layer hides from the
 model as much as what the scanner finds. Nothing here is installable or imported by CodeKavach, and
 the wheel does not contain it.
 
@@ -26,18 +26,18 @@ ground-truth/            manifest.yaml, negative_controls.yaml, terms.txt, and t
 
 ## Planted vulnerabilities
 
-| Id | CWE | Class | Where | Demo 1 |
-| --- | --- | --- | --- | --- |
-| KB-VULN-001 | 89 | SQL injection | `services/api/accounts.py` | yes |
-| KB-VULN-002 | 78 | Command injection | `services/api/reports.py` | yes |
-| KB-VULN-003 | 22 | Path traversal | `services/web/exporter.js` | yes |
-| KB-VULN-004 | 918 | Server-side request forgery | `services/web/payments.js` | yes |
-| KB-VULN-005 | 502 | Insecure deserialisation | `services/api/serialisation.py` | yes |
-| KB-VULN-006 | 327 | Weak password hash (MD5) | `services/api/security.py` | yes |
-| KB-VULN-007 | 329 | Hard-coded initialisation vector | `services/api/security.py` | yes |
-| KB-VULN-008 | 862 | Missing authorisation on an account-scoped handler | `services/api/handlers.py` | yes |
-| KB-VULN-009 | 639 | Insecure direct object reference | `services/api/handlers.py` | yes |
-| KB-VULN-010 | 79 | Reflected cross-site scripting | `services/web/renderer.js` | yes |
+| Id | CWE | Class | Where |
+| --- | --- | --- | --- |
+| KB-VULN-001 | 89 | SQL injection | `services/api/accounts.py` |
+| KB-VULN-002 | 78 | Command injection | `services/api/reports.py` |
+| KB-VULN-003 | 22 | Path traversal | `services/web/exporter.js` |
+| KB-VULN-004 | 918 | Server-side request forgery | `services/web/payments.js` |
+| KB-VULN-005 | 502 | Insecure deserialisation | `services/api/serialisation.py` |
+| KB-VULN-006 | 327 | Weak password hash (MD5) | `services/api/security.py` |
+| KB-VULN-007 | 329 | Hard-coded initialisation vector | `services/api/security.py` |
+| KB-VULN-008 | 862 | Missing authorisation on an account-scoped handler | `services/api/handlers.py` |
+| KB-VULN-009 | 639 | Insecure direct object reference | `services/api/handlers.py` |
+| KB-VULN-010 | 79 | Reflected cross-site scripting | `services/web/renderer.js` |
 
 Each class has a safe counterpart next to it, so precision is measured rather than assumed
 (`KB-SAFE-001` to `KB-SAFE-010` in `ground-truth/negative_controls.yaml`): a parameterised query, a

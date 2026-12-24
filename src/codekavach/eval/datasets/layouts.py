@@ -9,7 +9,7 @@ business terms that must never reach a model.
 
 Supported layouts, detected from the directory:
 
-* ``kavachbank`` - ``ground-truth/manifest.yaml`` of ``fixtures/kavachbank`` (and the two demo
+* ``kavachbank`` - ``ground-truth/manifest.yaml`` of ``fixtures/kavachbank`` (and the two small sample
   projects, which use the same manifest shape);
 * ``codekavach-json`` - ``ground-truth.json`` at the dataset root (the generic, documented format);
 * ``owasp-benchmark`` - ``expectedresults-*.csv`` next to ``src/main/java/.../BenchmarkTestNNNNN.java``;

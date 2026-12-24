@@ -3,7 +3,7 @@
 Owning epic: E36.
 
 Reads ``ground-truth/manifest.yaml`` (owned by E13). Each ``planted_vulnerabilities[]`` entry
-``{id, cwe, class, file, line, demo_1}`` becomes one ``vulnerable`` item whose region is the
+``{id, cwe, class, file, line}`` becomes one ``vulnerable`` item whose region is the
 manifest line. ``planted_secrets``, ``planted_pii`` and ``business_domain_dictionary`` belong to
 the leakage ground truth of E37 and are ignored. A ``schema_version`` other than 1 is refused.
 """
@@ -50,8 +50,6 @@ class KavachBankAdapter:
                     f"planted_vulnerabilities[{entry.get('id', '?')}]: no {missing[0]}"
                 )
             metadata = {"class": str(entry.get("class", ""))}
-            if "demo_1" in entry:
-                metadata["demo_1"] = str(bool(entry["demo_1"])).lower()
             items.append(
                 GroundTruthItem(
                     id=str(entry["id"]), dataset=self.dataset_id, path=str(entry["file"]),

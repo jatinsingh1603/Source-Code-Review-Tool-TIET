@@ -1,5 +1,5 @@
 {
-  "_note": "Synthetic seed data for the KavachBank demo. Every identifier is listed in ground-truth/manifest.yaml.",
+  "_note": "Synthetic seed data for the KavachBank sample. Every identifier is listed in ground-truth/manifest.yaml.",
   "customers": [
     {
       "customer_id": "C-100001",

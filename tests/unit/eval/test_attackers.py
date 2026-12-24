@@ -118,7 +118,7 @@ def test_the_label_of_a_placeholder_is_read_and_a_class_says_nothing() -> None:
 
 def test_the_bundled_datasets_state_their_sector() -> None:
     assert resolve_dataset("kavachbank").sector == "banking"
-    assert resolve_dataset("demo-shopfront").sector == "retail"
+    assert resolve_dataset("shopfront").sector == "retail"
 
 
 HEADER = "# codekavach_payload L1\n# file_1\n"

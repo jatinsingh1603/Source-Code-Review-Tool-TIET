@@ -83,9 +83,9 @@ catalogue lacks, or the catalogue keeps a key no code uses. Every page's fixed w
 (headings, labels, help text, empty states) is in the catalogue; sentences that are put together
 from live values still sit in the code and move to placeholders as they are next edited.
 
-## A seeded server for tests and demonstrations
+## A seeded server for tests
 
-`uv run python tools/seed_demo_server.py --port 8765` creates a throwaway data directory with an
+`uv run python tools/e2e_server.py --port 8765` creates a throwaway data directory with an
 admin, an auditor, a developer and a viewer (passwords `kavach-<role>`, admin
 `seeded-admin-password`), a developer API token and a finished scan of the KavachBank sample, prints them
 as JSON, and serves the API and dashboard until Ctrl+C. `--seed-only` prints and exits. Never
@@ -93,9 +93,9 @@ point it at a real server's data directory.
 
 ## End-to-end tests
 
-`ui/tests/e2e` holds Playwright journeys run against the seeded demo server serving the built
+`ui/tests/e2e` holds Playwright journeys run against the seeded test server serving the built
 dashboard: `npm run build`, `npx playwright install chromium` once, then `npm run e2e`. The
-configuration starts `tools/seed_demo_server.py --ui-dir dist` itself and reuses a server already
+configuration starts `tools/e2e_server.py --ui-dir dist` itself and reuses a server already
 listening on the port outside CI.
 
 

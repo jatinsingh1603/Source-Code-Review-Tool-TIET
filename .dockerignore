@@ -25,7 +25,8 @@ codekavach.local.toml
 **/*.ledger.jsonl
 scan-output
 reports-out
-demo-out
+codekavach-selftest
+selftest-out
 
 # Tool caches and build output
 .pytest_cache

@@ -15,7 +15,7 @@ from codekavach.server.auth.passwords import FORMER_DEFAULT_PASSWORD
 
 ROOT = Path(__file__).resolve().parents[3]
 REFUSED_IN = "src/codekavach/server/auth/passwords.py"
-DELIVERED = ("src", "deploy", "scripts", "tools", "docker-compose.yml", ".env.example",
+DELIVERED = ("src", "deploy", "tools", "docker-compose.yml", ".env.example",
              "docs/guide", "docs/reference", "docs/deployment", "docs/configuration",
              "action.yml")  # fmt: skip
 

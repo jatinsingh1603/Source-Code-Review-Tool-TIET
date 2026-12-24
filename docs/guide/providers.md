@@ -1,6 +1,6 @@
 # Provider guide
 
-A provider is the model that reviews the candidate findings. CodeKavach talks to every provider through the same layer: a payload is prepared by the privacy layer, checked by the egress guard, recorded in the ledger and only then sent. A provider never sees a file path, a secret or an original identifier, and which level of preparation applies depends on the provider's trust tier.
+A provider is the model that reviews the candidate findings. CodeKavach talks to every provider through the same layer: a payload is prepared by the privacy layer, checked by the egress guard, recorded in the ledger and only then sent. At L2 and stricter levels the payload holds pseudonyms instead of your names; at L1 it holds your code with only secrets, personal data and listed terms replaced. The location of a file is not part of a payload. The trust tier of a provider sets the least strict level it may receive.
 
 List what is available and test one:
 
@@ -377,7 +377,7 @@ The same places also show `engine_note.<engine>`: what an external engine did no
 
 | Situation | Suggestion |
 |-----------|------------|
-| Demonstration, CI smoke test | `mock` or `replay`. |
+| Trying the product, a smoke test in CI | `mock` or `replay`. |
 | Client code that must not leave the network | `ollama` or another local server at any level from L1 to L4; or L0, at which no model is asked. |
 | Client code, hosted model allowed | A hosted provider at **L3** or **L4**, with the minimum level enforced by organisation policy. |
 | Open-source code you own | Any provider at L1 or L2 is acceptable. |

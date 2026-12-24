@@ -95,14 +95,14 @@ Stated plainly, because the value of this document depends on it.
 - **The zero-leak check is verbatim.** It proves that no recorded secret, listed term or original identifier appears literally in anything sent. It does not detect a paraphrase, an encoding, a translation or an acronym of a term, and it cannot check a term nobody listed. The quality of the term list is part of the control; `codekavach privacy terms` helps build it.
 - **Meaning is not measured exhaustively.** What an adversarial provider could reconstruct (business-logic summarisation, re-assembly of slices across many requests, re-identification of the project from its API usage) is an open research question. The harness measures a defined set of heuristic attackers. A low score means these attackers recovered little, not that no attacker could.
 - **Cross-request linkage.** With consistent pseudonyms, payloads in one scan can be linked to each other (the L2 and L3 linkability above). Per-request pseudonyms remove the link at the cost of cache hits and cross-slice reasoning. Over many scans, the union of what a provider has seen grows; an exposure budget can cap it, and is off by default.
-- **Utility has a cost.** Higher levels give the model less to work with. The privacy-utility frontier is reported per dataset; on real models it must be measured, not assumed. The committed results use the mock provider, whose verdicts carry no judgement.
+- **Utility has a cost.** Stricter levels give the model less to work with. The privacy-utility frontier is reported per dataset; on real models it must be measured, not assumed. The committed results use the mock provider, whose verdicts carry no judgement.
 - **Model quality.** A model can miss a vulnerability or invent one. The report keeps the deterministic evidence next to the model's verdict, and a human triages.
 - **Not covered.** Side channels (timing, request size), compromise of the client machine or the vault passphrase, a user who pastes code by hand, and provider-side logging of metadata that is not payload.
 - **Paths that must never be disclosed in any form** should be assigned L4 or L0, or `never-send`, by policy, and reviewed with a local model.
 
 ## 6. Using it responsibly
 
-Start with **Send off**, read the egress preview, and run the zero-leak and ledger verification before the first real scan. Set an organisation minimum level. Put your own domain terms in the term list. Treat the privacy score as a summary of measured components, not a certificate. When the stakes are high, use a local model.
+Start with **No-send (dry run)** on, read the payloads in Privacy Inspect, and run the zero-leak and ledger verification before the first real scan. Set an organisation minimum level. Put your own domain terms in the term list. Treat the privacy score as a summary of measured components, not a certificate. When the stakes are high, use a local model.
 
 ## 7. Related work and references
 

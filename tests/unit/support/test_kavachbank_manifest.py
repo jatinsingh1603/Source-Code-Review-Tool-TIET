@@ -40,7 +40,6 @@ def test_the_real_manifest_loads_and_has_every_section() -> None:
     assert len(manifest.planted_pii) >= 5
     assert len(manifest.business_domain_dictionary) >= 10
     assert all(isinstance(v.cwe, int) for v in manifest.planted_vulnerabilities)
-    assert manifest.demo_1_vulnerabilities() == manifest.planted_vulnerabilities
 
 
 def test_every_vulnerability_class_of_the_issue_is_planted() -> None:
@@ -109,12 +108,11 @@ def test_a_malformed_manifest_is_refused(tmp_path: Path) -> None:
         lambda d: d.update(surprise=1),
         lambda d: d["planted_vulnerabilities"][0].update(cwe="89"),
         lambda d: d["planted_vulnerabilities"][0].update(line=0),
-        lambda d: d["planted_vulnerabilities"][0].update(demo_1="yes"),
         lambda d: d["planted_vulnerabilities"][0].update(id="VULN-1"),
         lambda d: d["planted_vulnerabilities"][0].pop("class"),
         lambda d: d["planted_secrets"][0].pop("value_ref"),
     ],
-    ids=["missing-section", "schema-version", "extra-key", "cwe-text", "line-zero", "flag-text",
+    ids=["missing-section", "schema-version", "extra-key", "cwe-text", "line-zero",
          "bad-id", "no-class", "no-value-ref"],
 )  # fmt: skip
 def test_a_manifest_that_breaks_the_schema_is_refused(tmp_path: Path, mutate) -> None:  # type: ignore[no-untyped-def]

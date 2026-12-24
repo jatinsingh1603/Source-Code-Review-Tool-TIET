@@ -13,7 +13,7 @@ from tests.support.authz_project import STAGE, analyse, route, rules, run
 from tests.support.kavachbank import FIXTURE_ROOT, load_manifest, load_negative_controls
 from tests.support.taint_project import LANGUAGES, PACK, project_context
 
-SHOP = FIXTURE_ROOT.parent / "demo-shopfront"
+SHOP = FIXTURE_ROOT.parent / "shopfront"
 CODE = {
     "app.js": """
 const app = require('express')();

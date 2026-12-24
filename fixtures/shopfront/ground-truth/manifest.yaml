@@ -1,4 +1,4 @@
-# Planted issues of demo-shopfront. Synthetic; never deploy. Lines are 1-based.
+# Planted issues of shopfront. Synthetic; never deploy. Lines are 1-based.
 schema_version: 1
 application: {name: Shopfront, synthetic: true, language: javascript, sector: retail}
 planted_vulnerabilities:

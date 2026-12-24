@@ -16,7 +16,7 @@ FILES = {
 }  # fmt: skip
 DIRECTORIES = {
     ".devcontainer", ".github", ".vscode", "action", "changelog.d", "data", "deploy", "docs",
-    "extensions", "fixtures", "rules", "scripts", "src", "tests", "tools", "ui",
+    "extensions", "fixtures", "rules", "src", "tests", "tools", "ui",
 }  # fmt: skip
 
 

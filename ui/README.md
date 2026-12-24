@@ -88,4 +88,4 @@ Finding text, model reasoning and code come from untrusted sources and are alway
 
 ## Pages
 
-The nineteen screens of `design/SCREENS.md`: Login, Overview, Set up a project, Scan launch and live view, Findings, Finding detail, Privacy Centre, Privacy Inspect, Egress Ledger, Privacy policy, Providers, Reports, Integrations, Evaluation, Admin (users, organisations, API tokens, provider keys, audit log, retention, system health), Settings, Demo mode and How it works, plus Projects, Project detail and Scans lists in the same table pattern. ⌘K / Ctrl+K opens the command palette.
+The screens of `design/SCREENS.md`: Login, Overview, Set up a project, Scan launch and live view, Findings, Finding detail, Privacy Centre, Privacy Inspect, Egress Ledger, Privacy policy, Providers, Reports, Integrations, Evaluation, Admin (users, organisations, API tokens, provider keys, audit log, retention, system health), Settings, Getting started, Trends and How it works, plus Projects, Project detail and Scans lists in the same table pattern. ⌘K / Ctrl+K opens the command palette.

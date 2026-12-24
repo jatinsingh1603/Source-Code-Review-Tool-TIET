@@ -1,6 +1,6 @@
 """The enclosing-function slice strategy.
 
-Owning epic: E11. MVP (the Demo 1 minimum); extended by E11-03 (path-based strategies).
+Owning epic: E11. The first strategy; extended by E11-03 (path-based strategies).
 
 For each location of a candidate the strategy takes the function or method around it, in full and
 with its decorators; the headers (and, with braces, the closing lines) of the classes and

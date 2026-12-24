@@ -34,7 +34,7 @@ DOWNLOAD = re.compile(
     r"on the (?:repository's )?Releases page|every release carries",
     re.IGNORECASE,
 )
-READER = ("README.md", "docs/getting-started", "docs/guide", "docs/demo", "extensions")
+READER = ("README.md", "docs/getting-started", "docs/guide", "docs/handover.md", "extensions")
 
 pytestmark = pytest.mark.unit
 

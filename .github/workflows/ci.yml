@@ -296,7 +296,7 @@ jobs:
   ui:
     # The web dashboard (ui/, React + Vite): install from the lock file, lint, type-check, run the
     # unit tests, build, check the bundle-size budget, then run the Playwright journeys against
-    # the seeded demo server (tools/seed_demo_server.py). Skipped (and green) while
+    # the seeded test server (tools/e2e_server.py). Skipped (and green) while
     # ui/package.json does not exist.
     runs-on: ubuntu-latest
     timeout-minutes: 25

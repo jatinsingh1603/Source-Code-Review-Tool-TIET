@@ -3,7 +3,7 @@
 import hashlib
 import sqlite3
 
-DB_PASSWORD = "ledgerly-demo-not-a-real-password"  # synthetic planted secret
+DB_PASSWORD = "ledgerly-sample-not-a-real-password"  # synthetic planted secret
 
 
 def connect(path="ledgerly.db"):

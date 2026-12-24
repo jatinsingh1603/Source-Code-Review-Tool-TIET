@@ -184,4 +184,4 @@ Do not copy code from a source whose licence is incompatible with MIT, and do no
 
 ## 13. Conduct
 
-Be respectful and constructive. The project's code of conduct is [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
+Be respectful and constructive: argue about the code, not about the person, and take "no" for an answer. A maintainer may remove a comment, or a contributor, that does not keep to this.

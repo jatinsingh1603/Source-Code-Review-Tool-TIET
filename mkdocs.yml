@@ -131,16 +131,8 @@ nav:
   - Getting started:
       - getting-started/index.md
       - Installation: guide/install.md
-      - Demo hub: demo/README.md
-      - "Demo 1: offline CLI": demo/DEMO1.md
-      - "Demo 2: dashboard": demo/DEMO2.md
-      - Demo install: demo/install.md
-      - Command-line demo: demo/cli.md
-      - Command-line transcript: demo/cli-transcript.md
-      - Docker runbook: demo/docker.md
-      - CI demo: demo/ci.md
-      - VS Code demo: demo/vscode.md
-      - Hand-over checklist: demo/handover.md
+      - Offline self-test: guide/selftest.md
+      - Hand-over: handover.md
       - Sample report: samples/README.md
       - "Sample: KavachBank report": samples/kavachbank/report.md
   - Guides:
@@ -151,6 +143,7 @@ nav:
       - Provider guide: guide/providers.md
       - Privacy policy guide: guide/privacy-policy.md
       - Privacy whitepaper: guide/whitepaper.md
+      - Security questions and answers: guide/faq.md
       - Evaluation guide: guide/evaluation.md
       - Evaluation datasets: eval/DATASETS.md
       - Leakage attackers: eval/ATTACKERS.md
@@ -159,6 +152,7 @@ nav:
       - Hosted mode: deployment/hosted-mode.md
       - Command-line guide: guide/cli.md
       - GitHub Action: guide/github-action.md
+      - VS Code extension: guide/vscode.md
       - Dependency scanning: guide/sca.md
       - Levels, policy and score: privacy/policy-levels-score.md
       - Organisation policy: configuration/organisation-policy.md
@@ -227,6 +221,7 @@ nav:
           - Sprint cadence: process/sprint-cadence.md
           - Definition of ready: process/definition-of-ready.md
           - Testing: process/testing.md
+          - Continuous integration: process/ci.md
           - Command-line conventions: process/cli-conventions.md
           - Command-line snapshots: process/cli-snapshots.md
           - Engine adapters: process/engine-adapters.md

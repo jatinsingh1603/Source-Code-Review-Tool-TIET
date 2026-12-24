@@ -92,7 +92,7 @@ def test_only_the_first_ten_objects_count() -> None:
 
 def test_the_bundled_corpora_describe_themselves() -> None:
     """One bank and one that is not a bank, each with its own reference."""
-    bank, shop = (resolve_dataset(name).domain for name in ("kavachbank", "demo-shopfront"))
+    bank, shop = (resolve_dataset(name).domain for name in ("kavachbank", "shopfront"))
     assert bank is not None and shop is not None
     assert (bank.sector, shop.sector) == ("banking", "retail")
     for truth in (bank, shop):

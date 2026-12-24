@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const jwt = require("jsonwebtoken");
 
-const SIGNING_PEPPER = "shopfront-demo-signing-key-not-real"; // synthetic planted secret
+const SIGNING_PEPPER = "shopfront-sample-signing-key-not-real"; // synthetic planted secret
 const app = express();
 
 app.get("/download", (req, res) => {

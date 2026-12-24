@@ -149,7 +149,7 @@ audit = [
 # pending list is allowed while the document is not written; once it exists the checker
 # reports the entry as stale (DOC003).
 [tool.codekavach.docs]
-pending = ["CODE_OF_CONDUCT.md"]
+pending = []
 # Pages the documentation site generates at build time (tools/docs/site.py generated_pages);
 # links to them are checked by the strict site build. tests/unit/docs keeps this list in step.
 generated = [

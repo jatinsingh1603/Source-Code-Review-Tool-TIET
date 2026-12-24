@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-/** Demo credentials printed by tools/seed_demo_server.py. */
+/** Test credentials printed by tools/e2e_server.py. */
 const USERS = {
   admin: "seeded-admin-password",
   auditor: "kavach-auditor",

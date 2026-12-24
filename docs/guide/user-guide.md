@@ -28,64 +28,88 @@ $ uv run codekavach doctor              # checks your setup, prints what to fix
 
 The air-gapped bundle and the deployment on a server are in [Installation](install.md) and [Deployment](deploy.md).
 
-## 2. Your first scan, offline
+## 2. Check the installation
 
-The fastest way to see the whole product is the offline demo. It scans the bundled **KavachBank** sample with the built-in `mock` provider, so nothing leaves your machine and no key is needed.
+The offline self-test scans the bundled **KavachBank** sample with the built-in `mock` provider, so nothing leaves your machine and no key is needed.
 
 ```console
-$ uv run codekavach demo --out demo-out
+$ uv run codekavach selftest --out selftest-out
 ```
 
-It writes an HTML and PDF report, a side-by-side page of what would have been sent to a model, and a ledger verification. Open `demo-out/report.html`.
+It writes a report (HTML, and PDF when the [PDF libraries](install.md#from-a-checkout-with-uv) are installed), a side-by-side page of what would have been sent to a model, and a ledger verification. Open `selftest-out/report.html`. What a passing run shows is in [Offline self-test](selftest.md).
 
 ## 3. Your first scan, in the dashboard
 
-1. **Log in.** The Overview shows projects, scans, open findings by severity and a trend.
-2. **Pick a project.** A new server has none. Choose **New project** and give a name and a source: a path on the server, a git URL and ref, or an uploaded zip or tar archive.
-3. **Start a scan.** Open the project and choose **New scan**. Set:
-    - **Privacy level**: L0 to L4 (see section 5). L3 is the default.
-    - **Provider and model**: `mock` and `replay` run offline. `agentrouter`, `openai`, `anthropic` and others send data to a hosted model and need a key (see the [Provider guide](providers.md)).
-    - **Look for issues no rule found**: off unless you choose a number of functions. The model is then also shown that many functions which a request, a message, a scheduled task or a command reaches and no finding covers. This sends more code and costs more requests. Its suggestions are listed on the scan's page and in the report as unconfirmed, apart from the findings. On the command line, put `discover` in `llm.tasks` and set `llm.discovery_limit`.
-    - **Send**: when off, the scan prepares everything and records what *would* be sent, but sends nothing. Use this first on a real project.
+**Getting started** in the side navigation lists the same steps with links and shows which are done.
 
-    The wizard shows an **egress preview**: the exact payloads that will leave. Read it before you confirm.
-4. **Watch it run.** The live view shows the stages (ingest, parse, analyse, privacy-prepare, llm-review, restore, verify, rate), a progress bar and a log. You can cancel at any time.
-5. **Read the findings.** When the scan completes, open **Findings**. For a web application the scan's page also shows the **access-control map**: every route, who may call it and what still needs a look. Put routes that anybody may call in `analysis.authz.public_routes`, for example `["/rates", "GET /catalogue/*"]`, in the user, organisation or command-line settings. A setting inside the scanned project is refused, because a project could use it to hide its own open routes.
+1. **Add a project.** A new server has none. Choose **New project** and give a name and a source: a path on the server, a git URL and ref, or an uploaded zip or tar archive.
+2. **Check the provider.** Under **Providers**, press **Run health checks**. Each configured provider is asked a constant question that contains no code. `mock` runs offline; a hosted model needs a key ([Provider guide](providers.md)).
+3. **Choose New scan** and set:
+    - **Mode**: *Full*, or *Diff* for what changed since the last full scan or a branch, tag or commit.
+    - **Privacy level**: see [section 5](#5-privacy-levels). L3 is the default. A provider may refuse the more open levels; the form says so.
+    - **Provider and model.** **Test provider** asks the same constant question.
+    - **Model review**: how many code findings the model reviews, all of them or only the most severe. The others keep the evidence of the engines, and you can have any of them reviewed later from its page.
+    - **Look for issues no rule found**: off unless you choose a number of functions. The model is then also shown that many functions which a request, a message, a scheduled task or a command reaches and no finding covers. This sends more code and costs more requests. Its suggestions are listed on the scan's page and in the report as unconfirmed, apart from the findings. On the command line, put `discover` in `llm.tasks` and set `llm.discovery_limit`.
+    - **No-send (dry run)**: when on, the scan prepares every payload and records it, and sends nothing.
+4. **For real code, start with No-send on** and a person reading the payloads in **Privacy Inspect**. Start the scan again with it off when you are satisfied.
+5. **Watch it run.** The scan's page shows the stages, the egress meter (payloads, bytes, secrets replaced) and a log that says which engines ran, what the model review is estimated to need, and which findings were not sent and why. You can cancel at any time.
+6. **Read the findings.** For a web application the scan's page also shows the **access-control map**: every route, who may call it and what still needs a look. Put routes that anybody may call in `analysis.authz.public_routes`, for example `["/rates", "GET /catalogue/*"]`, in the user, organisation or command-line settings. A setting inside the scanned project is refused, because a project could use it to hide its own open routes.
+7. **Check what left**, before you rely on the result: see [What to check after a scan](#what-to-check-after-a-scan).
 
 ## 4. Dashboard tour
 
 | Screen | What it is for |
 |--------|----------------|
-| **Overview** | Projects, scans, open findings by severity, trend over time, recent scans. |
-| **Projects** | Add, edit and delete projects; start scans. |
-| **Scans** | Every run with status, privacy level, provider, model and counts. |
-| **Findings** | The list for one scan. Filter by severity, status, CWE and free text. Select several to triage in bulk. |
-| **Finding detail** | The code with line numbers, the taint path from source to sink, the model's verdict and reasoning, impact, remediation, CVSS vectors, CWE, OWASP and compliance mappings, and the history of status changes. Three tabs: what the model saw, the real code, and the reasoning. |
-| **Privacy Centre** | The privacy posture of one scan: level, payloads sent and blocked, placeholders by type, tokens sent, ledger chain state, the zero-leak check and the attestation text. |
-| **Egress ledger** | Every request that left (or was blocked), in order, hash-chained. Open an entry to see the original code and the exact text sent, side by side, with the changes marked as secret, personal data, identifier or literal. **Verify** re-checks the chain. |
-| **Reports** | Download the audit report in each format. |
-| **Settings** | Providers (with a **Test** button), the privacy policy editor, organisation name for reports, defaults. |
-| **Admin, Users** | Accounts and roles (admin only). |
+| **Overview** | One project at a time: open findings by severity, the trend, the risk matrix, the privacy score and recent scans. |
+| **Trends** | Posture score, open findings and mean time to remediate from scan to scan, new and fixed findings for each scan, and the most frequent weaknesses. |
+| **Projects**, **Scans** | Add, edit and delete projects; start scans; every run with its status, level, provider and counts. |
+| **Findings** | The list for one scan. Filter by severity, status, CWE, OWASP and free text; the filters are part of the address, so a view can be bookmarked. Select several to triage in bulk. |
+| **Finding detail** | What the model saw and the real code, the path from source to sink, the model's verdict and reasoning, impact, remediation, CVSS, CWE, OWASP and compliance mappings, and the history. |
+| **Privacy Centre** | What one scan disclosed: level, payloads sent and blocked, placeholders by type, the ledger's state, the zero-leak check and the attestation. |
+| **Privacy Inspect** | The original next to the exact payload, with every change marked. For administrators and auditors. |
+| **Egress Ledger** | Every request that was sent or blocked, in order and hash-chained. **Verify again** re-checks the chain. |
+| **Policy** | The rules that decide the level of a path, a language or a rule. |
+| **Providers** | The models you can use, their state, their trust tier and what their tokens cost. |
+| **Reports** | The audit report in each format, and a comparison of two scans. |
+| **Integrations**, **Evaluation** | GitHub issues and SARIF; the measured detection and leakage results. |
+| **Settings** | Your profile, password and API tokens; for administrators also the defaults for new scans and the name on reports. |
+| **Admin** | Accounts and roles, organisations, provider keys, the audit log, retention and the health of the server. |
+
+A server can hold several **organisations**, each with its own members, projects and provider keys. If you belong to more than one, switch in the side bar; everything you see belongs to the one you act in.
 
 Roles: **admin** does everything; **auditor** and **developer** scan and triage, and an auditor also sees the original-versus-sent pair; **viewer** reads results and downloads reports.
 
 ### Triage
 
-On a finding, set the status: **open**, **confirmed**, **false positive**, **accepted risk** or **fixed**, add a comment and assign it. Every change is kept in the finding's history with who and when. A finding the model judged not vulnerable stays visible with its reasoning, so a human can overrule it.
+On a finding, set the status: **open**, **confirmed**, **false positive**, **accepted risk** or **fixed**, add a comment and assign it. An accepted risk can have an end date: after that day the finding opens again. Every change is kept in the finding's history with who and when.
+
+A finding the model judged not vulnerable stays visible with its reasoning, so a person can overrule it. A verdict with low or medium confidence reads **Needs review**. How much weight to give each kind of evidence is in the [auditor guide](auditor-guide.md#how-much-to-trust-a-finding).
+
+When you scan again, an unchanged finding keeps its status, and one that was marked fixed and is reported again opens again.
+
+### What to check after a scan
+
+1. **Privacy Centre**: the ledger's chain is intact and the zero-leak check found no occurrence.
+2. **Egress Ledger**: read the blocked payloads. Each is a finding the model did not see.
+3. Note the ledger's **head hash**. The report prints it; keep a copy where the operator of the server cannot change it.
+
+The zero-leak check searches for recorded and listed values word for word. It does not show that nothing can be inferred from the code that was sent.
 
 ## 5. Privacy levels
 
-| Level | What leaves the machine |
+From the strictest to the most open. **The numbers are not the order**: L0 is the strictest, then L4, L3, L2 and L1.
+
+| Level | What a model provider may receive |
 |-------|-------------------------|
-| **L0** | Nothing. Deterministic engines and local models only. |
-| **L1** | Code with secrets and personal data replaced by typed placeholders. Names and structure are unchanged. |
-| **L2** | L1, plus identifiers pseudonymised (`fn_3`, `param_1`). |
-| **L3** (default) | L2, but only the smallest slice of code that explains the finding. No whole files, no comments or domain words. |
-| **L4** | No code: abstract data-flow facts and questions only. |
+| **L0** | Nothing: no payload is built. |
+| **L4** | No code: abstract data-flow facts and one question for each finding. |
+| **L3** (default) | The smallest slice of code that explains the finding, with secrets and personal data replaced by typed placeholders, identifiers by pseudonyms (`fn_3`, `param_1`), and without comments. |
+| **L2** | The whole files of a finding, replaced and pseudonymised in the same way. |
+| **L1** | The whole files with only secrets, personal data and [listed terms](../reference/privacy-levels.md) replaced. Your names, comments and logic are visible. |
 
-Higher means less disclosed and usually a little less context for the model. Pick the highest level that still gives you useful findings; the [whitepaper](whitepaper.md) explains the trade-off and the evaluation measures it. Whatever the level, secrets and personal data are redacted and an **egress guard** blocks any payload that still contains a recorded secret, a listed business term or a known original identifier.
+A stricter level gives the model less to work with. Choose the strictest level that still gives you useful findings; the [whitepaper](whitepaper.md) gives what was measured at each. From L2 on, the **egress guard** blocks a payload that still contains one of your recorded names, and at every level one that contains a recorded secret or a listed business term.
 
-You can lower nothing below the **minimum level** set by your organisation's policy. Paths can be given a stricter level, or `never-send`, in the policy (Settings, Privacy policy).
+Nobody can choose a level more open than the **minimum level** of your organisation's policy. The policy can also give a path a stricter level, or `never-send`.
 
 ## 6. Reports
 
@@ -130,6 +154,6 @@ The exit code of `scan` reflects the `fail_on` severity gate, which makes it usa
 |---------|------------|
 | Dashboard does not load | Run `./setup.sh --status` and `./setup.sh --check`. With Docker, `docker compose ps` should say `(healthy)`; read `docker compose logs codekavach`. More in [Installation](install.md#troubleshooting). |
 | Provider **Test** fails | Check the key variable is set in `.env` and the container was recreated (`docker compose up -d`). Use `mock` meanwhile. |
-| Scan finishes with 0 payloads sent | The scan ran with **Send** off, or the egress guard blocked the payloads; see the Privacy Centre for the blocked count and reason. |
-| A payload is blocked | A recorded secret, listed domain term or original identifier was found in it. This is the guard working. Raise the level or add the path to `never-send`. |
+| Scan finishes with 0 payloads sent | The scan ran with **No-send** on, or at L0, or the egress guard blocked the payloads; see the Privacy Centre for the blocked count and reason. |
+| A payload is blocked | A recorded secret, listed domain term or original identifier was found in it. This is the guard working. Choose a stricter level, or add the path to `never-send`. |
 | Findings look noisy | Triage the noise as **false positive** with a comment, so the report records why. Findings the model judged not vulnerable keep its reasoning for you to check. |

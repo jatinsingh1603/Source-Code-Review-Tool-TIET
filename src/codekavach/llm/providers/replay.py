@@ -7,7 +7,7 @@ A cassette is a JSON file ``<payload_hash>.json`` in the cassette directory (by 
 is the response in any envelope ``extract_content`` understands. ``respond`` returns it, and raises
 ``CassetteMissingError`` naming the payload hash when there is none.
 
-**A miss never falls back.** A silent fallback to the mock would make a demo look as if it worked
+**A miss never falls back.** A silent fallback to the mock would make a run look as if it worked
 with the wrong data, and would hide a continuous-integration failure. A miss after a change to the
 pseudonymiser is the expected signal that payloads changed, and it is useful because it is loud.
 
