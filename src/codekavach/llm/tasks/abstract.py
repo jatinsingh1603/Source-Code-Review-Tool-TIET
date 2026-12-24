@@ -19,10 +19,12 @@ from typing import Final
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.verdict import LLMVerdict
 from codekavach.llm.schema.abstract import AbstractVerdict, to_verdict
+from codekavach.llm.schema.problems import AnswerInvalid, Problem
 from codekavach.llm.tasks.templated import TemplatedTask
 
 TASK_NAME: Final = "abstract_triage"
 PROMPT_VERSION: Final = "v2"
+_NO_FACT: Final = Problem(("cited_facts",), "must name at least one of the facts stated above")
 
 
 class AbstractTriageTask(TemplatedTask):
@@ -37,12 +39,12 @@ class AbstractTriageTask(TemplatedTask):
         """``(verdict, dropped citations, abstained)`` for the model's JSON ``text``.
 
         Raises:
-            ValueError: not JSON, not schema-valid, or every citation names no stated fact.
+            AnswerInvalid: not JSON, not schema-valid, or every citation names no stated fact.
         """
         answer = self.parse_text(text)
         if not isinstance(answer, AbstractVerdict):  # pragma: no cover - answer_model is fixed
             raise ValueError("answer_violates_schema")
         verdict, dropped = to_verdict(answer, self.stated_fact_lines(payload))
         if not answer.abstained and not verdict.cited_lines:
-            raise ValueError("answer_cites_no_stated_fact")
+            raise AnswerInvalid("answer_cites_no_stated_fact", (_NO_FACT,))
         return verdict, dropped, answer.abstained

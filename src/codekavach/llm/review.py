@@ -110,6 +110,12 @@ from codekavach.llm.providers.base import (
     text_of,
     unwrap_json,
 )
+from codekavach.llm.schema.problems import (
+    AnswerInvalid,
+    field_names,
+    problems_of,
+    repair_text,
+)
 from codekavach.llm.schema.tasks import (
     AuthzAnswer,
     ClassifyAnswer,
@@ -144,6 +150,14 @@ AUTHZ_TASK: Final = "authz"
 SECOND_LOOK_FILE: Final = "second_look"
 
 
+class _AskAgain(Exception):  # noqa: N818 - says what the caller does
+    """The answer had the wrong form; ``repair`` tells the next request what to correct."""
+
+    def __init__(self, repair: str) -> None:
+        super().__init__("answer_has_the_wrong_form")
+        self.repair = repair
+
+
 class _Bound:
     """A task with fixed render options, so a provider's ``prepare(task, payload)`` sees them."""
 
@@ -158,8 +172,10 @@ class _Bound:
         suggestion: tuple[int, int] | None = None,
         canary: str = "",
         mark: Callable[[str], str] = str,
+        repair: str = "",
     ) -> None:
         self._task = task
+        self._repair = repair  # what the last answer got wrong, in our own words
         self._options: dict[str, Any] = {
             "perspective": perspective,
             "prior": mark(prior),
@@ -171,7 +187,7 @@ class _Bound:
         # What this request says beyond the payload; the canary and the datamark delimiters are
         # random per scan and per request, so they are left out.
         said: list[object] = [perspective, prior, closing]
-        said.extend(item for item in (challenge, suggestion) if item)
+        said.extend(item for item in (challenge, suggestion, repair) if item)
         material = json.dumps(said, separators=(",", ":"))
         self.look = SECOND_LOOK_FILE if challenge is not None else ""
         if suggestion is not None:
@@ -186,16 +202,18 @@ class _Bound:
         return self._task.prompt_hash
 
     def render(self, payload: SanitisedPayload, facts: CandidateFacts) -> str:
-        return self._task.render(payload, facts, **self._options)
+        return "".join(self.render_parts(payload, facts))
 
     def render_parts(self, payload: SanitisedPayload, facts: CandidateFacts) -> tuple[str, str]:
-        return self._task.render_parts(payload, facts, **self._options)
+        rubric, material = self._task.render_parts(payload, facts, **self._options)
+        return rubric + self._repair, material
 
     def output_schema(self, *, limits: bool = False) -> dict[str, object]:
         return self._task.output_schema(limits=limits)
 
     def static_text(self, payload: SanitisedPayload) -> tuple[str, ...]:
-        return self._task.static_text(payload)
+        own = self._task.static_text(payload)
+        return (*own, self._repair) if self._repair else own
 
 
 MAX_CWES: Final = 5  # the length limit of LLMVerdict.cwe
@@ -204,7 +222,6 @@ MAX_DISCOVERED: Final = 5  # the length limit of CandidateVerdict.discovered
 # Authorisation weaknesses (CWE-284 and its access-control children): a candidate of one of these
 # classes also gets the authorisation review when ``authz`` is enabled (E23-02).
 AUTHZ_CWES: Final = frozenset({284, 285, 425, 566, 639, 862, 863, 1220})
-_UNPARSABLE: Final = "unparsable"  # internal: the answer did not parse; may be asked again
 SECOND_LOOK: Final = "verify"  # the quota name of the second look (llm.verify_share)
 CHECKS: Final = "discovery_checks"  # the quota name of the checks of suggested issues
 _REASONING: Final = "\nreasoning: "  # between the verdict and the words of an earlier answer
@@ -513,27 +530,35 @@ class Reviewer:
         """One triage call: ``(sample, failure_code)``; both None for a dry run.
 
         An answer that does not parse against the schema is asked again, at most
-        ``repair_attempts`` times (E22-03). A refusal is recorded and never asked again, and an
+        ``repair_attempts`` times, and the next request says what to correct (E22-03,
+        ``schema.problems``): it is a request of its own, with its own cache key, guard, ledger
+        entry and budget. A refusal is recorded and never asked again, and an
         answer the output defence rejects (a leaked canary, an echoed rubric) is not asked again
         either: the same material would provoke the same answer.
         """
+        repair = ""
         for attempt in range(self._repairs + 1):
-            sample, failure = self._triage_attempt(
-                payload,
-                facts,
-                perspective,
-                name,
-                closing=closing,
-                rounds=rounds,
-                challenge=challenge,
-                suggestion=suggestion,
-            )
-            if failure != _UNPARSABLE:
-                return sample, failure
-            if attempt < self._repairs:
-                self.counts.repaired += 1
-                _log.info("llm_output_reask", attempt=attempt + 1)
+            try:
+                return self._triage_attempt(
+                    payload,
+                    facts,
+                    perspective,
+                    name,
+                    closing=closing,
+                    rounds=rounds,
+                    challenge=challenge,
+                    suggestion=suggestion,
+                    repair=repair,
+                )
+            except _AskAgain as again:
+                repair = again.repair
+            self._count_repair(attempt)
         return None, "invalid"
+
+    def _count_repair(self, attempt: int) -> None:
+        if attempt < self._repairs:
+            self.counts.repaired += 1
+            _log.info("llm_output_reask", attempt=attempt + 1)
 
     def _triage_attempt(  # noqa: PLR0911, PLR0912, PLR0915 - one return per outcome of the call
         self,
@@ -546,6 +571,7 @@ class Reviewer:
         rounds: int = 0,
         challenge: Challenge | None = None,
         suggestion: tuple[int, int] | None = None,
+        repair: str = "",
     ) -> tuple[_Sample | None, str | None]:
         if self._defence.halted:
             return None, HALTED
@@ -558,6 +584,7 @@ class Reviewer:
             challenge=challenge,
             suggestion=suggestion,
             canary=self._canary,
+            repair=repair,
         )
         try:
             request, result = self._dispatch(bound, payload)
@@ -622,7 +649,8 @@ class Reviewer:
         except ProviderParseError as error:
             # the reason names a check, a field and an error type, never the answer's text
             _log.info("llm_output_unparsable", task=name, reason=error.reason)
-            return None, _UNPARSABLE  # asked again; a rejected (unsafe) answer is not
+            # asked again; a rejected (unsafe) answer is not
+            raise _AskAgain(repair_text(error.problems, task.output_schema())) from None
         except OutputRejected as rejected:
             self.counts.rejected += 1
             _log.warning("llm_output_rejected", reason=rejected.reason)
@@ -702,8 +730,8 @@ class Reviewer:
         text = answer_text(self._provider, raw)
         try:
             verdict, dropped, abstained = task.verdict_of(unwrap_json(text), payload)
-        except ValueError as error:
-            raise ProviderParseError(str(error) or "answer_violates_schema") from None
+        except AnswerInvalid as error:
+            raise ProviderParseError(str(error), error.problems) from None
         self.counts.facts_dropped += dropped
         if dropped:
             _log.info("llm_l4_citations_dropped", dropped=dropped)
@@ -723,7 +751,9 @@ class Reviewer:
             answer = ReviewAnswer.model_validate_json(unwrap_json(text))
             return verdict_of(answer)
         except ValidationError as error:
-            raise ProviderParseError(_reason("review_violates_schema", error)) from None
+            problems = problems_of(error)
+            reason = _reason("review_violates_schema", error, task.output_schema())
+            raise ProviderParseError(reason, problems) from None
         except ValueError:
             raise ProviderParseError("review_violates_schema") from None
 
@@ -771,17 +801,57 @@ class Reviewer:
     def _read[A: BaseModel](self, name: str, model: type[A], result: Dispatch) -> A | None:
         """The answer in ``result``, or ``None`` when it is not usable or not safe to keep."""
         try:
+            return self._read_or_ask_again(name, model, result)
+        except _AskAgain:
+            return None
+
+    def _read_or_ask_again[A: BaseModel](
+        self, name: str, model: type[A], result: Dispatch
+    ) -> A | None:
+        """As ``_read``, but an answer of the wrong form raises ``_AskAgain``.
+
+        A refusal, an HTTP error, a cut-off answer and one that is not safe to keep are ``None``:
+        the same request would be answered the same way.
+        """
+        task = self._task(name)
+        try:
             text = answer_text(self._provider, RawResponse(result.status or 0, result.body))
-            answer = self._task(name).parse_text(text)
+            answer = task.parse_text(text)
             for piece in strings_of(answer):
                 check_text(piece, canaries=(self._canary,), shingles=self._shingles[name])
         except OutputRejected as rejected:
             if rejected.reason == CANARY_LEAK and self._defence.halt_on_canary():
                 _log.warning("llm_defence_halt", code=CANARY_LEAK)
             return None
-        except (ProviderError, ValueError):
+        except (ProviderRefused, ProviderTruncated, ProviderUnavailable):
+            return None
+        except (ProviderParseError, AnswerInvalid) as error:
+            raise _AskAgain(repair_text(error.problems, task.output_schema())) from None
+        except ProviderError:
             return None
         return answer if isinstance(answer, model) else None
+
+    def _ask_alone[A: BaseModel](
+        self, name: str, model: type[A], payload: SanitisedPayload
+    ) -> tuple[A, PreparedRequest, Dispatch] | str:
+        """The accepted answer of a task that stands on its own, or the failure code."""
+        repair = ""
+        for attempt in range(self._repairs + 1):
+            sent = self._look(name, payload, repair)
+            if isinstance(sent, str):
+                return sent
+            request, result = sent
+            try:
+                answer = self._read_or_ask_again(name, model, result)
+            except _AskAgain as again:
+                repair = again.repair
+                self._count_repair(attempt)
+                continue
+            if answer is None:
+                return "invalid"
+            self._accept(result)
+            return answer, request, result
+        return "invalid"
 
     # -- the flow --------------------------------------------------------------------------
 
@@ -891,21 +961,16 @@ class Reviewer:
         """
         if self._defence.too_long(payload):
             return Discovery(failure=TOO_LONG)
-        for _ in range(self._repairs + 1):
-            sent = self._look(DISCOVER_TASK, payload)
-            if isinstance(sent, str):
-                return Discovery(failure=sent)
-            request, result = sent
-            answer = self._read(DISCOVER_TASK, DiscoverAnswer, result)
-            if answer is not None:
-                self._accept(result)
-                self.counts.functions_discovered += 1
-                found = self._hotspots(answer, payload)
-                if check:
-                    found = tuple(self._checked(payload, item) for item in found)
-                provenance = self._provenance(DISCOVER_TASK, request, result, payload)
-                return Discovery(provenance=provenance, hotspots=found)
-        return Discovery(failure="invalid")
+        asked = self._ask_alone(DISCOVER_TASK, DiscoverAnswer, payload)
+        if isinstance(asked, str):
+            return Discovery(failure=asked)
+        answer, request, result = asked
+        self.counts.functions_discovered += 1
+        found = self._hotspots(answer, payload)
+        if check:
+            found = tuple(self._checked(payload, item) for item in found)
+        provenance = self._provenance(DISCOVER_TASK, request, result, payload)
+        return Discovery(provenance=provenance, hotspots=found)
 
     def routes(self, payload: SanitisedPayload) -> RouteLook:
         """Ask about the routes of one router whose guard the analysis could not verify (E17).
@@ -913,34 +978,31 @@ class Reviewer:
         The answer names rows of the table by their stand-ins. It is a suggestion: the restore
         stage compares it with what the analysis knows, and it never changes a finding.
         """
-        for _ in range(self._repairs + 1):
-            sent = self._look(AUTHZ_TASK, payload)
-            if isinstance(sent, str):
-                return RouteLook(failure=sent)
-            request, result = sent
-            answer = self._read(AUTHZ_TASK, AuthzAnswer, result)
-            if answer is not None:
-                self._accept(result)
-                self.counts.routers_asked += 1
-                found = tuple(
-                    RouteSuggestion(
-                        route_token=item.route_token,
-                        missing_guard=item.missing_guard,
-                        broken_object_level=item.broken_object_level,
-                        confidence=item.confidence,
-                    )
-                    for item in answer.findings
-                    if item.missing_guard or item.broken_object_level
-                )
-                provenance = self._provenance(AUTHZ_TASK, request, result, payload)
-                return RouteLook(provenance=provenance, suggestions=found)
-        return RouteLook(failure="invalid")
+        asked = self._ask_alone(AUTHZ_TASK, AuthzAnswer, payload)
+        if isinstance(asked, str):
+            return RouteLook(failure=asked)
+        answer, request, result = asked
+        self.counts.routers_asked += 1
+        found = tuple(
+            RouteSuggestion(
+                route_token=item.route_token,
+                missing_guard=item.missing_guard,
+                broken_object_level=item.broken_object_level,
+                confidence=item.confidence,
+            )
+            for item in answer.findings
+            if item.missing_guard or item.broken_object_level
+        )
+        provenance = self._provenance(AUTHZ_TASK, request, result, payload)
+        return RouteLook(provenance=provenance, suggestions=found)
 
-    def _look(self, name: str, payload: SanitisedPayload) -> tuple[PreparedRequest, Dispatch] | str:
+    def _look(
+        self, name: str, payload: SanitisedPayload, repair: str = ""
+    ) -> tuple[PreparedRequest, Dispatch] | str:
         """One request of a task that stands on its own and its answer, or the failure code."""
         if self._defence.halted:
             return HALTED
-        bound = _Bound(self._task(name), canary=self._canary)
+        bound = _Bound(self._task(name), canary=self._canary, repair=repair)
         try:
             request, result = self._dispatch(bound, payload)
         except (PromptBoundaryError, BoundaryForgery):
@@ -1161,12 +1223,14 @@ class Reviewer:
         return tuple(dict.fromkeys(c for c in ordered if c > 0))[:MAX_CWES]
 
 
-def _reason(prefix: str, error: ValidationError) -> str:
-    """``prefix`` with the first failing field and error type (names only, never the value)."""
+def _reason(prefix: str, error: ValidationError, schema: object) -> str:
+    """``prefix`` with the first failing field and error type (our own names, never the value)."""
     first = error.errors(include_url=False, include_input=False)[:1]
     if not first:
         return prefix
-    where = ".".join(str(part) for part in first[0].get("loc", ()) if isinstance(part, str))
+    fields = [part for part in first[0].get("loc", ()) if isinstance(part, str)]
+    known = field_names(schema)
+    where = ".".join(part if part in known else "unknown_field" for part in fields)
     return f"{prefix}:{where or 'answer'}:{first[0].get('type', 'invalid')}"
 
 

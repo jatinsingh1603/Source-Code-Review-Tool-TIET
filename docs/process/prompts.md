@@ -37,6 +37,15 @@ Everything before the first delimiter is CodeKavach's own public text and is the
 candidate of a task and CWE family, so a provider may cache it. Client material only ever comes
 after the first delimiter.
 
+## Asking again after an answer of the wrong form
+
+An answer that breaks its schema is asked for again, `llm.max_repair_attempts` times. The next
+request ends its instructions with what to correct (`llm/schema/problems.py`): field names of our
+own schema, positions, limits and allowed values. Nothing the model wrote goes into it, not even a
+field name it made up, because an answer is untrusted text. The request has its own cache key and
+passes the guard, the ledger and the budget like any other. An answer that was refused, cut off or
+rejected as unsafe is not asked again this way.
+
 ## Ask for an explanation, not for reasoning
 
 Anthropic documents that its current models may decline a request that asks for the model's reasoning in the answer, in words or as a `reasoning`, `thinking` or `trace` field of the JSON (the refusal category `reasoning_extraction`), and that another model does not help. So a template asks for a short explanation or for the evidence, the field is called `explanation` or `analysis`, and no template says "think step by step". `tests/unit/llm/test_review_task_schemas.py` checks this for the newest version of every task. A pinned older version (`triage@v3`, `review@v2` and before) keeps its wording and the field name `reasoning` in its schema; answers are read under both names.

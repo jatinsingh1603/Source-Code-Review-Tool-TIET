@@ -14,7 +14,7 @@ import copy
 import json
 from typing import Annotated, Any, Final, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from codekavach.core.models.enums import Confidence
 from codekavach.core.models.verdict import (
@@ -24,6 +24,7 @@ from codekavach.core.models.verdict import (
     offer_supported_context,
 )
 from codekavach.llm.schema.portable import strip_unsupported
+from codekavach.llm.schema.problems import AnswerInvalid, problems_of
 from codekavach.llm.schema.triage import (
     EXPLANATION,
     EXPLANATION_DESCRIPTION,
@@ -308,11 +309,14 @@ def parse_answer[A: BaseModel](model: type[A], text: str) -> A:
     """Validate ``text`` (a JSON object) as ``model``.
 
     Raises:
-        ValueError: not JSON, or it breaks the model. The message never repeats the text.
+        AnswerInvalid: not JSON, or it breaks the model; a ``ValueError`` that says where. The
+            message never repeats the text.
     """
     try:
         return model.model_validate(json.loads(text))
     except (json.JSONDecodeError, RecursionError):  # also brackets nested past the limit
-        raise ValueError("answer_not_json") from None
-    except ValueError:
-        raise ValueError("answer_violates_schema") from None
+        raise AnswerInvalid("answer_not_json") from None
+    except ValidationError as error:
+        raise AnswerInvalid("answer_violates_schema", problems_of(error)) from None
+    except ValueError:  # a number longer than Python converts
+        raise AnswerInvalid("answer_not_json") from None

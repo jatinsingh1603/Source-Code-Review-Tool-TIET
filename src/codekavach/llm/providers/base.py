@@ -29,6 +29,7 @@ from codekavach.config.models.llm import COMMANDS_NOT_ALLOWED, ProviderKind
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.verdict import LLMVerdict
 from codekavach.llm.schema.portable import canonical_text
+from codekavach.llm.schema.problems import Problem, problems_of
 from codekavach.llm.schema.triage import TriageAnswer
 from codekavach.llm.tasks.base import ReviewTask
 
@@ -46,7 +47,14 @@ class ProviderError(Exception):
 
 
 class ProviderParseError(ProviderError):
-    """The response is not a schema-valid verdict. The message never repeats the response text."""
+    """The response is not a schema-valid verdict. The message never repeats the response text.
+
+    ``problems`` says what the next request should ask to correct, when that is known.
+    """
+
+    def __init__(self, reason: str, problems: tuple[Problem, ...] = ()) -> None:
+        super().__init__(reason)
+        self.problems = problems
 
 
 class ProviderRefused(ProviderParseError):  # noqa: N818 - the name is the issue's wording
@@ -686,8 +694,8 @@ def verdict_from_text(text: str) -> LLMVerdict:
         # The triage wire schema is ``TriageAnswer`` (E23-02): every verdict field plus the exploit
         # preconditions; the projection is the verdict a body without them would have produced.
         verdict = TriageAnswer.model_validate_json(unwrap_json(text)).to_answer().verdict
-    except ValidationError:
-        raise ProviderParseError("verdict_violates_schema") from None
+    except ValidationError as error:
+        raise ProviderParseError("verdict_violates_schema", problems_of(error)) from None
     except ValueError:
         raise ProviderParseError("verdict_not_json") from None
     if verdict is None:  # pragma: no cover - to_answer always sets the verdict
