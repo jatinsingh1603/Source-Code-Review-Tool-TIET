@@ -16,10 +16,10 @@ homepage and whether the corpus may appear in a published artefact).
   leaves the cache untouched. Unpacking goes through ``codekavach.ingest.sources.archive``'s
   ``safe_extract`` with the ``[ingest]`` limits (no absolute or ``..`` names, no links, bounded
   count, size, depth and compression ratio), into a temporary directory that is renamed into place
-  only once every archive has been unpacked. When an archive is missing, ``ensure`` refuses with
-  the reason: ``eval.allow_download`` is off, ``eval.offline_only`` is on, or no checksum is pinned
-  for the corpus, with the path to place the archive at. No module here opens a socket; the
-  fetcher does.
+  only once every archive has been unpacked. A corpus that is one plain file is copied. When an
+  archive is missing, ``ensure`` refuses with the reason: ``eval.allow_download`` is off,
+  ``eval.offline_only`` is on, or no checksum is pinned for the corpus, with the path to place the
+  archive at. No module here opens a socket; the fetcher does.
 
 ``load_truth`` reads the corpus's ground truth through the layouts of ``codekavach.eval.datasets``
 and caches it as ``ground-truth.jsonl`` plus a ``.sha256`` that also names the adapter version, so a
@@ -220,6 +220,10 @@ def _unpack(spec: DatasetSpec, downloads: Path, meta: Path, settings: Settings) 
         limits = IngestLimits.from_settings(effective_ingest(settings))
         for index, artefact in enumerate(spec.artefacts):
             part = staging / f"part-{index}"
+            if not artefact.packed:
+                target.mkdir(exist_ok=True)
+                shutil.copyfile(downloads / artefact.filename, target / artefact.filename)
+                continue
             safe_extract(downloads / artefact.filename, part, limits)
             source = part / artefact.member_prefix if artefact.member_prefix else part
             if not source.is_dir():

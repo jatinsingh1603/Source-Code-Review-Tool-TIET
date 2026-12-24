@@ -24,6 +24,13 @@ def run_leakage_eval(*args: Any, **kwargs: Any) -> dict[str, Any]:
     return run(*args, **kwargs)
 
 
+def run_redaction(*args: Any, **kwargs: Any) -> dict[str, Any]:
+    """See ``codekavach.eval.redaction.run_redaction``."""
+    from codekavach.eval.redaction import run_redaction as run
+
+    return run(*args, **kwargs)
+
+
 def run_technique_report(*args: Any, **kwargs: Any) -> dict[str, Any]:
     """See ``codekavach.eval.techniques.run_technique_report``."""
     from codekavach.eval.techniques import run_technique_report as run
@@ -31,4 +38,4 @@ def run_technique_report(*args: Any, **kwargs: Any) -> dict[str, Any]:
     return run(*args, **kwargs)
 
 
-__all__ = ["run_detection_eval", "run_leakage_eval", "run_technique_report"]
+__all__ = ["run_detection_eval", "run_leakage_eval", "run_redaction", "run_technique_report"]

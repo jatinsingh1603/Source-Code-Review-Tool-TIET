@@ -22,6 +22,7 @@ someone has read the corpus's own licence text and recorded it; nothing here is 
 | `primevul` | NOASSERTION | fetch | no | no | no | no | Built to reduce label noise and duplication of older function sets. |
 | `castle` | NOASSERTION | fetch | no | yes | no | no | Hand-written micro-benchmarks. |
 | `eyeballvul` | NOASSERTION | fetch | no | no | yes | no | Revisions are chosen after a stated model cutoff to resist leakage. |
+| `llm-redactor-wl4` | MIT | fetch | no | yes | no | no | Generated samples with made-up names; no detector of this tool was written against them. Python, SQL, Go, GraphQL, Dockerfile, log and readme snippets. |
 | `secretbench` | NOASSERTION | access_controlled | no | no | no | no | Holds real leaked secrets; never copied into this repository. |
 | `vuln-bank` | NOASSERTION | fetch | no | yes | no | yes | Used only for its written business domain (leakage ground truth). |
 | `altoroj` | NOASSERTION | fetch | no | yes | no | yes | Used only for its written business domain (leakage ground truth). |
@@ -41,7 +42,7 @@ downloaded by `codekavach.eval.datasets.fetch` only when `eval.allow_download` i
 defaults nothing is downloaded and no socket is opened. Each archive is checked against the
 SHA-256 pinned in the registry before it is unpacked, and it is unpacked with the same limits as a
 scan's archive input (no absolute or `..` names, no links, bounded size, count, depth and
-compression ratio). A mismatch leaves the cache as it was. A second `ensure` of a materialised
+compression ratio). A corpus that is one plain file is checked in the same way and copied. A mismatch leaves the cache as it was. A second `ensure` of a materialised
 corpus is a cache hit: nothing is downloaded or unpacked. An `access_controlled` corpus such as
 `secretbench` is refused with its data agreement named.
 
@@ -67,6 +68,7 @@ its registry entry names (`codekavach.eval.datasets.adapters`) and caches the re
 | `reality-check` | real projects | each project's `truth.sarif` |
 | `castle` | per-program labels | the JSON label comment that opens each program |
 | `eyeballvul` | revision-level, after a cutoff | `data/revisions/*.json` and `data/vulns/*.json` |
+| `llm-redactor` | marked names, no vulnerability | `annotations.jsonl`; used by `codekavach eval redaction` |
 
 The layouts of `ossf-cve-benchmark`, `cvefixes`, `primevul`, `cwe-bench-java`, `castle` and
 `eyeballvul` follow the published repositories as documented in each module; check them against a
@@ -81,5 +83,5 @@ policy is stored in every `MatchReport`.
 
 ## What is not built yet
 
-No corpus except KavachBank has a pinned archive checksum, so every `fetch` entry is refused until
+Of the `fetch` entries only `llm-redactor-wl4` has a pinned checksum; every other one is refused until
 one is recorded.

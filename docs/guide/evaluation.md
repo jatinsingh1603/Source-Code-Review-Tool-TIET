@@ -111,6 +111,22 @@ codekavach eval leakage --dataset kavachbank --attacker-provider my-local-model 
 
 **Frontier and ablations.** Each level is reported with the detection F1 of the same scan, so the cost of privacy in utility is visible. Ablations run at L3, one setting changed at a time: sink-window slices, per-request pseudonyms, role hints, the literal settings and the five structure perturbations. That is one more scan of the dataset each; `--no-ablations` leaves them out. A setting that an organisation policy locks is listed as not run.
 
+## Names in somebody else's code
+
+The leakage run plants its own values in its own project. `codekavach eval redaction` uses the work of others: the 300 code samples of workload 4 of the [LLM-Redactor benchmark](https://github.com/jayluxferro/llm-redactor) (MIT licence), in which every project, organisation and person name, host, database, table, internal function, key and address is marked. Each sample is a project of its own and goes through detection, redaction, pseudonymisation and the guard at L1, L2 and L3. No model is asked, nothing is sent, and a configuration that lists business terms is refused: the run is blind.
+
+```bash
+CODEKAVACH_EVAL__ALLOW_DOWNLOAD=true CODEKAVACH_EVAL__OFFLINE_ONLY=false \
+CODEKAVACH_EVAL__DOWNLOAD_HOSTS='["raw.githubusercontent.com"]' \
+  python -m codekavach.eval.datasets ensure llm-redactor-wl4   # once; the digest is pinned
+codekavach eval redaction --out out/                            # offline
+```
+
+The corpus is not part of the tool. The metric is the one of the benchmark: a mark leaks *exactly* when its text stands in the payload and *in part* when one of its telling words does. Two things need care when the figures are read:
+
+- **Blocked samples are a figure of their own.** CodeKavach sends only code it can parse, so a SQL script, a Dockerfile, a GraphQL schema, a log or a readme gives no payload. Nothing leaked, and nothing was reviewed. Its marks are in no rate.
+- **The rate is per mark of the samples that were sent.** The authors of the benchmark report rates over all samples, and their tools rewrite text for a chat, not code for a review. The figures are not a ranking of the two.
+
 ## Techniques
 
 `codekavach eval techniques` scans a dataset with each pseudonymisation technique on and off, and compares the two arms: precision, recall, F1, the share of verdicts that flip, and the change in the words and characters a reader sees. Use a real provider for the first four; with the mock provider only the disclosure figures mean something, and the report says so. It prints the table, and writes `results.json` and `summary.md` only with `--out`. The committed run is in [Pseudonymisation techniques](../research/notes/pseudonymisation-techniques.md).

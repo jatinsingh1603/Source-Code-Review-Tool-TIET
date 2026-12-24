@@ -42,5 +42,6 @@
 ╭─ Commands ───────────────────────────────────────────────────────────────────────────────────────╮
 │ detection   Measure detection quality (precision, recall) on a benchmark dataset.                │
 │ leakage     Measure what a curious provider could reconstruct from the prepared payloads.        │
+│ redaction   Count the names that get out of a published benchmark of marked code.                │
 │ techniques  Measure what each pseudonymisation technique costs and buys.                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

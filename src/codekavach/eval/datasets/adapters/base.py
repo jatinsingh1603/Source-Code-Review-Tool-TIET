@@ -39,6 +39,7 @@ ADAPTER_MODULES: Final[Mapping[str, str]] = {
     "primevul": "primevul",
     "castle": "castle",
     "eyeballvul": "eyeballvul",
+    "llm-redactor": "llm_redactor",
 }
 
 

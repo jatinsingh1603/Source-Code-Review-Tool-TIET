@@ -753,6 +753,8 @@ ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
         "codekavach.privacy.pseudonymise.policy",
         "codekavach.privacy.pseudonymise.perturb",
         "codekavach.eval.exposure",
+        "codekavach.eval.redaction",
+        "codekavach.eval.datasets.adapters.llm_redactor",
         "codekavach.eval.attack_model",
         "codekavach.eval.background",
         "codekavach.eval.domain",

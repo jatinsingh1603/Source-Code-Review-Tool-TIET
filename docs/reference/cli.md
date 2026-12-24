@@ -39,6 +39,7 @@ Every command accepts `--help` / `-h`. The global options below are accepted bef
 - [codekavach eval](#codekavach-eval)
 - [codekavach eval detection](#codekavach-eval-detection)
 - [codekavach eval leakage](#codekavach-eval-leakage)
+- [codekavach eval redaction](#codekavach-eval-redaction)
 - [codekavach eval techniques](#codekavach-eval-techniques)
 - [codekavach findings](#codekavach-findings)
 - [codekavach init](#codekavach-init)
@@ -746,6 +747,25 @@ Usage: codekavach eval leakage [OPTIONS] [TARGET]
 | `--seed` | INTEGER >= 0 |  | Seed of the held-out planted values; drawn and recorded when not given. Only with --dataset. |
 | `--out` | PATH |  | Directory to write the results to. |
 | `--accept-egress` | flag | off | Approve sending the dataset's sanitised payloads to the remote provider. |
+
+Global options apply.
+
+## codekavach eval redaction
+
+Count the names that get out of a published benchmark of marked code.
+
+Runs 300 code samples, in which other people marked every name that must not leave, through detection, redaction, pseudonymisation and the guard. No model is asked, nothing is sent and no name is listed. The corpus is not part of the tool: fetch it once with python -m codekavach.eval.datasets ensure llm-redactor-wl4.
+
+```text
+Usage: codekavach eval redaction [OPTIONS]
+```
+
+**Options**
+
+| Option | Type or choices | Default | Description |
+|---|---|---|---|
+| `--level` | Lx (repeatable) |  | L1, L2 or L3; repeat for several. |
+| `--out` | PATH |  | Directory to write the results to. |
 
 Global options apply.
 

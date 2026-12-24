@@ -49,6 +49,8 @@ CASES = [
     Case("eval leakage", ["eval", "leakage"], "codekavach.eval.run_leakage_eval", "E37",
          "the leakage evaluation"),
     Case("demo", ["demo"], "codekavach.cli.demo_runner.run_demo", "E13", "the demo"),
+    Case("eval redaction", ["eval", "redaction"], "codekavach.eval.run_redaction", "E37",
+         "the redaction evaluation"),
 ]  # fmt: skip
 IDS = [case.name for case in CASES]
 MISSING: list[Case] = []  # every back end is part of this build
@@ -181,6 +183,7 @@ def test_a_present_back_end_is_called_once_and_its_report_rendered(
     # Each evaluation and sync github render their own view; the others print the report as is.
     shown = {
         "sync github": "to create",
+        "eval redaction": "nothing was sent",
         "eval detection": "dataset",
         "eval leakage": "gate incomplete",
     }
@@ -317,7 +320,8 @@ def test_eval_leakage_passes_the_parsed_arguments(
     invocation(recorder.calls[0])
     assert recorder.calls[0] == {
         "scan": "latest", "dataset": None, "levels": [], "attackers": [], "out": None,
-        "target": ".", "provider": None, "ablations": True,
+        "target": ".", "provider": None, "ablations": True, "dictionary": "none",
+        "seed": None, "attacker_provider": None, "attacker_seeds": 3,
     }  # fmt: skip
     recorder.calls.clear()
     (project / "sub").mkdir()
@@ -329,7 +333,8 @@ def test_eval_leakage_passes_the_parsed_arguments(
     invocation(recorder.calls[0])
     assert recorder.calls[0] == {
         "scan": SCAN, "dataset": None, "levels": [], "attackers": ["identifier", "stitching"],
-        "out": "leak", "target": "sub", "provider": None, "ablations": True,
+        "out": "leak", "target": "sub", "provider": None, "ablations": True, "dictionary": "none",
+        "seed": None, "attacker_provider": None, "attacker_seeds": 3,
     }  # fmt: skip
     recorder.calls.clear()
     cli(

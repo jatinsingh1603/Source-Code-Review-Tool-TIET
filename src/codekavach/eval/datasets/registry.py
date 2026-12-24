@@ -41,7 +41,7 @@ Distribution = Literal["fetch", "in_repo", "access_controlled"]
 
 
 class DatasetArtefact(KavachModel):
-    """One archive of a ``fetch`` corpus, pinned by its checksum."""
+    """One archive, or one plain file, of a ``fetch`` corpus, pinned by its checksum."""
 
     DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.METADATA
 
@@ -49,6 +49,8 @@ class DatasetArtefact(KavachModel):
     sha256: str
     size_bytes: int = Field(gt=0)
     member_prefix: str | None = Field(default=None, max_length=200)
+    packed: bool = True
+    """``False`` for a file that is the corpus itself and is copied as it is."""
 
     @field_validator("url")
     @classmethod
@@ -293,6 +295,31 @@ _ENTRIES: Final = (
         synthetic=False,
         contamination_notes="Revisions are chosen after a stated model cutoff to resist leakage.",
         adapter="eyeballvul",
+    ),
+    _spec(
+        id="llm-redactor-wl4",
+        title="LLM-Redactor leak benchmark, workload 4 (names in code)",
+        languages=(Language.PYTHON, Language.GO, Language.UNKNOWN),
+        spdx_licence="MIT",
+        distribution="fetch",
+        homepage="https://github.com/jayluxferro/llm-redactor",
+        artefacts=(
+            {
+                "url": "https://raw.githubusercontent.com/jayluxferro/llm-redactor/"
+                "56afc766e962378824174eba497d27bbc9d4207c/evals/workloads/wl4_code/"
+                "annotations.jsonl",
+                "sha256": "2fc617e5dc7bf38a3f698c7e8e50248af8da9f64a1a76d7a70bf1fb1e347e37b",
+                "size_bytes": 199_563,
+                "packed": False,
+            },
+        ),
+        public_code=True,
+        paired=False,
+        synthetic=True,
+        has_vulnerability_truth=False,
+        contamination_notes="Generated samples with made-up names; no detector of this tool was "
+        "written against them. Python, SQL, Go, GraphQL, Dockerfile, log and readme snippets.",
+        adapter="llm-redactor",
     ),
     _spec(
         id="secretbench",

@@ -1,9 +1,9 @@
-"""``codekavach eval detection|leakage|techniques``: the evaluation harnesses (E05-27).
+"""``codekavach eval detection|leakage|redaction|techniques``: the evaluation harnesses (E05-27).
 
 Owning epic: E05.
 
-The back ends are ``codekavach.eval.run_detection_eval``, ``run_leakage_eval`` and
-``run_technique_report``. The command line gives them a ``RunControls``: the global options, the
+The back ends are ``codekavach.eval.run_detection_eval``, ``run_leakage_eval``, ``run_redaction``
+and ``run_technique_report``. The command line gives them a ``RunControls``: the global options, the
 configuration inputs and the consent gate of this invocation. An evaluation therefore obeys
 ``--offline``, the user configuration, the organisation policy and egress consent exactly as
 ``codekavach scan`` does, and a refusal comes before the first scan (#279).
@@ -449,6 +449,69 @@ def leakage_command(  # noqa: PLR0917 - Typer maps each parameter to one option
             code="canary_gate_failed",
             hint="the report names the category and the ledger entries, never the value",
         )
+
+
+def _show_redaction(console: Console, report: dict[str, Any], out: str | None) -> None:
+    from codekavach.eval.intervals import rate_text  # noqa: PLC0415
+
+    data, arm = report.get("dataset") or {}, report.get("arm") or {}
+    console.print(
+        f"{data.get('samples')} samples with {data.get('marks')} marked names, "
+        f"arm {arm.get('label')}; nothing was sent",
+        markup=False,
+    )
+    _table(
+        console,
+        [
+            {
+                "level": level,
+                **{name: rate_text(entry[name]) for name in ("exact", "partial", "combined")},
+                "blocked": rate_text(entry["blocked"]),
+            }
+            for level, entry in (report.get("levels") or {}).items()
+        ],
+        {
+            "level": "Level",
+            "exact": "Leaked exactly",
+            "partial": "Leaked in part",
+            "combined": "Either",
+            "blocked": "Samples blocked",
+        },
+    )
+    console.print("A blocked sample sent nothing and was not reviewed; it is no success.")
+    _files(console, report, out)
+
+
+@eval_app.command("redaction")
+def redaction_command(
+    ctx: typer.Context,
+    level: Annotated[
+        list[str] | None,
+        typer.Option("--level", metavar="Lx", help="L1, L2 or L3; repeat for several."),
+    ] = None,
+    out: Annotated[str | None, typer.Option("--out", metavar="PATH", help=OUT_HELP)] = None,
+) -> None:
+    """Count the names that get out of a published benchmark of marked code.
+
+    Runs 300 code samples, in which other people marked every name that must not leave, through
+    detection, redaction, pseudonymisation and the guard. No model is asked, nothing is sent and
+    no name is listed. The corpus is not part of the tool: fetch it once with python -m
+    codekavach.eval.datasets ensure llm-redactor-wl4.
+    """
+    _check_out(out)
+    _run(
+        ctx,
+        attribute="run_redaction",
+        feature="the redaction evaluation",
+        epic="E37",
+        arguments={
+            "levels": check_levels(level or []),
+            "out": out,
+            "controls": _controls(ctx, accept=False),
+            "progress": get_output(ctx).info,
+        },
+        human=lambda console, data: _show_redaction(console, data, out),
+    )
 
 
 def _show_techniques(console: Console, report: dict[str, Any], out: str | None) -> None:
