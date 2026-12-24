@@ -122,7 +122,7 @@ def test_where_such_a_file_may_not_be_sent_there_is_no_payload(
 MANIFEST = (
     '{\n  "name": "zorvex-web",\n  "dependencies": {"lodash": "4.17.15", "axios": "0.21.0"}\n}\n'
 )
-KEYS = 'zorvex:\n  aws_access_key_id: "AKIAQ7ZJ4NTRW2PXM5KD"\n'
+KEYS = 'zorvex:\n  aws_access_key_id: "AKIAQ7XZ3M9K2P4R8T6W"\n'
 
 
 @pytest.mark.parametrize("level", ["L1", "L2", "L3", "L4"])

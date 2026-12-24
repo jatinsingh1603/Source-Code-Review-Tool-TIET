@@ -86,6 +86,10 @@ repos:
         # self-test goldens in tests/integration/golden/ render the same fixture: the Inspect page
         # shows each candidate's original code next to its payload, checked by
         # tests/integration/test_selftest_golden.py.
+        # Two filters stand in .secrets.baseline itself, so that a regenerated golden file or a new
+        # prompt version brings no finding: lines that hold nothing but a digest under a name that
+        # says so, and values that are a reference (env:NAME) or an example key of the AWS
+        # documentation. tests/unit/repo/test_secret_baseline.py says what they do not cover.
         exclude: ^(fixtures/kavachbank/.*|docs/samples/.*|tests/integration/golden/(inspect|report)\.html|uv\.lock|docs/schemas/index\.json|docs/schemas/examples/.*|tests/golden/config/(show_effective(_origin)?|starter_full|starter_profile_offline)\.toml|tests/golden/config/snapshot_offline\.json|tests/fixtures/detect/secrets/(positive/gcp_service_account_json|negative/lock_sri)\.txt|tests/fixtures/engines/bandit/basic/output\.json)$
 
   - repo: local
