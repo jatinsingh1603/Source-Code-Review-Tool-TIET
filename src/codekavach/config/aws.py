@@ -137,18 +137,46 @@ def _expiry(text: object) -> datetime | None:
     return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
 
 
+@dataclass(frozen=True, slots=True)
+class _SsoProfile:
+    """What a profile of the AWS config file says about single sign-on; no secret."""
+
+    session: str
+    start: str
+    region: str
+    account_id: str
+    role_name: str
+
+
+def _sso_profile(profile: str, env: Mapping[str, str]) -> _SsoProfile | None:
+    path, name = list(_files(profile, env))[1]
+    section = _section(path, name)
+    session = section.get("sso_session", "").strip()
+    source = _section(path, f"sso-session {session}") if session else section
+    found = _SsoProfile(
+        session,
+        source.get("sso_start_url", "").strip(),
+        source.get("sso_region", "").strip(),
+        section.get("sso_account_id", "").strip(),
+        section.get("sso_role_name", "").strip(),
+    )
+    whole = found.start and found.account_id and found.role_name and valid_region(found.region)
+    return found if whole else None
+
+
+def sso_role(profile: str, env: Mapping[str, str]) -> tuple[str, str, str] | None:
+    """``(start address, account, role)`` that ``profile`` signs in as, or ``None``."""
+    found = _sso_profile(profile, env)
+    return None if found is None else (found.start, found.account_id, found.role_name)
+
+
 def sso_login(profile: str, env: Mapping[str, str], *, now: datetime) -> SsoLogin | None:
     """The login that ``profile`` uses, or ``None``: not configured for it, or it has run out."""
-    config = list(_files(profile, env))[1]
-    section = _section(*config)
-    session = section.get("sso_session", "").strip()
-    source = _section(config[0], f"sso-session {session}") if session else section
-    start, region = source.get("sso_start_url", "").strip(), source.get("sso_region", "").strip()
-    account = section.get("sso_account_id", "").strip()
-    role = section.get("sso_role_name", "").strip()
-    if not (start and account and role and valid_region(region)):
+    chosen = _sso_profile(profile, env)
+    if chosen is None:
         return None
-    name = hashlib.sha1((session or start).encode(), usedforsecurity=False).hexdigest()
+    start = chosen.start
+    name = hashlib.sha1((chosen.session or start).encode(), usedforsecurity=False).hexdigest()
     home = Path(env.get("HOME") or env.get("USERPROFILE") or "~").expanduser()
     path = home / ".aws" / "sso" / "cache" / f"{name}.json"
     try:
@@ -162,4 +190,6 @@ def sso_login(profile: str, env: Mapping[str, str], *, now: datetime) -> SsoLogi
     until = _expiry(found.get("expiresAt"))
     if until is None or until <= now or found.get("startUrl", start) != start:
         return None
-    return SsoLogin(region, account, role, SecretStr(found["accessToken"]))
+    return SsoLogin(
+        chosen.region, chosen.account_id, chosen.role_name, SecretStr(found["accessToken"])
+    )

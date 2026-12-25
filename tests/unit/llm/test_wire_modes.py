@@ -10,7 +10,7 @@ from pydantic import SecretStr
 from codekavach.config.models.llm import BudgetSettings, ProviderSettings
 from codekavach.llm.budget import Prices, ScanBudget
 from codekavach.llm.lifecycle import MAX_FAILED_ADJUSTMENTS, ManagedSession
-from codekavach.llm.providers.base import RawResponse, parse_response
+from codekavach.llm.providers.base import RawResponse, extract_content, parse_response
 from codekavach.llm.providers.registry import REGISTRY
 from codekavach.llm.schema.dialect import SchemaDialect, to_dialect
 from codekavach.llm.schema.portable import UNSUPPORTED
@@ -181,6 +181,15 @@ def test_the_answer_of_a_tool_call_is_read(mode: str, answer: dict[str, Any]) ->
         parts = answer["candidates"][0]["content"]["parts"]
         parts[0]["functionCall"]["args"] = json.loads(VERDICT_JSON)
     assert parse_response(RawResponse(200, json.dumps(answer).encode())) == VERDICT
+
+
+def test_a_tool_call_that_the_model_announces_first_is_read() -> None:
+    said = {"type": "message", "content": [{"type": "output_text", "text": "I record it now."}]}
+    call = {"type": "function_call", "name": "record_verdict", "arguments": VERDICT_JSON}
+    both = json.dumps({"object": "response", "output": [said, call]}).encode()
+    assert parse_response(RawResponse(200, both)) == VERDICT
+    alone = json.dumps({"object": "response", "output": [said]}).encode()
+    assert extract_content(alone) == "I record it now."
 
 
 @pytest.mark.parametrize("field", ["response_format", "structured_outputs", "guided_json"])

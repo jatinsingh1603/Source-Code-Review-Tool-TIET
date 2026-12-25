@@ -176,3 +176,24 @@ def test_a_plugin_provider_is_a_public_one_until_the_operator_says_otherwise() -
     assert (
         near.is_remote and not entry(base_url="http://127.0.0.1:9000", trust_tier="local").is_remote
     )
+
+
+@pytest.mark.privacy
+def test_answers_a_plugin_got_are_kept_apart_by_key_and_by_options(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The adapter says neither whose key asked nor what its options mean, so CodeKavach does."""
+    install(monkeypatch, tmp_path / "site")
+
+    def prepared(key: str, **fields: Any) -> Any:
+        monkeypatch.setenv("CK_TEST_ACME_KEY", key)
+        settings = entry(api_key="env:CK_TEST_ACME_KEY", **fields)
+        return build_adapter("mine", settings, plugins=ALLOWED).prepare(TASK, make_payload())
+
+    one, two = prepared("synthetic-one"), prepared("synthetic-two")
+    assert one.account and one.account != two.account
+    assert "synthetic-one" not in one.account
+    assert one.schema_hash
+    assert prepared("synthetic-one").settings_key == one.settings_key
+    other = prepared("synthetic-one", options={"depth": 2})
+    assert other.settings_key != one.settings_key

@@ -56,6 +56,7 @@ TIMEOUT_SECONDS: Final = 10.0
 MAX_RESPONSE_BYTES: Final = 64 * 1024
 _HOUR: Final = 3600
 _ROLE_NAME: Final = re.compile(r"[\w+=,.@-]{1,128}")
+_KEPT_HEADERS: Final = frozenset({"content-type", "metadata-flavor"})
 _FORM: Final = {"content-type": "application/x-www-form-urlencoded"}
 
 
@@ -143,7 +144,8 @@ def _moment(value: object) -> datetime:
 
 def _text(document: Mapping[str, Any], name: str) -> str:
     value = document.get(name)
-    if not isinstance(value, str) or not value:
+    # the value becomes a header, so a line break or a letter outside ASCII is no credential
+    if not isinstance(value, str) or not value or not (value.isascii() and value.isprintable()):
         raise IdentityError("sign_in_answer_not_readable")
     return value
 
@@ -248,15 +250,32 @@ class SignIn:
                 trust_env=False,
                 verify=True,
             ) as client:
-                answer = client.request(method, url, headers=dict(headers), content=body)
+                asked = client.build_request(method, url, headers=dict(headers), content=body)
+                answer = client.send(asked, stream=True)
+                try:
+                    content = self._read(answer)
+                finally:
+                    answer.close()
         except httpx.HTTPError:
             raise IdentityError("sign_in_service_not_reached") from None
+        except (httpx.InvalidURL, ValueError):  # a stored secret that no header can hold
+            raise IdentityError("sign_in_secret_not_usable") from None
         if answer.status_code != httpx.codes.OK:
             _log.info("cloud_sign_in_refused", status=answer.status_code)
             raise IdentityError("sign_in_refused")
-        if len(answer.content) > MAX_RESPONSE_BYTES:
-            raise IdentityError("sign_in_answer_not_readable")
-        return answer
+        # what was read is decoded already, so nothing of the first coding is said of it
+        kept = {name: value for name, value in answer.headers.items() if name in _KEPT_HEADERS}
+        return httpx.Response(answer.status_code, headers=kept, content=content)
+
+    @staticmethod
+    def _read(answer: httpx.Response) -> bytes:
+        """The body, given up once it is larger than any answer of these services."""
+        content = b""
+        for part in answer.iter_bytes():
+            content += part
+            if len(content) > MAX_RESPONSE_BYTES:
+                raise IdentityError("sign_in_answer_not_readable")
+        return content
 
     @staticmethod
     def _json(answer: httpx.Response) -> Mapping[str, Any]:

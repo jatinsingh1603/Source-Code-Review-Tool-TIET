@@ -547,15 +547,14 @@ def _content_of(document: dict[str, Any]) -> object:  # noqa: PLR0911, PLR0912
                 return arguments
         return inner.get("content")
     if isinstance(document.get("output"), list):  # OpenAI Responses API
+        said: object = None
         for item in document["output"]:
             entry = _dict(item)
-            if entry.get("type") == "message":
-                found = _from_parts(_list(entry.get("content")))
-                if found is not None:
-                    return found
             if entry.get("type") == "function_call" and isinstance(entry.get("arguments"), str):
-                return entry["arguments"]
-        return document.get("output_text")
+                return entry["arguments"]  # also after a message: models announce the call
+            if entry.get("type") == "message" and said is None:
+                said = _from_parts(_list(entry.get("content")))
+        return document.get("output_text") if said is None else said
     if isinstance(document.get("output"), dict):  # Bedrock Converse
         content = _dict(_dict(document["output"]).get("message")).get("content")
         return _from_parts(_list(content))

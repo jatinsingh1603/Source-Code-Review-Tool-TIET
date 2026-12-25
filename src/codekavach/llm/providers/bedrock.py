@@ -32,8 +32,8 @@ from urllib.parse import quote
 
 from pydantic import SecretStr
 
-from codekavach.config.aws import AwsCredentials, aws_credentials
-from codekavach.config.identity import Credential
+from codekavach.config.aws import AwsCredentials, aws_credentials, sso_role
+from codekavach.config.identity import Credential, IdentityMethod
 from codekavach.config.models.llm import ProviderKind, ProviderSettings
 from codekavach.llm.providers.anthropic_api import (
     CLAUDE_EFFORTS,
@@ -89,18 +89,28 @@ class BedrockProvider(HttpProvider):
         self._region = settings.region
         super().__init__(provider_id, settings, api_key=api_key, model=model, request=request)
         self._keys: AwsCredentials | None = None
+        environment = os.environ if env is None else env
+        self._role: tuple[str, str, str] | None = None
         if settings.identity is None:
-            self._keys = aws_credentials(settings.aws_profile, os.environ if env is None else env)
+            self._keys = aws_credentials(settings.aws_profile, environment)
             if self._keys is None:
                 raise ProviderError("aws_credentials_not_available")
+        elif settings.identity.method is IdentityMethod.SSO:
+            self._role = sso_role(settings.aws_profile or "", environment)
         self._clock = clock or (lambda: datetime.datetime.now(datetime.UTC))
 
     def account(self) -> str:
-        """The named profile, or the access key that the variables hold."""
-        profile = self._settings.aws_profile
-        if self._keys is None:
-            return super().account()
-        return account_of(f"profile {profile}" if profile else self._keys[0].get_secret_value())
+        """The access key itself, or who the entry signs in as.
+
+        The name of a profile is not enough: the shared files can give it another key, account or
+        role from one scan to the next.
+        """
+        if self._keys is not None:
+            return account_of(self._keys[0].get_secret_value())
+        signed_in = super().account()
+        return (
+            signed_in if self._role is None else account_of("\x00".join((signed_in, *self._role)))
+        )
 
     def url(self) -> str:
         """``<base>/model/<model-id>/converse``; the model id is percent-encoded."""

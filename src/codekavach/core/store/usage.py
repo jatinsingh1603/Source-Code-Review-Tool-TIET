@@ -34,8 +34,26 @@ def read_usage(state_dir: Path, scan_id: str) -> dict[str, Any]:
 
 def reused_answers(state_dir: Path, scan_id: str) -> int:
     """How many answers of ``scan_id`` came from the response cache instead of a provider."""
-    count = read_usage(state_dir, scan_id).get("cache_hits")
-    return count if isinstance(count, int) and not isinstance(count, bool) and count > 0 else 0
+    return asked_in_all(read_usage(state_dir, scan_id))[0]
+
+
+def asked_in_all(usage: Mapping[str, Any]) -> tuple[int, int]:
+    """``(answers reused, requests sent)`` of every model a scan asked.
+
+    The figures of the client's own model and of each further judge stand beside those of the
+    provider the scan chose. When only the client's own model was asked, they are the same ones.
+    """
+    beside = [*(judges if isinstance(judges := usage.get("judges"), list) else ())]
+    own = usage.get("on_site")
+    if isinstance(own, dict) and own.get("provider") != usage.get("provider"):
+        beside.append(own)
+    asked = [usage, *(each for each in beside if isinstance(each, dict))]
+
+    def total(name: str) -> int:
+        counts = (each.get(name) for each in asked)
+        return sum(n for n in counts if isinstance(n, int) and not isinstance(n, bool) and n > 0)
+
+    return total("cache_hits"), total("requests")
 
 
 def reused_rows(state_dir: Path, scan_id: str) -> tuple[tuple[str, str], ...]:

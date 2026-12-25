@@ -9,15 +9,20 @@ import pytest
 from pydantic import SecretStr
 
 from codekavach.config import Settings
-from codekavach.config.models.llm import ProviderSettings
+from codekavach.config.models.llm import BudgetSettings, ProviderSettings
+from codekavach.llm.budget import Prices, ScanBudget
 from codekavach.llm.cache import SECONDS_PER_DAY, CacheKey, ResponseCache
+from codekavach.llm.lifecycle import ManagedSession
 from codekavach.llm.providers.http import account_of
 from codekavach.llm.providers.openai_api import OpenAIChatProvider
 from codekavach.llm.tasks.triage import TriageTask
 from codekavach.privacy.egress.answers import ANSWERS_KEY_LABEL, AnswerSeal, answer_scope
 from codekavach.privacy.egress.ledger import open_writer
-from tests.unit.llm.test_adapters import payload
+from codekavach.privacy.egress.session import Dispatch
+from tests.support.factories import make_payload
+from tests.unit.llm.test_adapters import FACTS, payload
 
+BASE = "https://llm.example.org/v1"
 BODY = json.dumps({"content": "SQL is built from request text in fn_1"}).encode()
 KEY = CacheKey("openai", "h", "m", "triage", "v1", "abc", "f" * 64)
 
@@ -139,3 +144,55 @@ def test_a_damaged_entry_is_a_miss(tmp_path: Path) -> None:
         stored.write_bytes(damaged)
         assert cache.get(KEY) is None
         assert cache.hits == 0
+
+
+class Asked:
+    """A session that answers every request and counts them."""
+
+    def __init__(self) -> None:
+        self.count = 0
+
+    def dispatch(self, request: Any, **_: Any) -> Dispatch:
+        self.count += 1
+        return Dispatch("answered", status=200, body=BODY)
+
+
+def ask(
+    directory: Path, inner: Asked, *, provider_id: str = "p", base: str = BASE, rule: str = "ck.one"
+) -> bool:
+    """One question of a new scan; whether the cache answered it."""
+    settings = ProviderSettings.model_validate(
+        {"kind": "openai-compatible", "model": "m", "base_url": base}
+    )
+    managed = ManagedSession(
+        inner,  # type: ignore[arg-type]
+        provider_settings=settings,
+        budget=ScanBudget(BudgetSettings(), Prices()),
+        cache=ResponseCache(directory, seal()),
+        max_retries=0,
+    )
+    question = make_payload(facts=FACTS.evolve(rule=rule))
+    adapter = OpenAIChatProvider(provider_id, settings, api_key=SecretStr("synthetic"))
+    request = adapter.prepare(TriageTask(), question)
+    result = managed.dispatch(
+        request, provider=provider_id, model="m", task="triage", payload=question
+    )
+    managed.accept(result)
+    return result.from_cache
+
+
+@pytest.mark.privacy
+def test_only_the_same_question_to_the_same_place_is_answered_from_the_cache(
+    tmp_path: Path,
+) -> None:
+    inner = Asked()
+    assert not ask(tmp_path, inner)
+    assert ask(tmp_path, inner)
+    # another rule that flags the same function asks something else about it
+    assert not ask(tmp_path, inner, rule="ck.two")
+    # one host can serve several tenants by path, and several model servers by port
+    assert not ask(tmp_path, inner, base="https://llm.example.org/tenant-b/v1")
+    assert not ask(tmp_path, inner, base="https://llm.example.org:8443/v1")
+    # a second judge gives an answer of its own, also when it is set up like the first
+    assert not ask(tmp_path, inner, provider_id="q")
+    assert inner.count == 5

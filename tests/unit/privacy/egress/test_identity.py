@@ -3,7 +3,7 @@
 import base64
 import hashlib
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -270,6 +270,8 @@ def test_a_failed_renewal_uses_what_still_holds_and_then_nothing() -> None:
         (httpx.Response(200, json={"access_token": TOKEN}), "sign_in_answer_not_readable"),
         (httpx.Response(200, content=b" " * 70_000), "sign_in_answer_not_readable"),
         (bearer(expires_in=0), "sign_in_answer_already_expired"),
+        (bearer(access_token="tok\r\nx-other: 1"), "sign_in_answer_not_readable"),
+        (bearer(access_token="töken"), "sign_in_answer_not_readable"),
     ],
 )
 def test_an_answer_that_cannot_be_used_is_a_reason_and_no_text(
@@ -328,3 +330,35 @@ def test_an_identity_that_cannot_work_is_a_configuration_error(
     )
     with pytest.raises(ValueError, match=name):
         make().check("p")
+
+
+class Endless(httpx.SyncByteStream):
+    """An answer without an end."""
+
+    read = 0
+
+    def __iter__(self) -> Iterator[bytes]:
+        while True:
+            self.read += 1024
+            yield b" " * 1024
+
+
+def test_an_answer_without_an_end_is_given_up() -> None:
+    body = Endless()
+    cloud = Cloud(**{"": httpx.Response(200, stream=body)})
+    with pytest.raises(IdentityError, match="sign_in_answer_not_readable"):
+        cloud.sign_in(azure("client_secret")).credential()
+    assert body.read <= 128 * 1024
+
+
+def test_a_stored_login_that_no_header_can_hold_is_a_reason_and_no_text(
+    aws_home: dict[str, str],
+) -> None:
+    (stored,) = (Path(aws_home["HOME"]) / ".aws" / "sso" / "cache").iterdir()
+    login = {"accessToken": "sso-SYNTHETIC-é", "expiresAt": "2099-01-01T00:00:00Z"}
+    stored.write_text(json.dumps(login), encoding="utf-8")
+    cloud = Cloud()
+    with pytest.raises(IdentityError) as caught:
+        cloud.sign_in(bedrock("sso", aws_profile="review"), aws_home).credential()
+    assert str(caught.value) == "sign_in_secret_not_usable"
+    assert cloud.asked == []

@@ -7,9 +7,9 @@ flow is unchanged while every request gains:
 
 1. **a cache lookup** (``llm.cache``): an answer stored for the same request (``CacheKey``) is
    returned without egress and without a ledger entry, marked ``from_cache``. The sample index is
-   the number of earlier requests for the same task, payload and variant in this scan; a context
-   round has a payload of its own and the final request a variant of its own, so none shares an
-   answer;
+   the number of earlier requests for the same task, payload, facts and variant in this scan; a
+   context round has a payload of its own and the final request a variant of its own, so none
+   shares an answer;
 2. **a budget reservation** (``llm.budget``): the worst case of the request is set aside first;
    once a limit would be passed, no request is sent and the dispatch fails with
    ``error_kind = "budget_exhausted"``; deterministic findings are untouched;
@@ -50,7 +50,6 @@ from dataclasses import replace
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any, Final
-from urllib.parse import urlsplit
 
 from codekavach.config.identity import IdentityError
 from codekavach.config.models.llm import ProviderSettings
@@ -71,7 +70,7 @@ from codekavach.core.notices import (
 )
 from codekavach.core.store.spend import DailySpend
 from codekavach.llm.budget import Reservation, ScanBudget, prices_for
-from codekavach.llm.cache import CacheKey, ResponseCache
+from codekavach.llm.cache import CacheKey, ResponseCache, facts_digest
 from codekavach.llm.providers.base import (
     Adjustment,
     PreparedRequest,
@@ -162,7 +161,7 @@ class ManagedSession:
         self._sleep = sleep
         self._rng = rng if rng is not None else random.Random()  # noqa: S311 - jitter only
         self._lock = threading.Lock()  # dispatch may run on several threads at once
-        self._samples: Counter[tuple[str, str, str]] = Counter()
+        self._samples: Counter[tuple[str, str, str, str]] = Counter()
         # Answers waiting for the reviewer's output defence before they may be cached.
         self._pending: dict[int, tuple[Dispatch, CacheKey]] = {}
         self._learned: tuple[Adjustment, ...] = ()  # the changes a provider accepted in this scan
@@ -255,18 +254,21 @@ class ManagedSession:
             self._notices[notice.code] = notice
 
     def _key(self, request: PreparedRequest, task: str, payload: SanitisedPayload) -> CacheKey:
-        sample_key = (task, payload.payload_hash, request.variant_hash)
+        facts = facts_digest(payload)
+        sample_key = (task, payload.payload_hash, facts, request.variant_hash)
         with self._lock:
             sample = self._samples[sample_key]
             self._samples[sample_key] += 1
         return CacheKey(
             kind=self._kind,
-            host=urlsplit(request.url).hostname or "",
+            url=request.url,
             model=request.model,
             task=task,
             prompt_version=request.prompt_version,
             prompt_hash=request.prompt_hash,
             payload_hash=payload.payload_hash,
+            provider=request.provider,
+            facts=facts,
             sample=sample,
             variant=request.variant_hash,
             settings=request.settings_key,

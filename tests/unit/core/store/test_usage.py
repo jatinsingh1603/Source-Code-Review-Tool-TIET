@@ -1,18 +1,21 @@
 """The notices kept with a scan: each code once, and nothing malformed is shown."""
 
 from pathlib import Path
+from typing import Any
 
 from codekavach.core.models.ids import new_scan_id
 from codekavach.core.notices import Notice, fallback_notice, response_stored
 from codekavach.core.store.usage import (
     PACE_FILE,
     add_notices,
+    asked_in_all,
     notices_of,
     read_notices,
     read_pace,
     read_usage,
     record_pace,
     replace_notice,
+    reused_answers,
     share_pace,
     write_usage,
 )
@@ -70,3 +73,20 @@ def test_the_pace_is_kept_per_provider_and_model_and_carried_over(tmp_path: Path
     assert read_pace(two, "lab", "m-1") is None and read_pace(two, "lab", "m-2") is None
     (two / PACE_FILE).write_text("{", encoding="utf-8")
     assert read_pace(two, "lab", "m-1") is None
+
+
+def test_reused_answers_are_counted_for_every_model_a_scan_asked(tmp_path: Path) -> None:
+    scan_id = new_scan_id()
+
+    def count(usage: dict[str, Any]) -> tuple[int, int]:
+        write_usage(tmp_path, scan_id, {"on_site": None, "judges": [], **usage})
+        assert reused_answers(tmp_path, scan_id) == asked_in_all(usage)[0]
+        return asked_in_all(usage)
+
+    main = {"provider": "a", "cache_hits": 1, "requests": 2}
+    assert count(main) == (1, 2)
+    judges = [{"provider": "b", "cache_hits": 3, "requests": 4}, "damaged"]
+    own = {"provider": "c", "cache_hits": 5, "requests": 6}
+    assert count({**main, "judges": judges, "on_site": own}) == (9, 12)
+    # only the client's own model was asked: its figures are the scan's
+    assert count({**main, "on_site": main}) == (1, 2)

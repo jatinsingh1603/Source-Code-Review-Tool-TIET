@@ -110,3 +110,32 @@ def test_a_provider_without_usable_keys_is_not_configured(
     assert not key_available(_bedrock("sso"))
     llm = LLMSettings.model_validate({"providers": {"p": _bedrock("sso").model_dump()}})
     assert llm.selected_provider()[0] == "mock"
+
+
+@pytest.mark.privacy
+def test_a_profile_that_was_given_another_identity_does_not_share_its_answers(
+    env: dict[str, str], tmp_path: Path
+) -> None:
+    """The name of a profile stays when the shared files give it another key, account or role."""
+
+    def account(**fields: object) -> str:
+        settings = ProviderSettings.model_validate(
+            {"kind": "bedrock", "region": "eu-west-1", "model": "m", **fields}
+        )
+        return BedrockProvider("b", settings, env=env).account()
+
+    files = tmp_path / ".aws"
+    before = account(aws_profile="review")
+    assert before == account(aws_profile="default") != account()  # one key, whatever its name
+    credentials = files / "credentials"
+    credentials.write_text(credentials.read_text().replace(FILE_KEY, CONFIG_KEY), encoding="utf-8")
+    assert account(aws_profile="review") != before
+
+    profile = "[profile corp]\nsso_start_url = https://example.org\nsso_region = eu-west-1\n"
+    seen = set()
+    for number, role in (("1" * 12, "Reviewer"), ("2" * 12, "Reviewer"), ("2" * 12, "Admin")):
+        (files / "config").write_text(
+            f"{profile}sso_account_id = {number}\nsso_role_name = {role}\n", encoding="utf-8"
+        )
+        seen.add(account(aws_profile="corp", identity={"method": "sso"}))
+    assert len(seen) == 3

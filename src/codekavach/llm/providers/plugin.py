@@ -13,6 +13,8 @@ become a hole in the guard:
   filled in here from the settings, the payload and the task, whatever the plugin wrote;
 * a built-in adapter tells the guard which text of the body is its own and need not be searched for
   names of the client. That is not taken from a plugin: everything it adds is searched;
+* whose key asked, the options of the entry and the schema of the answer are part of what a cached
+  answer is found by. A plugin need not know that, so they are filled in here as well;
 * an adapter with a ``respond`` method is not taken for an offline one, so nothing it answers skips
   the ledger;
 * an error of the plugin is a ``ProviderError`` that names the class of the error only.
@@ -34,6 +36,7 @@ from codekavach.llm.providers.base import (
     RawResponse,
     text_of,
 )
+from codekavach.llm.providers.http import schema_hash, schema_text
 from codekavach.llm.tasks.base import ReviewTask
 from codekavach.llm.tasks.templated import PromptBoundaryError
 
@@ -42,12 +45,21 @@ class PluginAdapter:
     """A provider that is prepared and read by ``inner``, under the id of its settings entry."""
 
     def __init__(
-        self, inner: LLMProvider, provider_id: str, capabilities: ProviderCapabilities, model: str
+        self,
+        inner: LLMProvider,
+        provider_id: str,
+        capabilities: ProviderCapabilities,
+        model: str,
+        *,
+        account: str = "",
+        settings_key: str = "",
     ) -> None:
         self.id = provider_id
         self.capabilities = capabilities
         self._inner = inner
         self._model = model
+        self._account = account
+        self._settings_key = settings_key
 
     def prepare(self, task: ReviewTask, payload: SanitisedPayload) -> PreparedRequest:
         """The plugin's request for ``payload``, with the fields the ledger and the guard read."""
@@ -81,6 +93,10 @@ class PluginAdapter:
             prompt_version=task.prompt_version,
             prompt_hash=task.prompt_hash,
             static_text=(),
+            settings_key=f"{self._settings_key};{request.settings_key}",
+            schema_hash=schema_hash(schema_text(task)),
+            account=self._account,
+            sign=None,  # an entry of kind custom has no identity to sign in with
             decode=None,
             adjust=adjust if inner is not None else None,
         )

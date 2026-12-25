@@ -25,6 +25,8 @@ reference (``codekavach.config.keys``) into a ``SecretStr`` held by the adapter;
 ``ProviderError`` with a reason code, never a value.
 """
 
+import hashlib
+import json
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
@@ -42,7 +44,7 @@ from codekavach.llm.providers.base import LLMProvider, ProviderCapabilities, Pro
 from codekavach.llm.providers.bedrock import BedrockProvider
 from codekavach.llm.providers.cli_bridge import CliBridgeProvider
 from codekavach.llm.providers.gemini_api import GeminiProvider, VertexProvider
-from codekavach.llm.providers.http import HttpProvider, choose_strategy
+from codekavach.llm.providers.http import HttpProvider, account_of, choose_strategy
 from codekavach.llm.providers.mock import MockProvider
 from codekavach.llm.providers.ollama import OllamaProvider
 from codekavach.llm.providers.openai_api import (
@@ -379,7 +381,20 @@ def build_adapter(
         raise
     except Exception as error:  # noqa: BLE001 - its text may hold the key
         raise ProviderError(f"adapter_failed {type(error).__name__}") from None
-    return PluginAdapter(inner, provider_id, spec.capabilities, settings.model or "")
+    return PluginAdapter(
+        inner,
+        provider_id,
+        spec.capabilities,
+        settings.model or "",
+        account=account_of(key.get_secret_value() if key is not None else None),
+        settings_key=f"{request.key};{_options_key(settings)}",
+    )
+
+
+def _options_key(settings: ProviderSettings) -> str:
+    """A digest of the entry's options, which only the plugin knows the meaning of."""
+    said = json.dumps(settings.options, sort_keys=True, default=str)
+    return f"options={hashlib.sha256(said.encode('utf-8')).hexdigest()[:16]}"
 
 
 __all__ = [

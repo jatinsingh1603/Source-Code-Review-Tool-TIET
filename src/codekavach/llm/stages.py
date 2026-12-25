@@ -80,6 +80,7 @@ from codekavach.core.store.admin import ANSWERS_DIR
 from codekavach.core.store.base import ArtefactTypeError
 from codekavach.core.store.usage import (
     add_notices,
+    asked_in_all,
     read_pace,
     read_token_ratio,
     read_usage,
@@ -237,7 +238,7 @@ def _write_usage(
     """Keep the scan's request, token and cache-hit counts, its pace and its notices (E22-03)."""
     try:
         write_usage(state_dir, scan_id, usage)
-        hits, sent = managed.budget.cache_hits, managed.budget.requests
+        hits, sent = asked_in_all(read_usage(state_dir, scan_id))
         replace_notice(
             state_dir, scan_id, ANSWERS_REUSED, answers_reused(hits, sent) if hits else None
         )
