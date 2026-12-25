@@ -138,16 +138,20 @@ class _Run:
     """One thing that runs before the routes of a router.
 
     ``where`` is ``below`` (the prefix and all under it), ``under`` (only what is under it, as with
-    ``/admin/*``), ``same`` (that route text alone) or ``param`` (routes with that parameter).
+    ``/admin/*``), ``same`` (that route text alone), ``starts`` (route texts that begin with it) or
+    ``param`` (routes with that parameter).
     """
 
     order: _Order | None  # where it is written, when what stands before it is not touched
     prefix: str
     written: Written
     where: str = "below"
+    view: FunctionKey | None = None  # the one controller of NestJS it runs for
 
     def covers(self, route: str) -> bool:
         """Whether it runs for ``route``, seen from its router."""
+        if self.where == "starts":  # a pattern such as /^\/api/
+            return f"/{route.strip('/')}".startswith(self.prefix)
         if self.where == "param":
             return self.prefix in parameters_of(route)
         if self.where == "same":
@@ -193,7 +197,7 @@ class Extractor:
         self.index = values.index
         self.entries = entries
         self._routers: dict[Origin, _Router] = {}
-        self._global: list[Written] = []
+        self._global: list[_Run] = []
         self._defaults: list[Written] = []  # the REST framework's default permission classes
         self._included: dict[str, list[tuple[str, str, list[Written]]]] = {}
         self._classes: set[tuple[FunctionKey, str]] = set()
@@ -739,7 +743,7 @@ class Extractor:
             return
         for provider in _APP_GUARD.findall(decorator):
             for name in _PROVIDED.findall(provider):
-                self._global.append(Written(name, path, body))
+                self._global.append(_Run(None, "", Written(name, path, body)))
 
     def _router(self, origin: Origin) -> _Router:
         known = self._routers.get(origin)
@@ -836,8 +840,35 @@ class Extractor:
             ]
         elif name == "add_routes":
             self._add_routes(origin, path, function, call)
+        elif name == "forRoutes":
+            self._for_routes(call, path, function)
         elif name == "useGlobalGuards":
-            self._global += [w for value in call.args for w in self._written(value, path, function)]
+            self._global += [
+                _Run(None, "", item)
+                for value in call.args
+                for item in self._written(value, path, function)
+            ]
+
+    def _for_routes(self, call: Call, path: str, function: IRFunction) -> None:
+        """``consumer.apply(Auth).exclude('/hooks').forRoutes('orders')`` of a NestJS module."""
+        made = self.values.made(path, function)
+        step, exempt = call.receiver, []
+        given: list[Written] = []
+        while step is not None and (before := made.get(step.text)) is not None:
+            last = before.callee.text.rpartition(".")[2]
+            if last == "apply":
+                given += [w for value in before.args for w in self._written(value, path, function)]
+            elif last == "exclude":
+                exempt += [text for value in before.args for text in _paths_of(value)]
+            step = before.receiver
+        for item in (replace(written, exempt=tuple(exempt)) for written in given):
+            for value in call.args:
+                for text in _paths_of(value):
+                    self._global.append(_Run(None, text.rstrip("*"), item))
+                parts = parts_of(value) if isinstance(value, Place) else None
+                entity = None if parts is None else self.index.resolve(parts, path, function)
+                if entity is not None and entity.kind == "class":
+                    self._global.append(_Run(None, "", item, view=(entity.path, entity.name)))
 
     def _add_routes(self, app: Origin, path: str, function: IRFunction, call: Call) -> None:
         """``app.add_routes([web.post('/x', add)])`` and ``app.add_routes(routes)`` of aiohttp."""
@@ -875,7 +906,8 @@ class Extractor:
         assert call.receiver is not None  # noqa: S101 - checked by the caller
         first = call.args[0] if call.args else None
         prefixes = texts_of(first)
-        values = call.args[1:] if prefixes else call.args
+        pattern = _pattern_start(first)
+        values = call.args[1:] if prefixes or pattern else call.args
         before: list[Written] = []
         for value in values:
             child = self._child(value, path, function)
@@ -886,6 +918,10 @@ class Extractor:
                     self._mount(call.receiver, child, order, text, guards, path, function)
                 continue
             before += self._written(value, path, function)
+            if pattern:
+                items = self._written(value, path, function)
+                owner.runs += [_Run(order, pattern, item, "starts") for item in items]
+                continue
             self._runs(owner, order, prefixes or [""], [value], path, function)
 
     def _runs(  # noqa: PLR0917 - the facts of one call
@@ -987,7 +1023,7 @@ class Extractor:
         origin = self.values.origin(parts, path, around) or Origin(path, MODULE_FUNCTION, owner)
         item = Written("", path, function, inline=function.qualname)
         if last == "before_app_request":
-            self._global.append(item)
+            self._global.append(_Run(None, "", item))
         else:
             self._router(origin).runs.append(_Run(None, "", item))
 
@@ -1000,7 +1036,7 @@ class Extractor:
             return
         assigned = self.values.assigned(path, body)
         for text in texts_of(assigned.get("MIDDLEWARE")):
-            self._global.append(self._dotted(text, path, body))
+            self._global.append(_Run(None, "", self._dotted(text, path, body)))
         framework = assigned.get("REST_FRAMEWORK")
         if isinstance(framework, Op):
             for text in texts_of(member_of(framework, "DEFAULT_PERMISSION_CLASSES")):
@@ -1057,8 +1093,12 @@ class Extractor:
             route.text = joined(self._django_prefix(path), route.text)
         return [
             item
-            for item in self._global
+            for run in self._global
+            for item in (run.written,)
             if (self.index.modules[item.path].language == "python") == python
+            and run.view in {None, route.view}
+            and run.covers(route.text)
+            and not _covers_any(item.exempt, route.text)
         ]
 
     def _around(
@@ -1104,12 +1144,29 @@ class Extractor:
 
 
 _WILDCARD: Final = re.compile(r"(.*?)/?(?:\*\w*|\(\.\*\)|\{\*\w+\})")
+_PATTERN: Final = re.compile(r"/\^((?:\\/|[\w-])+)(?![?*{|\w-])")
 _FASTIFY_HOOKS: Final = frozenset({"onRequest", "preParsing", "preValidation", "preHandler"})
 _ROUTER_CALLS: Final = frozenset(
     {"use", "register_blueprint", "include_router", "mount", "before_request",
      "before_app_request", "add_middleware", "all", "param", "useGlobalGuards",
-     "init_app", "addHook", "add_routes", "add_subapp", "register"}
+     "init_app", "addHook", "add_routes", "add_subapp", "register",
+     "forRoutes"}
 )  # fmt: skip
+
+
+def _paths_of(value: Expr) -> list[str]:
+    """``'orders'`` and ``{ path: 'orders', method: RequestMethod.GET }``."""
+    if isinstance(value, Op) and value.operator == "object":
+        return texts_of(member_of(value, "path"))
+    return texts_of(value)
+
+
+def _pattern_start(value: Expr | None) -> str:
+    """The fixed text a pattern that is tied to the start begins with, or an empty text."""
+    if not (isinstance(value, Const) and value.kind == "regex"):
+        return ""
+    found = _PATTERN.match(value.shape or "")
+    return found[1].replace("\\/", "/") if found is not None else ""
 
 
 def _registered(found: list[_Found]) -> list[_Found]:

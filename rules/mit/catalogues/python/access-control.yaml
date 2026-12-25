@@ -21,6 +21,7 @@ guards:
   - {id: python.guard.django-contrib-auth-mixins-login-required-mixin, type: identity, symbol: django.contrib.auth.mixins.LoginRequiredMixin}
   - {id: python.guard.django-contrib-auth-middleware-login-required-middleware, type: identity, symbol: django.contrib.auth.middleware.LoginRequiredMiddleware}
   - {id: python.guard.rest-framework-permissions-is-authenticated, type: identity, symbol: rest_framework.permissions.IsAuthenticated}
+  - {id: python.guard.rest-framework-permissions-is-authenticated-or-read-only, type: identity, symbol: rest_framework.permissions.IsAuthenticatedOrReadOnly}
   - {id: python.guard.fastapi-security-oauth2-password-bearer, type: identity, symbol: fastapi.security.OAuth2PasswordBearer}
   - {id: python.guard.fastapi-security-oauth2-authorization-code-bearer, type: identity, symbol: fastapi.security.OAuth2AuthorizationCodeBearer}
   - {id: python.guard.fastapi-security-httpbearer, type: identity, symbol: fastapi.security.HTTPBearer}
@@ -52,6 +53,7 @@ guards:
   - {id: python.guard.django-contrib-admin-views-decorators-staff-member-required, type: role, symbol: django.contrib.admin.views.decorators.staff_member_required}
   - {id: python.guard.rest-framework-permissions-is-admin-user, type: role, symbol: rest_framework.permissions.IsAdminUser}
   - {id: python.guard.rest-framework-permissions-django-model-permissions, type: role, symbol: rest_framework.permissions.DjangoModelPermissions}
+  - {id: python.guard.rest-framework-permissions-django-model-permissions-or-anon-read-only, type: role, symbol: rest_framework.permissions.DjangoModelPermissionsOrAnonReadOnly}
   - {id: python.guard.rest-framework-permissions-django-object-permissions, type: role, symbol: rest_framework.permissions.DjangoObjectPermissions}
   - {id: python.guard.stripe-webhook-construct-event, type: signature, symbol: stripe.Webhook.construct_event}
   - {id: python.guard.hmac-compare-digest, type: signature, symbol: hmac.compare_digest}

@@ -83,7 +83,7 @@ class AnalyseAuthzStage:
     """Access control of Python, JavaScript and TypeScript web applications."""
 
     name = "analyse-authz"
-    version = "5"  # 5: what a guard asks of the path and the method decides for each route
+    version = "5"  # 5: a guard counts for the routes and requests it runs for
     requires = frozenset({keys.FILES, keys.SYMBOLS})
     # after the taint stage, which hands its project over
     optional_requires = frozenset({keys.AST, keys.TAINT_COVERAGE})

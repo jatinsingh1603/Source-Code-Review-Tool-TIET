@@ -360,3 +360,49 @@ export class Crates {
     access, candidates = analyse(tmp_path, {"crates.ts": code})
     assert [item.protection for item in access.endpoints] == ["unverified"]
     assert rules(candidates) == [("unverified_guard", "crates.ts", 5)]
+
+
+def test_a_permission_of_the_library_that_lets_everybody_read(tmp_path: Path) -> None:
+    files = {
+        "views.py": """
+from rest_framework.permissions import IsAuthenticatedOrReadOnly
+from rest_framework.views import APIView
+class Crates(APIView):
+    permission_classes = [IsAuthenticatedOrReadOnly]
+    def get(self, request):
+        return None
+    def post(self, request):
+        return None
+""",
+        "urls.py": """
+from django.urls import path
+import views
+urlpatterns = [path("crates/", views.Crates.as_view())]
+""",
+    }
+    access, candidates = analyse(tmp_path, files)
+    found = {item.method: item.protection for item in access.endpoints}
+    assert found == {"GET": "open", "POST": "guarded"}
+    assert candidates == []
+
+
+@pytest.mark.parametrize(("returned", "expected"), [("inner", "guarded"), ("view", "unverified")])
+def test_a_decorator_that_forgets_its_wrapper_guards_nothing(
+    tmp_path: Path, returned: str, expected: str
+) -> None:
+    code = f"""{FLASK}
+from functools import wraps
+def auth_required(view):
+    @wraps(view)
+    def inner(*args, **kwargs):
+        if "uid" not in session:
+            abort(401)
+        return view(*args, **kwargs)
+    return {returned}
+
+@app.post("/crates")
+@auth_required
+def crates():
+    return ""
+"""
+    assert protections(tmp_path, {"app.py": code}) == {"/crates": expected}

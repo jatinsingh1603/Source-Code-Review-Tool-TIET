@@ -20,7 +20,7 @@ from codekavach.analysis.authz import words
 from codekavach.analysis.authz.asked import Asked, Questions, reached
 from codekavach.analysis.authz.extract import dependencies_of
 from codekavach.analysis.authz.flow import ROLE, Flows, key_of
-from codekavach.analysis.authz.model import Judgement, Written
+from codekavach.analysis.authz.model import ANY_METHOD, SAFE_METHODS, Judgement, Written
 from codekavach.analysis.authz.values import (
     MAX_INNER,
     is_optional,
@@ -169,7 +169,11 @@ class Guards:
         if not written.name:
             return self._inner(written, depth)
         language = self.index.modules[written.path].language
-        kind = self.library.type_of(language, symbol_of(written, self.values))
+        symbols = symbol_of(written, self.values)
+        kind = self.library.type_of(language, symbols)
+        reads = self._asked is not None and self._asked.method in SAFE_METHODS - {ANY_METHOD}
+        if kind is not None and reads and any(name.endswith("ReadOnly") for name in symbols):
+            return None  # ``IsAuthenticatedOrReadOnly`` asks nobody who only reads
         if kind is not None and is_optional(written, self.values):
             return None  # ``jwt_required(optional=True)`` lets everybody pass
         if kind is not None:
@@ -369,10 +373,12 @@ class Guards:
             for stmt in block.stmts
             if isinstance(stmt, Call) and stmt.defines is not None
         }
-        used = [
+        named = _named_in(function)
+        used = [  # a decorator that returns what it was given does not use the wrapper in it
             inner
             for inner in self._inside().get(key, ())[:MAX_NESTED]
             if written.get(inner[1]) not in skipped
+            and (inner[1].rpartition(".")[2] in named or inner[1] in named or "<" in inner[1])
         ]
         for block in function.blocks:
             for stmt in block.stmts if block.id not in skipped else ():
@@ -515,6 +521,32 @@ def _by_statement(stmt: Stmt, function: IRFunction) -> Refusal:
             credentials=_reads(stmt.value, function),
         )
     return Refusal()
+
+
+def _named_in(function: IRFunction) -> set[str]:
+    """The variables a function uses and the inner functions it gives to somebody."""
+    found: set[str] = set()
+    pending: list[Expr] = []
+    for stmt in (stmt for block in function.blocks for stmt in block.stmts):
+        if isinstance(stmt, Call) and stmt.defines is None:
+            found.add(stmt.callee.text.partition(".")[0])
+            pending += [*stmt.args, *(value for _, value in stmt.kwargs)]
+            pending += [] if stmt.receiver is None else [stmt.receiver]
+        elif isinstance(stmt, Assign | Return | Raise) and stmt.value is not None:
+            pending.append(stmt.value)
+        elif isinstance(stmt, Branch):
+            pending.append(stmt.condition)
+    while pending:
+        value = pending.pop()
+        if isinstance(value, Place):
+            found.add(value.base)
+        elif isinstance(value, Const) and value.name is not None:
+            found.add(value.name)
+        elif isinstance(value, Op):
+            pending += value.operands
+        elif isinstance(value, Unknown):
+            pending += value.mentions
+    return found
 
 
 def _handlers_only(function: IRFunction) -> frozenset[int]:

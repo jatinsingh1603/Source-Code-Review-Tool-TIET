@@ -402,3 +402,63 @@ app.get('*', (req, res) => res.status(404).end());
 """
     _, candidates = analyse(tmp_path, {"app.js": code})
     assert candidates == []
+
+
+def test_a_middleware_of_nest_runs_for_the_routes_it_is_applied_to(tmp_path: Path) -> None:
+    files = {
+        "app.ts": """
+import { Module, NestModule } from '@nestjs/common';
+import { Door } from './door';
+import { Bags } from './routes';
+@Module({})
+export class App implements NestModule {
+  configure(consumer) {
+    consumer.apply(Door).exclude('crates/open').forRoutes('crates', { path: 'boxes', method: 1 });
+    consumer.apply(Door).forRoutes(Bags);
+  }
+}
+""",
+        "door.ts": """
+import { Injectable, NestMiddleware, UnauthorizedException } from '@nestjs/common';
+@Injectable()
+export class Door implements NestMiddleware {
+  use(req, res, next) {
+    if (!req.headers.authorization) throw new UnauthorizedException();
+    next();
+  }
+}
+""",
+        "routes.ts": """
+import { Controller, Post } from '@nestjs/common';
+@Controller('crates')
+export class Crates { @Post() add() { return 1; } @Post('open') open() { return 1; } }
+@Controller('boxes')
+export class Boxes { @Post() add() { return 1; } }
+@Controller('bags')
+export class Bags { @Post() add() { return 1; } }
+@Controller('tins')
+export class Tins { @Post() add() { return 1; } }
+""",
+    }
+    assert protections(tmp_path, files) == {
+        "/crates": "guarded",
+        "/crates/open": "unguarded",
+        "/boxes": "guarded",
+        "/bags": "guarded",
+        "/tins": "unguarded",
+    }
+
+
+def test_a_pattern_as_the_path_of_a_middleware(tmp_path: Path) -> None:
+    """A pattern that begins with a fixed text is a prefix; any other one counts for every route."""
+    code = f"""{EXPRESS}
+const api = express.Router();
+app.use(/^\\/v1/, gate);
+api.use(/(crates|boxes)$/, gate);
+app.post('/v1/crates', (req, res) => res.end());
+app.post('/v2/crates', (req, res) => res.end());
+api.post('/bags', (req, res) => res.end());
+app.use(api);
+"""
+    found = protections(tmp_path, {"app.js": code})
+    assert found == {"/v1/crates": "guarded", "/v2/crates": "unguarded", "/bags": "guarded"}
