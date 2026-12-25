@@ -137,6 +137,9 @@ class Guards:
         self._known: dict[FunctionKey, Refusal] = {}
         self._asking: set[FunctionKey] = set()  # those whose answer depends on the request
         self._scoped: dict[tuple[FunctionKey, Asked], Refusal] = {}
+        self._statements: dict[tuple[FunctionKey, frozenset[int]], Refusal] = {}
+        self._reach: dict[tuple[FunctionKey, frozenset[int]], tuple[FunctionKey, ...]] = {}
+        self._lists: dict[tuple[str, str, str, Asked | None], Judgement | None] = {}
         self._asked: Asked | None = None
         self._added: dict[str, list[Written]] | None = None  # by ``decorate`` of Fastify
         self._nested: dict[FunctionKey, list[FunctionKey]] | None = None
@@ -165,7 +168,8 @@ class Guards:
             if not refusal.certain:
                 return None
             function = self.index.functions[key]
-            return self._verified("inline function", refusal, (key,), function)
+            name = "inline function" if "<" in function.name else function.name
+            return self._verified(name, refusal, (key,), function)
         if not written.name:
             return self._inner(written, depth)
         language = self.index.modules[written.path].language
@@ -189,7 +193,7 @@ class Guards:
             return self._inner(written, depth)
         listed = self.values.listed(written) if depth else []
         if listed:
-            return self._all_of(listed, depth - 1)
+            return self._all_of(written, listed, depth - 1)
         own = self._project(written, depth) or self._decorated(written)
         before = self._before(written, depth)
         if own is not None and own.status != "unverified":
@@ -220,9 +224,14 @@ class Guards:
         found = [judged for w in needed if (judged := self.judge(w, depth - 1)) is not None]
         return _merged([judged for judged in found if not judged.open])
 
-    def _all_of(self, listed: Iterable[Written], depth: int) -> Judgement | None:
+    def _all_of(self, written: Written, listed: Iterable[Written], depth: int) -> Judgement | None:
         """The guards of a list that has a name, which all run."""
-        return _merged([j for item in listed if (j := self.judge(item, depth)) is not None])
+        key = (written.path, written.function.qualname, written.name, self._asked)
+        if key not in self._lists:
+            self._lists[key] = None  # what a list that holds itself adds
+            found = (self.judge(item, depth) for item in listed)
+            self._lists[key] = _merged([judged for judged in found if judged is not None])
+        return self._lists[key]
 
     def _inner(self, written: Written, depth: int) -> Judgement | None:
         """The guard a wrapper holds: ``asyncHandler(auth)``, ``Depends(auth)``."""
@@ -367,6 +376,20 @@ class Guards:
         found = self._own(key[0], function, skipped)
         if any(ROLE in check for check in self.flows.of(key).checks):
             found = replace(found, role=True)
+        for inner in self._used(key, function, skipped):
+            found |= self._refusal(inner, asked if inner in self._asking else None)
+            if inner in self._asking:
+                self._asking.add(key)
+        self._keep(key, asked, found)
+        return found
+
+    def _used(
+        self, key: FunctionKey, function: IRFunction, skipped: frozenset[int]
+    ) -> tuple[FunctionKey, ...]:
+        """The functions that run with ``key``: those it calls, and those in it that it uses."""
+        known = self._reach.get((key, skipped))
+        if known is not None:
+            return known
         written = {
             stmt.defines: block.id
             for block in function.blocks
@@ -385,11 +408,7 @@ class Guards:
                 if isinstance(stmt, Call) and stmt.defines is None:
                     target = self.index.target(stmt, key[0], function)
                     used += [target.key] if target is not None else []
-        for inner in dict.fromkeys(used):
-            found |= self._refusal(inner, asked if inner in self._asking else None)
-            if inner in self._asking:
-                self._asking.add(key)
-        self._keep(key, asked, found)
+        found = self._reach[key, skipped] = tuple(dict.fromkeys(used))
         return found
 
     def _keep(self, key: FunctionKey, asked: Asked | None, found: Refusal) -> None:
@@ -443,6 +462,9 @@ class Guards:
 
     def _own(self, path: str, function: IRFunction, skipped: frozenset[int]) -> Refusal:
         """What the statements of ``function`` do, without those the request does not get to."""
+        known = self._statements.get(((path, function.qualname), skipped))
+        if known is not None:
+            return known
         found = Refusal()
         caught = _handlers_only(function)
         for block in function.blocks:
@@ -457,9 +479,11 @@ class Guards:
         )  # fmt: skip
         # ``req.user.isAdmin ? next() : deny()`` on its own line is lowered without its condition
         unseen = not any(isinstance(s, Branch) for block in function.blocks for s in block.stmts)
-        return replace(
+        found = replace(
             found, credentials=found.credentials or principals, rights=found.rights or unseen
         )
+        self._statements[(path, function.qualname), skipped] = found
+        return found
 
     def _by_call(self, call: Call, path: str, function: IRFunction, *, caught: bool) -> Refusal:
         """What one call says; ``caught`` when it runs only after an exception."""

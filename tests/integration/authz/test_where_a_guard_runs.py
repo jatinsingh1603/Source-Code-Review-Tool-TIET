@@ -462,3 +462,18 @@ app.use(api);
 """
     found = protections(tmp_path, {"app.js": code})
     assert found == {"/v1/crates": "guarded", "/v2/crates": "unguarded", "/bags": "guarded"}
+
+
+def test_the_map_names_the_function_that_runs_before_every_request(tmp_path: Path) -> None:
+    code = f"""{FLASK}
+@app.before_request
+def door():
+    if "uid" not in session:
+        return redirect("/login")
+
+@app.post("/crates")
+def crates():
+    return "ok"
+"""
+    access, _ = analyse(tmp_path, {"app.py": code})
+    assert [guard.name for guard in route(access, "/crates").guards] == ["door"]

@@ -86,6 +86,7 @@ class Questions:
         self.values = values
         self.index = values.index
         self._asks: dict[FunctionKey, bool] = {}
+        self._every: dict[FunctionKey, frozenset[int]] = {}
         self._defined: dict[FunctionKey, dict[str, list[Expr | Call]]] = {}
 
     def asks(self, key: FunctionKey) -> bool:
@@ -117,7 +118,9 @@ class Questions:
         def answer(value: Expr) -> bool | None:
             return self._answer(value, reading, MAX_DEPTH)
 
-        every = reached(function, start, handlers=True)
+        every = self._every.get(key)
+        if every is None:
+            every = self._every[key] = reached(function, start, handlers=True)
         return every - reached(function, start, answer, handlers=True)
 
     # --- the answer to a condition -----------------------------------------------------------

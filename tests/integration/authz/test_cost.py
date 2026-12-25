@@ -6,8 +6,10 @@ from pathlib import Path
 import pytest
 
 from codekavach.analysis.authz import decide
+from codekavach.analysis.authz.guards import Guards
+from codekavach.analysis.authz.model import Judgement, Written
 from codekavach.analysis.taint.load import load_project
-from tests.support.authz_project import STAGE
+from tests.support.authz_project import STAGE, analyse
 from tests.support.perf import processor_seconds
 from tests.support.taint_project import PACK, project_context
 
@@ -66,3 +68,27 @@ def test_four_times_the_routes_do_not_cost_sixteen_times_the_time(
         spent.append(processor_seconds() - started)
         assert {item.ownership for item in found} == {"checked"}
     assert spent[1] < 9 * spent[0], spent
+
+
+def test_lists_of_guards_in_one_another_are_read_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Thirty names in each of twelve lists are not thirty to the power of the depth."""
+    asked: list[str] = []
+    judge = Guards.judge
+
+    def counted(self: Guards, written: Written, depth: int = 4) -> Judgement | None:
+        asked.append(written.name)
+        return judge(self, written, depth)
+
+    monkeypatch.setattr(Guards, "judge", counted)
+    lists = "".join(f"const a{n} = [{', '.join([f'a{n - 1}'] * 30)}];\n" for n in range(1, 12))
+    code = f"""const app = require('express')();
+const a0 = [(req, res, next) => (req.user ? next() : res.sendStatus(401))];
+{lists}
+app.post('/crates', a2, (req, res) => res.end());
+app.post('/boxes', a11, (req, res) => res.end());
+"""
+    access, _ = analyse(tmp_path, {"app.js": code})
+    assert access.endpoints[0].protection == "guarded"
+    assert 0 < len(asked) < 1_000
