@@ -126,6 +126,7 @@ class Unit:
     queue: list[Pending] = field(default_factory=list)
     taken: dict[str, int] = field(default_factory=dict)
     globals: dict[str, str] = field(default_factory=dict)  # variables of the file -> their type
+    reassigned: set[str] = field(default_factory=set)  # variables that are written more than once
     shapes: dict[int, "Shape | None"] = field(default_factory=dict)  # by the id of the node
 
     def facts(self, qualname: str) -> ClassFacts:
@@ -992,7 +993,7 @@ class TypedLowering:
     """Lowers a parsed file of a language that declares types."""
 
     language: ClassVar[Language]
-    version: str = "5"
+    version: str = "6"
     grammar_version: str
     lowerer: ClassVar[type[TypedLowerer]]
 

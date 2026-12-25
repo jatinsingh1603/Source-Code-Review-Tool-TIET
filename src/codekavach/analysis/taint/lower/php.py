@@ -73,6 +73,8 @@ WITH_CALLBACK: Final = {
 """Functions that call an argument with each element of another: (function, elements)."""
 ENDS_REQUEST: Final = frozenset({"abort", "dd", "die", "wp_die", "wp_send_json_error"})
 """Functions that do not return."""
+WRAPPED: Final = frozenset({"argument", "array_element_initializer", "parenthesized_expression"})
+"""What can stand around a value without changing it."""
 FILLS: Final = {"parse_str": (0, 1), "preg_match": (1, 2), "preg_match_all": (1, 2)}
 """Functions that store what they read of one argument in another: (read, written)."""
 TEXT_PARTS: Final = ("string_content", "escape_sequence", "nowdoc_body")
@@ -347,6 +349,7 @@ class PhpLowerer(TypedLowerer):
     def with_callback(self, node: Node, name: str, shape: Shape, dest: Place | None) -> Expr:
         """``array_map('intval', $ids)``: the function is called with each element."""
         at, over = WITH_CALLBACK[name]
+        shape = shape._replace(args=self.in_order(shape.args, callback=at))
         given = self.inner(shape.args[at])
         if name == "array_map":
             mapped = self.mapped(node, given, shape.args[over:], dest)
@@ -362,26 +365,54 @@ class PhpLowerer(TypedLowerer):
         made = self.element_argument(given, items)
         return self.emit_call(node, name, (items, made), dest=dest, symbol=name)
 
+    def in_order(self, args: Sequence[Node], callback: int) -> list[Node]:
+        """The function and the array of a call, also when they are given by name."""
+        named = {name: arg for arg in args if (name := self.argument_name(arg))}
+        found = [arg for arg in args if not self.argument_name(arg)]
+        names = ("callback", "array") if callback == 0 else ("array", "callback")
+        found.extend(named[name] for name in names if name in named)
+        return found if len(found) == len(args) else list(args)
+
+    def elements_for(self, given: Node, arrays: Sequence[Node]) -> list[tuple[str, Expr]]:
+        """What each parameter of the function ``given`` holds of the elements of ``arrays``.
+
+        ``fn(...$rest)`` takes all that are left, and ``...$arrays`` can stand for any of them.
+        """
+        elements: list[Expr] = [self.any_element(self.place_of(array)) for array in arrays]
+        spread = [child(array, "variadic_unpacking") is not None for array in arrays]
+        first = spread.index(True) if True in spread else len(arrays)
+        found: list[tuple[str, Expr]] = []
+        for at, param in enumerate(children(given.child_by_field_name("parameters"))):
+            if param.type not in {"simple_parameter", "variadic_parameter"}:
+                continue
+            taken = elements[at : at + 1] if at < first else elements[first:]
+            if param.type == "variadic_parameter":
+                taken = elements[min(at, first) :]
+            if taken:
+                value = taken[0]
+                if len(taken) > 1 or param.type == "variadic_parameter":
+                    value = Op(operator="[]", style="collection", operands=tuple(taken))
+                found.append((self.ctx.text(param.child_by_field_name("name")).lstrip("$"), value))
+        return found
+
     def mapped(
         self, node: Node, given: Node, arrays: Sequence[Node], dest: Place | None
     ) -> Expr | None:
         """The array of what ``given`` returns for the elements of ``arrays``.
 
-        ``None`` when it is neither written here, held by a variable nor named with ``name(...)``.
+        ``None`` when it is neither written here, held by a variable nor named with ``name(...)``
+        or ``[$object, 'name']``.
         """
         if given.type in CLOSURES:
-            elements = [self.any_element(self.place_of(array)) for array in arrays]
-            params = [
-                self.ctx.text(param.child_by_field_name("name")).lstrip("$")
-                for param in children(given.child_by_field_name("parameters"), "simple_parameter")
-            ][: len(elements)]
+            elements = self.elements_for(given, arrays)
+            params = [name for name, _ in elements]
             # a parameter hides the variable of the same name, which keeps its value
             hidden = [
                 (Place(base=n), self.b.temp()) for n in params if self.variable(n) is not None
             ]
             for place, kept in hidden:
                 self.assign(kept, place, given)
-            for name, element in zip(params, elements, strict=False):
+            for name, element in elements:
                 self.assign(Place(base=name), element, given)
             result = self.b.temp()
             self.lambda_value(given, elements=tuple(params), result=result)
@@ -393,11 +424,25 @@ class PhpLowerer(TypedLowerer):
         called = self.ctx.text(given).lstrip("$")
         written_here = f"{self.scope}.{called}".lstrip(".") in self.unit.taken
         if given.type == "variable_name" and (written_here or self.is_callable(given)):
-            args = tuple(self.any_element(self.place_of(array)) for array in arrays)
-            return self.emit_call(node, called, args, dest=dest)
+            return self.call_held(node, called, tuple(map(self.argument, arrays)), dest)
+        pair = [self.inner(item) for item in children(given)]
+        if given.type == "array_creation_expression" and len(pair) == 2:  # ``[$this, 'clean']``
+            owner, method = pair[0], self.ctx.text(pair[1]).strip("'\"")
+            if owner.type == "class_constant_access_expression":  # ``Order::class``
+                owner = children(owner)[0]
+            if owner.type != "string" and pair[1].type == "string" and method.isidentifier():
+                return self.call(node, Shape("call", owner, method, arrays), dest)
         if reference is not None and shape is not None:
             return self.call(node, shape._replace(args=tuple(arrays)), dest)
         return None
+
+    def call_held(self, node: Node, name: str, args: tuple[Expr, ...], dest: Place | None) -> Expr:
+        """``$clean($id)``: what the function returns, or any other the variable can hold."""
+        result = self.emit_call(node, name, args, dest=dest)
+        if f"{self.scope}.{name}".lstrip(".") not in self.unit.reassigned:
+            return result
+        other = self.emit_call(node, "(...)", args)
+        return Op(operator="?:", style="bool", operands=(result, other))
 
     def rewrite(
         self, symbol: str | None, shape: Shape, args: tuple[Expr, ...], receiver: Place | None
@@ -479,9 +524,10 @@ class PhpLowerer(TypedLowerer):
         return super().subscript(node, shape, dest)
 
     def inner(self, node: Node) -> Node:
-        """An argument without the node around it."""
-        found = child(node) if node.type == "argument" else node
-        return found if found is not None else node
+        """An argument without the nodes around it."""
+        while node.type in WRAPPED and node.named_children:
+            node = node.named_children[-1]  # behind the name of the argument, if it has one
+        return node
 
     def lambda_names(self, node: Node) -> tuple[str, ...]:
         node = self.inner(node)
@@ -553,7 +599,7 @@ class PhpLowerer(TypedLowerer):
                 self.emit_call(
                     node, "call_user_func", (place,), discard=True, symbol="call_user_func"
                 )
-            return self.emit_call(node, place.text[:200], args, dest=dest)
+            return self.call_held(node, place.text[:200], args, dest)
         if kind == "dynamic_variable_name":
             return const_of("other")
         if kind == "class_constant_access_expression":
@@ -606,6 +652,9 @@ class PhpLowerer(TypedLowerer):
         if left.type == "variable_name":
             name = self.ctx.text(left).lstrip("$")
             held = self.type_of(right)
+            full = f"{self.scope}.{name}".lstrip(".")
+            if full in self.unit.taken or self.variable(name) is not None:
+                self.unit.reassigned.add(full)
             if self.inner(right).type in CLOSURES:  # known by the name of its variable
                 made = self.lambda_value(right, qualname=f"{self.scope}.{name}".lstrip("."))
                 self.assign(self.place_of(left), made, node)

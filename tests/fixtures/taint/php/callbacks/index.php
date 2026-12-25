@@ -58,3 +58,56 @@ mysqli_query($db, "SELECT name FROM users WHERE name = '$text'");
 array_walk($_GET['ids'], function ($id) use ($db) {
     mysqli_query($db, "SELECT name FROM users WHERE id = $id"); // taint: http_param.sql
 });
+
+// what a parameter takes when the function or the arrays are written in another way
+$ids = array_map(fn(...$row) => $row[0], $_GET['ids']);
+mysqli_query($db, 'SELECT name FROM users WHERE id IN (' . implode(',', $ids) . ')'); // taint: http_param.sql
+$ids = array_map(fn($first, ...$rest) => $first, [1, 2], $_GET['ids']);
+mysqli_query($db, 'SELECT name FROM users WHERE id IN (' . implode(',', $ids) . ')');
+$ids = array_map(fn($first, $second) => $second, ...$_GET['pairs']);
+mysqli_query($db, 'SELECT name FROM users WHERE id IN (' . implode(',', $ids) . ')'); // taint: http_param.sql
+$ids = array_map(array: $_GET['ids'], callback: fn($id) => trim($id));
+mysqli_query($db, 'SELECT name FROM users WHERE id IN (' . implode(',', $ids) . ')'); // taint: http_param.sql
+$ids = array_map(array: $_GET['ids'], callback: (fn($id) => (int) $id));
+mysqli_query($db, 'SELECT name FROM users WHERE id IN (' . implode(',', $ids) . ')');
+
+// a variable that is written twice can hold either function
+$change = fn($id) => (int) $id;
+if ($argc > 1) {
+    $change = fn($id) => trim($id);
+}
+$ids = array_map($change, $_GET['ids']);
+mysqli_query($db, 'SELECT name FROM users WHERE id IN (' . implode(',', $ids) . ')'); // taint: http_param.sql
+mysqli_query($db, 'SELECT name FROM users WHERE id = ' . $change($_GET['id'])); // taint: http_param.sql
+
+function with_default($db, $change)
+{
+    if ($change === null) {
+        $change = fn($id) => (int) $id;
+    }
+    $ids = array_map($change, $_GET['ids']);
+    mysqli_query($db, 'SELECT name FROM users WHERE id IN (' . implode(',', $ids) . ')'); // taint: http_param.sql
+}
+
+class Ids
+{
+    public function clean($id)
+    {
+        return (int) $id;
+    }
+
+    public static function trimmed($id)
+    {
+        return trim($id);
+    }
+
+    public function find($db)
+    {
+        $ids = array_map([$this, 'clean'], $_GET['ids']);
+        mysqli_query($db, 'SELECT name FROM users WHERE id IN (' . implode(',', $ids) . ')');
+        $ids = array_map([self::class, 'trimmed'], $_GET['ids']);
+        mysqli_query($db, 'SELECT name FROM users WHERE id IN (' . implode(',', $ids) . ')'); // taint: http_param.sql
+        $ids = array_map([Ids::class, 'clean'], $_GET['ids']);
+        mysqli_query($db, 'SELECT name FROM users WHERE id IN (' . implode(',', $ids) . ')');
+    }
+}
