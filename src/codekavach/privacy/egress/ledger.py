@@ -66,7 +66,7 @@ import secrets
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -1015,6 +1015,28 @@ class LedgerReader:
             pruned_seqs=tuple(sorted(pruned)),
             orphans=self._orphans(set(referencing)),
         )
+
+    def changed_payload(self, scan_ids: Iterable[str]) -> str | None:
+        """The hash of a stored payload of ``scan_ids`` that is not what was recorded, or ``None``.
+
+        A body that is gone, or that cannot be opened because the key is not here, is not a changed
+        one: ``verify_payloads`` lists those.
+
+        Raises:
+            LedgerIntegrityError: an entry of the chain cannot be read.
+        """
+        wanted = frozenset(scan_ids)
+        named = {each.payload_hash for each in self.records() if str(each.scan_id) in wanted}
+        for payload_hash in sorted(named):
+            try:
+                data = self._read_body(payload_hash)
+            except LedgerIntegrityError:
+                return payload_hash
+            except (LedgerError, OSError):
+                continue
+            if data is not None and hashlib.sha256(data).hexdigest() != payload_hash:
+                return payload_hash
+        return None
 
     def orphaned_payloads(self) -> tuple[str, ...]:
         """Stored payload files that no chain entry names; no payload is read.

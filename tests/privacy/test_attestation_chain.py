@@ -15,7 +15,7 @@ from codekavach.core.models.canonical import sha256_hex
 from codekavach.core.models.disclosure import PayloadStub
 from codekavach.core.models.egress import EgressRecord, TokenCounts
 from codekavach.core.models.enums import EgressOutcome, PrivacyLevel, ScanStatus
-from codekavach.core.models.ids import new_candidate_id, new_payload_id, new_scan_id
+from codekavach.core.models.ids import new_candidate_id, new_payload_id, new_scan_id, new_slice_id
 from codekavach.core.models.scan import Scan
 from codekavach.core.models.summary import EgressTotals
 from codekavach.core.models.text import SanitisedText
@@ -25,6 +25,7 @@ from codekavach.core.store.layout import StateLayout
 from codekavach.privacy.attestation import Attestation, UnknownScanError, build_attestation
 from codekavach.privacy.chain import (
     ENTRIES_MISSING,
+    PAYLOAD_CHANGED,
     PAYLOAD_UNRECORDED,
     RECORDED_ENTRY_MISSING,
     RESPONSES_MISSING,
@@ -51,11 +52,17 @@ def _stored(
     outcome: EgressOutcome = EgressOutcome.SENT,
     finished: bool = True,
     answered: bool = False,
+    encrypted: Settings | None = None,
 ) -> Scan:
     """A stored scan with ``sent`` ledger entries, its payload stubs and its own summary."""
     scan = make_scan(id=new_scan_id(), privacy_level=PrivacyLevel.L3)
     if sent:
-        writer = open_writer(layout.root, encrypt_at_rest=False)
+        writer = open_writer(
+            layout.root,
+            encrypt_at_rest=encrypted is not None,
+            key_source="passphrase",
+            settings=encrypted,
+        )
         for index in range(sent):
             request = writer.append(
                 EgressDraft(
@@ -99,8 +106,8 @@ def _stored(
     store.put(
         keys.PAYLOAD_INDEX,
         [
-            PayloadStub(id=new_payload_id(), candidate_id=new_candidate_id(), slice_id=None,
-                        level=PrivacyLevel.L3, pseudonym_count=1,
+            PayloadStub(id=new_payload_id(), candidate_id=new_candidate_id(),
+                        slice_id=new_slice_id(), level=PrivacyLevel.L3, pseudonym_count=1,
                         payload_hash=sha256_hex(_text(index)))
             for index in range(sent)
         ],
@@ -263,3 +270,33 @@ def test_the_attestation_says_what_a_verified_chain_was_checked_against(
     assert attestation.chain_guarantee is not None
     assert attestation.chain_guarantee in attestation.attestation_text
     assert attestation.to_api()["chain_guarantee"] == attestation.chain_guarantee
+
+
+@pytest.mark.parametrize("encrypted", [True, False])
+def test_a_changed_payload_breaks_the_attestation_and_leaves_no_term_check(
+    layout: StateLayout, monkeypatch: pytest.MonkeyPatch, encrypted: bool
+) -> None:
+    monkeypatch.setenv("LEDGER_PASS", "synthetic passphrase for tests only")
+    settings = Settings.model_validate(
+        {
+            "privacy": {
+                "domain_terms": ["QuokkaPay"],
+                "vault": {"key_source": "passphrase", "passphrase": "env:LEDGER_PASS"},
+            }
+        }
+    )
+    scan = _stored(layout, sent=3, encrypted=settings if encrypted else None)
+    before = build_attestation(layout, scan.id, settings)
+    assert before.chain_status == "verified" and before.zero_leak.terms_checked
+    digest = sorted(sha256_hex(_text(index)) for index in range(3))[-1]
+    body = layout.root / "ledger" / "payloads" / digest[:2] / digest
+    body.write_bytes(body.read_bytes()[:-1] + b"\xff")
+    check = check_chain(layout, (scan.id,), settings)
+    assert (check.ok, check.reason, check.guarantee) == (False, PAYLOAD_CHANGED, None)
+    made = build_attestation(layout, scan.id, settings)
+    assert made.chain_status == "broken" and "a stored payload was changed" in made.attestation_text
+    assert "3 sanitised payload(s)" in made.attestation_text
+    assert "0 occurrences" not in made.attestation_text and not made.zero_leak.terms_checked
+    assert made.privacy_score is not None and made.privacy_score <= 50
+    # The other scans of the project keep their own verdict.
+    assert check_chain(layout, (new_scan_id(),), settings).ok

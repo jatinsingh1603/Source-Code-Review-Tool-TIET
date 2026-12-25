@@ -281,7 +281,7 @@ def _run(
     chain, payloads, listed = (_step(results, name) for name in ("chain", "payloads", "terms"))
     hits = listed.data.get("hits", []) if listed is not None else []
     checked = int(listed.data.get("checked", 0)) if listed is not None else 0
-    zero_leak = ZeroLeak(checked=listed is not None, terms_checked=checked, occurrences=len(hits))
+    zero_leak = ZeroLeak(checked=checked > 0, terms_checked=checked, occurrences=len(hits))
     verification = out / "verification.txt"
     verification.write_text(
         "\n".join(

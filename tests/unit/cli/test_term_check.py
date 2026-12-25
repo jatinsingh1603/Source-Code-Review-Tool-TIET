@@ -13,11 +13,13 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from codekavach.cli.errors import UsageError
+from codekavach.cli.report import _zero_leak
 from codekavach.cli.term_check import Term, TermHit, load_terms, search_payloads
 from codekavach.core.models import PrivacyLevel
 from codekavach.core.models.egress import EgressRecord, TokenCounts
 from codekavach.core.models.enums import EgressOutcome
 from codekavach.core.models.text import SanitisedText
+from codekavach.privacy.egress import ledger
 from tests.support.cli import CliResult
 from tests.support.factories import FIXED_NOW, SCAN_ID
 from tests.support.fakes import fake_backend
@@ -174,6 +176,28 @@ def test_passing_run(
     result = verify(cli, project, "--check-terms", str(terms_file))
     assert result.exit_code == 0
     assert "verbatim check only; structural leakage is measured by" in result.stdout
+
+
+def test_a_payload_that_cannot_be_opened_leaves_the_search_incomplete(
+    cli: Cli, project: Path, terms_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reader = install(monkeypatch, [(CLEAN_TEXT, SENT), (SENT_TEXT, SENT)])
+    monkeypatch.setattr(ledger, "open_reader", lambda layout, **_: reader)
+    read = Reader.payload_text
+
+    def closed(self: Reader, payload_hash: str) -> SanitisedText | None:
+        if payload_hash == sha(SENT_TEXT):
+            raise OSError("synthetic")
+        return read(self, payload_hash)
+
+    monkeypatch.setattr(Reader, "payload_text", closed)
+    result = verify(cli, project, "--check-terms", str(terms_file))
+    assert result.exit_code == 3
+    assert "error[ledger_terms_not_checked]" in result.stderr
+    assert "1 payload(s) could not be opened" in result.stdout
+    # The report, which reads the same step, does not call this a search that found nothing.
+    leak = _zero_leak(project / ".codekavach", None, terms_file)
+    assert leak is not None and not leak.checked and not leak.passed  # type: ignore[attr-defined]
 
 
 def test_ignore_case(

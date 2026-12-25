@@ -439,7 +439,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
     token_owners: Counter[str] = Counter()
     terms = _terms(settings)
     occurrences = 0
-    checked = False
+    checked = unread = False
     count = measured = 0
     clear_names: set[str] = set()
     share_sum = 0.0
@@ -468,9 +468,10 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
                 cooccurrence.extend(len(names) for _token in pseudo)
         except Exception:  # noqa: BLE001 - attest what can be read
             _log.info("attestation_payloads_unreadable")
-    if not terms and count:
+            unread = True  # a term may stand in what was not read
+    if unread or (not terms and count):
         checked = False
-    if store is not None and not count and store.has(keys.PAYLOAD_INDEX):
+    if store is not None and (unread or not count) and store.has(keys.PAYLOAD_INDEX):
         from codekavach.core.models.disclosure import PayloadStub  # noqa: PLC0415
 
         stubs = store.get_list(keys.PAYLOAD_INDEX, PayloadStub)
@@ -512,6 +513,8 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
         leak = f"{count_words(len(terms), 'term')}, no occurrences (no payloads recorded)"
     elif not checked:
         why = "no payload text is recorded" if terms else "no terms configured"
+        if terms and unread:
+            why = "a stored payload could not be read"
         leak = f"not checked ({why})"
     else:
         leak = f"{count_words(len(terms), 'term')}, {count_words(occurrences, 'occurrence')}"
@@ -578,7 +581,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
         assistant_answers=answers,
         answers_ok=answers_ok,
         zero_leak=ZeroLeakResult(
-            checked=checked, terms_checked=len(terms), occurrences=occurrences
+            checked=checked, terms_checked=len(terms) if checked else 0, occurrences=occurrences
         ),
         levels_by_candidate=dict(sorted(by_level.items())),
         policy_hash=next(iter(hashes)) if len(hashes) == 1 else None,

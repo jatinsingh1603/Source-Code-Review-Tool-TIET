@@ -350,7 +350,7 @@ def _zero_leak(state_dir: Path, settings: Any, terms_file: Path) -> object | Non
         return None
     hits = listed.data.get("hits", [])
     checked = int(listed.data.get("checked", 0))
-    return ZeroLeak(checked=True, terms_checked=checked, occurrences=len(hits))
+    return ZeroLeak(checked=checked > 0, terms_checked=checked, occurrences=len(hits))
 
 
 def _model_summary(

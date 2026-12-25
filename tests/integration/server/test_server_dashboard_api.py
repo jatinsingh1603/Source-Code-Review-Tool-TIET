@@ -358,7 +358,8 @@ def test_verification_fails_when_a_payload_or_a_record_beside_the_ledger_was_cha
         target.write_text("{}\n", encoding="utf-8")
     try:
         result = client.post(f"{API}/scans/{scan['id']}/ledger/verify", headers=admin).json()
-        assert (result["ok"], result["chain_ok"]) == (False, True)
+        changed = "a stored payload was changed after it was recorded"
+        assert (result["ok"], result["chain_reason"]) == (False, changed if kept else None)
         assert result["hashes_mismatched"] == (1 if kept else 0)
         text = client.get(
             f"{API}/scans/{scan['id']}/ledger-verification", params={"format": "txt"},

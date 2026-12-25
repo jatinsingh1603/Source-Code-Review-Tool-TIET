@@ -6,8 +6,9 @@ deleted. This module keeps the three cases apart (``ChainCheck.status``):
 - ``verified``: the ledger has entries, each links to the one before it, and the ledger holds at
   least the requests, the response tokens and the last entry that the scan's own records name.
   ``ChainCheck.guarantee`` says whether the end of the chain was checked with the ledger's key;
-- ``broken``: an entry does not verify, or the scan's records name requests or stored payloads
-  that no entry accounts for (entries, or the whole chain file, were removed);
+- ``broken``: an entry does not verify, the scan's records name requests or stored payloads that no
+  entry accounts for (entries, or the whole chain file, were removed), or a stored payload of the
+  scan is not the one its entry recorded;
 - ``not_checked``: there is no ledger entry, and nothing in the scan's records says there should
   be one. That is not evidence of anything, so nothing may present it as a pass.
 
@@ -15,7 +16,7 @@ The scan's records are the ``Scan`` summary, whose egress totals were counted fr
 the scan was rated, and the payload stubs. They live in the same state directory as the ledger, so
 they find a ledger that was cut or deleted alone. Someone who rewrites both is found by the sealed
 head (``privacy.egress.seal``), unless the ledger has none or its key was used.
-Only counts and hashes are read, never a payload's text (I3 is not touched: no vault access).
+A payload is read only to hash it, and none of its text is kept (I3: no vault access).
 """
 
 from collections import Counter
@@ -43,6 +44,7 @@ type ChainStatus = Literal["verified", "broken", "not_checked"]
 ENTRIES_MISSING: Final = "entries_missing"
 RESPONSES_MISSING: Final = "responses_missing"
 PAYLOAD_UNRECORDED: Final = "payload_unrecorded"
+PAYLOAD_CHANGED: Final = "payload_changed"
 UNREADABLE: Final = "unreadable"
 RECORDED_ENTRY_MISSING: Final = "recorded_entry_missing"
 EXPECTED_ENTRY_MISSING: Final = "expected_entry_missing"
@@ -54,6 +56,7 @@ REASON_TEXT: Final[dict[str, str]] = {
     ENTRIES_MISSING: "the scan's own record counts more requests than the ledger holds",
     RESPONSES_MISSING: "the scan's own record counts more response tokens than the ledger holds",
     PAYLOAD_UNRECORDED: "a stored payload is named by no ledger entry",
+    PAYLOAD_CHANGED: "a stored payload was changed after it was recorded",
     UNREADABLE: "the chain could not be read",
 }
 NOT_CHECKED_TEXT: Final = "not checked: there is no ledger entry to verify"
@@ -173,10 +176,11 @@ def check_chain(
     reader: LedgerReader | None = None,
     recorded_head: str | None = None,
 ) -> ChainCheck:
-    """Walk the chain, then compare it with what the scans' own records say was sent.
+    """Walk the chain, then compare it with the payloads and with what the scans say was sent.
 
     ``recorded_head`` is an entry hash kept outside the state directory (the server's database).
     """
+    scan_ids = tuple(scan_ids)
     try:
         reader = reader or open_reader(layout, settings=settings)
         report = reader.verify_chain()
@@ -187,6 +191,8 @@ def check_chain(
         if reason is None and recorded_head is not None:
             held = any(record.entry_hash == recorded_head for record in reader.records())
             reason = None if held else RECORDED_ENTRY_MISSING
+        if reason is None and reader.changed_payload(scan_ids) is not None:
+            reason = PAYLOAD_CHANGED
     except Exception as error:  # noqa: BLE001 - a ledger that cannot be read is not intact
         _log.warning("chain_unreadable", error_type=type(error).__name__)
         return ChainCheck(False, 0, UNREADABLE)

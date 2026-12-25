@@ -337,20 +337,26 @@ def payloads_step(context: VerifyContext) -> StepResult:
     )
 
 
-def _stored_payloads(context: VerifyContext) -> list[tuple[str, str]]:
+def _stored_payloads(context: VerifyContext) -> tuple[list[tuple[str, str]], int]:
+    """The texts to search, and how many payloads are there and could not be opened."""
     stored: list[tuple[str, str]] = []
+    closed = 0
     for payload_hash in sorted(context.payload_hashes):
         try:
             text = context.reader.payload_text(payload_hash)
-        except Exception:  # noqa: BLE001, S112 - reported by the payload step
+        except Exception:  # noqa: BLE001 - which ones is reported by the payload step
+            closed += 1
             continue
         if text is not None:
             stored.append((payload_hash, text.expose()))
-    return stored
+    return stored, closed
 
 
 def terms_step(context: VerifyContext) -> StepResult:
-    """Search every stored payload for the listed terms (runs only with ``--check-terms``)."""
+    """Search every stored payload for the listed terms (runs only with ``--check-terms``).
+
+    Finding nothing counts only when every one could be read: otherwise ``checked`` is 0.
+    """
     files: list[Path] = context.options.get("terms_files", [])
     terms: list[Term] = []
     short: list[str] = []
@@ -358,9 +364,8 @@ def terms_step(context: VerifyContext) -> StepResult:
         loaded = load_terms(path)
         terms.extend(loaded.terms)
         short.extend(f"{path}:{line}" for line in loaded.short_lines)
-    hits = search_payloads(
-        terms, _stored_payloads(context), ignore_case=bool(context.options.get("ignore_case"))
-    )
+    stored, closed = _stored_payloads(context)
+    hits = search_payloads(terms, stored, ignore_case=bool(context.options.get("ignore_case")))
     include_blocked = bool(context.options.get("include_blocked"))
     lines: list[str] = []
     failing = 0
@@ -375,7 +380,8 @@ def terms_step(context: VerifyContext) -> StepResult:
         if not blocked or include_blocked:
             failing += 1
     data = {
-        "checked": len(terms),
+        "checked": len(terms) if hits or not closed else 0,
+        "payloads_not_searched": closed,
         "skipped_short": len(short),
         "hits": [
             {
@@ -411,6 +417,17 @@ def terms_step(context: VerifyContext) -> StepResult:
             data=data,
             warnings=warnings,
             summary=summary,
+        )
+    if closed:
+        unread = f"{closed} payload(s) could not be opened, so they were not searched"
+        return StepResult(
+            "terms",
+            ok=False,
+            error_code="ledger_terms_not_checked",
+            message=f"the search for listed terms is incomplete: {unread}",
+            data=data,
+            warnings=warnings,
+            summary=NEWLINE.join([*summary_lines, f"  {unread}"]),
         )
     summary = NEWLINE.join([*summary_lines, VERBATIM_CAVEAT])
     return StepResult("terms", ok=True, data=data, warnings=warnings, summary=summary)

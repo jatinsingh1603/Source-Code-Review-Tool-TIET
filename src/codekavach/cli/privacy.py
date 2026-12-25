@@ -423,6 +423,10 @@ def inspect_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     """Show original code next to the exact payload prepared for the LLM."""
     from codekavach.config.paths import resolve_state_dir  # noqa: PLC0415
     from codekavach.core.store.layout import StateLayout  # noqa: PLC0415
+    from codekavach.privacy.egress.ledger import (  # noqa: PLC0415
+        LedgerIntegrityError,
+        LedgerKeyError,
+    )
 
     if limit < 0:
         raise UsageError("--limit must not be negative", code="bad_limit")
@@ -435,7 +439,18 @@ def inspect_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     state = StateLayout(resolve_state_dir(loaded.project_root, loaded.settings.project.state_dir))
     scan_id = resolve_scan(state, scan)
     source = _source(state, scan_id, loaded.settings)
-    entries = collect(source, scan_id, candidate or [], file_glob)
+    try:
+        entries = collect(source, scan_id, candidate or [], file_glob)
+    except LedgerIntegrityError:
+        raise PrivacyBlockError(
+            "a stored payload of this scan was changed after it was recorded; "
+            "codekavach privacy ledger verify names it",
+            code="payload_hash_mismatch",
+        ) from None
+    except LedgerKeyError as error:
+        raise PrivacyBlockError(
+            f"the stored payloads cannot be opened: {error}", code="ledger_key_unavailable"
+        ) from None
     mismatched = [entry for entry in entries if not entry.hash_ok]
     valid = [entry for entry in entries if entry.hash_ok]
     shown = valid if limit == 0 else valid[:limit]

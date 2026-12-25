@@ -13,7 +13,8 @@ from codekavach.core.models.ids import CandidateId
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.slice import CodeSlice
 from codekavach.core.models.text import SanitisedText
-from tests.support.cli import CliResult
+from codekavach.privacy.egress.ledger import LedgerIntegrityError, LedgerKeyError
+from tests.support.cli import CliResult, run_cli
 from tests.support.factories import (
     CANDIDATE_ID,
     make_candidate,
@@ -99,6 +100,26 @@ def source(monkeypatch: pytest.MonkeyPatch) -> FakeSource:
 
 def inspect(cli: Cli, project: Path, *args: str, **kwargs: object) -> CliResult:
     return cli(["privacy", "inspect", str(project), *args], **kwargs)
+
+
+@pytest.mark.parametrize(
+    ("raised", "code"),
+    [
+        (LedgerIntegrityError("a stored payload cannot be authenticated"), "payload_hash_mismatch"),
+        (LedgerKeyError("the key does not open this ledger"), "ledger_key_unavailable"),
+    ],
+)
+def test_a_payload_that_was_changed_or_cannot_be_opened_is_said(
+    project: Path, monkeypatch: pytest.MonkeyPatch, raised: Exception, code: str
+) -> None:
+    def refuse(_self: FakeSource, _scan_id: str) -> list[SanitisedPayload]:
+        raise raised
+
+    monkeypatch.setattr(FakeSource, "payloads", refuse)
+    source = "codekavach.privacy.inspect_source.open_payload_source"
+    fake_backend(monkeypatch, source, lambda layout, scan_id, **_kw: default_source())
+    result = inspect(run_cli, project, "--json")
+    assert (result.exit_code, result.json["errors"][0]["code"]) == (3, code)
 
 
 def test_header_and_placeholders() -> None:
