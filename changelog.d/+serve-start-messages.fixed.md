@@ -1,0 +1,1 @@
+`codekavach serve` says in words that the server key is not 64 hexadecimal characters, that the database URL cannot be used or that the database refuses the connection, instead of reporting an internal error. A vault passphrase with spaces at its ends is used as it is given, as in earlier releases.

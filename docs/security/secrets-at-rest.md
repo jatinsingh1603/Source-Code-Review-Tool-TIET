@@ -13,6 +13,7 @@ Where each secret of CodeKavach is kept, what encryption covers and what it does
 | Vault passphrase of an organisation that keeps its own | Nowhere on the server; it comes with a request ([ADR-0018](../adr/0018-vault-key-custody-per-organisation.md)) | |
 | Vault data key | The header of each `vault.db` | Sealed under the key made from the passphrase, the keyring's key or your key-management service |
 | Key that signs reports | `report-signing.key` in the data directory, or the reference in `reporting.integrity.signing_key_ref` | In the clear; mode 0600 |
+| Keys that sign download links (`download.key`) and seal a sign-in under way (`google-sso-state.key`, `oidc-sso-state.key`) | The data directory | In the clear; mode 0600. They protect things that last minutes; deleting one makes the server write another |
 | First administrator's password, when the server made it | `initial-admin-password` in the data directory until the password is changed | In the clear; the file is deleted with the change |
 | Passwords of people | The server's database | scrypt with a salt of its own; the parameters are in [known limits](../about/known-limits.md) |
 | Sessions, personal tokens | The server's database | SHA-256 of a random value of 256 bits; the value itself is shown once or stays in the browser's cookie |

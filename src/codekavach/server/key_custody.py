@@ -15,10 +15,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-from codekavach.server.config import VAULT_PASSPHRASE_ENV, ServerConfig
-from codekavach.server.db.secrets import SERVER_KEY_ENV
+from codekavach.server.config import (
+    REQUIRE_EXTERNAL_KEYS_ENV,
+    VAULT_PASSPHRASE_ENV,
+    ServerConfig,
+)
+from codekavach.server.db.secrets import SERVER_KEY_ENV, SealError, parse_server_key
 
-REQUIRE_EXTERNAL_KEYS_ENV: Final = "CODEKAVACH_SERVER_REQUIRE_EXTERNAL_KEYS"
 VAULT_PASSPHRASE_FILE: Final = "vault.passphrase"  # noqa: S105 - a file name
 SERVER_KEY_FILE: Final = "server.key"
 
@@ -44,7 +47,7 @@ class KeyPlace:
             KeyCustodyError: the named file cannot be read or is empty.
         """
         if self.source == "environment":
-            return os.environ[self.variable].strip()
+            return os.environ[self.variable]  # as it is: existing vaults were sealed with that
         if self.source != "file":
             return None
         variable = f"{self.variable}_FILE"
@@ -56,7 +59,7 @@ class KeyPlace:
             ) from None
         if not text.strip():
             raise KeyCustodyError(f"{variable} names an empty file")
-        return text.strip()
+        return text.rstrip("\r\n")  # as the container's launcher reads it for the command line
 
 
 def _place(config: ServerConfig, label: str, variable: str, name: str) -> KeyPlace:
@@ -108,8 +111,15 @@ def check(config: ServerConfig) -> None:
     Raises:
         KeyCustodyError: see above, or a named file is unusable.
     """
-    for place in (vault_passphrase(config), server_key(config)):
-        place.value()
+    vault_passphrase(config).value()
+    if (key := server_key(config).value()) is not None:
+        try:
+            parse_server_key(key)
+        except SealError as error:
+            named = SERVER_KEY_ENV if os.environ.get(SERVER_KEY_ENV) == key else (
+                f"the file of {SERVER_KEY_ENV}_FILE"
+            )  # fmt: skip
+            raise KeyCustodyError(f"{named} cannot be used: {error}") from None
     places = beside_data(config)
     if config.require_external_keys and places:
         names = " and the ".join(place.label for place in places)

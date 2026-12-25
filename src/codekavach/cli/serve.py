@@ -14,6 +14,8 @@ command runs, so ``codekavach --help`` does not load FastAPI.
 """
 
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Final
 
@@ -82,12 +84,7 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         import uvicorn  # noqa: PLC0415
 
         from codekavach.server.app import create_app  # noqa: PLC0415
-        from codekavach.server.config import (  # noqa: PLC0415
-            AdminPasswordError,
-            ServerConfig,
-        )
-        from codekavach.server.db.tenancy import RowLevelSecurityError  # noqa: PLC0415
-        from codekavach.server.key_custody import KeyCustodyError  # noqa: PLC0415
+        from codekavach.server.config import ServerConfig  # noqa: PLC0415
     except ImportError as error:
         raise UsageError(
             f"the server needs the 'server' extra ({error.name} is missing); install it with "
@@ -117,18 +114,8 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     if worker:
         _run_worker(config)
         return
-    try:
+    with _refusals_in_words():
         app = create_app(config)
-    except AdminPasswordError as error:
-        raise UsageError(
-            str(error),
-            code="admin_password_unusable",
-            hint="set another CODEKAVACH_ADMIN_PASSWORD, or leave it out to have one generated",
-        ) from None
-    except RowLevelSecurityError as error:
-        raise _row_level_security_refused(error) from None
-    except KeyCustodyError as error:
-        raise UsageError(str(error), code="server_key_custody") from None
     shown = "localhost" if host in {"127.0.0.1", "0.0.0.0"} else host  # noqa: S104 - display only
     ui = config.ui_dir if config.ui_dir is not None else "not built (API only)"
     typer.echo(
@@ -169,13 +156,48 @@ def _check_data_files() -> None:
         raise UsageError(message, code="data_files_missing", hint=hint)
 
 
-def _row_level_security_refused(error: Exception) -> UsageError:
-    return UsageError(
-        str(error),
-        code="row_level_security_unavailable",
-        hint="or leave CODEKAVACH_SERVER_ROW_LEVEL_SECURITY out: organisations are kept apart by "
-        "the application either way",
-    )
+@contextmanager
+def _refusals_in_words() -> Iterator[None]:
+    """Say which setting keeps the server, or a worker, from starting; no value is repeated."""
+    from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError  # noqa: PLC0415
+
+    from codekavach.server.config import AdminPasswordError  # noqa: PLC0415
+    from codekavach.server.db.engine import DatabaseSettingError, sqlstate  # noqa: PLC0415
+    from codekavach.server.db.tenancy import RowLevelSecurityError  # noqa: PLC0415
+    from codekavach.server.key_custody import KeyCustodyError  # noqa: PLC0415
+
+    try:
+        yield
+    except AdminPasswordError as error:
+        raise UsageError(
+            str(error),
+            code="admin_password_unusable",
+            hint="set another CODEKAVACH_ADMIN_PASSWORD, or leave it out to have one generated",
+        ) from None
+    except RowLevelSecurityError as error:
+        raise UsageError(
+            str(error),
+            code="row_level_security_unavailable",
+            hint="or leave CODEKAVACH_SERVER_ROW_LEVEL_SECURITY out: organisations are kept apart "
+            "by the application either way",
+        ) from None
+    except KeyCustodyError as error:
+        raise UsageError(str(error), code="server_key_custody") from None
+    except DatabaseSettingError as error:
+        raise UsageError(str(error), code="database_setting_invalid") from None
+    except DBAPIError as error:
+        # 08: no connection; 28: who connects; 3D: no such database; 42501: no right to it.
+        state = sqlstate(error) or ""
+        unreachable = not state and isinstance(error, InterfaceError | OperationalError)
+        if not unreachable and not state.startswith(("08", "28", "3D", "42501")):
+            raise
+        raise UsageError(
+            "the server cannot use its database: "
+            + (f"PostgreSQL answered {state}" if state else "nobody answers there"),
+            code="database_unavailable",
+            hint="check the address, the role, its password and its rights in "
+            "CODEKAVACH_SERVER_DATABASE_URL",
+        ) from None
 
 
 def _admin_lines(server: "ServerState") -> list[str]:
@@ -204,7 +226,7 @@ def _admin_lines(server: "ServerState") -> list[str]:
             "a new one"
         ]
     if path.is_file():
-        return [f"  admin login: admin / (the generated password in {path}; not used yet)"]
+        return [f"  admin login: admin / (the generated password in {path}, until another is set)"]
     return ["  lost the admin password? run: codekavach admin reset-password"]
 
 
@@ -233,17 +255,11 @@ def _key_lines(config: "ServerConfig") -> list[str]:
 
 def _run_worker(config: "ServerConfig") -> None:
     """Lease and run queued scans from the shared data directory until Ctrl+C."""
-    from codekavach.server.db.tenancy import RowLevelSecurityError  # noqa: PLC0415
     from codekavach.server.jobs.worker import run_worker  # noqa: PLC0415
-    from codekavach.server.key_custody import KeyCustodyError  # noqa: PLC0415
     from codekavach.server.state import ServerState  # noqa: PLC0415
 
-    try:
+    with _refusals_in_words():
         state = ServerState(config)
-    except RowLevelSecurityError as error:
-        raise _row_level_security_refused(error) from None
-    except KeyCustodyError as error:
-        raise UsageError(str(error), code="server_key_custody") from None
     typer.echo(f"CodeKavach scan worker\n  data dir:    {config.data_dir}", err=True)
     try:
         ran = run_worker(state)

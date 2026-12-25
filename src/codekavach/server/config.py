@@ -33,6 +33,7 @@ FORCE_PASSWORD_CHANGE_ENV: Final = "CODEKAVACH_FORCE_PASSWORD_CHANGE"  # noqa: S
 INITIAL_PASSWORD_FILE: Final = "initial-admin-password"  # noqa: S105 - a file name
 DATABASE_URL_ENV: Final = "CODEKAVACH_SERVER_DATABASE_URL"
 RLS_ENV: Final = "CODEKAVACH_SERVER_ROW_LEVEL_SECURITY"
+REQUIRE_EXTERNAL_KEYS_ENV: Final = "CODEKAVACH_SERVER_REQUIRE_EXTERNAL_KEYS"
 JOB_MODE_ENV: Final = "CODEKAVACH_SERVER_JOB_MODE"
 ORG_NAME_ENV: Final = "CODEKAVACH_ORG_NAME"
 SAMPLE_PROJECT_ENV: Final = "CODEKAVACH_SERVER_SAMPLE_PROJECT"
@@ -92,13 +93,18 @@ def _force_password_change() -> bool:
     return value not in {"0", "false", "no", "off"}
 
 
-def _sample_project_wanted() -> bool:
-    value = os.environ.get(SAMPLE_PROJECT_ENV, "").strip().lower()
+def _switched_on(variable: str) -> bool:
+    """Whether ``variable`` turns something on; unset means no.
+
+    Raises:
+        ValueError: neither a yes nor a no. A protection must not stay off because of a spelling.
+    """
+    value = os.environ.get(variable, "").strip().lower()
     if value in {"1", "true", "yes", "on"}:
         return True
     if value in {"", "0", "false", "no", "off"}:
         return False
-    raise ValueError(f"{SAMPLE_PROJECT_ENV} must be 1 or 0")
+    raise ValueError(f"{variable} must be 1 or 0")
 
 
 def _trusted_proxies() -> tuple[str, ...]:
@@ -172,7 +178,7 @@ class ServerConfig:
     # Optional OpenID Connect sign-in; None (off) unless the CODEKAVACH_OIDC_* variables are set.
     oidc: OidcConfig | None = field(default_factory=oidc_from_env)
     # Add the KavachBank sample project, once: deleted, it does not come back at the next start.
-    seed: bool = field(default_factory=_sample_project_wanted)
+    seed: bool = field(default_factory=lambda: _switched_on(SAMPLE_PROJECT_ENV))
     # The organisation named in reports and the dashboard until one is saved in the settings.
     org_name: str = field(default_factory=lambda: os.environ.get(ORG_NAME_ENV, ""))
     # PostgreSQL for a hosted deployment (``postgresql+pg8000://...``); else SQLite in data_dir.
@@ -180,15 +186,10 @@ class ServerConfig:
     # Audit events and report artefact records older than this are deleted by the retention sweep.
     audit_retention_days: int = 365
     # Turn on PostgreSQL row-level security on the tenant tables (a second layer, never the only).
-    row_level_security: bool = field(
-        default_factory=lambda: os.environ.get(RLS_ENV, "") in {"1", "true", "yes"}
-    )
+    row_level_security: bool = field(default_factory=lambda: _switched_on(RLS_ENV))
     # Refuse to start while the vault passphrase or the server key lies in ``data_dir``.
     require_external_keys: bool = field(
-        default_factory=lambda: (
-            os.environ.get("CODEKAVACH_SERVER_REQUIRE_EXTERNAL_KEYS", "").strip().lower()
-            in {"1", "true", "yes"}
-        )
+        default_factory=lambda: _switched_on(REQUIRE_EXTERNAL_KEYS_ENV)
     )
     sample_dir: Path | None = field(default_factory=sample_project_dir)
 

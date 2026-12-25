@@ -24,9 +24,8 @@ from fastapi.testclient import TestClient
 
 from codekavach.config.errors import ConfigError
 from codekavach.config.overrides import parse_set_options
-from codekavach.server import key_custody
 from codekavach.server.app import create_app
-from codekavach.server.config import VAULT_PASSPHRASE_ENV
+from codekavach.server.config import REQUIRE_EXTERNAL_KEYS_ENV, VAULT_PASSPHRASE_ENV
 from codekavach.server.db.secrets import SERVER_KEY_ENV
 from tests.integration.cli.test_scan_llm_lifecycle import Server, make_project, scan, server
 from tests.integration.server.test_server_provider_keys import (
@@ -105,7 +104,7 @@ def served(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[Te
     monkeypatch.delenv(VAULT_PASSPHRASE_ENV, raising=False)
     monkeypatch.setenv(f"{VAULT_PASSPHRASE_ENV}_FILE", str(outside / "passphrase"))
     monkeypatch.setenv(SERVER_KEY_ENV, SERVER_KEY)
-    monkeypatch.setenv(key_custody.REQUIRE_EXTERNAL_KEYS_ENV, "1")
+    monkeypatch.setenv(REQUIRE_EXTERNAL_KEYS_ENV, "1")
     monkeypatch.setenv("GITHUB_TOKEN", GITHUB_TOKEN)
     data = tmp_path / "data"
     with TestClient(create_app(_config(data))) as client:

@@ -9,10 +9,15 @@ pytest.importorskip("fastapi")
 pytest.importorskip("uvicorn")
 
 import uvicorn
+from sqlalchemy.exc import ProgrammingError
 
 from codekavach.cli.errors import UsageError
 from codekavach.cli.serve import serve_command
-from codekavach.server.config import ADMIN_PASSWORD_ENV, ADMIN_PASSWORD_FILE_ENV
+from codekavach.server.config import (
+    ADMIN_PASSWORD_ENV,
+    ADMIN_PASSWORD_FILE_ENV,
+    VAULT_PASSPHRASE_ENV,
+)
 
 
 def _banner(
@@ -98,3 +103,42 @@ def test_openid_connect_without_an_allow_list_is_announced_as_off(
     out = _banner(tmp_path / "on", monkeypatch, capsys)
     assert "OpenID Connect sign-in: on for example.org at https://id.example.test" in out
     assert "banner-issuer-secret-value" not in closed + out
+
+
+@pytest.mark.parametrize(
+    ("variable", "value", "code"),
+    [
+        ("CODEKAVACH_SERVER_KEY", "no-hex-secret", "server_key_custody"),
+        ("CODEKAVACH_SERVER_REQUIRE_EXTERNAL_KEYS", "enabled", "server_setting_invalid"),
+        ("CODEKAVACH_SERVER_DATABASE_URL", "mysql://ck:no-hex-secret@db/ck",
+         "database_setting_invalid"),
+        ("CODEKAVACH_SERVER_ROW_LEVEL_SECURITY", "1", "row_level_security_unavailable"),
+    ],
+)  # fmt: skip
+def test_a_setting_that_stops_the_server_is_named_and_not_repeated(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, variable: str, value: str, code: str
+) -> None:
+    monkeypatch.setenv(VAULT_PASSPHRASE_ENV, "a-phrase-of-the-operator")
+    monkeypatch.setenv(variable, value)
+    with pytest.raises(UsageError) as refused:
+        serve_command(data_dir=tmp_path / "data", ui_dir=None, workers=1)
+    assert refused.value.code == code
+    assert "no-hex-secret" not in f"{refused.value}{refused.value.hint}"
+
+
+@pytest.mark.parametrize("worker", [False, True])
+def test_a_database_that_refuses_the_role_is_said_in_words(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, worker: bool
+) -> None:
+    from codekavach.server import state  # noqa: PLC0415
+
+    answer = {"S": "FATAL", "C": "28P01", "M": "password authentication failed"}
+
+    def refuse(*_args: Any, **_options: Any) -> None:
+        raise ProgrammingError(None, None, Exception(answer))
+
+    monkeypatch.setattr(state, "Database", refuse)
+    monkeypatch.setenv(VAULT_PASSPHRASE_ENV, "a-phrase-of-the-operator")
+    with pytest.raises(UsageError, match="PostgreSQL answered 28P01") as refused:
+        serve_command(data_dir=tmp_path / "data", ui_dir=None, workers=1, worker=worker)
+    assert refused.value.code == "database_unavailable"

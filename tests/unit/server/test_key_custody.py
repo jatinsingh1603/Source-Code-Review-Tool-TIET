@@ -13,7 +13,12 @@ import pytest
 pytest.importorskip("fastapi")
 
 from codekavach.server import key_custody
-from codekavach.server.config import VAULT_PASSPHRASE_ENV, ServerConfig
+from codekavach.server.config import (
+    REQUIRE_EXTERNAL_KEYS_ENV,
+    RLS_ENV,
+    VAULT_PASSPHRASE_ENV,
+    ServerConfig,
+)
 from codekavach.server.db.secrets import SERVER_KEY_ENV
 from codekavach.server.state import ServerState
 
@@ -27,7 +32,7 @@ def _no_keys_given(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in (VAULT_PASSPHRASE_ENV, SERVER_KEY_ENV):
         monkeypatch.setenv(name, "")  # restored afterwards; the server sets the first one
         monkeypatch.delenv(f"{name}_FILE", raising=False)
-    monkeypatch.delenv(key_custody.REQUIRE_EXTERNAL_KEYS_ENV, raising=False)
+    monkeypatch.delenv(REQUIRE_EXTERNAL_KEYS_ENV, raising=False)
 
 
 def _config(tmp_path: Path) -> ServerConfig:
@@ -46,7 +51,7 @@ def test_the_operators_files_are_used_and_nothing_is_written_beside_the_data(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _outside(tmp_path, monkeypatch)
-    monkeypatch.setenv(key_custody.REQUIRE_EXTERNAL_KEYS_ENV, "1")
+    monkeypatch.setenv(REQUIRE_EXTERNAL_KEYS_ENV, "1")
     config = _config(tmp_path)
     state = ServerState(config)
     try:
@@ -82,7 +87,7 @@ def test_a_server_told_nothing_starts_with_its_own_keys_and_warns(
 def test_the_strict_setting_refuses_to_start_and_writes_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv(key_custody.REQUIRE_EXTERNAL_KEYS_ENV, "1")
+    monkeypatch.setenv(REQUIRE_EXTERNAL_KEYS_ENV, "1")
     config = _config(tmp_path)
     with pytest.raises(key_custody.KeyCustodyError, match="vault passphrase and the server key"):
         ServerState(config)
@@ -117,6 +122,51 @@ def test_an_unusable_file_stops_the_server_instead_of_making_another_key(
     config = _config(tmp_path)
     with pytest.raises(key_custody.KeyCustodyError, match="CODEKAVACH_SERVER_KEY_FILE names"):
         ServerState(config)
+    assert not config.data_dir.exists()
+
+
+@pytest.mark.parametrize("name", [REQUIRE_EXTERNAL_KEYS_ENV, RLS_ENV])
+def test_a_protection_never_stays_off_because_of_its_spelling(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    def on() -> bool:
+        config = _config(tmp_path)
+        return config.require_external_keys or config.row_level_security
+
+    for value in ("1", "true", "True", "YES", "on", " 1 "):
+        monkeypatch.setenv(name, value)
+        assert on(), value
+    for value in ("", "0", "false", "Off"):
+        monkeypatch.setenv(name, value)
+        assert not on(), value
+    monkeypatch.setenv(name, "enabled")
+    with pytest.raises(ValueError, match=f"{name} must be 1 or 0"):
+        on()
+
+
+def test_a_passphrase_in_the_environment_is_used_as_it_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Vaults of earlier releases were sealed with the variable's value, spaces and all."""
+    monkeypatch.setenv(VAULT_PASSPHRASE_ENV, f" {PHRASE} ")
+    ServerState(_config(tmp_path)).close()
+    assert os.environ[VAULT_PASSPHRASE_ENV] == f" {PHRASE} "
+
+
+@pytest.mark.parametrize("in_a_file", [True, False])
+def test_a_server_key_of_another_form_is_refused_without_repeating_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, in_a_file: bool
+) -> None:
+    if in_a_file:
+        (tmp_path / "key").write_text("not-a-key\n", encoding="utf-8")
+        monkeypatch.setenv(f"{SERVER_KEY_ENV}_FILE", str(tmp_path / "key"))
+    else:
+        monkeypatch.setenv(SERVER_KEY_ENV, "not-a-key")
+    config = _config(tmp_path)
+    with pytest.raises(key_custody.KeyCustodyError, match="64 hexadecimal") as caught:
+        ServerState(config)
+    assert (f"{SERVER_KEY_ENV}_FILE" in str(caught.value)) is in_a_file
+    assert "not-a-key" not in str(caught.value)
     assert not config.data_dir.exists()
 
 

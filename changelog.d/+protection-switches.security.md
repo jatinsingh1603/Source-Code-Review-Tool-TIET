@@ -1,0 +1,1 @@
+`CODEKAVACH_SERVER_REQUIRE_EXTERNAL_KEYS` and `CODEKAVACH_SERVER_ROW_LEVEL_SECURITY` accept 1, true, yes and on in any case, and the server refuses to start with any other word. Before, `True` or `on` left the protection off without a message.
