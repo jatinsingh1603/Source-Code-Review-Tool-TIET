@@ -27,7 +27,7 @@ seen in client code. The data files are the only source of such names.
 import importlib.resources
 import re
 import tomllib
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cache
 from typing import TYPE_CHECKING, Final, Self
@@ -78,7 +78,6 @@ _IMPORTED: Final = r"[\w$]++(?:\s++as\s++[\w$]++)?+"
 _FROM_IMPORT: Final = re.compile(
     rf"\bfrom\s++({_DOTTED})\s++import\s++(\([^()]*+|{_IMPORTED}(?:\s*+,\s*+{_IMPORTED})*+)"
 )
-_NAME: Final = re.compile(r"[\w$]+")
 # A quoted import of JavaScript, TypeScript or Ruby, and an ``#include <...>``; in the body of a
 # request the quotes are escaped.
 _REQUIRED: Final = re.compile(
@@ -90,6 +89,18 @@ _INCLUDED: Final = re.compile(
     r"(?P<before>#[ \t]*(?:include|include_next|import)[ \t]*<[ \t]*)"
     r"(?P<path>[\w./+-]{1,200})(?=[ \t]*>)"
 )
+
+# The names that an import takes from a package: ``from p import a, b as c`` and ``import { a }
+# from "p"`` or ``const { a } = require("p")``. A brace list is bounded, for linear time.
+_TAKEN: Final = r"[\w$]+(?:\s+as\s+[\w$]+)?+"
+_TAKEN_FROM: Final = re.compile(
+    rf"\bfrom\s+(?P<path>{_DOTTED})\s+import\s+(?:\(\s*+)?(?P<names>{_TAKEN}(?:\s*+,\s*+{_TAKEN})*+)"
+)
+_TAKEN_OUT_OF: Final = re.compile(
+    r"\{(?P<names>[\w$,:\s]{1,2000})\}\s*(?:from\b|=\s*(?:await\s+)?(?:require|import)\s*\()\s*"
+    r"""\\?["'`](?:node:)?(?P<path>[\w@./-]{1,200})"""
+)
+_NAME: Final = re.compile(r"[\w$]+")
 
 
 @cache
@@ -125,14 +136,9 @@ def imported_public_words(text: str, packages: Collection[str]) -> frozenset[str
     paths = [path.strip() for match in _IMPORT.finditer(text) for path in match.group(1).split(",")]
     paths += [match.group(2) for match in _QUOTED_PATH.finditer(text) if "/" in match.group(2)]
     found: set[str] = set()
-    standard = _standard_packages()
     for path in dict.fromkeys(paths):
         parts = _SEPARATOR.split(path)
-        for count in range(len(parts), 0, -1):
-            known = {separator.join(parts[:count]) for separator in "./\\"}
-            if known & standard or any(name in packages for name in known):
-                found.update(parts[:count])
-                break
+        found.update(parts[: _known_part(parts, packages)])
     words = {word for part in found for word in _NAME.findall(part)}
     exported = _exported()
     for match in _FROM_IMPORT.finditer(text):
@@ -140,6 +146,44 @@ def imported_public_words(text: str, packages: Collection[str]) -> frozenset[str
         if names is not None:
             words.update(names.intersection(_NAME.findall(match.group(2))))
     return frozenset(words)
+
+
+def _known_part(parts: Sequence[str], packages: Collection[str]) -> int:
+    """How many leading ``parts`` of an import path name a standard or a listed package."""
+    standard = _standard_packages()
+    for count in range(len(parts), 0, -1):
+        known = {separator.join(parts[:count]) for separator in "./\\"}
+        if known & standard or any(name in packages for name in known):
+            return count
+    return 0
+
+
+def imported_public_names(text: str, packages: Collection[str]) -> frozenset[str]:
+    """The names ``text`` takes from the public packages it imports, for a survival check.
+
+    ``XMLInputFactory`` in ``import javax.xml.stream.XMLInputFactory`` and ``createClient`` in
+    ``import { createClient } from "redis"`` belong to the package, whether the allowlist lists
+    them or not. A client's variable called ``factory`` or ``client`` is a part of such a word and
+    is not disclosed by it. A check may therefore ignore an original *inside* one of these words,
+    never one that is the whole word. ``text`` and ``packages`` are in lower case.
+    """
+    names: set[str] = set()
+    for match in _IMPORT.finditer(text):
+        for path in match.group(1).split(","):
+            parts = _SEPARATOR.split(path.strip())
+            if known := _known_part(parts, packages):
+                names.update(parts[known:])
+    for match in (*_TAKEN_FROM.finditer(text), *_TAKEN_OUT_OF.finditer(text)):
+        if _known_part(_SEPARATOR.split(match["path"]), packages):
+            names.update(_taken(match["names"]))
+    return frozenset(word for name in names for word in _NAME.findall(name))
+
+
+def _taken(names: str) -> Iterable[str]:
+    """The packages' own names of an import list, without the names the client gives them."""
+    for item in names.split(","):
+        if words := _NAME.findall(item):
+            yield words[0]
 
 
 def _standard_part(path: str) -> int:
@@ -545,6 +589,7 @@ __all__ = [
     "PublicAllowlist",
     "blank_public_specifiers",
     "blank_standard_imports",
+    "imported_public_names",
     "imported_public_words",
     "is_public_header",
 ]

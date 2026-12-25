@@ -1,5 +1,9 @@
 line 51
 // file_1
+#include <stdio.h>
+#include <string.h>
+#include <examplebank/ledger.h>
+// [...]
 int store_payee(struct payee_record *record, const char *payee_name)
 {
     char festival_buffer[32];

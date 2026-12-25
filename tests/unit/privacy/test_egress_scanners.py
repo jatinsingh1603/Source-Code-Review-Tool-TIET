@@ -367,6 +367,47 @@ def test_the_scheme_of_an_address_is_not_the_clients_variable_https() -> None:
     assert len(phrase.scan(body_of("'https://ab.example/a'"), META)) == 1
 
 
+TAKEN = (
+    "import javax.xml.stream.XMLInputFactory;\nclass cls_1 { XMLInputFactory var_1; }",
+    "using System.Data.SqlFactory;",
+    "from django.http import HttpFactoryReply\n",
+    "from django.http import (\n    var_1,\n    HttpFactoryReply as var_2,\n)\n",
+    'import { createFactory } from "axios";\ncreateFactory()',
+    'const { createFactory: var_1, x } = require("express");',
+)
+
+
+@pytest.mark.parametrize("code", TAKEN)
+def test_a_client_name_inside_a_name_of_a_public_package_does_not_block(code: str) -> None:
+    """A variable ``factory`` in any file refused each request that imports XMLInputFactory."""
+    assert vault_scanner("factory").scan(body_of(code), META) == ()
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        *(code + "\nx = factory" for code in TAKEN),  # the client's own name, beside the import
+        *(code + "\nx = my_factory_b" for code in TAKEN),
+        "import com.meridian.XMLInputFactory;",  # a package nobody knows
+        "from kosha import HttpFactoryReply",
+        'import { createFactory } from "./kosha";',
+        'import { createFactory } from "kosha";',
+        "from django.http import a\nfactory_b, factory_c = 1, 2",
+        "from django.http import a as my_factory",
+        'const { a: my_factory } = require("express");',
+        "createFactory()",
+    ],
+)
+def test_a_client_name_beside_such_an_import_still_blocks(code: str) -> None:
+    assert len(vault_scanner("factory").scan(body_of(code), META)) == 1
+
+
+def test_a_client_name_that_is_the_whole_imported_word_still_blocks() -> None:
+    for code in TAKEN[:1] + TAKEN[2:3]:
+        scanner = vault_scanner("XMLInputFactory", "HttpFactoryReply")
+        assert len(scanner.scan(body_of(code), META)) == 1
+
+
 def test_the_matcher_counts_word_patterns_by_run_and_phrases_by_text() -> None:
     matcher = OriginalMatcher(["festival", "festival bonus", "ab cd ef"])
     assert matcher.scan("a festival bonus and festivals, ab cd ef") == (4, 2)

@@ -1,7 +1,7 @@
 # Python standard-library modules below a package, by their full name.
 # language-version: Python 3.12.16
 # generated: 2026-12-25
-# source: the file names of the standard library; tests, IDLE, demos, lib2to3 and names
+# source: the file names of the standard library; tests, IDLE, lib2to3 and names
 #   with a leading underscore are left out
 # regenerate: python tools/gen_python_stdlib_submodules.py
 # one name per line, sorted, unique; lines starting with # are comments

@@ -8,8 +8,7 @@
 #   a follow-up before a client engagement relies on it.
 # Generated: 2026-11-06 (first curated version; edit by issue, and bump the version below).
 #   2026-12-23: E26-02 names of cryptography, transport security and network binding.
-#   2026-12-25: the modules of Django, Flask and SQLAlchemy.
-# Version: python-2026.12.25.1
+# Version: python-2026.12.23.1
 #
 # Reading rules (the classifier in codekavach.privacy.pseudonymise.classify):
 #   * [packages.<name>] lists the members of a package. A member is public when it is accessed
@@ -28,7 +27,7 @@
 #   * Only the names here, the keywords and builtins of the language, dunder names and the
 #     user's public_allowlist_extra are ever public. Adding a name here is a disclosure decision.
 
-version = "python-2026.12.25.1"
+version = "python-2026.12.24.1"
 language = "python"
 
 [packages.builtins]
@@ -180,7 +179,6 @@ members = [
     "make_response", "Response", "session", "g", "current_app", "Blueprint", "send_file",
     "send_from_directory", "escape", "methods", "stream", "status", "mimetype", "content_type",
     "add_url_rule", "before_request", "after_request", "errorhandler", "register_blueprint",
-    "views", "sessions", "helpers",
     # E26-02: names whose choice is the evidence (a mode, a digest, a protocol, a switch).
     "run", "host", "port", "debug", "ssl_context", "set_cookie", "httponly", "secure",
     "samesite",
@@ -195,12 +193,6 @@ members = [
     "reverse", "objects", "filter", "exclude", "get", "all", "exists", "values", "save",
     "delete", "raw", "cursor", "extra", "annotate", "select_related", "prefetch_related",
     "order_by", "first", "last", "create", "update", "order", "content_type", "status_code",
-    # The modules of the framework, as an import names them.
-    "db", "models", "fields", "expressions", "shortcuts", "urls", "conf", "settings", "contrib",
-    "auth", "admin", "sessions", "messages", "staticfiles", "hashers", "decorators", "mixins",
-    "core", "exceptions", "files", "storage", "mail", "cache", "signing", "management",
-    "validators", "forms", "template", "loader", "templatetags", "utils", "html", "safestring",
-    "crypto", "encoding", "views", "generic", "csrf", "clickjacking", "middleware",
 ]
 
 [packages.rest_framework]
@@ -240,7 +232,6 @@ members = [
     "session", "sessionmaker", "execute", "engine", "connect", "connection", "query", "filter",
     "filter_by", "all", "first", "one", "scalar", "commit", "rollback", "where", "values",
     "column", "table", "Column", "String", "Integer", "ForeignKey", "relationship", "raw_connection",
-    "orm", "sql", "exc", "pool", "event", "types", "dialects", "declarative", "declarative_base",
 ]
 
 [packages.psycopg2]

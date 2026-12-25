@@ -7,8 +7,9 @@ call it, so they see the same words: ``codekavach privacy terms suggest`` lists 
 the prepare stage redacts them when ``privacy.domain_miner.apply`` says so.
 
 **Never proposed.** A word already in ``privacy.domain_terms``; a keyword or builtin; any word of a
-name that stays in clear by design, which are the names of the public allowlist and of the standard
-library modules it imports (a package that is in neither may be the client's own); and the words of
+name that stays in clear by design, which are the names of the public allowlist and the paths that
+are imported from the standard library or from a package of the allowlist (a package that is in
+neither may be the client's own, and so may the local name of an import); and the words of
 a string that is a credential, because a key is not vocabulary and the secret detectors own it.
 
 A word that CodeKavach's own instructions use as well (``account``, ``risk``) is hidden like any
@@ -24,7 +25,9 @@ from typing import Final
 
 from codekavach.config import Settings
 from codekavach.core.models import Language, RawCode
+from codekavach.ingest.langdetect import detect_language
 from codekavach.parsing import REGISTRY
+from codekavach.parsing.imports import ImportRef
 from codekavach.parsing.models import LiteralSpan, ParsedFile
 from codekavach.parsing.symbols import SymbolTable
 from codekavach.privacy.detect.build import masking_registry
@@ -37,6 +40,7 @@ from codekavach.privacy.detect.mining import (
 )
 from codekavach.privacy.detect.runner import detect_all
 from codekavach.privacy.pseudonymise.allowlist import NoAllowlistError, PublicAllowlist
+from codekavach.privacy.pseudonymise.classify import top_package
 
 MIN_KEY_LENGTH: Final = 8
 
@@ -46,21 +50,37 @@ def _words(names: Iterable[str]) -> frozenset[str]:
 
 
 def _public_words(
-    tables: Iterable[SymbolTable], languages: Collection[Language], settings: Settings
+    tables: Mapping[str, SymbolTable], languages: Collection[Language], settings: Settings
 ) -> frozenset[str]:
     names: set[str] = set()
+    listed: dict[Language, PublicAllowlist] = {}
     for language in sorted(languages, key=lambda item: item.value):
         spec = REGISTRY.get(language)
         names.update(spec.keywords, spec.builtins)
         try:
-            names |= PublicAllowlist.from_settings(language, settings).names()
+            allowlist = PublicAllowlist.from_settings(language, settings)
         except NoAllowlistError:
             continue
-    for table in tables:
+        names |= allowlist.names()
+        listed[language] = allowlist
+    for path, table in tables.items():
+        language = detect_language(path, b"")
         for ref in table.imports:
-            if ref.origin == "stdlib":
-                names.update(name for name in (ref.module, ref.imported, ref.bound) if name)
+            if _is_public_import(ref, language, listed.get(language)):
+                names.update(name for name in (ref.module, ref.imported) if name)
     return _words(names)
+
+
+def _is_public_import(ref: ImportRef, language: Language, listed: PublicAllowlist | None) -> bool:
+    """Whether the pseudonymiser leaves the path of this import in clear.
+
+    A guess about the origin is none, and the local name of an import is the client's to choose.
+    """
+    if ref.origin == "stdlib":
+        return True
+    if ref.origin != "third_party" or ref.conservative or listed is None:
+        return False
+    return listed.is_public_module(top_package(ref.module, language))
 
 
 def own_names(settings: Settings, root: Path) -> tuple[str, ...]:
@@ -111,9 +131,7 @@ def mine_repository(
 ) -> tuple[MinedTerm, ...]:
     """The business words of a repository, best first, under ``privacy.domain_miner``."""
     miner = settings.privacy.domain_miner
-    known = _words(settings.privacy.domain_terms) | _public_words(
-        tables.values(), languages, settings
-    )
+    known = _words(settings.privacy.domain_terms) | _public_words(tables, languages, settings)
     mined = mine_domain_terms(
         tables.values(),
         literals,

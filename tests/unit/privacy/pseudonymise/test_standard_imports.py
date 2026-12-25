@@ -89,20 +89,21 @@ def test_the_submodules_belong_to_standard_packages() -> None:
         "org.xml.sax.InputSource",
         "org.w3c.dom.Document",
         "javax.xml.parsers.DocumentBuilderFactory",
+        "jakarta.ws.rs.core.Response",
     ],
 )
-def test_the_xml_interfaces_of_the_java_platform_are_named_as_written(name: str) -> None:
+def test_the_public_interfaces_of_java_are_named_as_written(name: str) -> None:
     for language, end in ((Language.JAVA, ";\nclass A { }"), (Language.KOTLIN, "\nval b = 1")):
         assert f"import {name}{end[:1]}" in sent(language, f"import {name}{end}")
 
 
-@pytest.mark.parametrize(
-    "module", ["django.db.models", "django.views.decorators.csrf", "flask.views", "sqlalchemy.orm"]
-)
-def test_a_module_of_a_listed_framework_is_named_as_written(module: str) -> None:
-    source = f"import {module}\nfrom {module} import marigold as harvest"
-    assert f"import {module}\nfrom {module} import " in (text := sent(Language.PYTHON, source))
-    assert "harvest" not in text
+def test_the_calls_of_a_database_client_in_c_are_named_as_written() -> None:
+    source = (
+        "#include <sqlite3.h>\nint f(sqlite3 *a, char *q) { return sqlite3_exec(a, q, 0, 0, 0); }"
+    )
+    for language in (Language.C, Language.CPP):
+        text = sent(language, source)
+        assert "return sqlite3_exec(" in text
 
 
 # --- a client name that equals a word of a public path ---------------------------------------

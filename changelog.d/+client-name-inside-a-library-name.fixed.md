@@ -1,0 +1,1 @@
+A finding is no longer withheld because a client's name is a part of a library's own name: a variable `factory` stopped every request with `import javax.xml.stream.XMLInputFactory`, and `client` every one with `using System.Data.SqlClient`. The guard still refuses the client's name anywhere else, also as the whole of an imported word.

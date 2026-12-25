@@ -295,23 +295,38 @@ members = [
     "init", "doFinal", "processBytes",
 ]
 
+[packages."jakarta.ws"]
+kind = "third_party"
+# Jakarta RESTful Web Services. A name with an ordinary meaning (Response, Context) is not listed: it
+# stays readable where it is imported, and the guard still looks for a client's name of that spelling.
+members = [
+    "PathParam", "QueryParam", "FormParam", "HeaderParam", "CookieParam", "BeanParam", "Produces",
+    "Consumes", "UriInfo", "MediaType", "SecurityContext",
+]
+
+[packages."jakarta.validation"]
+kind = "third_party"
+# Jakarta Validation: the constraints on a value.
+members = [
+    "NotNull", "NotBlank", "NotEmpty",
+]
+
 [packages."org.xml"]
 kind = "third_party"
 # SAX, which the platform module java.xml exports: the parsers behind external entity findings.
 members = [
-    "sax", "ext", "helpers", "InputSource", "XMLReader", "XMLReaderFactory", "EntityResolver",
-    "ErrorHandler", "ContentHandler", "DefaultHandler", "Attributes", "SAXException",
-    "SAXParseException", "setFeature", "setEntityResolver", "setContentHandler",
-    "setErrorHandler", "resolveEntity", "parse",
+    "InputSource", "XMLReader", "XMLReaderFactory", "EntityResolver", "ErrorHandler",
+    "ContentHandler", "DefaultHandler", "SAXException", "SAXParseException", "setFeature",
+    "setEntityResolver", "setContentHandler", "setErrorHandler", "resolveEntity",
 ]
 
 [packages."org.w3c"]
 kind = "third_party"
 # DOM, which the platform module java.xml exports.
 members = [
-    "dom", "bootstrap", "events", "ls", "Document", "Element", "Node", "NodeList", "NamedNodeMap",
-    "Attr", "Text", "DOMException", "getDocumentElement", "getElementsByTagName", "getAttribute",
-    "getTextContent", "getChildNodes", "getFirstChild", "getNodeValue", "getNodeName", "item",
+    "NodeList", "NamedNodeMap", "DOMException", "getDocumentElement", "getElementsByTagName",
+    "getAttribute", "getTextContent", "getChildNodes", "getFirstChild", "getNodeValue",
+    "getNodeName",
 ]
 
 [packages."org.owasp"]

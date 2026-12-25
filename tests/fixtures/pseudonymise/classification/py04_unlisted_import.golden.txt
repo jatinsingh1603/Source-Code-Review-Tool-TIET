@@ -1,5 +1,5 @@
 file: py04_unlisted_import.py
-allowlist: python-2026.12.25.1
+allowlist: python-2026.12.24.1
 1:6 billing module -> internal unlisted_import
 1:21 ledger import -> internal unlisted_import
 2:6 billing module -> internal unlisted_import

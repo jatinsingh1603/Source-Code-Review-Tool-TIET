@@ -8,14 +8,15 @@
 #   a client engagement relies on it.
 # Generated: 2026-11-12 (first curated version; edit by issue, and bump the version below).
 #   2026-12-23: E26-02 names of cryptography, transport security and network binding.
-# Version: cpp-2026.12.23.1
+#   2026-12-25: the calls of SQLite, MySQL, libpq and libcurl.
+# Version: cpp-2026.12.25.1
 #
 # Reading rules: see data/java.toml. The members of the "builtins" package are public whatever
 # the file imports, because this language's imports are not resolved to packages: a listed name is
 # the language's or its standard library's, never the client's. Adding a name here is a disclosure
 # decision; renaming a framework contract name changes behaviour.
 
-version = "cpp-2026.12.24.1"
+version = "cpp-2026.12.25.1"
 language = "cpp"
 
 [packages.builtins]
@@ -62,6 +63,17 @@ members = [
     "unlink", "unordered_map", "unordered_set", "usleep", "va_arg", "va_end", "va_list",
     "va_start", "variant", "vector", "vsnprintf", "vsprintf", "wait", "waitpid", "weak_ptr",
     "write", "wstring",
+    # Database clients and libcurl: the calls that take a query or an address. The type ``sqlite3``
+    # is left out: the egress guard would then let that word through in every language.
+    "sqlite3_stmt", "sqlite3_open", "sqlite3_open_v2", "sqlite3_exec",
+    "sqlite3_prepare", "sqlite3_prepare_v2", "sqlite3_prepare_v3", "sqlite3_step",
+    "sqlite3_bind_text", "sqlite3_bind_int", "sqlite3_bind_int64", "sqlite3_bind_blob",
+    "sqlite3_mprintf", "sqlite3_snprintf", "sqlite3_finalize", "sqlite3_close",
+    "sqlite3_free", "sqlite3_errmsg", "MYSQL", "MYSQL_STMT", "mysql_init", "mysql_real_connect",
+    "mysql_query", "mysql_real_query", "mysql_real_escape_string", "mysql_stmt_prepare",
+    "mysql_stmt_bind_param", "mysql_stmt_execute", "PGconn", "PGresult", "PQconnectdb", "PQexec",
+    "PQexecParams", "PQprepare", "PQescapeLiteral", "PQescapeIdentifier", "PQescapeStringConn",
+    "CURL", "CURLcode", "CURLOPT_URL", "curl_easy_init", "curl_easy_perform", "curl_easy_cleanup",
 ]
 
 [framework_contracts]

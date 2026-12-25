@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 TARGET = Path(__file__).parents[1] / "src/codekavach/parsing/data/python_stdlib_submodules.txt"
-# Parts that a program does not import: tests, the editor IDLE and its demos.
+# Parts that a program does not import: tests, the editor IDLE and the samples of turtle.
 LEFT_OUT = frozenset({"test", "tests", "idlelib", "turtledemo", "lib2to3", "site-packages"})
 # A module that its package puts in place when it is imported, so no file has its name.
 BUILT_AT_IMPORT = ("os.path",)
@@ -43,7 +43,7 @@ def main() -> None:
         "# Python standard-library modules below a package, by their full name.",
         f"# language-version: Python {platform.python_version()}",
         f"# generated: {datetime.now(tz=UTC).date().isoformat()}",
-        "# source: the file names of the standard library; tests, IDLE, demos, lib2to3 and names",
+        "# source: the file names of the standard library; tests, IDLE, lib2to3 and names",
         "#   with a leading underscore are left out",
         "# regenerate: python tools/gen_python_stdlib_submodules.py",
         "# one name per line, sorted, unique; lines starting with # are comments",

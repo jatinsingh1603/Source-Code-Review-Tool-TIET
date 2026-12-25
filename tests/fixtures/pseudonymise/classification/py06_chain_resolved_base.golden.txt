@@ -1,5 +1,5 @@
 file: py06_chain_resolved_base.py
-allowlist: python-2026.12.25.1
+allowlist: python-2026.12.24.1
 1:6 flask module -> public allowlisted_import
 1:19 request import -> public allowlisted_import
 4:5 read_form function -> internal default_internal

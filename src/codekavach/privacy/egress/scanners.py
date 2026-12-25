@@ -98,6 +98,7 @@ from codekavach.privacy.pseudonymise.allowlist import (
     PublicAllowlist,
     blank_public_specifiers,
     blank_standard_imports,
+    imported_public_names,
     imported_public_words,
 )
 from codekavach.privacy.pseudonymise.evidence import (
@@ -294,11 +295,15 @@ class OriginalMatcher:
     def __len__(self) -> int:
         return sum(len(part) for part in (self._words, self._other) if part is not None)
 
-    def scan(self, text: str, imported: Collection[str] = ()) -> tuple[int, int]:
+    def scan(
+        self, text: str, imported: Collection[str] = (), taken: Collection[str] = ()
+    ) -> tuple[int, int]:
         """``(count, first_offset)`` over ``text``; ``(0, -1)`` when nothing matches.
 
         ``imported`` are the words of the public packages that ``text`` imports: they are not
         searched, nor is a path that begins with one and holds public names only (``os.path``).
+        ``taken`` are the names that ``text`` takes from those packages. In such a run, as in a
+        tool word, only a pattern covering the whole run counts.
         """
         count, first = 0, -1
         if self._words is not None:
@@ -307,10 +312,12 @@ class OriginalMatcher:
             for run, times in Counter(_words(single)).items():
                 if run in imported or (self._public_run is not None and self._public_run(run)):
                     continue
-                whole_only = run in self._tool_words or _HINTED.fullmatch(run) is not None
+                whole_only = (
+                    run in self._tool_words or run in taken or _HINTED.fullmatch(run) is not None
+                )
                 for start, end, _index in self._words.finditer(run):
                     if whole_only and (start, end) != (0, len(run)):
-                        continue  # a part of the tool's own word, not a name of the client
+                        continue  # a part of a word that is not the client's
                     count += times
                     if not positions:  # where each run occurs first; a clean text never needs it
                         for match in _WORD.finditer(single):
@@ -462,7 +469,8 @@ class VaultOriginalScanner:
         if not found[0]:
             return found
         imported = imported_public_words(text, self._packages)
-        return matcher.scan(searched, imported) if imported else found
+        taken = imported_public_names(text, self._packages)
+        return matcher.scan(searched, imported, taken) if imported or taken else found
 
 
 def _best(results: Iterable[tuple[int, int]]) -> tuple[int, int]:

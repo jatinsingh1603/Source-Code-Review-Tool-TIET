@@ -10,7 +10,7 @@ from codekavach.config import Settings
 from codekavach.core.models import Language, Location
 from codekavach.ingest.langdetect import detect_language
 from codekavach.parsing import REGISTRY, parse
-from codekavach.parsing.imports import ImportRef
+from codekavach.parsing.imports import DefaultImportResolver, ImportRef, attach_imports
 from codekavach.parsing.symbols import SymbolTable, build_symbol_table
 from codekavach.privacy.detect.mining import MinedTerm
 from codekavach.privacy.mined import (
@@ -101,6 +101,31 @@ def test_a_library_that_is_not_known_to_be_public_may_be_the_clients_own(
         {"a.py": table}, (), languages={Language.PYTHON}, settings=Settings(), own_names=()
     )
     assert ("kosha" in {term.term for term in mined}) is proposed
+
+
+def _mined_from(language: Language, path: str, source: str) -> set[str]:
+    parsed = parse(path, language, source)
+    table = build_symbol_table(parsed, REGISTRY.get(language))
+    table = attach_imports(
+        table, parsed, DefaultImportResolver(language), project_root=Path("/nowhere")
+    )
+    mined = mine_repository({path: table}, (), languages={language}, settings=Settings())
+    return {word for term in mined for word in term.forms}
+
+
+def test_the_path_of_a_listed_package_is_not_the_clients_vocabulary() -> None:
+    package = "org.springframework.security.config.annotation.web.configurers"
+    source = f"import {package}.AbstractHttpConfigurer;\nclass KoshaVault {{ KoshaVault kosha; }}\n"
+    words = _mined_from(Language.JAVA, "A.java", source)
+    assert "kosha" in words
+    assert words.isdisjoint({"configurer", "configurers"})
+
+
+def test_the_name_a_client_gives_to_a_public_package_is_vocabulary() -> None:
+    source = (
+        "import hashlib as kosha\nkosha.md5(kosha_a)\nkosha_b = kosha.new(kosha_a)\nkosha_c = 1\n"
+    )
+    assert "kosha" in _mined_from(Language.PYTHON, "a.py", source)
 
 
 def test_a_listed_term_is_not_mined_again() -> None:
