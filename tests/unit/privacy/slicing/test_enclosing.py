@@ -476,3 +476,36 @@ def test_generated_slices_parse_contain_the_candidate_and_do_not_overlap(
     assert all(a[1] < b[0] for a, b in pairwise(spans))
     again = STRATEGY.build(candidate, index, budget=SliceBudget(budget))
     assert again.model_dump_json() == found.model_dump_json()
+
+
+# A function given to a call that starts on an earlier line and has more arguments after it.
+AJAX = """$(function () {
+    function refreshEvents() {
+        if (busy) {
+            return;
+        }
+        busy = $.ajax({
+            url: refreshUrl,
+            success: function (data) {
+                var body = document.createElement("tbody");
+                body.innerHTML = data;
+            },
+            timeout: 2000
+        });
+    }
+    setInterval(refreshEvents, 1000);
+});
+"""
+CALLBACKS = {"a.js": AJAX, "a.ts": AJAX.replace("(data)", "(data: string): void")}
+
+
+@pytest.mark.parametrize("path", sorted(CALLBACKS))
+def test_a_callback_is_cut_with_the_call_it_is_passed_to(path: str) -> None:
+    """Without the first and last lines of the call the cut did not parse: no slice, no review."""
+    text = CALLBACKS[path]
+    index = make_index({path: text})
+    slice_ = STRATEGY.build(candidate_at(path, 10), index, budget=BIG)
+    cut = file_text(list(slice_.segments), slice_.language)
+    assert parse(path, slice_.language, cut).error_count == 0
+    assert "busy = $.ajax({" in cut and "body.innerHTML = data;" in cut and "timeout: 2000" in cut
+    assert "if (busy)" not in cut and "setInterval" not in cut  # what is around the call stays out

@@ -460,6 +460,12 @@ def kept_lines(
     _add(keep, statement)
     if signature is not None:
         keep.update(range(signature.start, signature.end + 1))
+    if statement != unit and is_a(statement, shape_of(language).functions):
+        around = statement_of(statement, language)
+        if around is not None and around != statement:
+            # A callback: the call it is passed to starts before it and ends after it.
+            _add_lines(keep, Lines(first(around), first(statement)))
+            _add_lines(keep, Lines(last(statement), last(around)))
     node: Node | None = statement
     while node is not None and node != unit:
         node = _step(node, unit, language, to_unit=signature is not None, keep=keep)

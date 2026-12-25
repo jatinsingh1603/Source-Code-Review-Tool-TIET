@@ -1,0 +1,1 @@
+A finding inside a function that is passed to a call (`$.ajax({ success: function (data) { ... } })`) is sent for review with the call around it. When the call began on an earlier line than the function, the cut did not parse and the finding got no review by a model.
