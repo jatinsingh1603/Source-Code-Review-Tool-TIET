@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from codekavach.config import Settings
     from codekavach.config.loader import LoadedConfig
     from codekavach.integrations.store import StoredScan
-    from codekavach.privacy.assistant_view import RuleText, Sharing, Standing
+    from codekavach.privacy.assistant_view import RuleText, Sharing, ShippedNames, Standing
     from codekavach.privacy.egress.assistant_answers import AnswerWriter, AssistantTool
 
 SEVERITIES: Final = ("info", "low", "medium", "high", "critical")
@@ -67,6 +67,22 @@ def _shipped_rules() -> "dict[str, RuleText]":
             for rule in pack.rules:
                 found[rule.id] = RuleText(rule.message, rule.metadata.remediation)
     return found
+
+
+def _shipped_names() -> "ShippedNames":
+    """The engines and stages of this installation's own package, not those of a plugin."""
+    from importlib.metadata import PackageNotFoundError, distribution  # noqa: PLC0415
+
+    from codekavach.privacy.assistant_view import ShippedNames  # noqa: PLC0415
+    from codekavach.privacy.payload_facts import OWN_ENGINES, RULES_ENGINE  # noqa: PLC0415
+
+    try:
+        points = distribution("codekavach").entry_points
+    except PackageNotFoundError:  # nothing is known then to be ours, beyond the built-in ones
+        return ShippedNames(OWN_ENGINES | {RULES_ENGINE})
+    engines = {point.name for point in points if point.group == "codekavach.engines"}
+    stages = {point.name for point in points if point.group == "codekavach.stages"}
+    return ShippedNames(OWN_ENGINES | {RULES_ENGINE} | engines, frozenset(stages))
 
 
 def _weakness(cwes: "Sequence[int]") -> tuple[str, str]:
@@ -119,6 +135,7 @@ class _Answerer:
         self._stored = stored
         self._answers = answers
         self.sharing = Sharing.of(settings.integrations.mcp)
+        self._names = _shipped_names()
         # Raises when something is registered and cannot be read: then nothing is told (I4).
         protection = opened(loaded) or NO_PROTECTION
         self._values = protection.value_matcher()
@@ -170,12 +187,21 @@ class _Answerer:
                     detail=detail,
                     file_token=self._answers.file_token,
                     rules=rules,
+                    shipped_names=self._names,
                     weakness=_weakness,
                     clean=clean,
                 )
             )
             for item in findings
         ]
+
+    def _failed(self, stages: "Sequence[str]") -> list[str]:
+        """The failed stages, by names that say nothing of the client at the public tier."""
+        from codekavach.config.models.integrations import AssistantTier  # noqa: PLC0415
+
+        if self.sharing.tier is not AssistantTier.PUBLIC:
+            return list(stages)
+        return list(dict.fromkeys(self._names.stage(name) for name in stages))
 
     def _framed(self, body: dict[str, Any]) -> dict[str, Any]:
         return {"tier": self.sharing.tier.value, "notice": self.sharing.notice, **body}
@@ -192,7 +218,7 @@ class _Answerer:
                 "scan_id": self._stored.scan_id,
                 "summary": self._stored.summary,
                 "complete": self._stored.complete,
-                "failed_stages": list(self._stored.failed_stages),
+                "failed_stages": self._failed(self._stored.failed_stages),
                 "requests_sent": totals.requests_sent,
                 "requests_blocked": totals.requests_blocked,
             }
@@ -217,7 +243,7 @@ class _Answerer:
                 "scan_id": self._stored.scan_id,
                 "total": len(chosen),
                 # A failed stage may have found more: an empty list is then no clean bill of health.
-                "failed_stages": list(self._stored.failed_stages),
+                "failed_stages": self._failed(self._stored.failed_stages),
                 "findings": self._views(shown, detail=False),
             }
         )
@@ -249,7 +275,7 @@ class _Answerer:
             "older_findings": check.older,
             "compared_with_a_commit": check.compared,
             "files_not_analysed": len(check.not_read(root)),
-            "failed_stages": list(check.scan.failed_stages),
+            "failed_stages": self._failed(check.scan.failed_stages),
             "findings": self._new(shown),
         }
         return self._framed(body), tuple(str(item["id"]) for item in shown)

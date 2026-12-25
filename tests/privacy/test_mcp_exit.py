@@ -16,10 +16,12 @@ from typing import Any
 import pytest
 from pydantic import SecretStr
 
+from codekavach.cli import assistant
 from codekavach.cli.ledger import VerifyContext, answers_step
 from codekavach.config import load_settings
 from codekavach.core.store.layout import StateLayout
 from codekavach.integrations.mcp import server
+from codekavach.privacy.assistant_view import Sharing, view_of
 from codekavach.privacy.attestation import build_attestation
 from codekavach.privacy.egress.assistant_answers import (
     ANSWERS_FILE,
@@ -219,6 +221,29 @@ def test_by_default_no_name_no_prose_and_no_text_of_a_custom_rule_is_told(projec
     assert custom["rule"] is None and custom["rule_text"] is None and custom["general_advice"]
     assert custom["file"] != detail["file"]
     assert detail["file"] in texts[0], "a file has one token in every answer"
+
+
+@pytest.mark.parametrize(
+    ("engine", "told"),
+    [
+        ("codekavach.rules", "codekavach.rules"),
+        ("codekavach-taint", "codekavach-taint"),
+        ("bandit", "bandit"),
+        ("external-sarif.kestrel-lint", "external-sarif"),
+        ("kestrel", "other"),
+    ],
+)
+def test_an_engine_the_client_named_is_not_told(project: Path, engine: str, told: str) -> None:
+    finding = json.loads(json.dumps(stored(project)[FILE]))
+    finding["provenance"]["engines"][0]["engine"] = engine
+    names = assistant._shipped_names()
+    view = view_of(
+        finding, Sharing(), standing="open", detail=True, file_token=lambda _path: "file-0",
+        rules={}, shipped_names=names, weakness=lambda _cwe: ("", ""), clean=str,
+    )  # fmt: skip
+    assert view["engine"] == told and "kestrel" not in json.dumps(view)
+    assert names.stage(f"analyse-engines:{engine}") == f"analyse-engines:{told}"
+    assert names.stage("kestrel-stage") == "a stage"
 
 
 def test_the_private_tier_tells_text_without_personal_data_terms_or_keys(

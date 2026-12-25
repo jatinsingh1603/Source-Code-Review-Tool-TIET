@@ -39,6 +39,8 @@ from codekavach.privacy.redact.numbering import PlaceholderNumbering
 from codekavach.privacy.redact.redactor import Redactor
 
 RESTRICTED: Final = "restricted file"
+OTHER_ENGINE: Final = "other"
+OTHER_STAGE: Final = "a stage"
 Standing = Literal["open", "abstract", "restricted"]
 OPEN_COMMAND: Final = "codekavach findings show {id}"
 
@@ -89,6 +91,30 @@ class Sharing:
         ]
         more = f"The {' and the '.join(left)} were left out. " if left else ""
         return NOTICES[self.tier].replace("{more}", more)
+
+
+@dataclass(frozen=True, slots=True)
+class ShippedNames:
+    """The engines and stages that ship with CodeKavach.
+
+    A plugin, and the tool behind an imported SARIF file (``external-sarif.<tool>``), is named by
+    whoever set it up, so the public tier gives no more of such a name than its shipped part.
+    """
+
+    engines: frozenset[str] = frozenset()
+    stages: frozenset[str] = frozenset()
+
+    def engine(self, name: str) -> str:
+        """``name`` as the public tier may give it."""
+        known = (name, name.split(".", maxsplit=1)[0])
+        return next((each for each in known if each in self.engines), OTHER_ENGINE)
+
+    def stage(self, name: str) -> str:
+        """The same for a failed stage, or ``<stage>:<engine>`` for an engine of one."""
+        stage, colon, engine = name.partition(":")
+        if stage not in self.stages:
+            return OTHER_STAGE
+        return f"{stage}:{self.engine(engine)}" if colon else stage
 
 
 class TextCleaner:
@@ -205,13 +231,15 @@ def view_of(
     detail: bool,
     file_token: Callable[[str], str],
     rules: Mapping[str, RuleText],
+    shipped_names: ShippedNames,
     weakness: Callable[[Sequence[int]], tuple[str, str]],
     clean: Callable[[str], str],
 ) -> dict[str, Any]:
     """``finding`` as the assistant gets it.
 
     ``rules`` are the rules that ship with CodeKavach, by id; a rule that is not among them is the
-    client's or a plugin's, and its id and text are withheld at the public tier. ``weakness`` gives
+    client's or a plugin's, and its id and text are withheld at the public tier, where an engine is
+    named only as far as ``shipped_names`` has it. ``weakness`` gives
     the name of a weakness class and the general advice against it.
     """
     given: dict[str, Any] = {"id": finding["id"], "severity": finding["severity"]}
@@ -239,6 +267,7 @@ def view_of(
         given["path"] = place.get("path")
     shipped = rules.get(rule_id)
     if sharing.tier is AssistantTier.PUBLIC:
+        given["engine"] = shipped_names.engine(str(engine.get("engine") or ""))
         given["rule"] = rule_id if shipped is not None else None
         if detail:
             given["rule_text"] = shipped.message if shipped is not None else None
@@ -266,9 +295,12 @@ def view_of(
 
 __all__ = [
     "OPEN_COMMAND",
+    "OTHER_ENGINE",
+    "OTHER_STAGE",
     "RESTRICTED",
     "RuleText",
     "Sharing",
+    "ShippedNames",
     "Standing",
     "TextCleaner",
     "paths_of",

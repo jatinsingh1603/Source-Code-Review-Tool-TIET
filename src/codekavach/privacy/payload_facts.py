@@ -35,7 +35,7 @@ _RULE_UNSAFE: Final = frozenset(
 )
 _COMMENT_MARKS: Final = ("#", "//", "--")
 # The rule ids of these engines are built from CodeKavach's own vocabulary.
-_OWN_ENGINES: Final = frozenset(
+OWN_ENGINES: Final = frozenset(
     {
         "codekavach.rules",
         "codekavach-taint",
@@ -47,7 +47,7 @@ _OWN_ENGINES: Final = frozenset(
     }
 )
 # The engine of rule packs: shipped packs and a project's own packs (``engines.rule_paths``).
-_RULES_ENGINE: Final = "codekavach-rules"
+RULES_ENGINE: Final = "codekavach-rules"
 # Rule ids a third-party engine numbers itself, so no client word can be one of them.
 _ENGINE_RULE_IDS: Final = {
     "bandit": re.compile(r"B\d{3}"),
@@ -93,9 +93,9 @@ def prompt_rule(candidate: Candidate) -> str:
         subtype = rule_id.removeprefix("secret.").split(".")[0]
         if subtype in VOCABULARY[PlaceholderKind.SECRET]:  # the type may name a vendor
             return f"secret.{coarse_label(PlaceholderKind.SECRET, subtype)}"
-    if engine in _OWN_ENGINES:
+    if engine in OWN_ENGINES:
         return _safe_rule(rule_id)
-    if engine == _RULES_ENGINE and rule_id in _bundled_rule_ids():
+    if engine == RULES_ENGINE and rule_id in _bundled_rule_ids():
         return _safe_rule(rule_id)
     pattern = _ENGINE_RULE_IDS.get(engine)
     if pattern is not None and pattern.fullmatch(rule_id):
