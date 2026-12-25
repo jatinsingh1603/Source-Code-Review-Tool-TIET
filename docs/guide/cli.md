@@ -305,7 +305,7 @@ $ codekavach hook recheck find_01ABC...      # is it still reported after the fi
 $ codekavach hook print --for claude-code    # configuration for claude-code, cursor, copilot or git
 ```
 
-- Exit code 1 means a new finding at or above `--fail-on` (default `scan.fail_on`), 4 that nothing, or not everything, was checked. `--timeout` (60 seconds) ends a check that takes too long with "not checked". `--advisory` reports and always exits with 0. All codes are in the [reference](../reference/exit-codes.md#codekavach-hook).
+- Exit code 1 means a new finding at or above `--fail-on` (default `scan.fail_on`), 4 that nothing, or not everything, was checked. `--timeout` (60 seconds) ends a check that takes too long with "not checked". `--advisory` reports and always exits with 0. A [gate rule](../configuration/gate.md) counts here too, and a line below the finding says which one decided. All codes are in the [reference](../reference/exit-codes.md#codekavach-hook).
 - The whole project is analysed, so the time grows with it. The first check fills a cache below `.codekavach/hook`; raise `--timeout` for a large repository. A check is no scan: `findings` and `report` still use your last one.
 - In a directory without a commit there is nothing to compare with, and every finding counts as new. A named file that no engine reads is listed as `not analysed`.
 - An edit of `codekavach.toml` or of the suppressions does not decide about its own findings; the settings of the last commit do.

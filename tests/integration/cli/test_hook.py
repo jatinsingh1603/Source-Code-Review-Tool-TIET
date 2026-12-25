@@ -69,6 +69,16 @@ def test_a_person_reads_the_place_and_the_count(repo: Repository) -> None:
     assert "new since the last commit" in said
 
 
+def test_a_person_reads_why_a_severe_finding_does_not_fail_the_check(repo: Repository) -> None:
+    repo.write("old.py", OLD + INJECTION)
+    done = repo.run("--set", 'gate.rules=[{name="Watched", cwe=[89], mode="monitor"}]',
+                    "hook", "check", "old.py")  # fmt: skip
+    said = done.stdout.decode()
+    assert done.returncode == 0, done.stderr
+    assert "critical, introduced" in said and "(CWE-89)" in said
+    assert "Listed in the reports only, by a rule of the command line (Watched)." in said
+
+
 def test_an_unchanged_project_is_clean(repo: Repository) -> None:
     code, envelope = repo.json("hook", "check")
     assert code == 0 and envelope["data"]["findings"] == []

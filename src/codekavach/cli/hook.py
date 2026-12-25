@@ -118,15 +118,20 @@ def _outcome(check: "Check", fail_on: str) -> CliError | None:
 
 
 def _line(finding: Mapping[str, Any]) -> str:
+    """One finding for a person; a second line says what a gate rule or a decision makes of it."""
     from codekavach.report.model.masking import mask_text  # noqa: PLC0415
 
     place = finding["locations"][0]
     cwe = f" (CWE-{finding['cwe'][0]})" if finding.get("cwe") else ""
     change = finding.get("change") or "unknown"
-    return (
+    line = (
         f"{place['path']}:{place['start_line']}: {finding['severity']}, {change}: "
         f"{mask_text(finding['title'])}{cwe} [{finding['id']}]"
     )
+    if not finding.get("gate"):
+        return line
+    # Otherwise a critical finding beside exit code 0 would look like a mistake.
+    return f"{line}\n  {mask_text(finding['gate']['reason'])}"
 
 
 def _summary(check: "Check", root: Path) -> list[str]:
