@@ -49,6 +49,8 @@ def _ids(kb: KnowledgeBase, framework: str, cwe: int, facts: CodeFacts) -> list[
         ("owasp-mobile-top10", 798, CodeFacts(mobile=True), ["M1"]),
         ("owasp-mobile-top10", 295, CodeFacts(mobile=True), ["M5"]),
         ("owasp-mobile-top10", 327, CodeFacts(mobile=True), ["M10"]),
+        ("owasp-mobile-top10", 311, CodeFacts(mobile=True), ["M5", "M9"]),
+        ("owasp-mobile-top10", 943, CodeFacts(mobile=True), ["M4"]),
         ("owasp-cicd-top10", 798, CodeFacts(pipeline=True), ["CICD-SEC-6"]),
         ("owasp-llm-top10", 400, CodeFacts(language_model=True), ["LLM10:2025"]),
     ],
