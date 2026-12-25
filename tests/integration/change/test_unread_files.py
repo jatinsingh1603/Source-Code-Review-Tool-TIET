@@ -147,6 +147,17 @@ def test_a_file_that_is_no_source_does_not_count(repo: Path) -> None:
     assert scan(repo).exit_code == 0
 
 
+def test_a_changed_file_in_a_place_the_scan_leaves_out_is_announced(repo: Path) -> None:
+    set_base(repo, {CONFIG: ON, "vendor/old.py": FLAW})
+    commit_files(repo, {"build/a.py": FLAW, "vendor/b.py": FLAW, "build/a.txt": "x\n"}, "change")
+    result = scan(repo)
+    assert (result.exit_code, unread(result)["files"]) == (0, 0)
+    assert "This change adds or alters 2 source files in a place that the scan" in result.stdout
+    set_base(repo, {"seen.py": "y = 1\n"})
+    commit_files(repo, {"seen.py": "y = 2\n"}, "change")
+    assert "in a place that the scan leaves out" not in scan(repo).stdout
+
+
 def test_the_command_line_only_names_the_file_when_nobody_set_it(repo: Path) -> None:
     commit_files(repo, {"hidden.py": NUL}, "change")
     result = scan(repo)

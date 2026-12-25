@@ -43,7 +43,7 @@ from typing import Final
 
 from codekavach.config.models.ingest import DEFAULT_REPORT_DIR
 from codekavach.core.models import ChangeSet, Language
-from codekavach.core.notices import ignore_rules_notice
+from codekavach.core.notices import changed_left_out_notice, ignore_rules_notice
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.stage import StageCategory
@@ -207,6 +207,9 @@ def _narrow(
     unread = report.unread.intersection([*change.by_path(), *change.deleted])
     unread |= {p for p in change.by_path() if is_source_name(p) and report.in_closed_directory(p)}
     change = change.model_copy(update={"unread": tuple(sorted(unread))})
+    left_out = {p for p in change.by_path() if is_source_name(p)} - unread - {f.path for f in files}
+    if left_out and ctx.state_dir is not None:
+        add_notices(ctx.state_dir, ctx.scan_id, [changed_left_out_notice(len(left_out))])
     if options.include_deleted:
         report.diff_deleted = len(change.deleted)
     if options.diff_files_only or change.kind == "files":

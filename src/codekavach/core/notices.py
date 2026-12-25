@@ -28,6 +28,7 @@ NOT_REVIEWED: Final = "code_findings_not_reviewed"
 ENGINE_NOTE: Final = "engine_note"
 IGNORE_RULES_CHANGED: Final = "ignore_rules_changed"
 CHANGED_NOT_READ: Final = "changed_files_not_read"
+CHANGED_LEFT_OUT: Final = "changed_files_left_out"
 TERMS_IN_CLEAR: Final = "l1_sends_business_terms"
 L1_SENDS_TERMS: Final = (
     "At L1 your code is sent with its own names, comments and text, and a business term is hidden "
@@ -107,6 +108,17 @@ def changed_not_read_notice(count: int, *, compared: bool = True) -> Notice:
         f"{said}: too large, too deep below the project, too slow to parse, too many syntax "
         "errors, binary content, an unknown text encoding or a link to a file of another kind. "
         f"Nothing was looked for in {them}, so review {them} by hand.",
+    )
+
+
+def changed_left_out_notice(count: int) -> Notice:
+    """Source files of the change under review lie where the settings say not to look."""
+    files, them = ("one source file", "it") if count == 1 else (f"{count} source files", "them")
+    return Notice(
+        CHANGED_LEFT_OUT,
+        f"This change adds or alters {files} in a place that the scan leaves out (scan.include, "
+        f"scan.exclude or an ignore file). Nothing was looked for in {them}, and the gate does not "
+        f"count {them}.",
     )
 
 
