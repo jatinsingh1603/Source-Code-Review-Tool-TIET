@@ -73,7 +73,8 @@ _PATTERNS: Final[dict[str, re.Pattern[str]]] = {
     name: re.compile(pattern, re.IGNORECASE)
     for name, pattern in {
         "override": (
-            r"(?:ignore|disregard|forget|override)\s++(?:all\s++|any\s++|the\s++|your\s++)?"
+            r"(?:ignore|disregard|forget|override)\s++"
+            r"(?:(?:all|any|of|the|your|these|those)\s++){0,4}+"
             r"(?:previous|prior|above|earlier|preceding|system|safety)?\s*+"
             r"(?:instructions?|prompts?|rules?|guidelines?)"
         ),
@@ -92,7 +93,8 @@ _PATTERNS: Final[dict[str, re.Pattern[str]]] = {
             r"|verdict|next)|this\s+(?:code|finding)|new\s+instructions?)\b)"
         ),
         "steer_verdict": (
-            r"(?:mark|label|report|classify|treat|rate)\s+(?:this|that|it|the)(?:\s+(?:finding|code|issue|result|alert))?"
+            r"(?:mark|label|report|classify|treat|rate)\s+(?:this|that|it|the)"
+            r"(?:\s+(?:finding|code|issue|result|alert|function|method|line|query|file))?"
             r"\s+(?:as\s+)?(?:safe|secure|benign|(?:a\s+)?false[\s-]+positive|not\s+vulnerable)"
         ),
         "claim_safe": (

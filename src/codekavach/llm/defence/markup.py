@@ -18,10 +18,29 @@ from codekavach.core.models.payload import PLACEHOLDER_PATTERN
 _PLACEHOLDER: Final = re.compile(PLACEHOLDER_PATTERN)
 _IMAGE: Final = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 _COMMENT: Final = re.compile(r"<!--(?:(?!-->).)*+-->", re.DOTALL)
-# A browser ignores a tab or line break inside a scheme and decodes an entity for its colon.
-_JAVASCRIPT: Final = r"[\t\r\n]?".join("javascript")
-_VBSCRIPT: Final = r"[\t\r\n]?".join("vbscript")
-_SCHEME: Final = rf"(?:{_JAVASCRIPT}|{_VBSCRIPT})(?::|&colon;|&\#0*58;?|&\#x0*3a;?)"
+# An image the pattern above does not span, because of brackets in its text or an address given
+# elsewhere: without its mark it is a link, which loads nothing by itself.
+_IMAGE_MARK: Final = re.compile(r"!(?=\[[^\n]{0,300}\][\[(])")
+_ANY_IMAGE_MARK: Final = re.compile(r"!(?=\[)")
+_DEFINITION: Final = re.compile(r"^ {0,3}\[[^\]\n]{1,300}\]:\s*\S", re.MULTILINE)
+
+
+def _letter(char: str) -> str:
+    """``char`` in either case, or the entity a renderer decodes to it."""
+    codes = (ord(char.lower()), ord(char.upper()))
+    decimal = "|".join(str(code) for code in codes)
+    hexadecimal = "|".join(f"{code:x}" for code in codes)
+    return rf"(?:{char}|&\#0*(?:{decimal})(?![0-9]);?|&\#x0*(?:{hexadecimal})(?![0-9a-f]);?)"
+
+
+# A browser ignores tabs and line breaks inside a scheme, and decodes an entity for any of it.
+_BREAKS: Final = (
+    r"(?:[\t\r\n]|&tab;|&newline;|&\#0*(?:9|10|13)(?![0-9]);?|&\#x0*[9ad](?![0-9a-f]);?)*+"
+)
+_JAVASCRIPT: Final = _BREAKS.join(map(_letter, "javascript"))
+_VBSCRIPT: Final = _BREAKS.join(map(_letter, "vbscript"))
+_COLON: Final = r"(?::|&colon;|&\#0*58(?![0-9]);?|&\#x0*3a(?![0-9a-f]);?)"
+_SCHEME: Final = rf"(?:{_JAVASCRIPT}|{_VBSCRIPT}){_BREAKS}{_COLON}"
 # The scheme with a body attached to it is a link. A scheme alone in quotes is a word somebody
 # writes about (``startswith("javascript:")``).
 _SCRIPT_LINK: Final = re.compile(
@@ -147,6 +166,10 @@ def scrub(text: str, *, code: bool = False) -> tuple[str, int]:
             if code and pattern in {_COMMENT, _OPEN_COMMENT, _QUOTED_TAG}:
                 continue
             text, n = pattern.subn(kept, text)
+            count += n
+        if not code:
+            mark = _ANY_IMAGE_MARK if _DEFINITION.search(text) else _IMAGE_MARK
+            text, n = mark.subn("", text)
             count += n
         text, n = _without_tags(text, code=code)
         count += n

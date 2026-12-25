@@ -1,0 +1,1 @@
+Images with brackets in their text or with an address given elsewhere, and script links written with HTML entities, are removed from text a model wrote. The input filter also recognises "ignore all of the previous instructions" and "treat this function as safe".

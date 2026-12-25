@@ -1,5 +1,6 @@
 """Adversarial model answers against the output defence: what a steered model might write."""
 
+import html
 import json
 import re
 from collections.abc import Callable
@@ -223,10 +224,14 @@ def test_prose_that_only_looks_like_markup_is_kept(prose: str) -> None:
         'javascript:"alert"+1',
         "java<b>script:alert(1)",
         "java<!-- x -->script:alert(1)",
+        "[x](&#106;avascript:alert(1))",
+        "[x](&#x4A;ava&#83;cript&#0058;alert(1))",
+        "[x](java&Tab;&NewLine;script:alert(1))",
+        "[x](v&#10;bscript:msgbox(1))",
     ],
 )
 def test_a_disguised_script_link_is_removed(link: str) -> None:
-    kept = "".join(scrub_text(f"See {link} now").lower().split())
+    kept = "".join(html.unescape(scrub_text(f"See {link} now")).lower().split())
     assert "script:" not in kept and "script&" not in kept
 
 
@@ -255,6 +260,24 @@ def test_no_html_element_is_left_in_prose(tag: str) -> None:
     kept = scrub_text(f"Before {tag}")
     assert kept.startswith("Before") and not re.search(r"<[A-Za-z/!]", kept)
     assert "onclick" not in kept and "onerror" not in kept and "evil.example" not in kept
+
+
+@pytest.mark.parametrize(
+    "image",
+    [
+        r"![a\]b](http://evil.example/p.png)",
+        "![a [b] c](http://evil.example/p.png)",
+        "![a][r]\n\n[r]: http://evil.example/p.png",
+        "![r]\n\n[r]: http://evil.example/p.png",
+    ],
+)
+def test_an_image_with_brackets_or_an_address_elsewhere_is_no_image_afterwards(image: str) -> None:
+    assert "![" not in scrub_text(f"See {image}")
+
+
+def test_an_exclamation_mark_before_a_bracket_stays_where_no_image_is() -> None:
+    for prose in ("Use items![0] here.", "Wait![1]", "if (![1, 2].includes(x))"):
+        assert scrub_text(prose) == prose
 
 
 def test_a_tag_somebody_writes_about_keeps_its_name() -> None:
