@@ -39,6 +39,15 @@ CASES: list[tuple[str, str, str, ExampleStatus, ExampleReason | None]] = [
         "still_present",
         None,
     ),
+    # and a test of another value says nothing about this one
+    (
+        "+ shown +",
+        "python",
+        "if not name or order not in ALLOWED:\n    raise ValueError()\n"
+        f"""cursor.execute("{SQL}'" + name + "' ORDER BY " + order)""",
+        "still_present",
+        None,
+    ),
     (
         "+ shown +",
         "python",

@@ -295,6 +295,7 @@
                 "sanitiser_off_path",
                 "sanitiser_wrong_kind",
                 "sanitiser_unproven",
+                "sanitiser_partial",
                 "operation_not_shown",
                 "check_failed"
               ],

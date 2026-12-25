@@ -8,6 +8,7 @@ const PROBLEMS: Record<string, () => string> = {
   sanitiser_off_path: () => t("evidenceNote.sanitiser_off_path"),
   sanitiser_wrong_kind: () => t("evidenceNote.sanitiser_wrong_kind"),
   sanitiser_unproven: () => t("evidenceNote.sanitiser_unproven"),
+  sanitiser_partial: () => t("evidenceNote.sanitiser_partial"),
   operation_not_shown: () => t("evidenceNote.operation_not_shown"),
   check_failed: () => t("evidenceNote.check_failed"),
 };

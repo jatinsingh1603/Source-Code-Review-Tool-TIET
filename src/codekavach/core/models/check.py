@@ -21,6 +21,7 @@ RationaleProblem = Literal[
     "sanitiser_off_path",
     "sanitiser_wrong_kind",
     "sanitiser_unproven",
+    "sanitiser_partial",
     "operation_not_shown",
     "check_failed",
 ]
@@ -45,6 +46,10 @@ PROBLEM_WORDS: Final[dict[RationaleProblem, str]] = {
     "sanitiser_wrong_kind": "the check it names does not protect against this kind of flaw",
     "sanitiser_unproven": (
         "nothing shows that the check it names makes the value safe or rejects a bad one"
+    ),
+    "sanitiser_partial": (
+        "the check it names covers one value, and another one from outside gets to the same call "
+        "without a check"
     ),
     "operation_not_shown": (
         "the flaw is something missing, and the model was not shown every step of the function "

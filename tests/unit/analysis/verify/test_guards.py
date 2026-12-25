@@ -225,6 +225,19 @@ def g15():
     if not q.endswith(".txt"):
         abort(404)
     return open(q).read()
+
+def g16(cursor):
+    n16 = request.args.get("n")
+    if n16 != request.args.get("again"):
+        abort(400)
+    cursor.execute("SELECT 16 WHERE a='" + n16 + "'")
+
+def g17(cursor):
+    n17 = request.args["n"]
+    sort17 = request.args["sort"]
+    if sort17 not in ALLOWED:
+        abort(400)
+    cursor.execute("SELECT 17 WHERE a='" + n17 + "' ORDER BY " + sort17)
 """,
     "checked.js": """\
 const { exec } = require('child_process');
@@ -259,6 +272,17 @@ app.get('/f', (req, res) => {
   const h6 = req.query.host;
   if (!h6.endsWith('.example.com')) { return res.status(400).end(); }
   exec('ping 6 ' + h6);
+});
+app.get('/g', (req, res) => {
+  const h7 = req.query.host;
+  const mode = req.query.mode;
+  if (!GOOD.includes(mode)) { return res.status(400).end(); }
+  exec('ping 7 ' + h7 + mode);
+});
+app.get('/h', (req, res) => {
+  const h8 = req.query.host;
+  if (!GOOD.includes(req.query.host)) { return res.status(400).end(); }
+  exec('ping 8 ' + h8);
 });
 """,
     "main.go": """\
@@ -376,6 +400,12 @@ CASES: list[tuple[str, str, str, str, RationaleProblem | None]] = [
     ("n13", "checked.py", "startswith", "n13.startswith", UNPROVEN),  # the rest is open
     ("link", "checked.py", "endswith", "host.endswith", None),
     ("q", "checked.py", "endswith", "q.endswith", UNPROVEN),  # ../../secret.txt
+    # the sender of the value sends what it is compared with too
+    ("n16", "checked.py", "n16", "n16 != ", UNPROVEN),
+    # another value of the same call is tested, not the one the finding is about
+    ("n17", "checked.py", "ALLOWED", "sort17 not in", OFF_PATH),
+    ("h7", "checked.js", "includes", "GOOD.includes(mode)", OFF_PATH),
+    ("h8", "checked.js", "includes", "GOOD.includes(req.query.host)", None),
     ("h6", "checked.js", "endsWith", "h6.endsWith", UNPROVEN),
     ("h1", "checked.js", "includes", "GOOD.includes", None),
     ("h2", "checked.js", "indexOf", "GOOD.indexOf", None),

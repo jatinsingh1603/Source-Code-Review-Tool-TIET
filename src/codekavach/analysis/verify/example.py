@@ -101,6 +101,7 @@ _SHELL: Final = re.compile(
     r"""["'](?:cmd|powershell|pwsh)(?:\.exe)?["']"""
 )
 """A call that asks for a shell, or starts one itself."""
+_SEED: Final = "example."
 _OWN: Final = frozenset({"self", "cls", "this", "super"})
 
 
@@ -407,7 +408,7 @@ class ExampleChecker:
             if text.is_function:  # it says itself what comes from outside
                 names &= {*function.params, *function.captured}
             seeds = {
-                name: Seed(f"example.{name}", "example", "outside value") for name in sorted(names)
+                name: Seed(f"{_SEED}{name}", "example", "outside value") for name in sorted(names)
             }
             flows += propagate_bound(
                 function,
@@ -474,7 +475,7 @@ def _guarded(module: IRModule, flow: FlowWitness, binding: Binding) -> bool:
             == (place.start_line, place.start_col)
         ]
         if sites:
-            view = FunctionFlow(function, sites)
+            view = _about(FunctionFlow(function, sites), flow)
             return any(
                 Reader(binding.words, view, gate.site, contexts_of([flow.sink.kind])).tells(
                     gate.branch.condition, holds=gate.holds
@@ -482,6 +483,13 @@ def _guarded(module: IRModule, flow: FlowWitness, binding: Binding) -> bool:
                 for gate, _ in view.gates
             )
     return True  # the call is not in the text itself: nobody can say
+
+
+def _about(view: FunctionFlow, flow: FlowWitness) -> FunctionFlow:
+    """``view`` for the name that ``flow`` starts from: a test of another name does not guard it."""
+    name = flow.source_id.removeprefix(_SEED)
+    ours = next((origin for origin in view.read if origin.name == name), None)
+    return view if ours is None else view.only(ours._replace(steps=()))
 
 
 def _as_arguments(module: IRModule, text: _Text, flow: FlowWitness) -> bool:

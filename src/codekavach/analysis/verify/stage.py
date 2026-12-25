@@ -122,7 +122,7 @@ class VerifyStage:
     """Checks what every restored answer rests on, and the code it proposes."""
 
     name = "verify"
-    version = "3"  # 3: a guard has to say what the value is; examples are looked at harder
+    version = "4"  # 4: every value of the finding has to be checked, not one of them
     requires = frozenset({keys.CANDIDATES})
     optional_requires = frozenset(
         {

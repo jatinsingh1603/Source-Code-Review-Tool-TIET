@@ -11,9 +11,12 @@ questions from the control flow graph and the def-use chains of the taint engine
 
 A call that ends the function (``abort(400)``, ``sys.exit()``) leads nowhere. ``about`` can also be
 asked of parameters: ``value`` names those that hold the value of a function that only checks it.
+``only(origin)`` is the same function seen for one of the values that a target reads: a test of
+another one says nothing about it.
 """
 
 from collections.abc import Iterable
+from copy import copy
 from functools import cached_property
 from typing import NamedTuple
 
@@ -26,6 +29,7 @@ from codekavach.analysis.taint.defuse import (
 )
 from codekavach.analysis.taint.ir import Assign, Branch, Call, Expr, IRFunction, Place, Stmt
 from codekavach.analysis.verify.guards import leaves
+from codekavach.analysis.verify.origins import Origin, Origins, Outside, Start, start_of
 
 
 class Gate(NamedTuple):
@@ -40,8 +44,15 @@ class FunctionFlow:
     """What leads to ``targets``, the dangerous statements of one function."""
 
     def __init__(
-        self, function: IRFunction, targets: Iterable[Site], *, value: Iterable[str] = ()
+        self,
+        function: IRFunction,
+        targets: Iterable[Site],
+        *,
+        value: Iterable[str] = (),
+        outside: Outside = lambda _: False,
+        enters: Iterable[Start] = (),
     ) -> None:
+        """``outside`` and ``enters`` say where values come in from outside (``origins.py``)."""
         self.function = function
         self.targets = frozenset(targets)
         self._info = analyse(function)
@@ -56,6 +67,33 @@ class FunctionFlow:
         if wanted:
             self._definitions = {d for d in self._info.parameters if d.place.base in wanted}
             self._free = set()
+        self.origins = Origins(function, self._info, outside=outside, enters=enters)
+        self._only: Origin | None = None
+
+    def only(self, origin: Origin) -> "FunctionFlow":
+        """This function, with ``origin`` as the only value that anybody asks about."""
+        found = copy(self)
+        found._only = origin
+        return found
+
+    @cached_property
+    def read(self) -> set[Origin]:
+        """Every value that the targets read."""
+        return {
+            origin
+            for site in self.targets
+            for origin in self.origins.of(self._reads(site, target=True), site)
+        }
+
+    def taken_at(self, start: Start) -> set[Origin]:
+        """The values that the statements which begin at ``start`` take or bring in."""
+        return {
+            origin
+            for block in self.function.blocks
+            for index, stmt in enumerate(block.stmts)
+            if start_of(stmt) == start
+            for origin in self.origins.given_by(stmt, Site(block.id, index))
+        }
 
     def at(self, site: Site) -> Stmt:
         """The statement at ``site``."""
@@ -124,10 +162,28 @@ class FunctionFlow:
 
     def about(self, site: Site) -> bool:
         """Whether ``site`` reads a value that a target reads too."""
-        return any(self.is_value(place, site) for place in self._reads(site, target=False))
+        same = self.is_value if self._only is None else self._holds
+        return any(same(place, site) for place in self._reads(site, target=False))
+
+    def _holds(self, place: Place, site: Site) -> bool:
+        """Whether ``place`` is made of the one value this view is about."""
+        only = self._only
+        return only is not None and any(
+            only.same(origin) for origin in self.origins.of([place], site)
+        )
+
+    def from_outside(self, place: Place, site: Site) -> bool:
+        """Whether ``place``, read at ``site``, is made of something else that a caller chose."""
+        ours = self.read if self._only is None else {self._only}
+        there = self.origins.of([place], site)
+        return not any(one.same(other) for one in there for other in ours) and any(
+            origin.kind == "outside" for origin in there
+        )
 
     def is_value(self, place: Place, site: Site) -> bool:
         """Whether ``place``, read at ``site``, is what a target reads too."""
+        if self._only is not None and not self._holds(place, site):
+            return False
         found = self._info.definitions(place, site.block, site.index)
         if found:
             return bool(self._definitions.intersection(found))
@@ -135,6 +191,8 @@ class FunctionFlow:
 
     def reads_value(self, place: Place, site: Site) -> bool:
         """Whether ``place``, read at ``site``, is that value or was made from it."""
+        if self._only is not None:
+            return self._holds(place, site)
         seen: set[tuple[str, Site]] = set()
         pending = [(place, site)]
         while pending:

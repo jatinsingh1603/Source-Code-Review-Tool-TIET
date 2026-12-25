@@ -5,7 +5,8 @@ something about what the value *is*. ``if name is None: return`` keeps the progr
 a missing value, and every hostile text passes it. ``tells`` reads the condition of a branch in the
 sense in which the program goes on to the call:
 
-* the value equals something, or is found in a list: that settles what it can be;
+* the value equals something, or is found in a list: that settles what it can be, unless whoever
+  sends the value also sends what it is compared with;
 * the value begins or ends with something: that settles where an address goes and in which directory
   a file is, and nothing about the rest of a query, a command or a page;
 * a function that is given the value decided: ``fullmatch(pattern, name)``, ``is_safe(name)``. Its
@@ -76,6 +77,14 @@ _ENDS: Final = frozenset(
 )
 """Functions that look at one end of a text."""
 
+_MATCHES: Final = frozenset(
+    {
+        *("fullmatch", "match", "search", "test", "matches", "exec", "preg_match", "IsMatch"),
+        *("MatchString", "matchAll", "findall", "find"),
+    }
+)
+"""Functions that hold a text against a pattern."""
+
 _LEAVES: Final = frozenset(
     {
         *("sys.exit", "os._exit", "os.abort", "builtins.exit", "builtins.quit", "exit", "quit"),
@@ -105,6 +114,10 @@ class View(Protocol):
 
     def is_value(self, place: Place, site: Site) -> bool:
         """Whether ``place`` is what the dangerous statement reads."""
+        ...
+
+    def from_outside(self, place: Place, site: Site) -> bool:
+        """Whether ``place`` holds something else that comes from outside."""
         ...
 
     def defined(self, place: Place, site: Site) -> list[tuple[Expr | Call, Site]]:
@@ -167,6 +180,10 @@ class Reader:
         if name in _ABOUT_PRESENCE or name in self._words.strings or name in self._words.reads:
             return False
         given = [*call.args, *(value for _, value in call.kwargs)]
+        if name in _FINDS | _BEGINS | _ENDS | _MATCHES and any(
+            self._is_open(item) for item in (*given, call.receiver) if item is not None
+        ):
+            return False
         in_arguments = any(self._reads(item) for item in given)
         in_receiver = call.receiver is not None and self._reads(call.receiver)
         if name in _BEGINS | _ENDS:
@@ -180,6 +197,8 @@ class Reader:
         left, right = condition.operands
         operator = condition.operator
         same = operator in _SAME | _OTHER and (operator in _SAME) is holds
+        if self._is_open(left) or self._is_open(right):
+            return False
         if operator in {"in", "not in"}:
             return same and self._reads(left) and not self._reads(right)
         for value, other in ((left, right), (right, left)):
@@ -230,6 +249,12 @@ class Reader:
             if any(last_segment(call.callee.text) in _ABOUT_PRESENCE for call in calls):
                 return False
         return True
+
+    def _is_open(self, expr: Expr) -> bool:
+        """Whether ``expr`` holds something else that whoever sends the value can choose."""
+        if isinstance(expr, Place):
+            return self._view.from_outside(expr, self._site)
+        return isinstance(expr, Op) and any(self._is_open(item) for item in expr.operands)
 
     def _reads(self, expr: Expr) -> bool:
         if isinstance(expr, Place):

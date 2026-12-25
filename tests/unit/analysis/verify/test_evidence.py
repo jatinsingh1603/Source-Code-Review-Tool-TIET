@@ -1,12 +1,13 @@
 """A dismissal counts only when what it rests on is in the code, on the path, and fits (#247)."""
 
+import json
 from pathlib import Path
 
 import pytest
 
 from codekavach.analysis.verify.evidence import names_in
 from codekavach.core.models import Language, Location
-from codekavach.core.models.check import RationaleProblem
+from codekavach.core.models.check import PROBLEM_WORDS, RationaleProblem
 from codekavach.core.pipeline import keys
 from codekavach.privacy.restore.models import DroppedClaim
 from tests.support.evidence_scan import Analysed, analysed
@@ -179,3 +180,12 @@ def test_nothing_missing_is_dismissed_by_who_did_not_see_the_operation(
         assert "was not shown every step of the function" in check.rationale_text
     # a confirmation does not need the rest: the flaw is what the model did see
     assert project.check(candidate, vulnerable=True, shown=shown).problem is None
+
+
+def test_the_dashboard_has_words_for_every_problem() -> None:
+    root = Path(__file__).parents[4] / "ui" / "src"
+    words = json.loads((root / "i18n" / "en-GB.json").read_text(encoding="utf-8"))
+    note = (root / "components" / "EvidenceNote.tsx").read_text(encoding="utf-8")
+    for problem in PROBLEM_WORDS:
+        assert words[f"evidenceNote.{problem}"]
+        assert f'{problem}: () => t("evidenceNote.{problem}")' in note

@@ -627,6 +627,7 @@ ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
         "codekavach.analysis.verify.example",
         "codekavach.analysis.verify.flow",
         "codekavach.analysis.verify.guards",
+        "codekavach.analysis.verify.origins",
         "codekavach.analysis.verify.stage",
         "codekavach.config.models.analysis",
         "codekavach.core.models.access",
