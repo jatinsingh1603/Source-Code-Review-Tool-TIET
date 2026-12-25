@@ -169,10 +169,11 @@ def _discovery_limits(summary: ScanSummary) -> list[str]:
             "Discovery was on, but no function was chosen for it: none that an entry point "
             "reaches was left without a finding and free to be sent."
         ]
+    asked, answered = summary.discovery_planned, summary.discovery_reviewed
     return [
-        f"Discovery asked the model about {summary.discovery_planned} functions no rule had "
-        f"flagged, and {summary.discovery_reviewed} were answered. The rest of the code was "
-        "examined by rules and data-flow analysis only."
+        f"Discovery asked the model about {asked} function{'' if asked == 1 else 's'} no rule had "
+        f"flagged, and {answered} {'was' if answered == 1 else 'were'} answered. The rest of the "
+        "code was examined by rules and data-flow analysis only."
     ]
 
 

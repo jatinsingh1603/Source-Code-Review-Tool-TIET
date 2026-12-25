@@ -105,6 +105,7 @@ class Origins:
     def _of(self, reads: list[_Read], site: Site, cleans: Cleans | None = None) -> set[Origin]:
         found: set[Origin] = set()
         seen: set[tuple[_Read, Site]] = set()
+        followed: set[tuple[Definition, tuple[str, ...]]] = set()  # many reads share one of them
         pending = [(read, site) for read in reads]
         while pending:
             read, where = pending.pop()
@@ -117,8 +118,11 @@ class Origins:
             if not known or len(made) < len(known):
                 found.add(self._entry(read.whole(), where))
             for item in made:
-                stmt = self._stmts[item.site.block][item.site.index]
                 rest = _shortened((*_rest(place, item), *read.steps))
+                if (item, rest) in followed:
+                    continue
+                followed.add((item, rest))
+                stmt = self._stmts[item.site.block][item.site.index]
                 if isinstance(stmt, Call):
                     if cleans is not None and cleans(item.site, stmt):
                         continue

@@ -1,5 +1,8 @@
 """A check of one value does not excuse another one in the same query or command (issue 247)."""
 
+import time
+from pathlib import Path
+
 import pytest
 
 from codekavach.core.models import Location
@@ -210,3 +213,24 @@ def test_every_value_of_the_finding_has_to_be_checked(  # noqa: PLR0917
     checks = [project.check(item, sanitiser=(name, place)) for item in candidates]
     assert [check.problem for check in checks] == problems
     assert [check.dismissal_set_aside for check in checks] == [p is not None for p in problems]
+
+
+def test_a_long_function_with_many_values_is_checked_in_bounded_time(tmp_path: Path) -> None:
+    names = range(30)
+    source = "\n".join(
+        [
+            "from flask import request, abort",
+            "def long(cursor):",
+            *(f"    v{i} = request.args['a{i}']" for i in names),
+            *(f"    if v{i} not in ALLOWED:\n        abort(400)" for i in names if i),
+            "    q = 'SELECT '",
+            *(f"    if v{i % 30}:\n        q = q + v{i % 30}" for i in range(300)),
+            "    cursor.execute(q)\n",
+        ]
+    )
+    project = analysed(tmp_path / "long", {"app.py": source})
+    candidate = project.candidate("cursor.execute(q)")
+    started = time.monotonic()
+    check = project.check(candidate, sanitiser=("ALLOWED", project.line("app.py", "if v1 not")))
+    assert check.dismissal_set_aside  # the finding is about v0, which nothing looks at
+    assert time.monotonic() - started < 20
