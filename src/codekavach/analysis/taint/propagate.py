@@ -73,6 +73,7 @@ from codekavach.analysis.taint.state import (
 )
 from codekavach.analysis.taint.strings import (
     ANY_CONTEXT,
+    BRACES,
     CLOSED_PREFIX,
     ELEMENT_READS,
     ESCAPED_QUOTES,
@@ -804,6 +805,11 @@ def _in_place(
         before = state.text_of(call.receiver)
     if words.strings.get(method) == "format":
         return _formatted(run, call, args, state, before)
+    if words.strings.get(method) == "join" and call.receiver is not None:
+        before = state.text_of(
+            _built(run, call.receiver)
+        )  # ``AppendJoin``: what the list is behind
+        return [_placed(run, facts, (), state, before) for facts in args]
     if method in words.appenders or words.strings.get(method) == "concat":
         return [_placed(run, f, call.args[:at], state, before) for at, f in enumerate(args)]
     return args
@@ -813,16 +819,29 @@ def _formatted(
     run: _Run, call: Call, args: list[Facts], state: TaintState, start: frozenset[str]
 ) -> list[Facts]:
     """What ``sprintf("id = '%s'", $id)`` is given, each value seen where it is put."""
-    first = call.args[0] if call.args else None
-    text = first.shape if isinstance(first, Const) and first.kind == "str" else None
+    first = _format_at(run, call)
+    text = _written(call.args[first]) if first < len(call.args) else None
     if text is None or len(text) >= MAX_SHAPE:
         return args
     seen: dict[int, list[Facts]] = {}
-    for before, at in places_of(text, braces=run.binding.language == "csharp"):
+    for before, place in places_of(text, braces=run.binding.language == "csharp"):
+        at = first + place
         if at < len(args) and args[at]:
             behind = followed(start, frozenset({before}))
             seen.setdefault(at, []).append(_placed(run, args[at], (), state, behind))
     return [_least_cleared(seen[at]) if at in seen else facts for at, facts in enumerate(args)]
+
+
+def _written(value: Expr) -> str | None:
+    """The text of a string that is written out."""
+    return value.shape if isinstance(value, Const) and value.kind == "str" else None
+
+
+def _format_at(run: _Run, call: Call) -> int:
+    """Which argument is the format: .NET takes a culture before it."""
+    if run.binding.language != "csharp" or len(call.args) < 2 or _written(call.args[0]) is not None:
+        return 0
+    return 1 if BRACES.search(_written(call.args[1]) or "") is not None else 0
 
 
 def _built(run: _Run, place: Place) -> Place:
@@ -839,7 +858,8 @@ def _text_made(
     given = call.receiver if not call.args else call.args[0]
     if call.receiver is not None and method in words.appenders:
         target = _built(run, call.receiver)
-        parts = call.args[:1] if operation == "format" else call.args
+        at = _format_at(run, call)
+        parts = call.args[at : at + 1] if operation == "format" else call.args
         text = joined(parts, state, state.text_of(target))
         return target, followed(text, frozenset({" "})) if method.endswith("Line") else text
     if call.callee.text.removeprefix("new ") in words.text_builders:
@@ -847,7 +867,8 @@ def _text_made(
         sized = first is None or (isinstance(first, Const) and first.kind == "int")
         return call.result, NO_TEXT if first is None or sized else texts_of(first, state)
     if operation == "format":
-        return None, joined(call.args[:1], state)
+        at = _format_at(run, call)
+        return None, joined(call.args[at : at + 1], state)
     if operation == "concat":
         before = NO_TEXT if call.receiver is None else state.text_of(call.receiver)
         return None, joined(call.args, state, before)

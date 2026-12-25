@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using MySql.Data.MySqlClient;
@@ -101,5 +102,49 @@ public class StepsController : ControllerBase
         var text = new StringBuilder("SELECT name FROM users ");
         text.AppendFormat("WHERE id = {0}", id);
         return new MySqlCommand(text.ToString(), connection).ExecuteScalar(); // taint: http_param.sql
+    }
+
+    // the culture stands before the format
+    [HttpGet("k")]
+    public object? FormatOfACulture([FromQuery] string id)
+    {
+        var safe = MySqlHelper.EscapeString(id);
+        var sql = string.Format(CultureInfo.InvariantCulture, "SELECT name FROM users WHERE id = {0}", safe);
+        return new MySqlCommand(sql, connection).ExecuteScalar(); // taint: http_param.sql
+    }
+
+    [HttpGet("l")]
+    public object? AddedFormatOfACulture([FromQuery] string id)
+    {
+        var safe = MySqlHelper.EscapeString(id);
+        var text = new StringBuilder("SELECT name FROM users WHERE ");
+        text.AppendFormat(CultureInfo.InvariantCulture, "kind = '{0}' AND id = {0}", safe);
+        return new MySqlCommand(text.ToString(), connection).ExecuteScalar(); // taint: http_param.sql
+    }
+
+    [HttpGet("m")]
+    public object? FormatOfACultureBetweenQuotes([FromQuery] string id)
+    {
+        var safe = MySqlHelper.EscapeString(id);
+        var sql = string.Format(CultureInfo.InvariantCulture, "SELECT name FROM users WHERE id = '{0}'", safe);
+        return new MySqlCommand(sql, connection).ExecuteScalar();
+    }
+
+    [HttpGet("n")]
+    public object? Joined([FromQuery] string id)
+    {
+        var safe = MySqlHelper.EscapeString(id);
+        var text = new StringBuilder("SELECT name FROM users WHERE id IN (");
+        text.AppendJoin(", ", new[] { "0", safe }).Append(')');
+        return new MySqlCommand(text.ToString(), connection).ExecuteScalar(); // taint: http_param.sql
+    }
+
+    [HttpGet("o")]
+    public object? JoinedBetweenQuotes([FromQuery] string id)
+    {
+        var safe = MySqlHelper.EscapeString(id);
+        var text = new StringBuilder("SELECT name FROM users WHERE id IN ('");
+        text.AppendJoin("', '", new[] { "0", safe }).Append("')");
+        return new MySqlCommand(text.ToString(), connection).ExecuteScalar();
     }
 }
