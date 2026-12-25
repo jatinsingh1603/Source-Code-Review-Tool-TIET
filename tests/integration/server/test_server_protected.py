@@ -98,8 +98,13 @@ def server(tmp_path_factory: pytest.TempPathFactory) -> Any:
 
 
 def test_registered_code_is_kept_back_in_scans_and_reviews(server: Server) -> None:
-    early = server.call("POST", "/code", json={"path": "core"})
+    # Another test may have scanned the shared project already: a project of its own has no scan.
+    unscanned = server.new_project("unscanned")
+    early = server.client.post(
+        f"{API}/projects/{unscanned}/protected/code", json={"path": "core"}, headers=server.auditor
+    )
     assert early.status_code == 409 and early.json()["error"]["code"] == "no_scan"
+    assert server.call("DELETE").status_code == 200
     before = server.scan()
     assert before["payloads"] == 3
 
@@ -158,9 +163,8 @@ def test_values_are_hashed_and_never_come_back(server: Server) -> None:
 
 
 def test_a_changed_or_moved_document_stops_egress_until_it_is_removed(server: Server) -> None:
-    if not server.call("GET").json()["entries"]:
-        server.scan()
-        assert server.call("POST", "/code", json={"path": "core"}).status_code == 201
+    server.scan()
+    assert server.call("POST", "/code", json={"path": "core"}).status_code == 201
     state = server.client.app.state.server  # type: ignore[attr-defined]
     other = server.new_project("another")
     with state.db.transaction() as session:
