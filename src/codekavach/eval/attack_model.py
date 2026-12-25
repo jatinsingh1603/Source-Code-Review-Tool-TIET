@@ -120,6 +120,10 @@ class Question:
     texts: tuple[str, ...]
     variables: Mapping[str, str] = field(default_factory=dict)
     seed: int = 0
+    own: tuple[str, ...] = ()
+    """The names of the variables whose text is a constant of the tool, such as a list of labels."""
+    structured: bool = False
+    """Whether one of the payloads is a configuration file or SQL and no code."""
 
     def __repr__(self) -> str:
         return f"Question({self.name}, {len(self.hashes)} payloads)"
@@ -319,10 +323,15 @@ class _Task:
         return sha256_hex(template(self._question.name))
 
     def static_text(self, payload: SanitisedPayload) -> tuple[str, ...]:
-        """The wording itself. What fills it in is not in here, so the guard reads that too."""
+        """The wording itself. What fills it in is not in here, so the guard reads that too.
+
+        The closed lists of labels are wording: a client's class ``Claims`` is not disclosed by the
+        label ``claims-handling``, and a guard that thought so blocked the whole attack.
+        """
         del payload
         pieces = template(self._question.name).split("{{")
-        return (pieces[0], *(piece.partition("}}")[2] for piece in pieces[1:]))
+        lists = (self._question.variables[name] for name in self._question.own)
+        return (pieces[0], *(piece.partition("}}")[2] for piece in pieces[1:]), *lists)
 
 
 class ProviderAttacker:
@@ -358,7 +367,9 @@ class ProviderAttacker:
             payload = (
                 facts_payload([f"payloads: {max(1, len(question.hashes))}"])
                 if apart
-                else recorded_payload(self._reader, question.hashes, self._level)
+                else recorded_payload(
+                    self._reader, question.hashes, self._level, structured=question.structured
+                )
             )
             request = self._provider.prepare(task, payload)
         except (ProviderError, ValueError) as error:

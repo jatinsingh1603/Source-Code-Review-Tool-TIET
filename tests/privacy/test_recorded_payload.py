@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from codekavach.core.models.canonical import sha256_hex
-from codekavach.core.models.enums import PrivacyLevel
+from codekavach.core.models.enums import EgressOutcome, PrivacyLevel
 from codekavach.core.models.text import SanitisedText
 from codekavach.eval import leakage, scanrun
 from codekavach.eval.controls import RunControls
@@ -26,12 +26,18 @@ ORIGINAL = "harvest_quota"
 class Ledger:
     """A reader over a table; a changed text keeps its old hash, as in a tampered ledger."""
 
-    def __init__(self, texts: dict[str, str], level: PrivacyLevel = PrivacyLevel.L3) -> None:
-        self.texts, self.level = texts, level
+    def __init__(
+        self,
+        texts: dict[str, str],
+        level: PrivacyLevel = PrivacyLevel.L3,
+        outcome: EgressOutcome = EgressOutcome.SENT,
+    ) -> None:
+        self.texts, self.level, self.outcome = texts, level, outcome
 
     def records_for_payload(self, payload_hash: str) -> tuple[Any, ...]:
         assert payload_hash in self.texts
-        return (SimpleNamespace(level=PrivacyLevel.L4), SimpleNamespace(level=self.level))
+        levels = (PrivacyLevel.L4, self.level)
+        return tuple(SimpleNamespace(level=level, outcome=self.outcome) for level in levels)
 
     def payload_text(self, payload_hash: str) -> SanitisedText | None:
         found = self.texts.get(payload_hash)
@@ -63,6 +69,14 @@ def test_a_text_prepared_at_a_weaker_level_is_not_sent_as_a_stricter_one() -> No
     assert recorded_payload(reader, [digest], PrivacyLevel.L1).level is PrivacyLevel.L1
     with pytest.raises(RecordedPayloadError, match="weaker level"):
         recorded_payload(reader, [digest], PrivacyLevel.L3)
+
+
+def test_a_text_that_the_guard_blocked_is_not_sent_by_an_attack() -> None:
+    digest = sha256_hex(ORIGINAL)
+    reader: Any = Ledger({digest: ORIGINAL}, outcome=EgressOutcome.BLOCKED)
+    with pytest.raises(RecordedPayloadError, match="blocked") as raised:
+        recorded_payload(reader, [digest], PrivacyLevel.L3)
+    assert ORIGINAL not in str(raised.value)
 
 
 def test_a_file_at_l0_is_in_no_payload_of_an_evaluation(

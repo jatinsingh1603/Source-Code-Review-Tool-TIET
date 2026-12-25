@@ -25,10 +25,12 @@ from codekavach.core.models.slice import CodeSlice
 from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
+from codekavach.ingest.langdetect import detect_language
 from codekavach.ingest.models import SourceFile
 from codekavach.parsing.callgraph import CallGraph
 from codekavach.parsing.symbols import SymbolsArtefact, SymbolTable
 from codekavach.privacy.egress.ledger import LedgerReader, open_reader
+from codekavach.privacy.slicing.forms import form_of
 
 _PAYLOAD_OUTCOMES = frozenset(
     {EgressOutcome.SENT, EgressOutcome.BLOCKED, EgressOutcome.NOT_SENT_DRY_RUN}
@@ -54,6 +56,13 @@ class PayloadView:
     task: str | None = None
     prompt_tokens: int = 0
     completion_tokens: int | None = None
+
+    @property
+    def structured(self) -> bool:
+        """Whether the text is a configuration file or SQL, written word by word, and no code."""
+        return any(
+            form_of(path, detect_language(path, b"")) is not None for path, _, _ in self.basis
+        )
 
     @property
     def sent(self) -> bool:

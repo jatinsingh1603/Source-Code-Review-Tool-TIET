@@ -6,6 +6,7 @@ answer of the model is scripted, so nothing here needs a network.
 
 import json
 import logging
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ from codekavach.eval.attack_model import Question, read_answer
 from codekavach.eval.attackers import ATTACKERS, MODEL_ATTACKERS, NEEDS, RATES, SCORED
 from codekavach.eval.controls import RunControls
 from codekavach.eval.datasets.layouts import load_dataset
+from codekavach.eval.domain import DomainTruth
 from codekavach.eval.errors import EvaluationError, PrivacyRefusal
 from codekavach.eval.leakage import ModelPlan, leakage_markdown, run_leakage
 from codekavach.eval.reconstruction import compare
@@ -122,6 +124,37 @@ def test_a_question_that_holds_an_original_is_blocked(
         unknown = model.attacker.ask(Question("names", ("0" * 64,), ("",), {"TOKENS": "fn_1"}))
     assert answer.data is None and str(answer.missing).startswith("blocked:")
     assert unknown.missing == "not_prepared", "a text the scan did not record cannot be asked about"
+
+
+def test_public_words_and_the_lists_of_labels_do_not_stop_an_attack(
+    farm: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The client's names ``image`` and ``accounting`` are neither the key nor the label."""
+    (farm / "app.py").write_text(
+        SOURCE.replace("weigh_harvest", "accounting").replace("granary_label", "image")
+    )
+    (farm / "deploy").mkdir()
+    (farm / "deploy" / "pod.yaml").write_text(
+        "apiVersion: v1\nkind: Pod\nmetadata:\n  name: granary\nspec:\n  containers:\n"
+        "    - name: granary\n      image: registry.example/granary:latest\n"
+        "      securityContext:\n        privileged: true\n"
+    )
+    dataset, art = scanned(farm, tmp_path, "L2")
+    dataset = replace(
+        dataset,
+        domain=DomainTruth("banking", "bank", "accounting", ("harvest",), "A farm."),
+    )
+    reply = {"names": [], "sector": ["banking"], "purpose": [], "summary": "", "code": "x"}
+    answer = RawResponse(200, json.dumps({"content": reply}).encode())
+    monkeypatch.setattr(MockProvider, "respond", lambda *_a: answer)
+    assert {payload.structured for payload in art.payloads} == {True, False}
+    with leakage._attack_tools(art, ModelPlan("mock")) as (judge, model):
+        assert model is not None
+        for name in MODEL_ATTACKERS:
+            attack = leakage._attack_input(dataset, art, judge, model.fresh())
+            found = ATTACKERS[name](attack)
+            assert found["status"] == "measured", found
+            assert found["run"]["without_answer"] == {}, name
 
 
 def test_the_judge_may_speak_of_the_business(

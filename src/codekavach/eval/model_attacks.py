@@ -161,6 +161,7 @@ def attack_names(
                     tuple(piece.text for piece in pieces),
                     {"TOKENS": ", ".join(asked), "PUBLIC": ", ".join(names) or "none"},
                     seed,
+                    structured=any(piece.structured for piece in pieces),
                 )
                 for token, guess in _guesses(model.ask(question), asked).items():
                     answered[token] = _grade(judge, token, guess)
@@ -212,6 +213,8 @@ def attack_domain(
                 "PURPOSES": ", ".join(LABELS["purpose"]),
             },
             seed,
+            own=("SECTORS", "ORGANISATIONS", "PURPOSES"),
+            structured=any(piece.structured for piece in pieces),
         )
         answer = model.ask(question).data or {}
         for label, scored in label_scores(answer, truth).items():
@@ -288,7 +291,14 @@ def attack_code(
                 sent[name].append(value)
         tries: dict[str, list[float]] = defaultdict(list)
         for seed in seeds:
-            question = Question("rewrite", (piece.payload_hash,), (piece.text,), {}, seed)
+            question = Question(
+                "rewrite",
+                (piece.payload_hash,),
+                (piece.text,),
+                {},
+                seed,
+                structured=piece.structured,
+            )
             guess = (model.ask(question).data or {}).get("code")
             parts = compare(guess if isinstance(guess, str) else "", code, language)
             for name, value in parts.items():
