@@ -8,12 +8,14 @@ app = Flask(__name__)
 BASE = "/data"
 KINDS = {"daily", "weekly"}
 
+
 @app.route("/a")
 def a():
     p = os.path.realpath(os.path.join(BASE, request.args["f"]))
     if not p.startswith(BASE + os.sep):
         abort(400)
     return open(p).read()
+
 
 @app.route("/b")
 def b():
@@ -22,12 +24,14 @@ def b():
         abort(400)
     return open(p).read()
 
+
 @app.route("/c")
 def c():
     p = os.path.join(BASE, request.args["f"])
     if not p.startswith("/data/"):
         abort(400)
     return open(p).read()  # taint: http_param.path
+
 
 @app.route("/d")
 def d():
@@ -36,12 +40,14 @@ def d():
         return "no", 400
     return open(p).read()
 
+
 @app.route("/e")
 def e():
     p = os.path.realpath(os.path.join(BASE, request.args["f"]))
     if not p.startswith(BASE + os.sep):
         app.logger.warning("outside")
     return open(p).read()  # taint: http_param.path
+
 
 @app.route("/f")
 def f():
@@ -50,15 +56,18 @@ def f():
         abort(400)
     return open(p).read()  # taint: http_param.path
 
+
 @app.route("/g")
 def g():
     return open(inside(request.args["f"])).read()
+
 
 def inside(name):
     p = os.path.realpath(os.path.join(BASE, name))
     if not p.startswith(BASE + os.sep):
         raise ValueError
     return p
+
 
 @app.route("/h")
 def h():
@@ -67,6 +76,7 @@ def h():
     if not p.startswith(start):
         abort(400)
     return open(p).read()  # taint: http_param.path
+
 
 @app.route("/i")
 def i():

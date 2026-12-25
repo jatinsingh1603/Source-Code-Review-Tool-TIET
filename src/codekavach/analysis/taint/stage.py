@@ -261,7 +261,7 @@ class AnalyseTaintStage:
     """Taint analysis of Python, JavaScript and TypeScript projects (E17-02, E17-03)."""
 
     name = "analyse-taint"
-    version = "13"
+    version = "14"
     requires = frozenset({keys.FILES, keys.SYMBOLS})
     optional_requires = frozenset({keys.AST, keys.CALL_GRAPH})
     provides = frozenset(

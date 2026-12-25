@@ -117,6 +117,18 @@ by name and the candidate carries `taint.sink_match=method`. `needs_type: true` 
 so the entry matches only when the class of the object is known. Give it to a static method
 (`org.bson.Document.parse`) and to a method name that many libraries share.
 
+In Python and JavaScript nothing declares what a library returns, so for an entry with `needs_type`
+the code has to show where the object was made: by the class itself, or by a function in `made_by`
+(`asyncpg.create_pool.acquire`; `pymongo.MongoClient.*` for all that is reached from it). With
+`receiver: true` the object of the call is the dangerous part (`path.read_text()`), and `unless` lists
+arguments that make the call harmless, by name or index (`unless: {Loader: [SafeLoader]}`).
+
+Take the names from the public documentation of the library and give its address in `documentation`
+at the top of the file. Each sink needs a line in `tests/fixtures/taint/<language>` that reaches it and
+one that calls it safely; `tests/integration/taint/test_known_calls.py` names the entries without.
+Then run `python -m codekavach.analysis.rules.coverage`, which writes the list of
+[dangerous calls](../docs/reference/rule-coverage.md#dangerous-calls).
+
 The `nosql` context is about query operators, not quotes: `{"$ne": null}` needs an object, so any
 value turned into text or a number is harmless there. A source may list `covers` for contexts in
 which it arrives harmless; a route parameter is always text and covers `nosql`. A sanitiser with

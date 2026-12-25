@@ -1,40 +1,165 @@
 id: python.stdlib
 language: python
 framework: stdlib
+documentation:
+  - https://docs.python.org/3/library/subprocess.html
+  - https://docs.python.org/3/library/os.html
+  - https://docs.python.org/3/library/pty.html
+  - https://docs.python.org/3/library/asyncio-subprocess.html
+  - https://docs.python.org/3/library/asyncio-eventloop.html
+  - https://docs.python.org/3/library/functions.html
+  - https://docs.python.org/3/library/importlib.html
+  - https://docs.python.org/3/library/runpy.html
+  - https://docs.python.org/3/library/timeit.html
+  - https://docs.python.org/3/library/code.html
+  - https://docs.python.org/3/library/pickle.html
+  - https://docs.python.org/3/library/marshal.html
+  - https://docs.python.org/3/library/shelve.html
+  - https://docs.python.org/3/library/io.html
+  - https://docs.python.org/3/library/codecs.html
+  - https://docs.python.org/3/library/shutil.html
+  - https://docs.python.org/3/library/tarfile.html
+  - https://docs.python.org/3/library/glob.html
+  - https://docs.python.org/3/library/linecache.html
+  - https://docs.python.org/3/library/pathlib.html
+  - https://docs.python.org/3/library/urllib.request.html
+  - https://docs.python.org/3/library/http.client.html
+  - https://docs.python.org/3/library/socket.html
+  - https://docs.python.org/3/library/ftplib.html
+  - https://docs.python.org/3/library/xml.etree.elementtree.html
+  - https://docs.python.org/3/library/xml.dom.minidom.html
+  - https://docs.python.org/3/library/xml.dom.pulldom.html
+  - https://docs.python.org/3/library/xml.sax.html
 sources:
   - {id: python.source.input, type: cli, symbol: builtins.input}
   - {id: python.source.argv, type: cli, symbol: sys.argv}
   - {id: python.source.environ, type: environment, symbol: os.environ}
 sinks:
-  - {id: python.sink.shell.os.system, symbol: os.system, arg: 0, context: shell}
-  - {id: python.sink.shell.os.popen, symbol: os.popen, arg: 0, context: shell}
-  - {id: python.sink.shell.subprocess.run, symbol: subprocess.run, arg: 0, context: shell}
-  - {id: python.sink.shell.subprocess.call, symbol: subprocess.call, arg: 0, context: shell}
-  - {id: python.sink.shell.subprocess.popen, symbol: subprocess.Popen, arg: 0, context: shell}
-  - {id: python.sink.shell.subprocess.check-output, symbol: subprocess.check_output, arg: 0, context: shell}
-  - {id: python.sink.shell.subprocess.check-call, symbol: subprocess.check_call, arg: 0, context: shell}
+  # commands
+  - {id: python.sink.shell.os.system, symbol: os.system, arg: 0, context: shell, kwargs: [command]}
+  - {id: python.sink.shell.os.popen, symbol: os.popen, arg: 0, context: shell, kwargs: [cmd]}
+  - {id: python.sink.shell.subprocess.run, symbol: subprocess.run, arg: 0, context: shell, kwargs: [args]}
+  - {id: python.sink.shell.subprocess.call, symbol: subprocess.call, arg: 0, context: shell, kwargs: [args]}
+  - {id: python.sink.shell.subprocess.popen, symbol: subprocess.Popen, arg: 0, context: shell, kwargs: [args]}
+  - {id: python.sink.shell.subprocess.check-output, symbol: subprocess.check_output, arg: 0, context: shell, kwargs: [args]}
+  - {id: python.sink.shell.subprocess.check-call, symbol: subprocess.check_call, arg: 0, context: shell, kwargs: [args]}
+  - {id: python.sink.shell.subprocess.getoutput, symbol: subprocess.getoutput, arg: 0, context: shell, kwargs: [cmd]}
+  - {id: python.sink.shell.subprocess.getstatusoutput, symbol: subprocess.getstatusoutput, arg: 0, context: shell, kwargs: [cmd]}
+  # the program that these start; what follows is an argument of it
+  - {id: python.sink.shell.os.execl, symbol: os.execl, arg: 0, context: shell}
+  - {id: python.sink.shell.os.execle, symbol: os.execle, arg: 0, context: shell}
+  - {id: python.sink.shell.os.execlp, symbol: os.execlp, arg: 0, context: shell}
+  - {id: python.sink.shell.os.execlpe, symbol: os.execlpe, arg: 0, context: shell}
+  - {id: python.sink.shell.os.execv, symbol: os.execv, arg: 0, context: shell}
+  - {id: python.sink.shell.os.execve, symbol: os.execve, arg: 0, context: shell}
+  - {id: python.sink.shell.os.execvp, symbol: os.execvp, arg: 0, context: shell}
+  - {id: python.sink.shell.os.execvpe, symbol: os.execvpe, arg: 0, context: shell}
+  - {id: python.sink.shell.os.posix-spawn, symbol: os.posix_spawn, arg: 0, context: shell}
+  - {id: python.sink.shell.os.posix-spawnp, symbol: os.posix_spawnp, arg: 0, context: shell}
+  - {id: python.sink.shell.os.spawnl, symbol: os.spawnl, arg: 1, context: shell}
+  - {id: python.sink.shell.os.spawnle, symbol: os.spawnle, arg: 1, context: shell}
+  - {id: python.sink.shell.os.spawnlp, symbol: os.spawnlp, arg: 1, context: shell}
+  - {id: python.sink.shell.os.spawnlpe, symbol: os.spawnlpe, arg: 1, context: shell}
+  - {id: python.sink.shell.os.spawnv, symbol: os.spawnv, arg: 1, context: shell}
+  - {id: python.sink.shell.os.spawnve, symbol: os.spawnve, arg: 1, context: shell}
+  - {id: python.sink.shell.os.spawnvp, symbol: os.spawnvp, arg: 1, context: shell}
+  - {id: python.sink.shell.os.spawnvpe, symbol: os.spawnvpe, arg: 1, context: shell}
+  - {id: python.sink.shell.os.startfile, symbol: os.startfile, arg: 0, context: shell}
+  - {id: python.sink.shell.pty.spawn, symbol: pty.spawn, arg: 0, context: shell, kwargs: [argv]}
+  - {id: python.sink.shell.asyncio.create-subprocess-shell, symbol: asyncio.create_subprocess_shell, arg: 0, context: shell, kwargs: [cmd]}
+  - {id: python.sink.shell.asyncio.create-subprocess-exec, symbol: asyncio.create_subprocess_exec, arg: 0, context: shell, kwargs: [program]}
+  - {id: python.sink.shell.asyncio.loop-subprocess-shell, symbol: asyncio.AbstractEventLoop.subprocess_shell, arg: 1, context: shell, kwargs: [cmd]}
+  - {id: python.sink.shell.asyncio.loop-subprocess-exec, symbol: asyncio.AbstractEventLoop.subprocess_exec, arg: 1, context: shell}
+  # code
   - {id: python.sink.code.eval, symbol: builtins.eval, arg: 0}
   - {id: python.sink.code.exec, symbol: builtins.exec, arg: 0}
-  - {id: python.sink.deserialise.pickle-loads, symbol: pickle.loads, arg: 0, context: deserialisation}
-  - {id: python.sink.deserialise.pickle-load, symbol: pickle.load, arg: 0, context: deserialisation}
+  - {id: python.sink.code.compile, symbol: builtins.compile, arg: 0, kwargs: [source]}
+  - {id: python.sink.code.import, symbol: builtins.__import__, arg: 0, kwargs: [name]}
+  - {id: python.sink.code.import-module, symbol: importlib.import_module, arg: 0, kwargs: [name]}
+  - {id: python.sink.code.runpy-run-path, symbol: runpy.run_path, arg: 0, kwargs: [path_name]}
+  - {id: python.sink.code.runpy-run-module, symbol: runpy.run_module, arg: 0, kwargs: [mod_name]}
+  - {id: python.sink.code.timeit, symbol: timeit.timeit, arg: 0, kwargs: [stmt, setup]}
+  - {id: python.sink.code.timeit-repeat, symbol: timeit.repeat, arg: 0, kwargs: [stmt, setup]}
+  - {id: python.sink.code.interpreter-runsource, symbol: code.InteractiveInterpreter.runsource, arg: 0, kwargs: [source]}
+  # objects made of data
+  - {id: python.sink.deserialise.pickle-loads, symbol: pickle.loads, arg: 0, context: deserialisation, kwargs: [data]}
+  - {id: python.sink.deserialise.pickle-load, symbol: pickle.load, arg: 0, context: deserialisation, kwargs: [file]}
+  - {id: python.sink.deserialise.pickle-unpickler, symbol: pickle.Unpickler, arg: 0, context: deserialisation, kwargs: [file]}
   - {id: python.sink.deserialise.marshal-loads, symbol: marshal.loads, arg: 0, context: deserialisation}
-  - {id: python.sink.deserialise.shelve-open, symbol: shelve.open, arg: 0, context: deserialisation}
-  - {id: python.sink.deserialise.dill-loads, symbol: dill.loads, arg: 0, context: deserialisation}
-  - {id: python.sink.path.open, symbol: builtins.open, arg: 0, context: path}
-  - {id: python.sink.path.os-remove, symbol: os.remove, arg: 0, context: path}
-  - {id: python.sink.path.shutil-copy, symbol: shutil.copy, arg: 0, context: path}
-  - {id: python.sink.http.urlopen, symbol: urllib.request.urlopen, arg: 0, context: url}
-  - {id: python.sink.http.requests-get, symbol: requests.get, arg: 0, context: url}
-  - {id: python.sink.http.requests-post, symbol: requests.post, arg: 0, context: url}
-  - {id: python.sink.http.requests-put, symbol: requests.put, arg: 0, context: url}
-  - {id: python.sink.http.requests-delete, symbol: requests.delete, arg: 0, context: url}
-  - {id: python.sink.http.requests-head, symbol: requests.head, arg: 0, context: url}
-  - {id: python.sink.http.requests-request, symbol: requests.request, arg: 1, context: url}
-  - {id: python.sink.http.httpx-get, symbol: httpx.get, arg: 0, context: url}
-  - {id: python.sink.http.httpx-post, symbol: httpx.post, arg: 0, context: url}
-  - {id: python.sink.yaml.load, symbol: yaml.load, arg: 0, context: deserialisation}
-  - {id: python.sink.xml.etree-parse, symbol: xml.etree.ElementTree.parse, arg: 0, context: xml}
-  - {id: python.sink.xml.etree-fromstring, symbol: xml.etree.ElementTree.fromstring, arg: 0, context: xml}
+  - {id: python.sink.deserialise.marshal-load, symbol: marshal.load, arg: 0, context: deserialisation}
+  - {id: python.sink.deserialise.shelve-open, symbol: shelve.open, arg: 0, context: deserialisation, kwargs: [filename]}
+  # files. A function that takes two paths is dangerous in both
+  - {id: python.sink.path.open, symbol: builtins.open, arg: 0, context: path, kwargs: [file]}
+  - {id: python.sink.path.io-open, symbol: io.open, arg: 0, context: path, kwargs: [file]}
+  - {id: python.sink.path.os-open, symbol: os.open, arg: 0, context: path, kwargs: [path]}
+  - {id: python.sink.path.codecs-open, symbol: codecs.open, arg: 0, context: path, kwargs: [filename]}
+  - {id: python.sink.path.os-remove, symbol: os.remove, arg: 0, context: path, kwargs: [path]}
+  - {id: python.sink.path.os-unlink, symbol: os.unlink, arg: 0, context: path, kwargs: [path]}
+  - {id: python.sink.path.os-rmdir, symbol: os.rmdir, arg: 0, context: path, kwargs: [path]}
+  - {id: python.sink.path.os-removedirs, symbol: os.removedirs, arg: 0, context: path, kwargs: [name]}
+  - {id: python.sink.path.os-mkdir, symbol: os.mkdir, arg: 0, context: path, kwargs: [path]}
+  - {id: python.sink.path.os-makedirs, symbol: os.makedirs, arg: 0, context: path, kwargs: [name]}
+  - {id: python.sink.path.os-listdir, symbol: os.listdir, arg: 0, context: path, kwargs: [path]}
+  - {id: python.sink.path.os-scandir, symbol: os.scandir, arg: 0, context: path, kwargs: [path]}
+  - {id: python.sink.path.os-walk, symbol: os.walk, arg: 0, context: path, kwargs: [top]}
+  - {id: python.sink.path.os-chmod, symbol: os.chmod, arg: 0, context: path, kwargs: [path]}
+  - {id: python.sink.path.os-chown, symbol: os.chown, arg: 0, context: path, kwargs: [path]}
+  - {id: python.sink.path.os-truncate, symbol: os.truncate, arg: 0, context: path, kwargs: [path]}
+  - {id: python.sink.path.os-utime, symbol: os.utime, arg: 0, context: path, kwargs: [path]}
+  - {id: python.sink.path.os-rename, symbol: os.rename, context: path}
+  - {id: python.sink.path.os-renames, symbol: os.renames, context: path}
+  - {id: python.sink.path.os-replace, symbol: os.replace, context: path}
+  - {id: python.sink.path.os-symlink, symbol: os.symlink, context: path}
+  - {id: python.sink.path.os-link, symbol: os.link, context: path}
+  - {id: python.sink.path.shutil-copy, symbol: shutil.copy, context: path}
+  - {id: python.sink.path.shutil-copy2, symbol: shutil.copy2, context: path}
+  - {id: python.sink.path.shutil-copyfile, symbol: shutil.copyfile, context: path}
+  - {id: python.sink.path.shutil-copytree, symbol: shutil.copytree, context: path}
+  - {id: python.sink.path.shutil-move, symbol: shutil.move, context: path}
+  - {id: python.sink.path.shutil-unpack-archive, symbol: shutil.unpack_archive, context: path}
+  - {id: python.sink.path.shutil-make-archive, symbol: shutil.make_archive, context: path}
+  - {id: python.sink.path.shutil-rmtree, symbol: shutil.rmtree, arg: 0, context: path, kwargs: [path]}
+  - {id: python.sink.path.tarfile-open, symbol: tarfile.open, arg: 0, context: path, kwargs: [name]}
+  - {id: python.sink.path.glob, symbol: glob.glob, arg: 0, context: path, kwargs: [pathname]}
+  - {id: python.sink.path.iglob, symbol: glob.iglob, arg: 0, context: path, kwargs: [pathname]}
+  - {id: python.sink.path.linecache-getline, symbol: linecache.getline, arg: 0, context: path, kwargs: [filename]}
+  # the path is the object
+  - {id: python.sink.path.pathlib-read-text, symbol: pathlib.Path.read_text, context: path, receiver: true}
+  - {id: python.sink.path.pathlib-read-bytes, symbol: pathlib.Path.read_bytes, context: path, receiver: true}
+  - {id: python.sink.path.pathlib-write-text, symbol: pathlib.Path.write_text, context: path, receiver: true}
+  - {id: python.sink.path.pathlib-write-bytes, symbol: pathlib.Path.write_bytes, context: path, receiver: true}
+  - {id: python.sink.path.pathlib-iterdir, symbol: pathlib.Path.iterdir, context: path, receiver: true}
+  - {id: python.sink.path.pathlib-unlink, symbol: pathlib.Path.unlink, context: path, receiver: true}
+  - {id: python.sink.path.pathlib-open, symbol: pathlib.Path.open, context: path, receiver: true, needs_type: true, made_by: [pathlib.PosixPath, pathlib.WindowsPath, pathlib.Path.cwd, pathlib.Path.home, pathlib.Path.resolve, pathlib.Path.absolute, pathlib.Path.expanduser, pathlib.Path.joinpath, pathlib.Path.with_name, pathlib.Path.with_suffix, pathlib.Path.parent]}
+  - {id: python.sink.path.pathlib-mkdir, symbol: pathlib.Path.mkdir, context: path, receiver: true, needs_type: true, made_by: [pathlib.PosixPath, pathlib.WindowsPath, pathlib.Path.cwd, pathlib.Path.home, pathlib.Path.resolve, pathlib.Path.absolute, pathlib.Path.expanduser, pathlib.Path.joinpath, pathlib.Path.with_name, pathlib.Path.with_suffix, pathlib.Path.parent]}
+  - {id: python.sink.path.pathlib-rmdir, symbol: pathlib.Path.rmdir, context: path, receiver: true, needs_type: true, made_by: [pathlib.PosixPath, pathlib.WindowsPath, pathlib.Path.cwd, pathlib.Path.home, pathlib.Path.resolve, pathlib.Path.absolute, pathlib.Path.expanduser, pathlib.Path.joinpath, pathlib.Path.with_name, pathlib.Path.with_suffix, pathlib.Path.parent]}
+  - {id: python.sink.path.pathlib-touch, symbol: pathlib.Path.touch, context: path, receiver: true, needs_type: true, made_by: [pathlib.PosixPath, pathlib.WindowsPath, pathlib.Path.cwd, pathlib.Path.home, pathlib.Path.resolve, pathlib.Path.absolute, pathlib.Path.expanduser, pathlib.Path.joinpath, pathlib.Path.with_name, pathlib.Path.with_suffix, pathlib.Path.parent]}
+  - {id: python.sink.path.pathlib-chmod, symbol: pathlib.Path.chmod, context: path, receiver: true, needs_type: true, made_by: [pathlib.PosixPath, pathlib.WindowsPath, pathlib.Path.cwd, pathlib.Path.home, pathlib.Path.resolve, pathlib.Path.absolute, pathlib.Path.expanduser, pathlib.Path.joinpath, pathlib.Path.with_name, pathlib.Path.with_suffix, pathlib.Path.parent]}
+  - {id: python.sink.path.pathlib-glob, symbol: pathlib.Path.glob, context: path, receiver: true, needs_type: true, made_by: [pathlib.PosixPath, pathlib.WindowsPath, pathlib.Path.cwd, pathlib.Path.home, pathlib.Path.resolve, pathlib.Path.absolute, pathlib.Path.expanduser, pathlib.Path.joinpath, pathlib.Path.with_name, pathlib.Path.with_suffix, pathlib.Path.parent]}
+  - {id: python.sink.path.pathlib-rglob, symbol: pathlib.Path.rglob, context: path, receiver: true, needs_type: true, made_by: [pathlib.PosixPath, pathlib.WindowsPath, pathlib.Path.cwd, pathlib.Path.home, pathlib.Path.resolve, pathlib.Path.absolute, pathlib.Path.expanduser, pathlib.Path.joinpath, pathlib.Path.with_name, pathlib.Path.with_suffix, pathlib.Path.parent]}
+  - {id: python.sink.path.pathlib-rename, symbol: pathlib.Path.rename, context: path, receiver: true, needs_type: true, made_by: [pathlib.PosixPath, pathlib.WindowsPath, pathlib.Path.cwd, pathlib.Path.home, pathlib.Path.resolve, pathlib.Path.absolute, pathlib.Path.expanduser, pathlib.Path.joinpath, pathlib.Path.with_name, pathlib.Path.with_suffix, pathlib.Path.parent]}
+  - {id: python.sink.path.pathlib-replace, symbol: pathlib.Path.replace, context: path, receiver: true, needs_type: true, made_by: [pathlib.PosixPath, pathlib.WindowsPath, pathlib.Path.cwd, pathlib.Path.home, pathlib.Path.resolve, pathlib.Path.absolute, pathlib.Path.expanduser, pathlib.Path.joinpath, pathlib.Path.with_name, pathlib.Path.with_suffix, pathlib.Path.parent]}
+  - {id: python.sink.path.pathlib-symlink-to, symbol: pathlib.Path.symlink_to, context: path, receiver: true, needs_type: true, made_by: [pathlib.PosixPath, pathlib.WindowsPath, pathlib.Path.cwd, pathlib.Path.home, pathlib.Path.resolve, pathlib.Path.absolute, pathlib.Path.expanduser, pathlib.Path.joinpath, pathlib.Path.with_name, pathlib.Path.with_suffix, pathlib.Path.parent]}
+  # addresses
+  - {id: python.sink.http.urlopen, symbol: urllib.request.urlopen, arg: 0, context: url, kwargs: [url]}
+  - {id: python.sink.http.urlretrieve, symbol: urllib.request.urlretrieve, arg: 0, context: url, kwargs: [url]}
+  - {id: python.sink.http.opener-open, symbol: urllib.request.OpenerDirector.open, arg: 0, context: url, kwargs: [fullurl], needs_type: true, made_by: [urllib.request.build_opener]}
+  - {id: python.sink.http.http-client-http-connection, symbol: http.client.HTTPConnection, arg: 0, context: url, kwargs: [host]}
+  - {id: python.sink.http.http-client-https-connection, symbol: http.client.HTTPSConnection, arg: 0, context: url, kwargs: [host]}
+  - {id: python.sink.http.socket-create-connection, symbol: socket.create_connection, arg: 0, context: url, kwargs: [address]}
+  - {id: python.sink.http.ftplib-ftp, symbol: ftplib.FTP, arg: 0, context: url, kwargs: [host]}
+  - {id: python.sink.http.ftplib-ftp-tls, symbol: ftplib.FTP_TLS, arg: 0, context: url, kwargs: [host]}
+  # XML
+  - {id: python.sink.xml.etree-parse, symbol: xml.etree.ElementTree.parse, arg: 0, context: xml, kwargs: [source]}
+  - {id: python.sink.xml.etree-fromstring, symbol: xml.etree.ElementTree.fromstring, arg: 0, context: xml, kwargs: [text]}
+  - {id: python.sink.xml.etree-xml, symbol: xml.etree.ElementTree.XML, arg: 0, context: xml, kwargs: [text]}
+  - {id: python.sink.xml.etree-iterparse, symbol: xml.etree.ElementTree.iterparse, arg: 0, context: xml, kwargs: [source]}
+  - {id: python.sink.xml.minidom-parse, symbol: xml.dom.minidom.parse, arg: 0, context: xml}
+  - {id: python.sink.xml.minidom-parse-string, symbol: xml.dom.minidom.parseString, arg: 0, context: xml}
+  - {id: python.sink.xml.sax-parse, symbol: xml.sax.parse, arg: 0, context: xml}
+  - {id: python.sink.xml.sax-parse-string, symbol: xml.sax.parseString, arg: 0, context: xml}
+  - {id: python.sink.xml.pulldom-parse, symbol: xml.dom.pulldom.parse, arg: 0, context: xml}
+  - {id: python.sink.xml.pulldom-parse-string, symbol: xml.dom.pulldom.parseString, arg: 0, context: xml}
   - {id: python.sink.weakhash.md5, symbol: hashlib.md5, arg: 0}
   - {id: python.sink.weakhash.sha1, symbol: hashlib.sha1, arg: 0}
 sanitisers:

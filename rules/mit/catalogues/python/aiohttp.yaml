@@ -1,6 +1,8 @@
 id: python.aiohttp
 language: python
 framework: aiohttp
+documentation:
+  - https://docs.aiohttp.org/en/stable/web_reference.html
 entry_points:
   - id: python.aiohttp.add-route
     type: http_handler
@@ -42,3 +44,5 @@ sources:
   - {id: python.aiohttp.self-request-json, type: http_body, pattern: "self.request.json()"}
   - {id: python.aiohttp.self-request-post, type: http_param, pattern: "self.request.post()", covers: [nosql]}
   - {id: python.aiohttp.self-request-text, type: http_body, pattern: "self.request.text()", covers: [nosql]}
+sinks:
+  - {id: python.sink.path.aiohttp-file-response, symbol: aiohttp.web.FileResponse, arg: 0, context: path, kwargs: [path]}

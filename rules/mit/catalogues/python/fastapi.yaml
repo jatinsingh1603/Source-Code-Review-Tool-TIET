@@ -1,6 +1,9 @@
 id: python.fastapi
 language: python
 framework: fastapi
+documentation:
+  - https://fastapi.tiangolo.com/reference/responses/
+  - https://starlette.dev/responses/
 entry_points:
   - id: python.fastapi.route
     type: http_handler
@@ -32,6 +35,9 @@ sources:
   - {id: python.fastapi.request-form, type: http_param, pattern: "request.form()", covers: [nosql]}
   - {id: python.fastapi.request-body, type: http_body, pattern: "request.body()", covers: [nosql]}
 sinks:
-  - {id: python.sink.html.html-response, symbol: fastapi.responses.HTMLResponse, arg: 0, context: html}
-  - {id: python.sink.redirect.redirect-response, symbol: fastapi.responses.RedirectResponse, arg: 0, context: url}
-  - {id: python.sink.path.file-response, symbol: fastapi.responses.FileResponse, arg: 0, context: path}
+  - {id: python.sink.html.html-response, symbol: fastapi.responses.HTMLResponse, arg: 0, context: html, kwargs: [content]}
+  - {id: python.sink.html.starlette-html-response, symbol: starlette.responses.HTMLResponse, arg: 0, context: html, kwargs: [content]}
+  - {id: python.sink.redirect.redirect-response, symbol: fastapi.responses.RedirectResponse, arg: 0, context: url, kwargs: [url]}
+  - {id: python.sink.redirect.starlette-redirect-response, symbol: starlette.responses.RedirectResponse, arg: 0, context: url, kwargs: [url]}
+  - {id: python.sink.path.file-response, symbol: fastapi.responses.FileResponse, arg: 0, context: path, kwargs: [path]}
+  - {id: python.sink.path.starlette-file-response, symbol: starlette.responses.FileResponse, arg: 0, context: path, kwargs: [path]}

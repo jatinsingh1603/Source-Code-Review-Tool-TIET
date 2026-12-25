@@ -5,12 +5,14 @@ from flask import Flask, request, abort
 app = Flask(__name__)
 BASE = "/data"
 
+
 @app.route("/a")
 def a():
     p = os.path.realpath(os.path.join(BASE, request.args["f"]))
     if os.path.commonpath([BASE, p]) != BASE:
         abort(400)
     return open(p).read()
+
 
 @app.route("/b")
 def b():
@@ -19,12 +21,14 @@ def b():
         return open(p).read()
     return "", 404
 
+
 @app.route("/c")
 def c():
     p = os.path.join(BASE, request.args["f"])
     if os.path.commonpath([BASE, p]) != BASE:
         abort(400)
     return open(p).read()  # taint: http_param.path
+
 
 @app.route("/d")
 def d():
@@ -33,12 +37,14 @@ def d():
         abort(400)
     return open(p).read()  # taint: http_param.path
 
+
 @app.route("/e")
 def e():
     p = os.path.realpath(os.path.join(BASE, request.args["f"]))
     if os.path.relpath(p, BASE).startswith(".."):
         abort(400)
     return open(p).read()
+
 
 @app.route("/f")
 def f():
@@ -49,6 +55,7 @@ def f():
         abort(400)
     return open(p).read()
 
+
 @app.route("/g")
 def g():
     p = (Path(BASE) / request.args["f"]).resolve()
@@ -56,12 +63,14 @@ def g():
         abort(400)
     return open(p).read()
 
+
 @app.route("/h")
 def h():
     p = (Path(BASE) / request.args["f"]).resolve()
     if p in Path(BASE).parents:
         abort(400)
     return open(p).read()  # taint: http_param.path
+
 
 @app.route("/i")
 def i():
@@ -71,6 +80,7 @@ def i():
     except ValueError:
         app.logger.warning("outside")
     return open(p).read()  # taint: http_param.path
+
 
 @app.route("/j")
 def j():

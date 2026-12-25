@@ -23,7 +23,9 @@ def b():
 
 @app.route("/c")
 def c():
-    return Markup("<h1>" + re.sub(r'[&<"]', lambda m: NAMES[m.group()], request.args["name"]) + "</h1>")
+    return Markup(
+        "<h1>" + re.sub(r'[&<"]', lambda m: NAMES[m.group()], request.args["name"]) + "</h1>"
+    )
 
 
 @app.route("/d")

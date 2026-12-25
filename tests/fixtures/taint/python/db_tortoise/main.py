@@ -20,7 +20,8 @@ async def orders(name: str):
     await connection.execute_query_dict("SELECT a FROM t WHERE b = ?", [name])
     await connection.execute_script("DELETE FROM " + name)  # taint: http_param.sql
     await connection.execute_script("DELETE FROM t")
-    await connection.execute_insert("INSERT INTO " + name + " VALUES (1)", [])  # taint: http_param.sql
+    text = "INSERT INTO " + name + " VALUES (1)"
+    await connection.execute_insert(text, [])  # taint: http_param.sql
     await connection.execute_insert("INSERT INTO t VALUES (?)", [name])
     await Order.raw(text)  # taint: http_param.sql
     await Order.raw("SELECT a FROM t")

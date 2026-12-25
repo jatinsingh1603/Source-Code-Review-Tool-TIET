@@ -334,7 +334,7 @@ def _copied(value: Expr) -> list[Parts]:
     either = isinstance(value, Op) and (value.style == "bool" or value.operator in {"||", "??"})
     options = value.operands if isinstance(value, Op) and either else (value,)
     if isinstance(value, Op) and value.operator == "/":
-        options = value.operands[:1]
+        return _copied(value.operands[0])
     found = [parts_of(option) for option in options if isinstance(option, Place)]
     return [parts for parts in found if parts is not None]
 

@@ -18,8 +18,8 @@ from codekavach.core.pipeline import keys
 from tests.integration.taint.test_typed_languages import FIXTURES, project
 from tests.support.taint_project import PACK, STAGE, project_context
 
-PROVEN = {"python": {"sql", "nosql"}}
-"""The kinds of sink every entry of which has both fixtures, by language."""
+PROVEN = ("python",)
+"""The languages every entry of which has both fixtures."""
 
 
 def used_in(case: str, root: Path) -> tuple[set[str], set[str]]:
@@ -44,7 +44,7 @@ def used_in(case: str, root: Path) -> tuple[set[str], set[str]]:
     return reached, safe
 
 
-@pytest.mark.parametrize("language", sorted(PROVEN))
+@pytest.mark.parametrize("language", PROVEN)
 def test_every_dangerous_call_has_a_fixture_that_reaches_it_and_a_safe_one(
     language: str, tmp_path: Path
 ) -> None:
@@ -53,7 +53,7 @@ def test_every_dangerous_call_has_a_fixture_that_reaches_it_and_a_safe_one(
         for catalogue in PACK.catalogues
         if catalogue.language == language
         for entry in catalogue.sinks
-        if sink_kind(entry) in PROVEN[language]
+        if sink_kind(entry) is not None
     }
     reached: set[str] = set()
     safe: set[str] = set()

@@ -355,7 +355,10 @@ class Binding:
         symbol = self._symbol_of(call)
         text = call.callee.text.removeprefix("new ")
         found: dict[str, SinkMatch] = {}
-        for entry, name, kind in self._by_name(self.sinks, symbol, text):
+        listed = self._by_name(self.sinks, symbol, text)
+        if symbol is not None:  # ``requests.get`` before the ``get`` of a ``requests.Session``
+            listed.sort(key=lambda item: item[1] != _dotted(symbol))
+        for entry, name, kind in listed:
             known = found.get(kind)
             if known is not None and known.exact:
                 continue
@@ -448,7 +451,7 @@ class Binding:
         parts = name.split(".")
         owner = parts[-2] if len(parts) >= (2 if self.typed else 3) else ""
         class_method = owner in LOWER_CASE_CLASSES or (
-            owner[:1].isupper() and owner not in CAPITALISED_MODULES
+            owner.lstrip("_")[:1].isupper() and owner not in CAPITALISED_MODULES
         )
         if symbol is not None and self.typed:
             return True if self._names(name, symbol) else None

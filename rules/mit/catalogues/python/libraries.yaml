@@ -1,0 +1,156 @@
+id: python.libraries
+language: python
+framework: libraries
+documentation:
+  - https://docs.paramiko.org/en/stable/api/client.html
+  - https://docs.fabfile.org/en/latest/api/connection.html
+  - https://docs.pyinvoke.org/en/stable/api/__init__.html
+  - https://pexpect.readthedocs.io/en/stable/api/pexpect.html
+  - https://anyio.readthedocs.io/en/stable/api.html
+  - https://numexpr.readthedocs.io/en/latest/api.html
+  - https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.query.html
+  - https://pandas.pydata.org/docs/reference/api/pandas.read_pickle.html
+  - https://dill.readthedocs.io/en/latest/dill.html
+  - https://github.com/cloudpipe/cloudpickle
+  - https://joblib.readthedocs.io/en/stable/generated/joblib.load.html
+  - https://jsonpickle.github.io/api.html
+  - https://docs.pytorch.org/docs/stable/generated/torch.load.html
+  - https://pyyaml.org/wiki/PyYAMLDocumentation
+  - https://jinja.palletsprojects.com/en/stable/api/
+  - https://docs.makotemplates.org/en/latest/usage.html
+  - https://www.tornadoweb.org/en/stable/template.html
+  - https://github.com/Tinche/aiofiles
+  - https://requests.readthedocs.io/en/latest/api/
+  - https://www.python-httpx.org/api/
+  - https://docs.aiohttp.org/en/stable/client_reference.html
+  - https://urllib3.readthedocs.io/en/stable/reference/urllib3.poolmanager.html
+  - https://websockets.readthedocs.io/en/stable/reference/asyncio/client.html
+  - https://websocket-client.readthedocs.io/en/latest/core.html
+  - https://playwright.dev/python/docs/api/class-page
+  - https://www.selenium.dev/documentation/webdriver/interactions/navigation/
+  - https://lxml.de/apidoc/lxml.etree.html
+  - https://ldap3.readthedocs.io/en/latest/searches.html
+  - https://www.python-ldap.org/en/latest/reference/ldap.html
+sinks:
+  # commands, here and on other machines
+  - {id: python.sink.shell.paramiko-exec-command, symbol: paramiko.SSHClient.exec_command, arg: 0, context: shell, kwargs: [command], requires: [paramiko]}
+  - {id: python.sink.shell.fabric-run, symbol: fabric.Connection.run, arg: 0, context: shell, kwargs: [command], needs_type: true, made_by: [fabric.connection.Connection], requires: [fabric]}
+  - {id: python.sink.shell.fabric-sudo, symbol: fabric.Connection.sudo, arg: 0, context: shell, kwargs: [command], needs_type: true, made_by: [fabric.connection.Connection], requires: [fabric]}
+  - {id: python.sink.shell.fabric-local, symbol: fabric.Connection.local, arg: 0, context: shell, kwargs: [command], needs_type: true, made_by: [fabric.connection.Connection], requires: [fabric]}
+  - {id: python.sink.shell.invoke-run, symbol: invoke.run, arg: 0, context: shell, kwargs: [command]}
+  - {id: python.sink.shell.invoke-context-run, symbol: invoke.Context.run, arg: 0, context: shell, kwargs: [command], needs_type: true, made_by: [invoke.context.Context], requires: [invoke]}
+  - {id: python.sink.shell.invoke-sudo, symbol: invoke.sudo, arg: 0, context: shell, kwargs: [command]}
+  - {id: python.sink.shell.invoke-context-sudo, symbol: invoke.Context.sudo, arg: 0, context: shell, kwargs: [command], needs_type: true, made_by: [invoke.context.Context], requires: [invoke]}
+  - {id: python.sink.shell.pexpect-spawn, symbol: pexpect.spawn, arg: 0, context: shell, kwargs: [command]}
+  - {id: python.sink.shell.pexpect-run, symbol: pexpect.run, arg: 0, context: shell, kwargs: [command]}
+  - {id: python.sink.shell.anyio-run-process, symbol: anyio.run_process, arg: 0, context: shell, kwargs: [command]}
+  - {id: python.sink.shell.anyio-open-process, symbol: anyio.open_process, arg: 0, context: shell, kwargs: [command]}
+  # expressions that can run code
+  - {id: python.sink.code.numexpr-evaluate, symbol: numexpr.evaluate, arg: 0, kwargs: [ex]}
+  - {id: python.sink.code.pandas-eval, symbol: pandas.eval, arg: 0, kwargs: [expr]}
+  - {id: python.sink.code.pandas-data-frame-query, symbol: pandas.DataFrame.query, arg: 0, kwargs: [expr], needs_type: true, made_by: [pandas.read_csv, pandas.read_json, pandas.read_excel, pandas.read_parquet, pandas.read_sql, pandas.read_sql_query, pandas.read_sql_table, pandas.read_feather, pandas.concat, pandas.merge], requires: [pandas]}
+  - {id: python.sink.code.pandas-data-frame-eval, symbol: pandas.DataFrame.eval, arg: 0, kwargs: [expr], needs_type: true, made_by: [pandas.read_csv, pandas.read_json, pandas.read_excel, pandas.read_parquet, pandas.read_sql, pandas.read_sql_query, pandas.read_sql_table, pandas.read_feather, pandas.concat, pandas.merge], requires: [pandas]}
+  # objects made of data
+  - {id: python.sink.deserialise.dill-loads, symbol: dill.loads, arg: 0, context: deserialisation}
+  - {id: python.sink.deserialise.dill-load, symbol: dill.load, arg: 0, context: deserialisation}
+  - {id: python.sink.deserialise.cloudpickle-loads, symbol: cloudpickle.loads, arg: 0, context: deserialisation}
+  - {id: python.sink.deserialise.cloudpickle-load, symbol: cloudpickle.load, arg: 0, context: deserialisation}
+  - {id: python.sink.deserialise.joblib-load, symbol: joblib.load, arg: 0, context: deserialisation, kwargs: [filename]}
+  - {id: python.sink.deserialise.jsonpickle-decode, symbol: jsonpickle.decode, arg: 0, context: deserialisation, kwargs: [string]}
+  - {id: python.sink.deserialise.jsonpickle-unpickler-decode, symbol: jsonpickle.unpickler.decode, arg: 0, context: deserialisation, kwargs: [string]}
+  - {id: python.sink.deserialise.pandas-read-pickle, symbol: pandas.read_pickle, arg: 0, context: deserialisation, kwargs: [filepath_or_buffer]}
+  - {id: python.sink.deserialise.torch-load, symbol: torch.load, arg: 0, context: deserialisation, kwargs: [f], unless: {weights_only: ["true"]}}
+  - {id: python.sink.yaml.load, symbol: yaml.load, arg: 0, context: deserialisation, kwargs: [stream], unless: {Loader: [SafeLoader, CSafeLoader, BaseLoader, CBaseLoader], "1": [SafeLoader, CSafeLoader, BaseLoader, CBaseLoader]}}
+  - {id: python.sink.deserialise.yaml-load-all, symbol: yaml.load_all, arg: 0, context: deserialisation, kwargs: [stream], unless: {Loader: [SafeLoader, CSafeLoader, BaseLoader, CBaseLoader], "1": [SafeLoader, CSafeLoader, BaseLoader, CBaseLoader]}}
+  - {id: python.sink.deserialise.yaml-unsafe-load, symbol: yaml.unsafe_load, arg: 0, context: deserialisation, kwargs: [stream]}
+  - {id: python.sink.deserialise.yaml-unsafe-load-all, symbol: yaml.unsafe_load_all, arg: 0, context: deserialisation, kwargs: [stream]}
+  # templates
+  - {id: python.sink.template.jinja-template, symbol: jinja2.Template, arg: 0, context: template, kwargs: [source]}
+  - {id: python.sink.template.jinja-from-string, symbol: jinja2.Environment.from_string, arg: 0, context: template, kwargs: [source], requires: [jinja2, flask]}
+  - {id: python.sink.template.mako-template, symbol: mako.template.Template, arg: 0, context: template, kwargs: [text]}
+  - {id: python.sink.template.tornado-template, symbol: tornado.template.Template, arg: 0, context: template, kwargs: [template_string]}
+  # files
+  - {id: python.sink.path.aiofiles-open, symbol: aiofiles.open, arg: 0, context: path, kwargs: [file]}
+  - {id: python.sink.path.aiofiles-os-remove, symbol: aiofiles.os.remove, arg: 0, context: path}
+  - {id: python.sink.path.aiofiles-os-unlink, symbol: aiofiles.os.unlink, arg: 0, context: path}
+  - {id: python.sink.path.aiofiles-os-rmdir, symbol: aiofiles.os.rmdir, arg: 0, context: path}
+  - {id: python.sink.path.aiofiles-os-mkdir, symbol: aiofiles.os.mkdir, arg: 0, context: path}
+  - {id: python.sink.path.aiofiles-os-makedirs, symbol: aiofiles.os.makedirs, arg: 0, context: path}
+  - {id: python.sink.path.aiofiles-os-listdir, symbol: aiofiles.os.listdir, arg: 0, context: path}
+  - {id: python.sink.path.aiofiles-os-scandir, symbol: aiofiles.os.scandir, arg: 0, context: path}
+  - {id: python.sink.path.aiofiles-os-rename, symbol: aiofiles.os.rename, context: path}
+  - {id: python.sink.path.aiofiles-os-replace, symbol: aiofiles.os.replace, context: path}
+  - {id: python.sink.path.anyio-open-file, symbol: anyio.open_file, arg: 0, context: path, kwargs: [file]}
+  # addresses
+  - {id: python.sink.http.requests-get, symbol: requests.get, arg: 0, context: url, kwargs: [url]}
+  - {id: python.sink.http.requests-options, symbol: requests.options, arg: 0, context: url, kwargs: [url]}
+  - {id: python.sink.http.requests-head, symbol: requests.head, arg: 0, context: url, kwargs: [url]}
+  - {id: python.sink.http.requests-post, symbol: requests.post, arg: 0, context: url, kwargs: [url]}
+  - {id: python.sink.http.requests-put, symbol: requests.put, arg: 0, context: url, kwargs: [url]}
+  - {id: python.sink.http.requests-patch, symbol: requests.patch, arg: 0, context: url, kwargs: [url]}
+  - {id: python.sink.http.requests-delete, symbol: requests.delete, arg: 0, context: url, kwargs: [url]}
+  - {id: python.sink.http.requests-request, symbol: requests.request, arg: 1, context: url, kwargs: [url]}
+  - {id: python.sink.http.requests-session-get, symbol: requests.Session.get, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [requests.session, requests.sessions.Session], requires: [requests]}
+  - {id: python.sink.http.requests-session-options, symbol: requests.Session.options, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [requests.session, requests.sessions.Session], requires: [requests]}
+  - {id: python.sink.http.requests-session-head, symbol: requests.Session.head, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [requests.session, requests.sessions.Session], requires: [requests]}
+  - {id: python.sink.http.requests-session-post, symbol: requests.Session.post, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [requests.session, requests.sessions.Session], requires: [requests]}
+  - {id: python.sink.http.requests-session-put, symbol: requests.Session.put, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [requests.session, requests.sessions.Session], requires: [requests]}
+  - {id: python.sink.http.requests-session-patch, symbol: requests.Session.patch, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [requests.session, requests.sessions.Session], requires: [requests]}
+  - {id: python.sink.http.requests-session-delete, symbol: requests.Session.delete, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [requests.session, requests.sessions.Session], requires: [requests]}
+  - {id: python.sink.http.requests-session-request, symbol: requests.Session.request, arg: 1, context: url, kwargs: [url], needs_type: true, made_by: [requests.session, requests.sessions.Session], requires: [requests]}
+  - {id: python.sink.http.httpx-get, symbol: httpx.get, arg: 0, context: url, kwargs: [url]}
+  - {id: python.sink.http.httpx-options, symbol: httpx.options, arg: 0, context: url, kwargs: [url]}
+  - {id: python.sink.http.httpx-head, symbol: httpx.head, arg: 0, context: url, kwargs: [url]}
+  - {id: python.sink.http.httpx-post, symbol: httpx.post, arg: 0, context: url, kwargs: [url]}
+  - {id: python.sink.http.httpx-put, symbol: httpx.put, arg: 0, context: url, kwargs: [url]}
+  - {id: python.sink.http.httpx-patch, symbol: httpx.patch, arg: 0, context: url, kwargs: [url]}
+  - {id: python.sink.http.httpx-delete, symbol: httpx.delete, arg: 0, context: url, kwargs: [url]}
+  - {id: python.sink.http.httpx-request, symbol: httpx.request, arg: 1, context: url, kwargs: [url]}
+  - {id: python.sink.http.httpx-stream, symbol: httpx.stream, arg: 1, context: url, kwargs: [url]}
+  - {id: python.sink.http.httpx-client-get, symbol: httpx.Client.get, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [httpx.AsyncClient], requires: [httpx]}
+  - {id: python.sink.http.httpx-client-options, symbol: httpx.Client.options, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [httpx.AsyncClient], requires: [httpx]}
+  - {id: python.sink.http.httpx-client-head, symbol: httpx.Client.head, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [httpx.AsyncClient], requires: [httpx]}
+  - {id: python.sink.http.httpx-client-post, symbol: httpx.Client.post, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [httpx.AsyncClient], requires: [httpx]}
+  - {id: python.sink.http.httpx-client-put, symbol: httpx.Client.put, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [httpx.AsyncClient], requires: [httpx]}
+  - {id: python.sink.http.httpx-client-patch, symbol: httpx.Client.patch, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [httpx.AsyncClient], requires: [httpx]}
+  - {id: python.sink.http.httpx-client-delete, symbol: httpx.Client.delete, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [httpx.AsyncClient], requires: [httpx]}
+  - {id: python.sink.http.httpx-client-request, symbol: httpx.Client.request, arg: 1, context: url, kwargs: [url], needs_type: true, made_by: [httpx.AsyncClient], requires: [httpx]}
+  - {id: python.sink.http.httpx-client-stream, symbol: httpx.Client.stream, arg: 1, context: url, kwargs: [url], needs_type: true, made_by: [httpx.AsyncClient], requires: [httpx]}
+  - {id: python.sink.http.aiohttp-request, symbol: aiohttp.request, arg: 1, context: url, kwargs: [url]}
+  - {id: python.sink.http.aiohttp-session-get, symbol: aiohttp.ClientSession.get, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [aiohttp.client.ClientSession], requires: [aiohttp]}
+  - {id: python.sink.http.aiohttp-session-options, symbol: aiohttp.ClientSession.options, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [aiohttp.client.ClientSession], requires: [aiohttp]}
+  - {id: python.sink.http.aiohttp-session-head, symbol: aiohttp.ClientSession.head, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [aiohttp.client.ClientSession], requires: [aiohttp]}
+  - {id: python.sink.http.aiohttp-session-post, symbol: aiohttp.ClientSession.post, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [aiohttp.client.ClientSession], requires: [aiohttp]}
+  - {id: python.sink.http.aiohttp-session-put, symbol: aiohttp.ClientSession.put, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [aiohttp.client.ClientSession], requires: [aiohttp]}
+  - {id: python.sink.http.aiohttp-session-patch, symbol: aiohttp.ClientSession.patch, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [aiohttp.client.ClientSession], requires: [aiohttp]}
+  - {id: python.sink.http.aiohttp-session-delete, symbol: aiohttp.ClientSession.delete, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [aiohttp.client.ClientSession], requires: [aiohttp]}
+  - {id: python.sink.http.aiohttp-session-ws-connect, symbol: aiohttp.ClientSession.ws_connect, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [aiohttp.client.ClientSession], requires: [aiohttp]}
+  - {id: python.sink.http.aiohttp-session-request, symbol: aiohttp.ClientSession.request, arg: 1, context: url, kwargs: [url], needs_type: true, made_by: [aiohttp.client.ClientSession], requires: [aiohttp]}
+  - {id: python.sink.http.urllib3-request, symbol: urllib3.request, arg: 1, context: url, kwargs: [url]}
+  - {id: python.sink.http.urllib3-pool-request, symbol: urllib3.PoolManager.request, arg: 1, context: url, kwargs: [url], needs_type: true, made_by: [urllib3.poolmanager.PoolManager, urllib3.ProxyManager], requires: [urllib3]}
+  - {id: python.sink.http.urllib3-pool-urlopen, symbol: urllib3.PoolManager.urlopen, arg: 1, context: url, kwargs: [url], needs_type: true, made_by: [urllib3.poolmanager.PoolManager, urllib3.ProxyManager], requires: [urllib3]}
+  - {id: python.sink.http.websockets-connect, symbol: websockets.connect, arg: 0, context: url, kwargs: [uri]}
+  - {id: python.sink.http.websockets-client-connect, symbol: websockets.client.connect, arg: 0, context: url, kwargs: [uri]}
+  - {id: python.sink.http.websockets-asyncio-client-connect, symbol: websockets.asyncio.client.connect, arg: 0, context: url, kwargs: [uri]}
+  - {id: python.sink.http.websockets-sync-client-connect, symbol: websockets.sync.client.connect, arg: 0, context: url, kwargs: [uri]}
+  - {id: python.sink.http.websocket-create-connection, symbol: websocket.create_connection, arg: 0, context: url, kwargs: [url]}
+  - {id: python.sink.http.playwright-goto, symbol: playwright.async_api.Page.goto, arg: 0, context: url, kwargs: [url], requires: [playwright]}
+  - {id: python.sink.http.selenium-get, symbol: selenium.webdriver.remote.webdriver.WebDriver.get, arg: 0, context: url, kwargs: [url], needs_type: true, made_by: [selenium.webdriver.Chrome, selenium.webdriver.Firefox, selenium.webdriver.Edge, selenium.webdriver.Safari, selenium.webdriver.Ie, selenium.webdriver.Remote], requires: [selenium]}
+  # XML, XPath and LDAP
+  - {id: python.sink.xml.lxml-parse, symbol: lxml.etree.parse, arg: 0, context: xml, kwargs: [source]}
+  - {id: python.sink.xml.lxml-fromstring, symbol: lxml.etree.fromstring, arg: 0, context: xml, kwargs: [text]}
+  - {id: python.sink.xml.lxml-xml, symbol: lxml.etree.XML, arg: 0, context: xml, kwargs: [text]}
+  - {id: python.sink.xml.lxml-iterparse, symbol: lxml.etree.iterparse, arg: 0, context: xml, kwargs: [source]}
+  - {id: python.sink.xml.lxml-objectify-parse, symbol: lxml.objectify.parse, arg: 0, context: xml}
+  - {id: python.sink.xml.lxml-objectify-fromstring, symbol: lxml.objectify.fromstring, arg: 0, context: xml}
+  - {id: python.sink.xpath.lxml-xpath, symbol: lxml.etree.XPath, arg: 0, context: xpath, kwargs: [path]}
+  - {id: python.sink.xpath.lxml-element-xpath, symbol: lxml.etree._Element.xpath, arg: 0, context: xpath, requires: [lxml]}
+  - {id: python.sink.ldap.ldap3-search, symbol: ldap3.Connection.search, arg: 1, context: ldap, kwargs: [search_filter], needs_type: true, made_by: [ldap3.core.connection.Connection], requires: [ldap3]}
+  - {id: python.sink.ldap.python-ldap-search-s, symbol: ldap.ldapobject.LDAPObject.search_s, arg: 2, context: ldap, kwargs: [filterstr], requires: [ldap]}
+  - {id: python.sink.ldap.python-ldap-search-st, symbol: ldap.ldapobject.LDAPObject.search_st, arg: 2, context: ldap, kwargs: [filterstr], requires: [ldap]}
+  - {id: python.sink.ldap.python-ldap-search-ext, symbol: ldap.ldapobject.LDAPObject.search_ext, arg: 2, context: ldap, kwargs: [filterstr], requires: [ldap]}
+  - {id: python.sink.ldap.python-ldap-search-ext-s, symbol: ldap.ldapobject.LDAPObject.search_ext_s, arg: 2, context: ldap, kwargs: [filterstr], requires: [ldap]}
+sanitisers:
+  - {id: python.sanitiser.ldap3-escape-filter-chars, symbol: ldap3.utils.conv.escape_filter_chars, covers: [ldap]}
+  - {id: python.sanitiser.ldap-escape-filter-chars, symbol: ldap.filter.escape_filter_chars, covers: [ldap]}
+  - {id: python.sanitiser.ldap-filter-format, symbol: ldap.filter.filter_format, covers: [ldap]}

@@ -1,6 +1,11 @@
 id: python.django
 language: python
 framework: django
+documentation:
+  - https://docs.djangoproject.com/en/5.2/ref/models/querysets/
+  - https://docs.djangoproject.com/en/5.2/ref/models/expressions/
+  - https://docs.djangoproject.com/en/5.2/ref/templates/api/
+  - https://docs.djangoproject.com/en/5.2/ref/request-response/
 entry_points:
   - {id: python.django.view, type: http_handler, pattern: "django.urls.path($P, $H, ...)", seeds: {params: after_first, object: request}}
   - {id: python.django.re-path, type: http_handler, pattern: "django.urls.re_path($P, $H, ...)", seeds: {params: after_first, object: request}}
@@ -89,8 +94,11 @@ sources:
   - {id: python.django.self-rest-query-params, type: http_param, pattern: "self.request.query_params", covers: [nosql]}
 sinks:
   - {id: python.sink.html.mark-safe, symbol: django.utils.safestring.mark_safe, arg: 0, context: html}
-  - {id: python.sink.redirect.django-redirect, symbol: django.shortcuts.redirect, arg: 0, context: url}
-  - {id: python.sink.redirect.http-redirect, symbol: django.http.HttpResponseRedirect, arg: 0, context: url}
+  - {id: python.sink.redirect.django-redirect, symbol: django.shortcuts.redirect, arg: 0, context: url, kwargs: [to]}
+  - {id: python.sink.redirect.http-redirect, symbol: django.http.HttpResponseRedirect, arg: 0, context: url, kwargs: [redirect_to]}
+  - {id: python.sink.redirect.http-permanent-redirect, symbol: django.http.HttpResponsePermanentRedirect, arg: 0, context: url, kwargs: [redirect_to]}
+  - {id: python.sink.template.django-template, symbol: django.template.Template, arg: 0, context: template, kwargs: [template_string]}
+  - {id: python.sink.template.django-from-string, symbol: django.template.Engine.from_string, arg: 0, context: template, kwargs: [template_code], requires: [django]}
   - {id: python.sink.sql.manager-raw, symbol: django.db.models.Manager.raw, arg: 0, context: sql}
   - {id: python.sink.sql.raw-sql, symbol: django.db.models.expressions.RawSQL, arg: 0, context: sql, kwargs: [sql]}
   - {id: python.sink.sql.queryset-extra, symbol: django.db.models.QuerySet.extra, arg: 0, context: sql, kwargs: [select, where, tables, order_by], requires: [django]}
