@@ -259,8 +259,6 @@ def test_trends_show_posture_new_and_fixed(ready: tuple[TestClient, dict[str, st
     point = next(item for item in body["scans"] if item["scan_id"] == scan_id)
     assert 0 <= point["posture"] <= 100
     assert point["open_total"] == sum(point["open"].values())
-    far = client.get(f"{API}/trends", params={"window_days": 10**12}, headers=admin)
-    assert far.status_code == 200, far.text  # no calendar goes back that far
     assert point["new"] is None  # the first scan of the project has nothing to compare with
     assert all(item["cwe"].startswith("CWE-") for item in body["top_cwes"])
     assert "mttr_days" in body and "critical 10" in body["posture_scale"]

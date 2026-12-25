@@ -344,7 +344,7 @@ def get_trends(
     query = where_visible(session, query.order_by(ScanRow.finished_at.desc()), ScanRow)
     scans = list(session.scalars(query.limit(max(1, min(limit, 500)))))
     body = trends(session, scans)
-    body.update(mttr(session, max(1, min(window_days, 3650)), project_id))
+    body.update(mttr(session, window_days, project_id))
     return body
 
 

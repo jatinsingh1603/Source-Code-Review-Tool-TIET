@@ -14,6 +14,7 @@ from sqlalchemy import select
 from codekavach.cli.serve import serve_command
 from codekavach.server import audit
 from codekavach.server.app import create_app
+from codekavach.server.auth import passwords
 from codekavach.server.auth.passwords import hash_password, verify_password
 from codekavach.server.config import ServerConfig
 from codekavach.server.db.models import AuditEvent
@@ -79,10 +80,12 @@ def test_a_session_does_not_serve_to_guess_its_password(client: TestClient) -> N
     assert codes == [400, 400, 400, 429]
 
 
-def test_a_stored_hash_cannot_ask_for_unbounded_work(client: TestClient) -> None:
+def test_a_stored_hash_cannot_ask_for_unbounded_work(monkeypatch: pytest.MonkeyPatch) -> None:
     good = hash_password("a-long-password")
     _, n, r, p, salt, digest = good.split("$")
     assert verify_password("a-long-password", good)
+    # A changed parameter gives another digest as well: what counts is that nothing is computed.
+    monkeypatch.setattr(passwords, "_derive", lambda *_: pytest.fail("the work was done"))
     for costly in ((2**20, r, p), (n, 1024, p), (n, r, 10**6), (0, r, p), (-1, r, p)):
         stored = "$".join(("scrypt", *map(str, costly), salt, digest))
         assert verify_password("a-long-password", stored) is False

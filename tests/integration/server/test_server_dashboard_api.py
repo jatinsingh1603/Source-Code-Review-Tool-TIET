@@ -622,6 +622,9 @@ def test_stats_scoped_to_one_project(
                       headers=admin).json()  # fmt: skip
     empty = client.get(f"{API}/stats", params={"project_id": other["id"]}, headers=admin).json()
     assert mine["mttr_samples"] == 1 and mine["scans"] >= 1
+    for window in (-1, 10**12):  # no calendar goes back that far
+        far = client.get(f"{API}/trends", params={"window_days": window}, headers=admin)
+        assert far.status_code == 200 and far.json()["mttr_samples"] == 1
     assert all(point["project_id"] == scan["project_id"] for point in mine["trend"])
     assert empty["mttr_samples"] == 0 and empty["scans"] == 0 and empty["trend"] == []
     assert empty["open_findings"] == 0 and empty["last_scan"] is None

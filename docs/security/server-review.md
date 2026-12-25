@@ -71,7 +71,7 @@ Two suites carry most of the weight and grow with the server:
 | 3.3.1, 3.3.3 | `Secure`, and the `__Host-` prefix | Fail | Above |
 | 3.3.2, 3.3.4 | `SameSite` and `HttpOnly` | Pass | `test_server_cookie_sessions.py::test_a_browser_is_never_told_its_token`, `test_server_cookie_sessions.py::test_cookies_are_secure_when_people_use_https` |
 | 3.4.1 | HTTPS remembered for a year, subdomains included | Fail | Above |
-| 3.4.2 | No open cross-origin access | Pass | Read: the server sends no `Access-Control-Allow-Origin` |
+| 3.4.2 | No open cross-origin access | Pass | Read: the server sends no `Access-Control-Allow-Origin`, except to the development page of the dashboard on the same machine when `CODEKAVACH_DEV=1` is set |
 | 3.4.3, 3.4.4, 3.4.5, 3.4.6 | Content policy, `nosniff`, referrer policy, no framing | Pass | `test_server_static.py::test_the_pages_carry_exactly_this_policy`, `test_api_docs.py::test_every_page_of_the_server_has_a_policy_that_names_only_this_origin` |
 | 3.5.1, 3.5.3 | No forged request from another site; changes use POST, PUT, PATCH or DELETE | Pass | `test_server_cookie_sessions.py::test_cookie_session_needs_the_csrf_token_to_change_anything`, `test_server_cookie_sessions.py::test_the_csrf_value_belongs_to_one_session` |
 | 3.5.2 | Requests that rely on a CORS preflight | Not applicable | The server relies on its own token |

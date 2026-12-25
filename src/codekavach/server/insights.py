@@ -523,12 +523,16 @@ def remediation_times(
     return result
 
 
+LONGEST_WINDOW: Final = 3650  # ten years; much more is before the first day of the calendar
+
+
 def mttr(session: Session, window_days: int = 30, project_id: str | None = None) -> dict[str, Any]:
     """Mean days to remediate: overall, this window, and the change from the window before."""
     times = remediation_times(session, project_id)
     if not times:
         return {"mttr_days": None, "mttr_delta_days": None, "mttr_samples": 0}
     now = utcnow()
+    window_days = max(1, min(window_days, LONGEST_WINDOW))
     recent = [days for at, days in times if at >= now - timedelta(days=window_days)]
     earlier = [
         days
