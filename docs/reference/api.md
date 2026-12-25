@@ -151,9 +151,11 @@ task, outcome, block code), `outcome` (comma list), `provider`, `finding_id`, `o
 `lines_total` (lines of the file) and `replacements` (counts by kind from `markup`).
 
 `POST /scans/{id}/ledger/verify` (L) now also searches the payloads for the listed terms and adds
-`hashes_ok`, `hashes_mismatched`, `payloads_missing`, `blocked`, `terms_checked`, `terms_found`
-and `head_hash`. `ok` is `true`, `false`, or `null` when the ledger has no entry, so that nothing
-was verified; `chain_ok`, `chain_status` and `chain_reason` are as in the privacy summary.
+`hashes_ok`, `hashes_mismatched`, `payloads_missing`, `payloads_unreadable`, `blocked`, `terms_checked`, `terms_found`
+and `head_hash`. A stored payload that the ledger's key does not authenticate counts as a mismatch,
+and one that cannot be opened without the key as unreadable. `ok` is `true`, `false` (also when the
+record of cloud sign-ins or of answers to assistants is broken), or `null` when the ledger has no
+entry, so that nothing was verified; `chain_ok`, `chain_status` and `chain_reason` are as in the privacy summary.
 `chain_guarantee` says in words what a verified chain was checked against and `chain_seal` is
 `keyed`, `not_run` or `none`; `payloads_orphaned` counts stored payloads that no entry names. The
 chain must hold `recorded_head`, the last entry the database recorded when the scan finished, and

@@ -15,7 +15,8 @@ disk; a caller that gets an exception has no record and must not answer.
 
 The guarantee is that of the ledger (``privacy.egress.seal``): a cut, a changed or an added entry is
 found with the ledger's key, and without a key (``privacy.egress.encrypt_at_rest = false``) the
-entries are checked only against each other. Removing both files leaves nothing to check, which
+entries are checked only against each other; one entry behind the sealed end is accepted and said to
+be unsealed. Removing both files leaves nothing to check, which
 reads as no answers; the answers are therefore also counted in the attestation of the scan.
 """
 

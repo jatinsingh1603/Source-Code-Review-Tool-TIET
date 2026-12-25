@@ -50,6 +50,7 @@ if TYPE_CHECKING:
     from codekavach.core.store.layout import StateLayout
     from codekavach.privacy.egress.assistant_answers import AnswerReader, AssistantAnswer
     from codekavach.privacy.egress.ledger import ChainReport
+    from codekavach.privacy.egress.sealed_log import LogReport
     from codekavach.privacy.egress.sign_ins import SignInEntry, SignInLog
 
 LOCAL_KINDS = frozenset({"mock", "replay"})
@@ -276,13 +277,22 @@ def _orphaned_payloads(context: VerifyContext) -> tuple[str, ...]:
 
 
 def payloads_step(context: VerifyContext) -> StepResult:
-    """Every stored payload of a sent or blocked record must still match its hash."""
+    """Every stored payload of a sent or blocked record must still match its hash.
+
+    A body that the ledger's own key does not authenticate was changed, so it counts as a mismatch;
+    one that cannot be opened because the key is not here is only unreadable.
+    """
+    from codekavach.privacy.egress.ledger import LedgerIntegrityError  # noqa: PLC0415
+
     mismatched: list[str] = []
     missing: list[str] = []
     unreadable: list[str] = []
     for payload_hash in sorted(context.payload_hashes):
         try:
             text = context.reader.payload_text(payload_hash)
+        except LedgerIntegrityError:
+            mismatched.append(payload_hash)
+            continue
         except Exception:  # noqa: BLE001 - for example an encrypted store without its key
             unreadable.append(payload_hash)
             continue
@@ -420,6 +430,11 @@ def _answers(context: VerifyContext) -> "AnswerReader | None":
     return answers if answers.exists else None
 
 
+def _unsealed_warning(code: str, report: "LogReport") -> list[tuple[str, str]]:
+    """The last entry of a log is there, and nothing written with the key vouches for it."""
+    return [(code, f"entry {report.entries} is not sealed yet")] if report.unsealed else []
+
+
 def answers_step(context: VerifyContext) -> StepResult:
     """Every recorded answer to a coding assistant must verify (runs only when there is one)."""
     from codekavach.privacy.egress.seal import guarantee  # noqa: PLC0415
@@ -434,6 +449,7 @@ def answers_step(context: VerifyContext) -> StepResult:
         "bytes": totals.bytes,
         "by_tier": dict(totals.by_tier),
         "seal": report.seal,
+        "unsealed": report.unsealed,
         "reason": report.reason,
     }
     if not report.ok:
@@ -444,8 +460,14 @@ def answers_step(context: VerifyContext) -> StepResult:
             message=f"the record of answers to coding assistants does not verify: {report.detail}",
             data=data,
         )
-    summary = f"assistant answers: {totals.sentence}; {guarantee(report.seal, 1)}"
-    return StepResult("answers", ok=True, data=data, summary=summary)
+    words = guarantee(report.seal, 1, report.unsealed)
+    return StepResult(
+        "answers",
+        ok=True,
+        data=data,
+        warnings=_unsealed_warning("answers_tail_unsealed", report),
+        summary=f"assistant answers: {totals.sentence}; {words}",
+    )
 
 
 def _sign_ins(context: VerifyContext) -> "SignInLog | None":
@@ -476,6 +498,7 @@ def sign_ins_step(context: VerifyContext) -> StepResult:
         "ok": report.ok,
         "entries": report.entries,
         "seal": report.seal,
+        "unsealed": report.unsealed,
         "reason": report.reason,
     }
     if not report.ok:
@@ -486,8 +509,14 @@ def sign_ins_step(context: VerifyContext) -> StepResult:
             message=f"the record of cloud sign-ins does not verify: {report.detail}",
             data=data,
         )
-    summary = f"cloud sign-ins: {_sign_in_sentence(log.entries())}; {guarantee(report.seal, 1)}"
-    return StepResult("sign_ins", ok=True, data=data, summary=summary)
+    words = guarantee(report.seal, 1, report.unsealed)
+    return StepResult(
+        "sign_ins",
+        ok=True,
+        data=data,
+        warnings=_unsealed_warning("sign_ins_tail_unsealed", report),
+        summary=f"cloud sign-ins: {_sign_in_sentence(log.entries())}; {words}",
+    )
 
 
 VERIFY_STEPS: list[VerifyStep] = [

@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from pydantic import SecretStr
 
-from codekavach.cli.ledger import VerifyContext, chain_step
+from codekavach.cli.ledger import StepResult, VerifyContext, chain_step, payloads_step
 from codekavach.config import Settings
 from codekavach.core.models.canonical import sha256_hex
 from codekavach.core.models.egress import EgressRecord, TokenCounts
@@ -352,3 +352,24 @@ def test_the_command_reports_the_seal_and_the_guarantee(state: Path) -> None:
     step = chain_step(VerifyContext(open_reader(state, key=KEY)))
     assert not step.ok and step.error_code == "ledger_chain_broken"
     assert "removed from the end" in step.message
+
+
+def payloads_of(state: Path, key: SecretStr | None = KEY) -> StepResult:
+    context = VerifyContext(open_reader(state, key=key))
+    assert chain_step(context).ok
+    return payloads_step(context)
+
+
+def test_a_stored_payload_that_was_changed_fails_the_check(state: Path) -> None:
+    digest = sha256_hex(text_of(2))
+    body = state / "ledger" / "payloads" / digest[:2] / digest
+    sealed = body.read_bytes()
+    assert payloads_of(state).ok
+    for changed in (sealed[:-1] + bytes([sealed[-1] ^ 1]), b"short", text_of(2).encode()):
+        body.write_bytes(changed)
+        step = payloads_of(state)
+        assert (step.ok, step.error_code) == (False, "ledger_payload_mismatch")
+        assert step.data["mismatched"] == [digest]
+    # Without the key nothing tells a changed body from an intact one: said, and not a failure.
+    without = payloads_of(state, None)
+    assert without.ok and len(without.data["unreadable"]) == 4

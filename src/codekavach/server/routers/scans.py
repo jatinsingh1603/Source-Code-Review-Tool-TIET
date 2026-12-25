@@ -823,7 +823,8 @@ def verification(
     return {
         "scan_id": row.id,
         # null: the ledger holds no entry, so nothing was verified
-        "ok": chain.ok and all(step.ok for step in steps if step.name in {"chain", "payloads"}),
+        # a listed term that was found is a figure of its own and breaks no record
+        "ok": chain.ok if all(step.ok for step in steps if step.name != "terms") else False,
         "chain_ok": chain.ok,
         "chain_status": chain.status,
         "chain_reason": chain.detail,
@@ -838,6 +839,7 @@ def verification(
         "hashes_ok": int(payloads.get("checked", 0)) - len(payloads.get("mismatched", [])),
         "hashes_mismatched": len(payloads.get("mismatched", [])),
         "payloads_missing": len(payloads.get("missing", [])),
+        "payloads_unreadable": len(payloads.get("unreadable", [])),
         "blocked": sum(1 for record in records if str(record.outcome.value) == "blocked"),
         # Payloads are stored by hash, so two identical payloads are one file and one check.
         "payloads_sent": len(sent),
@@ -925,7 +927,8 @@ def verification_report(
             _chain_sentence(result),
             *([f"Guarantee: {result['chain_guarantee']}"] if result["chain_guarantee"] else []),
             f"Payload hashes: {result['hashes_ok']} match, {result['hashes_mismatched']} "
-            f"mismatch, {result['payloads_missing']} missing ({result['payloads_sent']} payloads "
+            f"mismatch, {result['payloads_missing']} missing, {result['payloads_unreadable']} "
+            f"not readable without the ledger's key ({result['payloads_sent']} payloads "
             f"sent, {result['payloads_distinct']} distinct; identical payloads are stored and "
             "checked once)",
             f"Blocked by the egress guard: {result['blocked']}",

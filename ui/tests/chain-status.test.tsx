@@ -73,6 +73,26 @@ describe("ledger chain status", () => {
     expect(await screen.findByText(/^2 stored payloads are named by no ledger entry/)).toBeTruthy();
   });
 
+  const verifyAnswers = async (answer: Record<string, unknown>) => {
+    const { id } = await completedScan();
+    const body = { chain_ok: true, chain_status: "verified", entries: 2, ...answer };
+    await serveApi({ [`POST /scans/${id}/ledger/verify`]: body });
+    renderPage(<LedgerPage />, `/privacy/ledger?scan=${id}`);
+    fireEvent.click(await screen.findByRole("button", { name: "Verify again" }));
+  };
+
+  it("names a changed payload as the reason", async () => {
+    await verifyAnswers({ ok: false, hashes_ok: 1, hashes_mismatched: 1 });
+    expect(await screen.findByText("Chain broken: 1 stored payload was changed after it was recorded")).toBeTruthy();
+  });
+
+  it("claims no check that was not made or that found something", async () => {
+    await verifyAnswers({ ok: true, hashes_ok: 0, payloads_unreadable: 2, terms_checked: 3, terms_found: 1 });
+    expect(await screen.findByText(/payload hash checks passed, 1 listed term found/)).toBeTruthy();
+    expect(screen.getByText(/^2 stored payloads were not checked/)).toBeTruthy();
+    expect(screen.queryByText(/every hash matches/)).toBeNull();
+  });
+
   it("sends an entry hash the reader kept, and refuses text that is not one", async () => {
     const { id } = await completedScan();
     const asked: unknown[] = [];

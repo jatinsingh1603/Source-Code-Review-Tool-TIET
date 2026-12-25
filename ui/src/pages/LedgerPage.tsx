@@ -137,7 +137,13 @@ export default function LedgerPage() {
       ? chainStatus(privacy)
       : undefined;
   const guarantee = chain !== "verified" ? null : result ? result.chain_guarantee : privacy?.chain_guarantee;
-  const brokenWhy = result ? result.chain_reason : privacy?.chain_reason;
+  const whyBroken = (r: LedgerVerifyResult) =>
+    r.chain_reason ??
+    (r.hashes_mismatched
+      ? plural("ledgerPage.changed", r.hashes_mismatched)
+      : r.steps?.find((s) => !s.ok && s.name !== "terms")?.summary);
+  const brokenWhy = result ? whyBroken(result) : privacy?.chain_reason;
+  const notOpened = (result?.payloads_missing ?? 0) + (result?.payloads_unreadable ?? 0);
   const chainTone = chain === "broken" ? "bad" : chain === "not_checked" ? "neutral" : "ok";
   const head =
     result?.head_hash ??
@@ -160,12 +166,18 @@ export default function LedgerPage() {
         else if (r.ok)
           toast.success(
             "Ledger chain verified",
-            `${fmtInt(r.entries)} records · chain, payload hash and zero-leak checks passed`,
+            `${fmtInt(r.entries)} records · ${
+              r.terms_found
+                ? `chain and payload hash checks passed, ${plural("ledgerPage.terms_found", r.terms_found)}`
+                : r.terms_checked
+                  ? "chain, payload hash and zero-leak checks passed"
+                  : "chain and payload hash checks passed"
+            }`,
           );
         else
           toast.error(
             "Ledger chain broken",
-            r.first_bad_seq ? `First bad record: ${fmtSeq(r.first_bad_seq)}` : (r.chain_reason ?? r.message),
+            r.first_bad_seq ? `First bad record: ${fmtSeq(r.first_bad_seq)}` : (whyBroken(r) ?? r.message),
           );
       },
       onError: (e) => toast.error("Verification failed", e.message),
@@ -262,7 +274,7 @@ export default function LedgerPage() {
                 ? "Chain not checked: the ledger holds no entry"
                 : `Chain verified · ${fmtInt(result?.entries ?? privacy.chain_entries ?? entries.length)} records · ${
                     (result?.terms_checked ?? z?.checked)
-                      ? `${fmtInt(result?.terms_found ?? z?.occurrences)} listed terms found`
+                      ? plural("ledgerPage.terms_found", result?.terms_found ?? z?.occurrences ?? 0)
                       : "no listed terms to check"
                   }`}
             </div>
@@ -301,7 +313,9 @@ export default function LedgerPage() {
                 ` · ${fmtInt(result.hashes_ok + (result.hashes_mismatched ?? 0))} distinct, ${
                   result.hashes_mismatched
                     ? `${fmtInt(result.hashes_mismatched)} hash mismatch${result.hashes_mismatched === 1 ? "" : "es"}`
-                    : "every hash matches"
+                    : result.hashes_ok
+                      ? "every hash matches"
+                      : "none checked"
                 }`}{" "}
               · {fmtInt(result?.blocked ?? blocked)} blocked
             </StatusDot>
@@ -318,6 +332,11 @@ export default function LedgerPage() {
           </div>
         </div>
       )}
+      {notOpened ? (
+        <div className="banner warn sm" role="status">
+          {plural("ledgerPage.not_opened", notOpened)}
+        </div>
+      ) : null}
       {result?.payloads_orphaned ? (
         <div className="banner warn sm" role="status">
           {plural("ledgerPage.orphaned", result.payloads_orphaned)}

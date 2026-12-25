@@ -814,6 +814,9 @@ export interface LedgerVerifyResult {
   hashes_ok?: number;
   hashes_mismatched?: number;
   payloads_missing?: number;
+  /** Payloads that could not be opened because the ledger's key is not available. */
+  payloads_unreadable?: number;
+  steps?: { name: string; ok: boolean; summary: string; warnings: string[] }[];
   blocked?: number;
   terms_checked?: number;
   terms_found?: number;

@@ -11,8 +11,9 @@ lock that serialises appends across threads and processes::
 
 The guarantee is that of the ledger (``privacy.egress.seal``): a cut, a changed or an added entry is
 found with the ledger's key, and without a key (``privacy.egress.encrypt_at_rest = false``) the
-entries are checked only against each other. Removing both files leaves nothing to check, which
-reads as an empty log.
+entries are checked only against each other. One entry behind the sealed end is accepted, because an
+interrupted append leaves one; ``LogReport.unsealed`` counts it, and whoever shows the result says
+so. Removing both files leaves nothing to check, which reads as an empty log.
 """
 
 import contextlib
@@ -31,6 +32,7 @@ from codekavach.core.models.egress import GENESIS_PREV_HASH, HEX64_PATTERN
 from codekavach.core.store.layout import FILE_MODE, StateLayout, atomic_write_bytes
 from codekavach.privacy.egress.ledger import (
     LEDGER_DIR,
+    SEAL_ATTEMPTS,
     FileLock,
     LedgerError,
     LedgerIntegrityError,
@@ -76,6 +78,7 @@ class LogReport:
     reason: str | None = None
     first_bad_seq: int | None = None
     seal: SealState = "none"
+    unsealed: int = 0  # a last entry that nothing written with the key vouches for
 
     @property
     def detail(self) -> str | None:
@@ -135,14 +138,15 @@ class SealedLog[Entry: LogEntry]:
     def _checked(  # noqa: PLR0911 - one return per reason code
         self, key: bytes | None
     ) -> tuple[list[Entry], LogReport]:
-        records, reason = self._read()
-        count = len(records)
-        if reason is not None:
-            return records, LogReport(False, count, reason, count + 1)
+        # The head first: an append may be made meanwhile, and what it adds is no cut.
         try:
             raw: bytes | None = self._head.read_bytes()
         except FileNotFoundError:
             raw = None
+        records, reason = self._read()
+        count = len(records)
+        if reason is not None:
+            return records, LogReport(False, count, reason, count + 1)
         encrypted = self._ledger.is_encrypted
         if raw is None:
             if count and encrypted:
@@ -165,15 +169,24 @@ class SealedLog[Entry: LogEntry]:
         sealed = records[head.seq - 1].entry_hash if head.seq else GENESIS_PREV_HASH
         if sealed != head.entry_hash:
             return records, LogReport(False, count, SEAL_MISMATCH, head.seq)
-        return records, LogReport(True, count, seal="not_run" if key is None else "keyed")
+        seal: SealState = "not_run" if key is None else "keyed"
+        return records, LogReport(True, count, seal=seal, unsealed=count - head.seq)
 
     def verify(self) -> LogReport:
-        """Check every entry, and the end of the log with the ledger's key when it is here."""
+        """Check every entry, and the end of the log with the ledger's key when it is here.
+
+        No lock is taken, so a failure counts only when it is still there on another look.
+        """
         try:
             key: bytes | None = None
             with contextlib.suppress(LedgerKeyError):
                 key = self._key()
-            return self._checked(key)[1]
+            report = self._checked(key)[1]
+            for _attempt in range(SEAL_ATTEMPTS - 1):
+                if report.ok:
+                    break
+                report = self._checked(key)[1]
+            return report
         except LedgerIntegrityError:
             return LogReport(False, 0, "header_invalid")
 

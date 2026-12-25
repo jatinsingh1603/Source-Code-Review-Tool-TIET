@@ -88,6 +88,8 @@ Not fixed:
   nothing that shows there was one; a report or an attestation made earlier still states the count.
   Registered code is looked for in the files as they are now and in what the scan withheld. When a copy
   was registered after the scan and its file was changed since, the finding is still told; scan again.
+  An assistant that guesses the name of a directory can ask about that directory alone, and so learn
+  which findings lie in it, restricted ones included (their id and severity, no more).
 - **Ordinary Markdown links and web addresses in model text are kept (low).** They hold no client
   name, but the address itself was chosen by the model. No renderer turns one into a link (plain
   text, autoescape, escaped Markdown), so it takes a reader copying it by hand.
@@ -125,7 +127,10 @@ Not fixed:
   whole state directory, and anything written by somebody who holds the ledger's key, is
   consistent. The last is found by an entry hash kept elsewhere: the server compares with the
   entry its database recorded when the scan finished, and `--expect-head` compares with one from a
-  report. Where the key is not available, the check runs without it and says so.
+  report. Where the key is not available, the check runs without it and says so. One entry behind
+  the sealed end is accepted, because an interrupted append leaves one, and the next append seals
+  it. Until then every check says that the last entry is not sealed, and somebody without the key
+  could have written it. The same holds for the records of cloud sign-ins and of answers to assistants.
 - **A signature proves possession of a key, not honesty (low).** The integrity manifest and the
   attestation that the server hands out carry an Ed25519 signature, and `codekavach verify` checks
   it. A server without `reporting.integrity.signing_key_ref` signs with a key it made

@@ -340,6 +340,40 @@ def test_a_deleted_ledger_is_reported_as_broken_never_as_verified(
     assert again["recorded_head"] == again["head_hash"]
 
 
+@pytest.mark.parametrize("damaged", ["a payload", "the record of sign-ins"])
+def test_verification_fails_when_a_payload_or_a_record_beside_the_ledger_was_changed(
+    server: tuple[TestClient, Any], admin: dict[str, str], scan: dict[str, Any], damaged: str
+) -> None:
+    client, state = server
+    with state.db.session() as session:
+        workspace = Path(session.get(ScanRow, scan["id"]).workspace)
+    ledger = workspace / "src" / ".codekavach" / "ledger"
+    if damaged == "a payload":
+        target = next(path for path in ledger.glob("payloads/*/*") if path.is_file())
+        kept: bytes | None = target.read_bytes()
+        target.write_bytes(target.read_bytes()[:-1] + b"\x00\x00")
+    else:
+        target, kept = ledger / "sign-ins.ndjson", None
+        assert not target.exists()
+        target.write_text("{}\n", encoding="utf-8")
+    try:
+        result = client.post(f"{API}/scans/{scan['id']}/ledger/verify", headers=admin).json()
+        assert (result["ok"], result["chain_ok"]) == (False, True)
+        assert result["hashes_mismatched"] == (1 if kept else 0)
+        text = client.get(
+            f"{API}/scans/{scan['id']}/ledger-verification", params={"format": "txt"},
+            headers=admin,
+        ).text  # fmt: skip
+        assert "Result: FAIL" in text
+    finally:
+        if kept is None:
+            target.unlink()
+        else:
+            target.write_bytes(kept)
+    again = client.post(f"{API}/scans/{scan['id']}/ledger/verify", headers=admin).json()
+    assert (again["ok"], again["payloads_unreadable"]) == (True, 0)
+
+
 def test_verification_compares_the_ledger_with_an_entry_hash_the_reader_kept(
     server: tuple[TestClient, Any], admin: dict[str, str], scan: dict[str, Any]
 ) -> None:

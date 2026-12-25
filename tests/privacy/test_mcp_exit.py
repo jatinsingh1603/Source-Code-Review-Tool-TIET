@@ -14,17 +14,22 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic import SecretStr
 
+from codekavach.cli.ledger import VerifyContext, answers_step
 from codekavach.config import load_settings
+from codekavach.core.store.layout import StateLayout
 from codekavach.integrations.mcp import server
 from codekavach.privacy.attestation import build_attestation
 from codekavach.privacy.egress.assistant_answers import (
     ANSWERS_FILE,
     ANSWERS_HEAD_FILE,
     AnswerReader,
+    AnswerWriter,
     open_answer_writer,
     open_answers,
 )
+from codekavach.privacy.egress.ledger import open_reader, open_writer
 from tests.support.context_scan import (
     PASSPHRASE_VARIABLE,
     ScriptedProvider,
@@ -420,6 +425,56 @@ def test_a_cut_or_changed_record_is_found(tmp_path: Path, monkeypatch: pytest.Mo
     file.write_bytes(whole)
     (file.parent / ANSWERS_HEAD_FILE).unlink()
     assert check().reason == "seal_missing"
+
+
+KEPT = SecretStr("5a" * 32)
+
+
+def test_an_entry_added_without_the_key_is_told_from_a_sealed_one(tmp_path: Path) -> None:
+    layout = StateLayout(tmp_path / "state")
+    writer = AnswerWriter(layout, open_writer(layout, key=KEPT))
+    first = writer.record("one", tool="scan", tier="public", scan_id=None)
+    assert writer.verify().unsealed == 0
+    added = first.evolve(seq=2, prev_hash=first.entry_hash, entry_hash="")
+    added = added.evolve(entry_hash=added.computed_hash())
+    with (layout.root / "ledger" / ANSWERS_FILE).open("a", encoding="utf-8") as file:
+        file.write(json.dumps(added.model_dump(mode="json"), sort_keys=True) + "\n")
+    report = writer.verify()
+    assert report.ok and report.unsealed == 1, "an interrupted append leaves one"
+    step = answers_step(VerifyContext(open_reader(layout, key=KEPT), layout=layout))
+    assert "not sealed yet" in step.summary
+    assert [code for code, _text in step.warnings] == ["answers_tail_unsealed"]
+
+
+@pytest.mark.parametrize("before", [0, 2])
+def test_an_answer_given_during_the_check_is_not_taken_for_a_cut(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, before: int
+) -> None:
+    layout = StateLayout(tmp_path / "state")
+    writer = AnswerWriter(layout, open_writer(layout, key=KEPT))
+    reader = AnswerReader(layout, open_reader(layout, key=KEPT))
+
+    def add(count: int) -> None:
+        for _ in range(count):
+            writer.record("text", tool="scan", tier="public", scan_id=None)
+
+    add(before)
+    pending = [1, 2]
+
+    def busy(read: Any) -> Any:
+        def reads(self: AnswerReader) -> Any:
+            if self is not reader or not pending:
+                return read(self)
+            add(pending.pop())
+            found = read(self)
+            add(1)  # and one more before anything else is read
+            return found
+
+        return reads
+
+    monkeypatch.setattr(AnswerReader, "_read", busy(AnswerReader._read))
+    report = reader.verify()
+    assert (report.ok, report.reason, report.seal) == (True, None, "keyed")
 
 
 @pytest.mark.parametrize(
