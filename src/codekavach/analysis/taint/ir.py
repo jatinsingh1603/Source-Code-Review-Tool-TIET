@@ -140,7 +140,9 @@ class Call(_IRModel):
     """A call. ``handler`` is the first block of the enclosing ``try`` handlers, if any.
 
     ``defines`` marks the place where an inner function or callback is written: its qualified name.
-    The callback is taken to run there, with the variables it uses of the function around it.
+    The callback is taken to run there, with the variables it uses of the function around it. When
+    such a call has a ``result``, that is what the callback returns, made of ``args`` if its code is
+    not known.
     """
 
     op: Literal["call"] = "call"

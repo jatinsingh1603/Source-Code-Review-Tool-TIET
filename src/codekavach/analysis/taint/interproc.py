@@ -114,7 +114,8 @@ def make_lookup(
                 summary,
                 target.offset,
                 target.receiver,
-                inner=target.key[0] == path and target.key[1].startswith(f"{function.qualname}."),
+                inner=call.defines is not None
+                or (target.key[0] == path and target.key[1].startswith(f"{function.qualname}.")),
                 certain=target.certain,
             )
             for target in targets.found

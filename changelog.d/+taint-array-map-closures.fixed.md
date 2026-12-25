@@ -1,0 +1,1 @@
+In PHP, `array_map` is now followed through the function it is given: `array_map(fn($id) => (int) $id, $_GET['ids'])` no longer counts as request data, and a function that adds request data to harmless elements does. This includes `intval(...)`, a function held by a variable and several arrays. A callback written outside every function is followed too.

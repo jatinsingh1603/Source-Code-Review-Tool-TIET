@@ -112,6 +112,7 @@ class Pending:
     elements: tuple[str, ...] = ()  # parameters the enclosing function fills with an element
     prelude: Callable[["TypedLowerer"], None] | None = None  # runs before the body
     given: tuple[tuple[str, str], ...] = ()  # name and type of the parameters of generated code
+    result: Place | None = None  # where the enclosing function takes what it returns
 
 
 @dataclass(slots=True)
@@ -662,26 +663,36 @@ class TypedLowerer:
         return simple(written.strip().strip("?")) in self.numbers
 
     def lambda_value(
-        self, node: Node, elements: tuple[str, ...] = (), qualname: str | None = None
+        self,
+        node: Node,
+        elements: tuple[str, ...] = (),
+        qualname: str | None = None,
+        result: Place | None = None,
     ) -> Expr:
-        """A function written as a value; it is taken to run where it is written."""
+        """A function written as a value; it is taken to run where it is written.
+
+        ``elements`` are parameters this function has given a value under the same name, and
+        ``result`` takes what the function returns for them.
+        """
         self._inner += 1
         name = qualname or f"{self.scope}.<callback{self._inner}>".lstrip(".")
-        self.queue_inner(Pending(node, name, "callback", elements=elements))
+        self.queue_inner(Pending(node, name, "callback", elements=elements, result=result))
         return function_const(name)
 
     def queue_inner(self, pending: Pending) -> None:
         """Queue a function written in this one."""
         pending.qualname = self.unit.unique(pending.qualname)
         self.unit.queue.append(pending)
-        if not self.scope:
-            return
+        if not self.scope and not pending.elements and pending.result is None:
+            return  # what a callback written outside every function is given, nobody here says
         pending.outer = self
         self.b.emit(
             Call(
                 callee=self.ctx.callee(None, pending.name[:MAX_TEXT]).model_copy(
                     update={"symbol": None}
                 ),
+                args=tuple(Place(base=name) for name in pending.elements if pending.result),
+                result=pending.result,
                 defines=pending.qualname,
                 handler=self.b.handler,
                 location=self.ctx.loc(pending.node),
@@ -920,6 +931,7 @@ class TypedLowerer:
             blocks, skipped = self.b.finish(root), None
         except Skip as stop:
             blocks, skipped = (), stop.reason
+        self.bound = variables_of((), (), blocks)
         return IRFunction(
             name=MODULE,
             qualname=MODULE,
@@ -980,7 +992,7 @@ class TypedLowering:
     """Lowers a parsed file of a language that declares types."""
 
     language: ClassVar[Language]
-    version: str = "4"
+    version: str = "5"
     grammar_version: str
     lowerer: ClassVar[type[TypedLowerer]]
 

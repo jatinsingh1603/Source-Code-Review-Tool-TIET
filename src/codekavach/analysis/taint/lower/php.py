@@ -347,8 +347,12 @@ class PhpLowerer(TypedLowerer):
     def with_callback(self, node: Node, name: str, shape: Shape, dest: Place | None) -> Expr:
         """``array_map('intval', $ids)``: the function is called with each element."""
         at, over = WITH_CALLBACK[name]
-        items = self.place_of(shape.args[over])
         given = self.inner(shape.args[at])
+        if name == "array_map":
+            mapped = self.mapped(node, given, shape.args[over:], dest)
+            if mapped is not None:
+                return mapped
+        items = self.place_of(shape.args[over])
         called = self.other(given, None) if given.type in {"string", "encapsed_string"} else None
         if isinstance(called, Const) and (called.shape or "").isidentifier():
             function = str(called.shape).lower()
@@ -357,6 +361,43 @@ class PhpLowerer(TypedLowerer):
             return result if name == "array_map" else items
         made = self.element_argument(given, items)
         return self.emit_call(node, name, (items, made), dest=dest, symbol=name)
+
+    def mapped(
+        self, node: Node, given: Node, arrays: Sequence[Node], dest: Place | None
+    ) -> Expr | None:
+        """The array of what ``given`` returns for the elements of ``arrays``.
+
+        ``None`` when it is neither written here, held by a variable nor named with ``name(...)``.
+        """
+        if given.type in CLOSURES:
+            elements = [self.any_element(self.place_of(array)) for array in arrays]
+            params = [
+                self.ctx.text(param.child_by_field_name("name")).lstrip("$")
+                for param in children(given.child_by_field_name("parameters"), "simple_parameter")
+            ][: len(elements)]
+            # a parameter hides the variable of the same name, which keeps its value
+            hidden = [
+                (Place(base=n), self.b.temp()) for n in params if self.variable(n) is not None
+            ]
+            for place, kept in hidden:
+                self.assign(kept, place, given)
+            for name, element in zip(params, elements, strict=False):
+                self.assign(Place(base=name), element, given)
+            result = self.b.temp()
+            self.lambda_value(given, elements=tuple(params), result=result)
+            for place, kept in hidden:
+                self.assign(place, kept, given)
+            return result
+        shape = self.shape(given)
+        reference = child(given.child_by_field_name("arguments"), "variadic_placeholder")
+        called = self.ctx.text(given).lstrip("$")
+        written_here = f"{self.scope}.{called}".lstrip(".") in self.unit.taken
+        if given.type == "variable_name" and (written_here or self.is_callable(given)):
+            args = tuple(self.any_element(self.place_of(array)) for array in arrays)
+            return self.emit_call(node, called, args, dest=dest)
+        if reference is not None and shape is not None:
+            return self.call(node, shape._replace(args=tuple(arrays)), dest)
+        return None
 
     def rewrite(
         self, symbol: str | None, shape: Shape, args: tuple[Expr, ...], receiver: Place | None

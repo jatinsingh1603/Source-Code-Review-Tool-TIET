@@ -963,8 +963,16 @@ def _source_fact(entry: CatalogueEntry, location: Location, text: str) -> Facts:
 def _define(run: _Run, call: Call, state: TaintState, *, record: bool) -> None:
     """An inner function runs with the variables of this one, whoever calls it."""
     written = run.lookup(call, run.function) if run.lookup is not None else None
-    if written is not None and written.summary.captured:
-        _apply_summary(run, call, written, [], [], state, record=record)
+    returned: Facts = {}
+    if written is not None and (written.summary.captured or call.result is not None):
+        inner = call.model_copy(update={"args": ()}) if call.args else call
+        returned = _apply_summary(run, inner, written, [], [], state, record=record)
+    elif written is None and call.result is not None:
+        given = merge(*(_eval(run, arg, call.location, state) for arg in call.args))
+        step = Step(TaintRole.PROPAGATOR, call.location, "call inner function")
+        returned = with_step(given, step, uncertain=True)
+    if call.result is not None:
+        state.write(call.result, returned)
 
 
 def _any(receiver: Facts, args: list[Facts], kwargs: list[tuple[str, Facts]]) -> bool:
