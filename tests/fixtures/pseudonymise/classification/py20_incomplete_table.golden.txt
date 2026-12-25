@@ -1,5 +1,5 @@
 file: py20_incomplete_table.py
-allowlist: python-2026.12.24.1
+allowlist: python-2026.12.25.1
 1:6 flask module -> internal incomplete_table
 1:19 request import -> internal incomplete_table
 2:6 billing module -> internal unlisted_import

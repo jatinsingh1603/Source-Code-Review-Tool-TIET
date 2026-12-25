@@ -9,7 +9,8 @@
 # Generated: 2026-11-10 (first curated version; edit by issue, and bump the version below).
 #   2026-12-23: E26-02 names of cryptography, transport security and network binding.
 #   2026-12-24: accessors and exceptions of JJWT.
-# Version: java-2026.12.24.1
+#   2026-12-25: the XML interfaces of the module java.xml.
+# Version: java-2026.12.25.1
 #
 # Reading rules (the classifier in codekavach.privacy.pseudonymise.classify):
 #   * [packages."<a.b>"] lists the members of a package, keyed by the first two segments of the
@@ -25,7 +26,7 @@
 #   * Only the names here, the keywords and builtins of the language and the user's
 #     public_allowlist_extra are ever public. Adding a name here is a disclosure decision.
 
-version = "java-2026.12.24.1"
+version = "java-2026.12.25.1"
 language = "java"
 
 [packages.builtins]
@@ -292,6 +293,25 @@ members = [
     "BouncyCastleProvider", "PKCS5S2ParametersGenerator", "SCrypt", "BCrypt", "generate",
     "generateDerivedKey", "SHA256Digest", "SHA512Digest", "HMac", "AESEngine", "GCMBlockCipher",
     "init", "doFinal", "processBytes",
+]
+
+[packages."org.xml"]
+kind = "third_party"
+# SAX, which the platform module java.xml exports: the parsers behind external entity findings.
+members = [
+    "sax", "ext", "helpers", "InputSource", "XMLReader", "XMLReaderFactory", "EntityResolver",
+    "ErrorHandler", "ContentHandler", "DefaultHandler", "Attributes", "SAXException",
+    "SAXParseException", "setFeature", "setEntityResolver", "setContentHandler",
+    "setErrorHandler", "resolveEntity", "parse",
+]
+
+[packages."org.w3c"]
+kind = "third_party"
+# DOM, which the platform module java.xml exports.
+members = [
+    "dom", "bootstrap", "events", "ls", "Document", "Element", "Node", "NodeList", "NamedNodeMap",
+    "Attr", "Text", "DOMException", "getDocumentElement", "getElementsByTagName", "getAttribute",
+    "getTextContent", "getChildNodes", "getFirstChild", "getNodeValue", "getNodeName", "item",
 ]
 
 [packages."org.owasp"]

@@ -34,11 +34,14 @@ from typing import TYPE_CHECKING, Final, Self
 
 from codekavach.core.models import Language
 from codekavach.parsing.imports import (
+    c_header_names,
+    cpp_header_names,
     node_builtin_names,
     platform_namespaces,
     platform_roots,
     python_api_names,
     python_stdlib_names,
+    python_stdlib_submodules,
     ruby_stdlib_names,
 )
 from codekavach.parsing.spec import REGISTRY
@@ -66,7 +69,7 @@ _QUOTED_PATH: Final = re.compile(r"""(["'`])([\w@.-]+(?:/[\w@.~-]+)*)(?=\\?["'`]
 _DOTTED: Final = r"[\w$@-]+(?:(?:\.|/|\\+)[\w$-]+)*+"
 _IMPORT: Final = re.compile(
     r"(?:\b|(?<=\\n)|(?<=\\t))(?:import|from|using|use|require)"
-    r"(?:\s+(?:static|function|type))?[\s(\\\"'`]+"
+    r"(?:\s+(?:static|function|type))?[\s(\\\"'`]+(?:node:)?"
     rf"({_DOTTED}(?:\s*,\s*{_DOTTED})*+)"
 )
 _SEPARATOR: Final = re.compile(r"[./\\]+")
@@ -76,11 +79,23 @@ _FROM_IMPORT: Final = re.compile(
     rf"\bfrom\s++({_DOTTED})\s++import\s++(\([^()]*+|{_IMPORTED}(?:\s*+,\s*+{_IMPORTED})*+)"
 )
 _NAME: Final = re.compile(r"[\w$]+")
+# A quoted import of JavaScript, TypeScript or Ruby, and an ``#include <...>``; in the body of a
+# request the quotes are escaped.
+_REQUIRED: Final = re.compile(
+    r"""(?P<before>(?:\b|(?<=\\n)|(?<=\\t))(?:from|import|require)"""
+    r"""[ \t]*\(?[ \t]*\\?(?P<quote>["'`]))"""
+    r"""(?P<path>[\w:/.-]{1,100})(?=\\?(?P=quote))"""
+)
+_INCLUDED: Final = re.compile(
+    r"(?P<before>#[ \t]*(?:include|include_next|import)[ \t]*<[ \t]*)"
+    r"(?P<path>[\w./+-]{1,200})(?=[ \t]*>)"
+)
 
 
 @cache
 def _standard_packages() -> frozenset[str]:
     names = python_stdlib_names() | node_builtin_names() | ruby_stdlib_names()
+    names |= python_stdlib_submodules()
     names |= platform_namespaces() | platform_roots()
     return frozenset(name.casefold() for name in names)
 
@@ -125,6 +140,55 @@ def imported_public_words(text: str, packages: Collection[str]) -> frozenset[str
         if names is not None:
             words.update(names.intersection(_NAME.findall(match.group(2))))
     return frozenset(words)
+
+
+def _standard_part(path: str) -> int:
+    """How many characters of an import path name a module of Node.js or of Ruby's library."""
+    if path.removeprefix("node:") in node_builtin_names() or path in ruby_stdlib_names():
+        return len(path)
+    top = path.split("/", 1)[0]
+    return len(top) if top in ruby_stdlib_names() else 0
+
+
+def blank_standard_imports(text: str) -> str:
+    """``text`` with the path of every standard import blanked, for a survival check.
+
+    ``require("events")`` and ``#include <signal.h>`` stay in clear. A variable of the client's
+    called ``events`` or ``signal`` is renamed, and the path does not disclose it; the same word
+    anywhere else is still found. The length does not change.
+    """
+
+    def quoted(match: re.Match[str]) -> str:
+        path = match["path"]
+        known = _standard_part(path)
+        return f"{match['before']}{' ' * known}{path[known:]}"
+
+    def header(match: re.Match[str]) -> str:
+        path = match["path"]
+        return match["before"] + (" " * len(path) if is_public_header(path) else path)
+
+    return _INCLUDED.sub(header, _REQUIRED.sub(quoted, text))
+
+
+# Headers of widely used public libraries: a directory, or a file at the top of the search path.
+_PUBLIC_HEADERS: Final = frozenset(
+    {
+        "arpa", "boost", "curl", "expat.h", "gnutls", "gtest", "hiredis", "json-c", "ldap.h",
+        "libpq-fe.h", "libssh", "libssh2.h", "libxml", "linux", "mbedtls", "microhttpd.h",
+        "mysql", "net", "netinet", "nlohmann", "openssl", "pcre2.h", "sodium.h", "sql.h",
+        "sqlext.h", "sqlite3.h", "sys", "wchar.h", "wincrypt.h", "windows.h", "winsock2.h",
+        "ws2tcpip.h", "yaml.h", "zlib.h",
+    }
+)  # fmt: skip
+
+
+def is_public_header(path: str) -> bool:
+    """Whether ``path``, written between ``<`` and ``>``, is a standard or well-known header."""
+    return (
+        path in c_header_names()
+        or path in cpp_header_names()
+        or path.split("/", 1)[0] in _PUBLIC_HEADERS
+    )
 
 
 def blank_public_specifiers(text: str, packages: Collection[str]) -> str:
@@ -479,4 +543,8 @@ __all__ = [
     "NoAllowlistError",
     "PackageSurface",
     "PublicAllowlist",
+    "blank_public_specifiers",
+    "blank_standard_imports",
+    "imported_public_words",
+    "is_public_header",
 ]

@@ -37,8 +37,8 @@ from typing import Final
 from tree_sitter import Node
 
 from codekavach.core.models import Language
-from codekavach.parsing.imports import c_header_names, cpp_header_names
 from codekavach.parsing.spec import REGISTRY
+from codekavach.privacy.pseudonymise.allowlist import is_public_header
 from codekavach.privacy.pseudonymise.escapes import hide_escapes
 from codekavach.privacy.pseudonymise.plan import EditReason, RenameEdit
 
@@ -117,29 +117,11 @@ _HTML_WORDS: Final = frozenset(
         "ul", "utf", "value", "video", "width",
     }
 )  # fmt: skip
-# Headers of widely used public libraries: a directory, or a file at the top of the search path.
-_PUBLIC_HEADERS: Final = frozenset(
-    {
-        "arpa", "boost", "curl", "expat.h", "gnutls", "gtest", "hiredis", "json-c", "ldap.h",
-        "libpq-fe.h", "libssh", "libssh2.h", "libxml", "linux", "mbedtls", "microhttpd.h",
-        "mysql", "net", "netinet", "nlohmann", "openssl", "pcre2.h", "sodium.h", "sql.h",
-        "sqlext.h", "sqlite3.h", "sys", "wchar.h", "wincrypt.h", "windows.h", "winsock2.h",
-        "ws2tcpip.h", "yaml.h", "zlib.h",
-    }
-)  # fmt: skip
 
 
 def keywords_of(language: Language) -> frozenset[str]:
     """The words of ``language`` that are syntax, whoever wrote the code."""
     return REGISTRY.get(language).keywords | _MORE_KEYWORDS.get(language, frozenset())
-
-
-def _is_public_header(path: str) -> bool:
-    return (
-        path in c_header_names()
-        or path in cpp_header_names()
-        or path.split("/", 1)[0] in _PUBLIC_HEADERS
-    )
 
 
 def _syntax_words(
@@ -149,7 +131,7 @@ def _syntax_words(
     if kind == _HEADER:
         if (
             hidden is not None
-            and _is_public_header(text.strip("<> "))
+            and is_public_header(text.strip("<> "))
             and hidden.isdisjoint(_FREE_WORD.findall(text))
         ):
             return []

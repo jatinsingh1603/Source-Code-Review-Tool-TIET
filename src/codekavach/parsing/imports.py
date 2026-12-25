@@ -750,6 +750,11 @@ def python_api_names() -> Mapping[str, frozenset[str]]:
     }
 
 
+def python_stdlib_submodules() -> frozenset[str]:
+    """Standard-library modules below a package, by their full name (``xml.etree.ElementTree``)."""
+    return _name_list("python_stdlib_submodules.txt")
+
+
 def node_builtin_names() -> frozenset[str]:
     """Node.js built-in module names bundled with CodeKavach (subpaths such as ``fs/promises``)."""
     return _name_list("node_builtins.txt")
@@ -1546,5 +1551,6 @@ __all__ = [
     "platform_roots",
     "python_api_names",
     "python_stdlib_names",
+    "python_stdlib_submodules",
     "ruby_stdlib_names",
 ]

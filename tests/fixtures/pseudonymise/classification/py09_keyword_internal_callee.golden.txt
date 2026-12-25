@@ -1,5 +1,5 @@
 file: py09_keyword_internal_callee.py
-allowlist: python-2026.12.24.1
+allowlist: python-2026.12.25.1
 1:6 billing module -> internal unlisted_import
 1:14 engine module -> internal default_internal
 1:28 accrue_interest import -> internal unlisted_import

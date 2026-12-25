@@ -1,5 +1,5 @@
 file: py23_hash_cipher_modules.py
-allowlist: python-2026.12.24.1
+allowlist: python-2026.12.25.1
 1:8 hashlib import -> public stdlib_import
 2:8 hmac import -> public stdlib_import
 5:5 digest function -> internal default_internal

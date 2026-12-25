@@ -1,5 +1,5 @@
 file: py05_internal_import.py
-allowlist: python-2026.12.24.1
+allowlist: python-2026.12.25.1
 1:15 billing_rules import -> internal internal_import
 2:7 models module -> internal default_internal
 2:21 Account import -> internal internal_import

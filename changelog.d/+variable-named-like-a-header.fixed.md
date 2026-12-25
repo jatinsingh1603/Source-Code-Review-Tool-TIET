@@ -1,0 +1,1 @@
+A C or C++ file that includes a public header and has a variable of the same name (`#include <curl/curl.h>` and `CURL *curl`) is now reviewed at L2 and L3. The word in the path of the header was taken for the client's variable and the finding was not sent. A JavaScript variable named like an imported module of Node.js had the same effect.

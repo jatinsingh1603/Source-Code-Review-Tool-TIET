@@ -48,7 +48,11 @@ from codekavach.privacy.detect.mask import blank_own_placeholders
 from codekavach.privacy.detect.terms import TERM_WORD
 from codekavach.privacy.egress.textview import mark_invisible
 from codekavach.privacy.errors import PseudonymError
-from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist, blank_public_specifiers
+from codekavach.privacy.pseudonymise.allowlist import (
+    PublicAllowlist,
+    blank_public_specifiers,
+    blank_standard_imports,
+)
 from codekavach.privacy.pseudonymise.classify import (
     ClassificationResult,
     ConservativeCounts,
@@ -91,7 +95,7 @@ from codekavach.privacy.redact.redactor import RedactionResult
 from codekavach.privacy.slicing.elide import comment_prefix
 from codekavach.privacy.slicing.forms import StructuredForm, form_of
 
-PSEUDONYMISE_VERSION: Final = "e09.8"
+PSEUDONYMISE_VERSION: Final = "e09.9"
 """The version of the transformation. A change here invalidates cached verdicts, because a
 cached answer refers to the payload that a given version produced."""
 
@@ -437,7 +441,9 @@ class Pseudonymiser:
         text = with_roles(text, assignments, generator, roles)
         line_map = map_layout(layout, text)
         kept = classification.kept_public_names()
-        searched = blank_public_specifiers(blank_security_strings(text), allowlist.package_names())
+        searched = blank_public_specifiers(
+            blank_standard_imports(blank_security_strings(text)), allowlist.package_names()
+        )
         _check_survival(searched, assignments, frozenset(kept) | keywords_of(language))
         batch = _batch(scan_id, slice_, assignments)
         payload = SanitisedPayload.build(

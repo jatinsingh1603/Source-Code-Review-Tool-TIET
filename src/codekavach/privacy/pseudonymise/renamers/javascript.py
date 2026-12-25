@@ -28,9 +28,11 @@ from functools import lru_cache
 from tree_sitter import Query, QueryCursor
 
 from codekavach.core.models import Language
+from codekavach.parsing.imports import node_builtin_names
 from codekavach.parsing.loader import load_language
 from codekavach.parsing.models import ParsedFile
 from codekavach.privacy.errors import PseudonymError
+from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist
 from codekavach.privacy.pseudonymise.plan import EditReason, RenameEdit
 from codekavach.privacy.pseudonymise.renamers.base import BaseRenamer, SourceFacts
 
@@ -43,6 +45,9 @@ _SHORTHAND_QUERY = """
   function: (identifier) @callee
   arguments: (arguments . (string) @specifier)
   (#eq? @callee "require"))
+(call_expression
+  function: (import)
+  arguments: (arguments . (string) @specifier))
 """
 
 
@@ -69,6 +74,12 @@ class JavaScriptRenamer(BaseRenamer):
                 node.start_byte + 1
                 for node in captures.get("specifier", [])  # past the quote
             ),
+        )
+
+    def is_public_specifier(self, content: str, allowlist: PublicAllowlist) -> bool:
+        """A module of Node.js, with or without ``node:``, or a listed package."""
+        return content.removeprefix("node:") in node_builtin_names() or super().is_public_specifier(
+            content, allowlist
         )
 
     def identifier_edits(

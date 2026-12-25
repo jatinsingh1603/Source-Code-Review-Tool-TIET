@@ -97,6 +97,7 @@ from codekavach.privacy.pseudonymise.allowlist import (
     NoAllowlistError,
     PublicAllowlist,
     blank_public_specifiers,
+    blank_standard_imports,
     imported_public_words,
 )
 from codekavach.privacy.pseudonymise.evidence import (
@@ -454,7 +455,9 @@ class VaultOriginalScanner:
         return _hit(self.id, "vault_identifier", count, first) if count else ()
 
     def _scan_text(self, matcher: OriginalMatcher, text: str) -> tuple[int, int]:
-        searched = blank_public_specifiers(blank_security_strings(text), self._packages)
+        searched = blank_public_specifiers(
+            blank_standard_imports(blank_security_strings(text)), self._packages
+        )
         found = matcher.scan(searched)
         if not found[0]:
             return found

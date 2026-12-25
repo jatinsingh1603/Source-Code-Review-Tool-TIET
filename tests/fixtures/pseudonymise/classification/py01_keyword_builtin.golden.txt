@@ -1,5 +1,5 @@
 file: py01_keyword_builtin.py
-allowlist: python-2026.12.24.1
+allowlist: python-2026.12.25.1
 1:5 convert function -> internal default_internal
 1:13 value parameter -> internal default_internal
 2:8 value parameter -> internal default_internal

@@ -98,7 +98,12 @@ from tree_sitter import Node
 
 from codekavach.core.log import get_logger
 from codekavach.core.models import Language, Location
-from codekavach.parsing.imports import DefaultImportResolver, ImportRef, ImportResolver
+from codekavach.parsing.imports import (
+    DefaultImportResolver,
+    ImportRef,
+    ImportResolver,
+    python_stdlib_submodules,
+)
 from codekavach.parsing.scopes import UNRESOLVED
 from codekavach.parsing.symbols import Symbol, SymbolTable
 from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist
@@ -462,6 +467,7 @@ class _Run:
             if ref.bound is not None:
                 self._refs_by_name.setdefault(ref.bound, ref)
         self._listing = self._scope_listing()
+        self._submodules = self._standard_submodules()
         self._wildcards = frozenset(
             top_package(ref.module, self._language)
             for ref in table.imports
@@ -511,6 +517,26 @@ class _Run:
                 scope.add(top)
         return dict(allowlist.listing_for(frozenset(scope)))
 
+    def _standard_submodules(self) -> dict[str, str]:
+        """The names below a standard package that the file imports, with their package.
+
+        ``etree`` and ``ElementTree`` of ``import xml.etree.ElementTree`` are the library's, in the
+        import and in ``xml.etree.ElementTree.parse(x)``. A name that the library does not have at
+        that place is not among them.
+        """
+        found: dict[str, str] = {}
+        if self._language is not Language.PYTHON:
+            return found
+        known = python_stdlib_submodules()
+        for ref in self._table.imports:
+            top, *below = ref.module.split(".")
+            if ref.origin != "stdlib" or ref.conservative:
+                continue
+            for count in range(1, len(below) + 1):
+                if ".".join((top, *below[:count])) in known:
+                    found.setdefault(below[count - 1], top)
+        return found
+
     def _name_level(self, name: str, *, listed: bool) -> _Verdict | None:
         """The PUBLIC decision a name earns by itself, in rule order, or ``None``.
 
@@ -527,6 +553,8 @@ class _Run:
 
     def _name_level_uncached(self, name: str, *, listed: bool) -> _Verdict | None:
         listing = self._listing.get(name, ()) if listed else ()
+        if listed and name in self._submodules:
+            listing = tuple(dict.fromkeys((*listing, self._submodules[name])))
         by_name = self._name_only_rule(name, listing)
         if by_name is not None:
             return _Verdict(IdentifierClass.PUBLIC, by_name[0], by_name[1])
