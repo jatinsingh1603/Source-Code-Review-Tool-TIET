@@ -405,8 +405,13 @@ def _endpoint(item: Assessed) -> Endpoint:
 
 
 def _files(item: Assessed) -> tuple[str, ...]:
-    """Every file the row was read from, so that policy can speak for all of them."""
-    found = {item.route.location.path}
+    """Every file the row was read from, so that policy can speak for all of them.
+
+    That includes where a guard is put in front of the router, which can be a file of its own, and
+    the service in which the record is looked up.
+    """
+    found = {item.route.location.path, *item.read_from}
+    found |= {applied.written.path for applied in item.route.applied}
     if item.route.handler is not None:
         found.add(item.route.handler[0])
     for _, judged in item.guards:

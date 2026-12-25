@@ -159,3 +159,38 @@ def test_the_cost_grows_with_the_number_of_functions(tmp_path: Path) -> None:
 
     seconds(1)
     assert seconds(16) < 9 * max(seconds(4), 0.02)
+
+
+def test_a_row_names_every_file_it_was_read_from(tmp_path: Path) -> None:
+    """Policy speaks for all of them: where a guard is mounted and where the record is found."""
+    files = {
+        "app.js": """
+const express = require('express');
+const { gate } = require('./gate');
+const app = express();
+app.use(gate);
+app.use('/crates', require('./routes'));
+""",
+        "gate.js": """
+exports.gate = (req, res, next) => {
+  if (!req.session.uid) return res.status(401).end();
+  next();
+};
+""",
+        "routes.js": """
+const router = require('express').Router();
+const { load } = require('./service');
+router.get('/:id', async (req, res) => { res.json(await load(req.params.id)); });
+module.exports = router;
+""",
+        "service.js": """
+const { Crate } = require('./models');
+exports.load = (id) => Crate.findById(id);
+""",
+        "models.js": "exports.Crate = require('mongoose').model('Crate');\n",
+        "other.js": "exports.unused = 1;\n",
+    }
+    access, _ = analyse(tmp_path, files)
+    (endpoint,) = access.endpoints
+    assert endpoint.ownership == "missing"
+    assert endpoint.files == ("app.js", "gate.js", "routes.js", "service.js")

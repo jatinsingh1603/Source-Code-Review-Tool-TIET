@@ -112,6 +112,7 @@ class Assessed:
     note: str = ""
     ownership: OwnershipState = "not_applicable"
     missing: list["Uncovered"] = field(default_factory=list)
+    read_from: set[str] = field(default_factory=set)  # files with a lookup or a check of its own
     reads_free: bool = False  # a guard lets it pass because it only reads
     too_late: bool = False  # a guard is written where it does not run for the route
 

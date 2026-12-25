@@ -111,6 +111,8 @@ class Ownership:
             self._view(route, request)
         inline = self._inline(request)
         self._cover(request, signed=inline is not None and inline.signature)
+        for reach in request.reaches.values():
+            item.read_from |= {path for path, _, _ in reach.lookup.site}
         role = any(judged.role for _, judged in item.guards) or (inline is not None and inline.role)
         self._decide(item, request, role=role)
         return inline
