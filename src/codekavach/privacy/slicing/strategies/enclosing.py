@@ -82,7 +82,7 @@ from codekavach.privacy.slicing.shape import (
     runs,
     signature_lines,
     span,
-    statement_of,
+    statements_at,
     unit_of,
     with_heredocs,
 )
@@ -397,7 +397,8 @@ def _within(node: Node) -> Iterator[Node]:
 
 def _unit(parsed: ParseIndex, file: ParsedFile, location: Location, *, primary: bool) -> _Unit:
     found = node_for_lines(file, location.start_line, location.end_line)
-    statement = statement_of(found, file.language)
+    statements = statements_at(file, location.start_line, location.end_line)
+    statement = statements[0] if statements else None
     function = parsed.enclosing_function(location)
     if function is not None and found is not None:
         node: Node | None = found
@@ -423,8 +424,10 @@ def _unit(parsed: ParseIndex, file: ParsedFile, location: Location, *, primary: 
         if primary:
             raise SlicingError("no_enclosing_code")
         return _Unit(location.path, location, None, None, None, _lines_of(location), None)
-    member = unit_of(statement, file.language)
-    return _Unit(location.path, location, member, statement, None, span(member), None)
+    members = [unit_of(each, file.language) for each in statements]
+    whole = Lines(first(members[0]), max(span(member).end for member in members))
+    only = statement if len(statements) == 1 else None
+    return _Unit(location.path, location, members[0], only, None, whole, None)
 
 
 # --- helpers ----------------------------------------------------------------------------------

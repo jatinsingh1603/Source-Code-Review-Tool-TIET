@@ -66,9 +66,8 @@ from codekavach.privacy.slicing.shape import (
     first,
     kept_lines,
     last,
-    node_for_lines,
     runs,
-    statement_of,
+    statements_at,
     unit_of,
     with_heredocs,
 )
@@ -129,14 +128,14 @@ class _Resolved:
 
 def _module_level(parsed: ParseIndex, location: Location, *, whole: bool) -> _Resolved | None:
     file = parsed.parsed_of(location.path)
-    found = node_for_lines(file, location.start_line, location.end_line)
-    statement = statement_of(found, file.language)
-    if statement is None:
-        return None
-    unit = unit_of(statement, file.language)
-    lines = kept_lines(unit, statement, file.language, signature=None)
     del whole  # a module-level statement is always taken whole
-    return _Resolved(location.path, frozenset(lines), tuple(context_ranges(file, unit)), ())
+    lines: set[int] = set()
+    context: list[Lines] = []
+    for statement in statements_at(file, location.start_line, location.end_line):
+        unit = unit_of(statement, file.language)
+        lines |= kept_lines(unit, statement, file.language, signature=None)
+        context += [each for each in context_ranges(file, unit) if each not in context]
+    return _Resolved(location.path, frozenset(lines), tuple(context), ()) if lines else None
 
 
 def _resolve(

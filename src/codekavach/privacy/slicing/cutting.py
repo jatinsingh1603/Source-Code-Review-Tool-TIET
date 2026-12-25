@@ -30,10 +30,9 @@ from codekavach.privacy.slicing.shape import (
     is_root,
     kept_lines,
     last,
-    node_for_lines,
     runs,
     span,
-    statement_of,
+    statements_at,
 )
 
 
@@ -83,8 +82,8 @@ def imports_for(parsed: ParseIndex, path: str, taken: list[Lines]) -> list[Lines
                 continue
         elif reference.bound not in used:
             continue
-        node = node_for_lines(file, reference.location.start_line, reference.location.end_line)
-        statement = statement_of(node, file.language)
+        found_here = statements_at(file, reference.location.start_line, reference.location.end_line)
+        statement = found_here[0] if found_here else None
         if (
             statement is None
             or not is_root(statement.parent, shape)

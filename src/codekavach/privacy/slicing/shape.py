@@ -33,6 +33,11 @@ from codekavach.privacy.slicing.languages import (
 )
 
 SUPPORTED: Final = frozenset(SHAPES)
+# Members of a statement list that are no statement: the page around PHP code and its tags, and
+# the text of a Ruby heredoc, which belongs to the statement that opens it.
+_NO_STATEMENT: Final = frozenset(
+    {"text_interpolation", "text", "php_tag", "php_end_tag", HEREDOC_BODY}
+)
 
 
 def is_a(node: Node | None, types: Collection[str]) -> bool:
@@ -148,6 +153,49 @@ def statement_of(node: Node | None, language: Language) -> Node | None:
             return None if is_list(current, shape) else current
         current = parent
     return None
+
+
+def statements_at(parsed: ParsedFile, start: int, end: int) -> tuple[Node, ...]:
+    """The statements on lines ``start`` to ``end``, in source order; empty when there is none.
+
+    A line often holds more than one statement: ``run(x)  # why``, ``a(); b();`` or
+    ``<p><?php echo $a; ?></p>``. The smallest node around such a line is the list that holds them,
+    which is no statement, so the list is searched. A comment and the page around PHP code are left
+    out. Outside any function the answer also has every statement that shares a line with one of
+    these: a slice is made of whole lines and must not cut a statement in two. Inside a function,
+    lines with several statements that no single line holds give the statement around them.
+    """
+    language = parsed.language
+    shape = shape_of(language)
+    node = node_for_lines(parsed, start, end)
+    around = statement_of(node, language)
+    if node is None or not is_list(node, shape):
+        return () if around is None else (around,)
+    inside = _between(node, start, end, shape)
+    if around is not None:  # a list inside a function or a class
+        return inside[:1] if len(inside) == 1 or (inside and start == end) else (around,)
+    while inside:
+        low, high = min(start, first(inside[0])), max(end, *(last(each) for each in inside))
+        if (low, high) == (start, end):
+            break
+        start, end = low, high
+        inside = _between(node, start, end, shape)
+    return inside
+
+
+def _between(node: Node, start: int, end: int, shape: LanguageShape) -> tuple[Node, ...]:
+    """The statements of the list ``node`` that touch lines ``start`` to ``end``."""
+    found: list[Node] = []
+    for child in node.named_children:
+        if last(child) < start:
+            continue
+        if first(child) > end:
+            break
+        if is_list(child, shape):  # the imports of a Kotlin file
+            found.extend(_between(child, start, end, shape))
+        elif child.type not in shape.comments and child.type not in _NO_STATEMENT:
+            found.append(child)
+    return tuple(found)
 
 
 def statement_span(node: Node, language: Language) -> Lines:

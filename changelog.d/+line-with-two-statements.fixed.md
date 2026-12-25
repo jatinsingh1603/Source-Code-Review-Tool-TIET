@@ -1,0 +1,1 @@
+At L3 and L4 the model now reviews a finding outside any function whose line holds more than one thing: a comment behind the code, a second statement, or the page around PHP code. No code could be cut for such a line, so most findings in PHP pages and many in scripts were reported without a review. An `import` with a comment behind it is now a part of the code that is shown.
