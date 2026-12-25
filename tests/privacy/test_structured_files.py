@@ -7,6 +7,7 @@ text of every request is searched for those words at L2 and L3. At L4 nothing of
 sent, because no fact is defined for it.
 """
 
+import json
 import re
 from pathlib import Path
 
@@ -168,3 +169,82 @@ def test_sql_and_xml_hold_no_word_of_the_client_either(
     )
     assert payload.structured
     assert CLIENT.search(payload.text.expose()) is None
+
+
+APP = """from flask import Flask, request
+
+app = Flask(__name__)
+
+
+@app.get("/quillon")
+def quillon(db):
+    name = request.args["name"]
+    return db.execute("SELECT quillon_id FROM zorvex_accounts WHERE quillon_id = " + name)
+"""
+SCHEMA = (
+    "CREATE TABLE quillon_log (zorvex_note TEXT);\n"
+    "CREATE TABLE zorvex_accounts (quillon_id INT);\nGRANT ALL ON zorvex_accounts TO PUBLIC;\n"
+)
+REPORT = {
+    "version": "2.1.0",
+    "runs": [
+        {
+            "tool": {"driver": {"name": "sqllint", "rules": [{"id": "grant-to-public"}]}},
+            "results": [
+                {
+                    "ruleId": "grant-to-public",
+                    "level": "error",
+                    "message": {"text": "Everybody may change this table."},
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {"uri": "db/schema.sql"},
+                                "region": {"startLine": 3},
+                            }
+                        }
+                    ],
+                }
+            ],
+        }
+    ],
+}
+
+
+@pytest.mark.parametrize("level", ["L1", "L2", "L3", "L4"])
+def test_a_table_has_one_name_in_the_schema_and_in_the_query_of_the_code(
+    tmp_path: Path, level: str
+) -> None:
+    """A reader of both requests must not learn from one what the other hides."""
+    root = tmp_path / "project"
+    (root / ".git").mkdir(parents=True)
+    (root / "db").mkdir()
+    (root / "app.py").write_text(APP, encoding="utf-8")
+    (root / "db" / "schema.sql").write_text(SCHEMA, encoding="utf-8")
+    (root / "sqllint.sarif").write_text(json.dumps(REPORT), encoding="utf-8")
+    overrides: dict[str, object] = {
+        # A mined word has a placeholder of its own in both files; here the names are looked at.
+        "privacy": {"level": level, "domain_miner": {"enabled": False}},
+        "engines": {
+            "enabled": ["external-sarif"],
+            "options": {"external-sarif": {"options": {"paths": "sqllint=sqllint.sarif"}}},
+        },
+    }
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(pipeline, "STAGES", (*pipeline.STAGES, "analyse-engines", "analyse-taint"))
+        run = run_and_capture(root, overrides=overrides)
+    where = {str(each.id): each.locations[0].path for each in run.candidates}
+    assert set(where.values()) == {"app.py", "db/schema.sql"}
+    texts = {where[str(each.candidate_id)]: each.text.expose() for each in run.payloads}
+    assert set(texts) == ({"app.py"} if level == "L4" else set(where.values()))
+    if level == "L1":
+        return
+    assert all(CLIENT.search(record.model_dump_json()) is None for record in run.ledger)
+    assert all(CLIENT.search(text) is None for text in texts.values())
+    if level == "L4":
+        return
+    query = re.search(r"SELECT (col_\d+) FROM (tbl_\d+) WHERE", texts["app.py"])
+    assert query is not None
+    column, table = query.groups()
+    assert f"GRANT ALL ON {table} TO PUBLIC;" in texts["db/schema.sql"]
+    if level == "L2":  # the whole file
+        assert f"CREATE TABLE {table} ({column} INT);" in texts["db/schema.sql"]
