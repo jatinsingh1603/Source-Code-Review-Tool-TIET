@@ -77,7 +77,9 @@ def export_document() -> dict[str, Any] | None:
     except ImportError:
         return None
     with tempfile.TemporaryDirectory() as scratch:
-        app = create_app(ServerConfig(data_dir=Path(scratch), seed=False, workers=1))
+        app = create_app(
+            ServerConfig(data_dir=Path(scratch), seed=False, workers=1, database_url=None)
+        )
         document: dict[str, Any] = app.openapi()
     return document
 

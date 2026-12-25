@@ -142,3 +142,15 @@ def test_a_database_that_refuses_the_role_is_said_in_words(
     with pytest.raises(UsageError, match="PostgreSQL answered 28P01") as refused:
         serve_command(data_dir=tmp_path / "data", ui_dir=None, workers=1, worker=worker)
     assert refused.value.code == "database_unavailable"
+
+
+def test_printing_the_api_document_leaves_the_configured_database_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """It started a server on the operator's database: retention, scan recovery."""
+    real = tmp_path / "operator.db"
+    monkeypatch.setenv("CODEKAVACH_SERVER_DATABASE_URL", f"sqlite+pysqlite:///{real}")
+    monkeypatch.setenv("CODEKAVACH_SERVER_REQUIRE_EXTERNAL_KEYS", "1")
+    serve_command(data_dir=tmp_path / "data", ui_dir=None, workers=1, print_openapi=True)
+    assert '"openapi"' in capsys.readouterr().out
+    assert list(tmp_path.iterdir()) == []

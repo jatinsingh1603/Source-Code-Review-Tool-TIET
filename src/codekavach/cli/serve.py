@@ -106,8 +106,15 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         import json  # noqa: PLC0415
         import tempfile  # noqa: PLC0415
 
-        with tempfile.TemporaryDirectory() as scratch:
-            app = create_app(ServerConfig(data_dir=Path(scratch), seed=False, workers=1))
+        with tempfile.TemporaryDirectory() as scratch, _refusals_in_words():
+            # Starting a server changes its database: it ends interrupted scans and applies the
+            # retention. This one is nobody's, whatever the environment names.
+            app = create_app(
+                ServerConfig(
+                    data_dir=Path(scratch), seed=False, workers=1, database_url=None,
+                    row_level_security=False, require_external_keys=False,
+                )
+            )  # fmt: skip
             typer.echo(json.dumps(app.openapi(), indent=2, sort_keys=True))
         return
     _check_data_files()
