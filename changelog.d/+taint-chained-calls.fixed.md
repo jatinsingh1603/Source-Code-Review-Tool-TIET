@@ -1,0 +1,1 @@
+A query that is run on a connection opened in the same expression, as in `sqlite3.connect(...).execute(query)`, `psycopg2.connect(...).cursor().execute(query)` or `new pg.Client().query(query)`, is now reported as SQL injection like the same query on a connection held in a variable.

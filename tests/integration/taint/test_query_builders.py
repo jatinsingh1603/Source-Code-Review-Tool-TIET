@@ -197,6 +197,42 @@ RAW: dict[str, tuple[str, dict[str, str]]] = {
         SQL,
         python(DJANGO, f"return User.objects{LONG}.extra(where=['a = ' + q])"),
     ),
+    "sqlite_chained": (
+        SQL,
+        python("import sqlite3\n", "query = 'x' + q\nsqlite3.connect('a.db').execute(query)"),
+    ),
+    "psycopg_chained": (
+        SQL,
+        python("import psycopg2\n", "psycopg2.connect('a').cursor().execute('x' + q)"),
+    ),
+    "pymysql_imported_connect_chained": (
+        SQL,
+        python("from pymysql import connect\n", "connect(host='a').cursor().execute('x' + q)"),
+    ),
+    "sqlalchemy_chained": (
+        SQL,
+        python("import sqlalchemy as sa\n", "sa.create_engine('a').connect().execute('x' + q)"),
+    ),
+    "django_connection_by_name": (
+        SQL,
+        python("from django.db import connections\n", "connections['a'].cursor().execute('x' + q)"),
+    ),
+    "pg_client_chained": (
+        SQL,
+        node("const pg = require('pg');\n", f"await new pg.Client().query({CONCAT});"),
+    ),
+    "mysql_chained": (SQL, node(MYSQL, f"mysql.createConnection({{}}).query({CONCAT}, done);")),
+    "typeorm_imported_repository_chained": (
+        SQL,
+        node(
+            "import typeorm from 'typeorm';\n",
+            f"await typeorm.getRepository(User).createQueryBuilder('u').where({TEXT});",
+        ),
+    ),
+    "mongo_chained": (
+        NOSQL,
+        node(MONGOOSE, "await mongoose.model('User').findOne({ a: req.body.a });"),
+    ),
     "sqlalchemy_text": (SQL, python(ALCHEMY, "db.execute(text('select ' + q))")),
     "sqlalchemy_execute": (SQL, python(ALCHEMY, "db.execute(statement='select ' + q)")),
     "sqlalchemy_session_of_the_project": (
@@ -250,6 +286,19 @@ CLEAN: dict[str, dict[str, str]] = {
         "from psycopg2 import sql\n",
         "db.cursor().execute(sql.SQL('x {}').format(sql.Literal(q)))",
         "db",
+    ),
+    "sqlite_chained_values": python(
+        "import sqlite3\n", "sqlite3.connect('a.db').execute('select ?', (q,))"
+    ),
+    "mysql_chained_escape": node(
+        MYSQL, "db.query('x ' + mysql.createConnection({}).escape(req.query.q), done);"
+    ),
+    "stream_that_answers_no_request": node(
+        "const fs = require('fs');\n", "fs.createWriteStream('a.log').end(req.query.q);"
+    ),
+    "list_searched_with_another_library": node(
+        MONGO + "const lodash = require('lodash');\n",
+        "return lodash.chain(rows).find({ a: req.body.a });",
     ),
     "mysql2_values": node(MYSQL2, "await db.execute('select ?', [req.query.q]);"),
     "knex_bindings": node(KNEX, "await knex.raw('select ?', [req.query.q]);"),

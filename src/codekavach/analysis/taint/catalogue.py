@@ -19,6 +19,13 @@ Matching, from strongest to weakest:
    ``res.send`` are indistinguishable without types. For a database query the receiver may also
    be something the project itself exports (``import { db } from './db'``).
 
+A name that goes on behind a call or an index says where an object came from and not what it is:
+``sqlite3.connect("x.db").execute`` is no function of ``sqlite3``. Python and JavaScript do not say
+which class the library returned, so such a call has a match of the third form for an SQL query, as
+it has when the object is given a name first. For any other entry the object must come from the
+library the entry is about: ``fs.createWriteStream(p).end`` answers no request, and
+``lodash.chain(rows).find`` asks no database.
+
 A lowering that reads declared types gives the class of the receiver in the symbol, so for Java,
 C#, Go and PHP most matches are of the first form. A type only a wildcard import explains is
 written ``*.Statement``; it matches an entry for a class of that name unless the project defines
@@ -31,6 +38,7 @@ Only a catalogue entry can sanitise (``docs/research/INSIGHTS.md`` section 2.2),
 only the contexts it declares in ``covers``; the function name is never read for meaning.
 """
 
+import re
 from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
 from typing import Final
@@ -53,6 +61,9 @@ ANY_MEMBER: Final = "*"
 CAPITALISED_MODULES: Final = frozenset({"ElementTree"})  # not classes, despite their names
 QUERY_KINDS: Final = frozenset({"sql", "nosql"})
 """Sink kinds matched by method name on an object that another file of the project exports."""
+
+
+_LIBRARY: Final = re.compile(r"[^.(\[]+")
 
 
 @dataclass(frozen=True, slots=True)
@@ -309,7 +320,10 @@ class Binding:
             exact = self._call_matches(name, symbol, text, call.receiver is not None)
             if exact is False and entry.needs_type:
                 continue
-            by_name = kind in QUERY_KINDS and _head(text) in self.internal and not self.typed
+            by_name = not self.typed and (
+                (kind in QUERY_KINDS and _head(text) in self.internal)
+                or (_on_a_result(symbol) and (kind == "sql" or _of_library(symbol, entry)))
+            )
             if exact is None and by_name:
                 exact = self._call_matches(name, None, text, call.receiver is not None)
             if exact or (exact is not None and known is None):
@@ -331,8 +345,10 @@ class Binding:
             return None
         text = call.callee.text
         symbol = None if _head(text) in self.internal else call.callee.symbol
+        made = not self.typed and _on_a_result(symbol)
         for entry, name in self.binders.get(last_segment(text), ()):
-            exact = self._call_matches(name, symbol, text, has_receiver=True)
+            known = None if made and _of_library(symbol, entry) else symbol
+            exact = self._call_matches(name, known, text, has_receiver=True)
             if exact or (exact is False and not entry.needs_type):
                 return entry
         return None
@@ -408,6 +424,18 @@ def _dotted(symbol: str) -> str:
     if symbol.startswith(".") or "/" not in symbol:
         return symbol
     return symbol.removeprefix("@").replace("/", ".")
+
+
+def _on_a_result(symbol: str | None) -> bool:
+    """Whether a resolved name goes on behind a call or an index: ``pg.Client().query``."""
+    return symbol is not None and ("(" in symbol or "[" in symbol)
+
+
+def _of_library(symbol: str | None, entry: CatalogueEntry) -> bool:
+    """Whether the object behind ``symbol`` comes from the library ``entry`` is about."""
+    named = (entry.symbol or "", *entry.requires)
+    library = _LIBRARY.match(_dotted(symbol or ""))
+    return library is not None and library[0] in {_head(_dotted(name)) for name in named}
 
 
 def _within(text: str, name: str) -> bool:
