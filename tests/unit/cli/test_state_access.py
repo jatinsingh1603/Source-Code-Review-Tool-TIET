@@ -23,6 +23,10 @@ FULL = "(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
         (f"O:BAG:{ME}D:AI{FULL}(A;OICIID;FA;;;{ME})(A;OICIIOID;GA;;;CO)", []),
         (f"O:{ME}G:{ME}D:AI{FULL}(A;OICIID;0x1200a9;;;BU)", ["every user of this machine"]),
         (f"O:{ME}G:{ME}D:(A;;FA;;;WD)(A;;FR;;;AU)", ["everyone", "every signed-in user"]),
+        (
+            f"O:SYG:SYD:PAI(A;OICIIO;0x1301ff;;;IU)(A;;0x1200af;;;IU){FULL}",
+            ["every signed-in user"],
+        ),  # as Windows 11 writes it for C:\\Users\\Public
         (f"O:{ME}G:{ME}D:{FULL}(A;;FR;;;{OTHER})", ["another account"]),
         (f"O:{ME}G:{ME}D:{FULL}(D;;FA;;;WD)", []),  # a refusal gives nobody access
         (f"O:{ME}G:{ME}D:{FULL}(A;OICIIO;FA;;;BU)", []),  # for what is made inside only

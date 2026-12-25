@@ -31,8 +31,9 @@ _SCRIPT: Final = (
 _EXPECTED: Final = frozenset({"SY", "BA", "CO", "OW", "S-1-5-18", "S-1-5-32-544"})
 _KNOWN: Final = {
     "WD": "everyone", "S-1-1-0": "everyone", "AU": "every signed-in user",
-    "S-1-5-11": "every signed-in user", "BU": "every user of this machine",
-    "S-1-5-32-545": "every user of this machine", "BG": "guests", "DU": "every user of the domain",
+    "S-1-5-11": "every signed-in user", "IU": "every signed-in user",
+    "BU": "every user of this machine", "S-1-5-32-545": "every user of this machine",
+    "BG": "guests", "DU": "every user of the domain",
 }  # fmt: skip
 _ENTRY: Final = re.compile(r"\((\w*);(\w*);([^;()]*);[^;()]*;[^;()]*;([^;()]*)[^()]*\)")
 
