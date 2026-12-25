@@ -104,6 +104,7 @@ from codekavach.privacy.pseudonymise.allowlist import (
 from codekavach.privacy.pseudonymise.evidence import (
     blank_public_schemes,
     blank_security_strings,
+    is_html_tags,
 )
 from codekavach.privacy.pseudonymise.generator import DISPLAY_KINDS, ROLE_SUFFIX, PseudonymKind
 from codekavach.privacy.pseudonymise.linemap import header_text
@@ -362,10 +363,12 @@ def _public_names(settings: Settings) -> tuple[list[PublicAllowlist], frozenset[
 def _kept(original: str, lists: list[PublicAllowlist], members: frozenset[str]) -> bool:
     """Whether ``original`` is checked: neither a public name nor a pseudonym.
 
-    Nor a bare file ending: an older version kept ``.html`` as the name of a file, and the vault of
-    a project outlives the version.
+    Nor a bare file ending or a bare HTML tag: an older version kept ``.html`` and ``<b>`` as names,
+    and the vault of a project outlives the version.
     """
-    if len(original) < MIN_ORIGINAL_LENGTH or original in members or is_public_ending(original):
+    if len(original) < MIN_ORIGINAL_LENGTH or original in members:
+        return False
+    if is_public_ending(original) or is_html_tags(original):
         return False
     if _TOKEN.fullmatch(original.casefold()):
         return False

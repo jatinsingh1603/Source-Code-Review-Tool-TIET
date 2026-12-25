@@ -46,6 +46,7 @@ from codekavach.privacy.detect.mask import PLACEHOLDER_MASK_PATTERN
 from codekavach.privacy.errors import PseudonymError
 from codekavach.privacy.pseudonymise.escapes import hide_escape, split_escapes
 from codekavach.privacy.pseudonymise.evidence import (
+    is_html_tags,
     is_public_address,
     is_public_scheme,
     is_public_short_string,
@@ -842,7 +843,7 @@ def _shape_pieces(text: str, shaper: Callable[[str, _Context], str], ctx: _Conte
 
 def _shape_content(text: str, kind: str, ctx: _Context, *, escaped: bool = False) -> str:
     """Shape the content of one literal, placeholder tokens passed through untouched."""
-    if is_security_string(text):
+    if is_security_string(text) or is_html_tags(text):
         ctx.keep()
         return text
     shaper = _SHAPERS[kind]

@@ -58,7 +58,7 @@ Anything else becomes a stand-in with as many digits, all of them `1`, in the li
 
 ## Public security words in strings
 
-A string literal is shown as written when the whole of it is public security vocabulary: a cipher transformation (`"AES/ECB/PKCS5Padding"`, `"aes-128-ecb"`), a digest or signature name, a JWT algorithm or option (`"none"`, `"verify_signature"`), a TLS version, a standard HTTP header name, a cookie attribute, or the unspecified or loopback address with or without a port (`"0.0.0.0:8080"`). The words and their sources are in `src/codekavach/privacy/pseudonymise/data/security_strings.toml`. A sentence that contains one of them is shaped like any other text.
+A string literal is shown as written when the whole of it is public security vocabulary: a cipher transformation (`"AES/ECB/PKCS5Padding"`, `"aes-128-ecb"`), a digest or signature name, a JWT algorithm or option (`"none"`, `"verify_signature"`), a TLS version, a standard HTTP header name, a cookie attribute, or the unspecified or loopback address with or without a port (`"0.0.0.0:8080"`). The words and their sources are in `src/codekavach/privacy/pseudonymise/data/security_strings.toml`. A sentence that contains one of them is shaped like any other text. A text is also shown as written when it holds nothing but tags of the HTML standard without an attribute (`"<b>"`, `"</td></tr>"`), because it shows that the code builds a page.
 
 The scheme of a URL is shown when it is a published one (`https`, `postgresql+psycopg2`, `php`, `file`); an application's own link scheme (`acmepay://`) names the application and takes a token.
 

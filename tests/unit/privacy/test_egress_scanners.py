@@ -402,6 +402,18 @@ def test_a_client_name_beside_such_an_import_still_blocks(code: str) -> None:
     assert len(vault_scanner("factory").scan(body_of(code), META)) == 1
 
 
+def test_a_variable_named_like_a_part_of_spring_does_not_block_its_import() -> None:
+    code = "import org.springframework.jdbc.core.JdbcTemplate;"
+    assert vault_scanner("jdbc").scan(body_of(code), META) == ()
+    assert len(vault_scanner("jdbc").scan(body_of("x = jdbc;"), META)) == 1
+
+
+def test_a_bare_html_tag_in_an_old_vault_does_not_block_a_template() -> None:
+    scanner = vault_scanner("<h1>", "<ledger>")
+    assert scanner.scan(body_of("<h1><?= $var_1 ?></h1>"), META) == ()
+    assert len(scanner.scan(body_of("<ledger>"), META)) == 1
+
+
 def test_a_client_name_that_is_the_whole_imported_word_still_blocks() -> None:
     for code in TAKEN[:1] + TAKEN[2:3]:
         scanner = vault_scanner("XMLInputFactory", "HttpFactoryReply")

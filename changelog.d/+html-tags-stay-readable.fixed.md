@@ -1,0 +1,1 @@
+A text that is only HTML tags, such as `"<b>"`, stays as written at L2 and L3. It became a file name, which hid that the code builds a page, and it stopped every request with a template that has the same tag.

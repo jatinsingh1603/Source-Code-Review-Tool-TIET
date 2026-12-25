@@ -214,6 +214,24 @@ def test_a_dotted_name_that_is_no_public_ending_is_replaced(name: str) -> None:
     assert "ledger" not in text and "fee" not in text and "list" not in text
 
 
+# ---- HTML --------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("kind", ["natural", "format", "path"])
+@pytest.mark.parametrize("text", ["<b>", "</b>", "<br/>", "</td></tr>", "<H1> ", " <tr>\n<td>"])
+def test_a_text_of_bare_html_tags_is_kept(text: str, kind: str) -> None:
+    """``"</b>"`` became a file name, and the reviewer no longer saw that a page is built."""
+    assert shaped(text, kind) == text
+
+
+@pytest.mark.parametrize("kind", ["natural", "format", "path"])
+@pytest.mark.parametrize(
+    "text", ["<ledger>", "<b>ledger</b>", "<b class='ledger'>", "<b><ledger-row>", "<b> ledger"]
+)
+def test_a_client_word_in_or_between_tags_is_not_kept(text: str, kind: str) -> None:
+    assert "ledger" not in shaped(text, kind)
+
+
 # ---- format ------------------------------------------------------------------------------------
 
 

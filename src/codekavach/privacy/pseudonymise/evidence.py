@@ -135,6 +135,38 @@ def _is_address_with_port(text: str, known: _Strings) -> bool:
     return host == "" or host in known.addresses
 
 
+_HTML_TAG: Final = re.compile(r"\s*</?([A-Za-z][A-Za-z0-9]{0,9})\s*/?>\s*")
+# Elements of the HTML standard.
+_HTML_ELEMENTS: Final = frozenset(
+    {
+        "a", "abbr", "address", "article", "aside", "audio", "b", "blockquote", "body", "br",
+        "button", "canvas", "caption", "center", "code", "col", "colgroup", "dd", "del",
+        "details", "dialog", "div", "dl", "dt", "em", "embed", "fieldset", "figcaption",
+        "figure", "font", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "head",
+        "header", "hr", "html", "i", "iframe", "img", "input", "ins", "kbd", "label", "legend",
+        "li", "link", "main", "mark", "meta", "nav", "noscript", "object", "ol", "optgroup",
+        "option", "output", "p", "picture", "pre", "progress", "q", "s", "samp", "script",
+        "section", "select", "small", "source", "span", "strong", "style", "sub", "summary",
+        "sup", "svg", "table", "tbody", "td", "template", "textarea", "tfoot", "th", "thead",
+        "title", "tr", "u", "ul", "var", "video", "wbr",
+    }
+)  # fmt: skip
+
+
+def is_html_tags(text: str) -> bool:
+    """Whether ``text`` is nothing but tags of the HTML standard, without an attribute.
+
+    ``"<b>" + name + "</b>"`` is how a page is built by hand, which is what a reviewer must see.
+    An element of the client's own (``<ledger-row>``) or a tag with an attribute is not one.
+    """
+    end = 0
+    while match := _HTML_TAG.match(text, end):
+        if match.group(1).lower() not in _HTML_ELEMENTS:
+            return False
+        end = match.end()
+    return end > 0 and end == len(text)
+
+
 def is_security_string(text: str) -> bool:
     """Whether the whole string literal ``text`` is public security vocabulary."""
     known = _strings()

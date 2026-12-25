@@ -106,6 +106,11 @@ def test_the_calls_of_a_database_client_in_c_are_named_as_written() -> None:
         assert "return sqlite3_exec(" in text
 
 
+def test_the_namespace_of_the_sql_server_driver_is_named_as_written() -> None:
+    source = "class A { object F(string q) { return new System.Data.SqlClient.SqlCommand(q); } }"
+    assert ".SqlClient.SqlCommand(" in sent(Language.CSHARP, source)
+
+
 # --- a client name that equals a word of a public path ---------------------------------------
 
 HEADERS = {

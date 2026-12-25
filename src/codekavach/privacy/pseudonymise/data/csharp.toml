@@ -10,14 +10,15 @@
 #   2026-12-19: E09-07 hazard names (common base class library members and exceptions).
 #   2026-12-23: E26-02 names of cryptography, transport security and network binding.
 #   2026-12-24: exceptions, response helpers and request API of the web frameworks.
-# Version: csharp-2026.12.24.2
+#   2026-12-25: the namespace of the SQL Server driver.
+# Version: csharp-2026.12.25.1
 #
 # Reading rules: see data/java.toml. The members of the "builtins" package are public whatever
 # the file imports, because this language's imports are not resolved to packages: a listed name is
 # the language's or its standard library's, never the client's. Adding a name here is a disclosure
 # decision; renaming a framework contract name changes behaviour.
 
-version = "csharp-2026.12.24.2"
+version = "csharp-2026.12.25.1"
 language = "csharp"
 
 [packages.builtins]
@@ -88,6 +89,7 @@ members = [
     "Status500InternalServerError", "StatusCodeResult", "StatusCodes", "Unauthorized",
     "UnauthorizedObjectResult", "UnauthorizedResult", "UnprocessableEntity",
     "ValidateAntiForgeryToken", "ValidationProblem", "ViewData", "ViewResult", "XmlException",
+    "SqlClient",  # the namespace of the SQL Server driver, as in System.Data.SqlClient.SqlCommand
 ]
 
 [framework_contracts]

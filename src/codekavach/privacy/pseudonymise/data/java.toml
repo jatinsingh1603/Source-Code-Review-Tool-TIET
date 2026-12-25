@@ -212,6 +212,64 @@ members = [
     "hasRole", "hasAnyRole", "csrf", "cors", "disable", "run",
 ]
 
+# Parts of Spring, so that the egress guard does not take ``jdbc`` in the path of an import for the
+# client's variable of that name. Their members are listed above.
+[packages."org.springframework.beans"]
+kind = "third_party"
+members = []
+
+[packages."org.springframework.boot"]
+kind = "third_party"
+members = []
+
+[packages."org.springframework.context"]
+kind = "third_party"
+members = []
+
+[packages."org.springframework.core"]
+kind = "third_party"
+members = []
+
+[packages."org.springframework.data"]
+kind = "third_party"
+members = []
+
+[packages."org.springframework.expression"]
+kind = "third_party"
+members = []
+
+[packages."org.springframework.http"]
+kind = "third_party"
+members = []
+
+[packages."org.springframework.jdbc"]
+kind = "third_party"
+members = []
+
+[packages."org.springframework.ldap"]
+kind = "third_party"
+members = []
+
+[packages."org.springframework.security"]
+kind = "third_party"
+members = []
+
+[packages."org.springframework.stereotype"]
+kind = "third_party"
+members = []
+
+[packages."org.springframework.transaction"]
+kind = "third_party"
+members = []
+
+[packages."org.springframework.util"]
+kind = "third_party"
+members = []
+
+[packages."org.springframework.web"]
+kind = "third_party"
+members = []
+
 [packages."com.fasterxml"]
 kind = "third_party"
 # Jackson: JSON binding. readValue on untrusted input with default typing is a sink.
