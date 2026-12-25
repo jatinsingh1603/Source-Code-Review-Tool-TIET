@@ -17,6 +17,8 @@ from dataclasses import dataclass, replace
 from typing import Final
 
 from codekavach.analysis.authz import words
+from codekavach.analysis.authz.asked import Asked, Questions, reached
+from codekavach.analysis.authz.extract import dependencies_of
 from codekavach.analysis.authz.flow import ROLE, Flows, key_of
 from codekavach.analysis.authz.model import Judgement, Written
 from codekavach.analysis.authz.values import (
@@ -25,11 +27,13 @@ from codekavach.analysis.authz.values import (
     lets_strangers_pass,
     library_name,
     symbol_of,
+    texts_of,
 )
 from codekavach.analysis.rules.pack import Catalogue, CatalogueKind
 from codekavach.analysis.taint.catalogue import LANGUAGE_FAMILY
 from codekavach.analysis.taint.ir import (
     Assign,
+    Branch,
     Call,
     Const,
     Expr,
@@ -38,13 +42,18 @@ from codekavach.analysis.taint.ir import (
     Place,
     Raise,
     Return,
+    Stmt,
     Unknown,
 )
-from codekavach.analysis.taint.project import FunctionKey, names_in
+from codekavach.analysis.taint.project import FunctionKey, calls_of, names_in
 
-REFUSALS: Final = frozenset({"401", "403"})
 CLASS_GUARDS: Final = ("has_permission", "has_object_permission", "canActivate", "test_func")
 """Methods of a class whose answer lets the request pass or not."""
+ANSWERS: Final = frozenset(
+    {"status", "send", "json", "end", "code", "sendStatus", "redirect", "abort", "render", "next",
+     "jsonify", "make_response", "Response", "JSONResponse", "HttpResponse", "JsonResponse"}
+)  # fmt: skip
+"""Calls that answer the request; where an error was caught, they turn it away."""
 CLASS_RUNS: Final = (
     "__call__", "dispatch", "process_request", "process_view", "before_request", "use", "handle",
 )  # fmt: skip
@@ -56,28 +65,37 @@ MAX_NESTED: Final = 40
 class Refusal:
     """How a function can turn a request away, its own functions and callees included."""
 
-    refuses: bool = False  # 401, 403 or an error that says so
+    refuses: bool = False  # 401, or an error that says who is calling is not known
+    forbids: bool = False  # 403, which a wrong size or a closed shop also gives
     stops: bool = False  # raises, redirects or passes an error on, for whatever reason
     credentials: bool = False  # reads what says who is calling
     library: bool = False  # calls a guard of a library
     signature: bool = False
     role: bool = False
+    rights: bool = False  # asks by name what a caller may do: ``can_edit(...)``, ``is_admin``
 
     def __or__(self, other: "Refusal") -> "Refusal":
         return Refusal(
             self.refuses or other.refuses,
+            self.forbids or other.forbids,
             self.stops or other.stops,
             self.credentials or other.credentials,
             self.library or other.library,
             self.signature or other.signature,
             self.role or other.role,
+            self.rights or other.rights,
         )
+
+    @property
+    def turns_away(self) -> bool:
+        """Whether it answers 401, or 403 to somebody because of who is calling."""
+        return self.refuses or (self.forbids and (self.credentials or self.rights))
 
     @property
     def certain(self) -> bool:
         """Whether the function is a guard whatever its name is."""
         by_reading = self.stops and self.credentials
-        return self.refuses or self.library or self.signature or by_reading
+        return self.turns_away or self.library or self.signature or by_reading
 
 
 class LibraryGuards:
@@ -115,10 +133,27 @@ class Guards:
         self.values = flows.values
         self.index = flows.index
         self.library = library
+        self.questions = Questions(self.values)
         self._known: dict[FunctionKey, Refusal] = {}
+        self._asking: set[FunctionKey] = set()  # those whose answer depends on the request
+        self._scoped: dict[tuple[FunctionKey, Asked], Refusal] = {}
+        self._asked: Asked | None = None
+        self._added: dict[str, list[Written]] | None = None  # by ``decorate`` of Fastify
         self._nested: dict[FunctionKey, list[FunctionKey]] | None = None
 
     # --- candidates --------------------------------------------------------------------------
+
+    def judge_for(self, written: Written, asked: Asked) -> Judgement | None:
+        """``judge`` for the one request: a guard can leave some paths and methods alone."""
+        self._asked = asked
+        try:
+            found = self.judge(written)
+        finally:
+            self._asked = None
+        if found is not None and found.status == "unverified":
+            always = self.judge(written)  # it does refuse, and lets this request pass
+            return None if always is not None and always.status != "unverified" else found
+        return found
 
     def judge(  # noqa: PLR0911 - one return per kind of candidate
         self, written: Written, depth: int = MAX_INNER
@@ -146,15 +181,44 @@ class Guards:
                 open=kind == "open",
                 location=written.location,
             )
-        own = self._project(written, depth)
+        if words.only_limits(written.name):
+            return self._inner(written, depth)
+        listed = self.values.listed(written) if depth else []
+        if listed:
+            return self._all_of(listed, depth - 1)
+        own = self._project(written, depth) or self._decorated(written)
+        before = self._before(written, depth)
         if own is not None and own.status != "unverified":
-            return own
+            return own if before is None else _both(own, before)
+        if before is not None and (before.status != "unverified" or own is None):
+            return before
         inner = self._inner(written, depth)
         if inner is not None and (inner.status != "unverified" or own is None):
             return inner
         if own is not None or not words.means_guard(written.name):
             return own
         return Judgement(written.name, "unverified", location=written.location)
+
+    def _before(self, written: Written, depth: int) -> Judgement | None:
+        """The guard among the dependencies of a dependency, which FastAPI resolves before it."""
+        parts = names_in(written.name)
+        if depth == 0 or parts is None or self.index.modules[written.path].language != "python":
+            return None
+        entity = self.index.resolve(parts, written.path, written.function)
+        if entity is not None and entity.kind == "class":
+            entity = self.index.method(entity.path, entity.name, "__init__")
+        if entity is None or entity.kind != "function":
+            return None
+        function = self.index.functions[entity.path, entity.name]
+        needed = [
+            w for p in function.signature for w in dependencies_of(self.index, p, entity.path)
+        ]
+        found = [judged for w in needed if (judged := self.judge(w, depth - 1)) is not None]
+        return _merged([judged for judged in found if not judged.open])
+
+    def _all_of(self, listed: Iterable[Written], depth: int) -> Judgement | None:
+        """The guards of a list that has a name, which all run."""
+        return _merged([j for item in listed if (j := self.judge(item, depth)) is not None])
 
     def _inner(self, written: Written, depth: int) -> Judgement | None:
         """The guard a wrapper holds: ``asyncHandler(auth)``, ``Depends(auth)``."""
@@ -196,7 +260,7 @@ class Guards:
         return None if found is None else replace(found, name=written.name)
 
     def _by_name(self, written: Written, function: IRFunction | None) -> Judgement | None:
-        if not words.means_guard(written.name):
+        if not words.means_guard(written.name) or self._about_errors(written.path, function):
             return None
         location = written.location if function is None else function.location
         return Judgement(written.name, "unverified", location=location, seen=function is not None)
@@ -212,7 +276,8 @@ class Guards:
             method = (entity.path, entity.name)
             found.append(method)
             own = self.refusal(method)
-            if name in CLASS_GUARDS and _can_say_no(self.index.functions[method]):
+            skipped = self._left_out(method, self._asked)
+            if name in CLASS_GUARDS and _can_say_no(self.index.functions[method], skipped):
                 own = replace(own, refuses=True)
             refusal |= own
         if refusal.certain or (refusal.stops and words.means_guard(written.name)):
@@ -227,7 +292,10 @@ class Guards:
                 kind = self.library.type_of(self.index.modules[where].language, [symbol])
                 if kind is not None and not found:
                     return Judgement(written.name, "library", kind == "role", open=kind == "open")
-        return self._by_name(written, self.index.functions[found[0]] if found else None)
+        runs = self.index.functions[found[0]] if found else None
+        if runs is not None and runs.name in CLASS_GUARDS:  # the method says what it is meant to be
+            return Judgement(written.name, "unverified", location=runs.location, seen=True)
+        return self._by_name(written, runs)
 
     @staticmethod
     def _verified(
@@ -252,30 +320,110 @@ class Guards:
             for stmt in block.stmts
         )
 
+    def _decorated(self, written: Written) -> Judgement | None:
+        """``fastify.authenticate``, made by ``fastify.decorate('authenticate', ...)``."""
+        owner, _, name = written.name.rpartition(".")
+        if not owner or self.index.modules[written.path].language == "python":
+            return None
+        if self._added is None:
+            self._added = {}
+            for path, module in self.index.modules.items():
+                for function in module.functions if module.language != "python" else ():
+                    for call in calls_of(function):
+                        if call.callee.text.endswith(".decorate") and len(call.args) > 1:
+                            for text in texts_of(call.args[0])[:1]:
+                                self._added[text] = self.values.written(
+                                    call.args[1], path, function
+                                )
+        found = _merged([j for item in self._added.get(name, ()) if (j := self.judge(item, 1))])
+        return None if found is None else replace(found, name=written.name)
+
     # --- functions ---------------------------------------------------------------------------
 
     def refusal(self, key: FunctionKey) -> Refusal:
         """How ``key`` can turn a request away, with the functions in it and those it calls."""
-        known = self._known.get(key)
+        found = self._refusal(key, None)
+        if self._asked is None or key not in self._asking:
+            return found
+        return self._refusal(key, self._asked)
+
+    def _refusal(self, key: FunctionKey, asked: Asked | None) -> Refusal:
+        known = self._known.get(key) if asked is None else self._scoped.get((key, asked))
         if known is not None:
             return known
         function = self.index.functions.get(key)
-        if function is None:
+        if function is None or self._about_errors(key[0], function):
             return Refusal()
-        self._known[key] = Refusal()  # what a function that calls itself adds
-        found = self._own(key[0], function)
+        if words.only_limits(function.name):
+            return Refusal()
+        self._keep(key, asked, Refusal())  # what a function that calls itself adds
+        if self.questions.asks(key):
+            self._asking.add(key)
+        skipped = self._left_out(key, asked)
+        found = self._own(key[0], function, skipped)
         if any(ROLE in check for check in self.flows.of(key).checks):
             found = replace(found, role=True)
-        for inner in self._inside().get(key, ())[:MAX_NESTED]:
-            found |= self.refusal(inner)
+        written = {
+            stmt.defines: block.id
+            for block in function.blocks
+            for stmt in block.stmts
+            if isinstance(stmt, Call) and stmt.defines is not None
+        }
+        used = [
+            inner
+            for inner in self._inside().get(key, ())[:MAX_NESTED]
+            if written.get(inner[1]) not in skipped
+        ]
         for block in function.blocks:
-            for stmt in block.stmts:
+            for stmt in block.stmts if block.id not in skipped else ():
                 if isinstance(stmt, Call) and stmt.defines is None:
                     target = self.index.target(stmt, key[0], function)
-                    if target is not None:
-                        found |= self.refusal(target.key)
-        self._known[key] = found
+                    used += [target.key] if target is not None else []
+        for inner in dict.fromkeys(used):
+            found |= self._refusal(inner, asked if inner in self._asking else None)
+            if inner in self._asking:
+                self._asking.add(key)
+        self._keep(key, asked, found)
         return found
+
+    def _keep(self, key: FunctionKey, asked: Asked | None, found: Refusal) -> None:
+        if asked is None:
+            self._known[key] = found
+        else:
+            self._scoped[key, asked] = found
+
+    def _left_out(self, key: FunctionKey, asked: Asked | None) -> frozenset[int]:
+        """The blocks of ``key`` the request does not get to."""
+        return frozenset() if asked is None else self.questions.left_out(key, asked)
+
+    def _about_errors(self, path: str, function: IRFunction | None) -> bool:
+        """``(err, req, res, next) => ...``: Express runs it when something went wrong only."""
+        if function is None or self.index.modules[path].language == "python":
+            return False
+        return len(function.params) == 4 and function.params[1] in {"req", "request", "_req"}
+
+    def _ignores_the_answer(self, call: Call, path: str, function: IRFunction) -> bool:
+        """Whether the code goes on when a library says that the token is not valid.
+
+        ``jwt.verify`` in a ``try`` whose handler does nothing, or with a callback, proves nothing
+        by being called: what the callback or the handler does decides.
+        """
+        if any(isinstance(a, Const) and (path, a.name) in self.index.functions for a in call.args):
+            return True
+        if call.handler is None:
+            return False
+        only = _handlers_only(function)
+        after = reached(function, [call.handler], handlers=False) & only
+        return not any(
+            isinstance(stmt, Raise)
+            or (
+                isinstance(stmt, Call) and stmt.callee.text.rpartition(".")[2] in ANSWERS - {"next"}
+            )
+            or (isinstance(stmt, Call) and stmt.callee.text == "next" and bool(stmt.args))
+            for block in function.blocks
+            if block.id in after
+            for stmt in block.stmts
+        )
 
     def _inside(self) -> dict[FunctionKey, list[FunctionKey]]:
         """The functions written directly in each function."""
@@ -287,49 +435,123 @@ class Guards:
                     self._nested.setdefault((path, outer), []).append((path, name))
         return self._nested
 
-    def _own(self, path: str, function: IRFunction) -> Refusal:
-        module = self.index.modules[path]
-        refuses = stops = credentials = signature = library = False
+    def _own(self, path: str, function: IRFunction, skipped: frozenset[int]) -> Refusal:
+        """What the statements of ``function`` do, without those the request does not get to."""
+        found = Refusal()
+        caught = _handlers_only(function)
         for block in function.blocks:
-            for stmt in block.stmts:
+            for stmt in block.stmts if block.id not in skipped else ():
                 if isinstance(stmt, Call):
-                    name = stmt.callee.text.removeprefix("new ")
-                    values = (*stmt.args, *(value for _, value in stmt.kwargs))
-                    symbol = stmt.callee.symbol
-                    names = [library_name(symbol)] if symbol else []
-                    kind = self.library.type_of(module.language, [*names, library_name(name)])
-                    if kind is not None and lets_strangers_pass(stmt):
-                        kind = None
-                    library = library or kind in {"identity", "role"}
-                    signature = signature or kind == "signature"
-                    last = name.rpartition(".")[2]
-                    refuses = refuses or bool(words.REFUSED.search(last))
-                    refuses = refuses or any(_refuses(value) for value in values)
-                    stops = stops or last in {"redirect", "abort", "sendStatus"}
-                    passes_on = last == "next" and last in (function.params + function.captured)
-                    stops = stops or (passes_on and bool(values))
-                    read = (*values, *(() if stmt.receiver is None else (stmt.receiver,)))
-                    credentials = credentials or any(_reads(value, function) for value in read)
-                    key = key_of(stmt)
-                    credentials = credentials or (
-                        key is not None and words.carries_credentials(key)
-                    )
-                elif isinstance(stmt, Raise):
-                    stops = True
-                    value = stmt.value
-                    named = value.text if isinstance(value, Place) else ""
-                    refuses = refuses or bool(words.REFUSED.search(named))
-                elif isinstance(stmt, Return) and stmt.value is not None:
-                    refuses = refuses or _refuses(stmt.value)
-                elif isinstance(stmt, Assign):
-                    if "status" in "".join(stmt.target.steps).lower():
-                        refuses = refuses or _refuses(stmt.value)
-                    credentials = credentials or _reads(stmt.value, function)
+                    found |= self._by_call(stmt, path, function, caught=block.id in caught)
+                else:
+                    found |= _by_statement(stmt, function)
         principals = any(
             label.kind == "caller" for check in self.flows.of((path, function.qualname)).checks
             for label in check
         )  # fmt: skip
-        return Refusal(refuses, stops, credentials or principals, library, signature)
+        # ``req.user.isAdmin ? next() : deny()`` on its own line is lowered without its condition
+        unseen = not any(isinstance(s, Branch) for block in function.blocks for s in block.stmts)
+        return replace(
+            found, credentials=found.credentials or principals, rights=found.rights or unseen
+        )
+
+    def _by_call(self, call: Call, path: str, function: IRFunction, *, caught: bool) -> Refusal:
+        """What one call says; ``caught`` when it runs only after an exception."""
+        name = call.callee.text.removeprefix("new ")
+        last = name.rpartition(".")[2]
+        values = (*call.args, *(value for _, value in call.kwargs))
+        symbol = call.callee.symbol
+        names = [library_name(symbol)] if symbol else []
+        language = self.index.modules[path].language
+        kind = self.library.type_of(language, [*names, library_name(name)])
+        if kind is not None and lets_strangers_pass(call):
+            kind = None
+        asks = kind in {"identity", "role"}
+        passes_on = last == "next" and last in (function.params + function.captured)
+        answers = passes_on or (caught and last in ANSWERS)
+        key = key_of(call)
+        read = (*values, *(() if call.receiver is None else (call.receiver,)))
+        return Refusal(
+            refuses=bool(words.UNKNOWN_CALLER.search(last))
+            or any(_holds(value, "401") for value in values),
+            forbids=bool(words.FORBIDDEN.search(last))
+            or any(_holds(value, "403") for value in values),
+            stops=last in {"redirect", "abort", "sendStatus"} or (answers and bool(values)),
+            credentials=asks
+            or any(_reads(value, function) for value in read)
+            or _asks_the_request(call, function)  # req.isAuthenticated()
+            or (key is not None and words.carries_credentials(key)),
+            library=asks and not self._ignores_the_answer(call, path, function),
+            signature=kind == "signature",
+            rights=words.asks_for_rights(last),
+        )
+
+
+def _by_statement(stmt: Stmt, function: IRFunction) -> Refusal:
+    """What a statement that is no call says about turning a request away."""
+    if isinstance(stmt, Branch):  # if (!req.user) return next(new Error())
+        reads = _reads(stmt.condition, function, sent=False)
+        return Refusal(credentials=reads, rights=_names_rights(stmt.condition))
+    if isinstance(stmt, Raise):
+        named = stmt.value.text if isinstance(stmt.value, Place) else ""
+        return Refusal(
+            refuses=bool(words.UNKNOWN_CALLER.search(named)),
+            forbids=bool(words.FORBIDDEN.search(named)),
+            stops=True,
+        )
+    if isinstance(stmt, Return) and stmt.value is not None:
+        chooses = isinstance(stmt.value, Op)  # req.user.isAdmin ? next() : res.status(403).end()
+        return Refusal(
+            refuses=_holds(stmt.value, "401"),
+            forbids=_holds(stmt.value, "403"),
+            credentials=chooses and _reads(stmt.value, function, sent=False),
+            rights=chooses and _names_rights(stmt.value),
+        )
+    if isinstance(stmt, Assign):
+        status = "status" in "".join(stmt.target.steps).lower()
+        return Refusal(
+            refuses=status and _holds(stmt.value, "401"),
+            forbids=status and _holds(stmt.value, "403"),
+            credentials=_reads(stmt.value, function),
+        )
+    return Refusal()
+
+
+def _handlers_only(function: IRFunction) -> frozenset[int]:
+    """The blocks that run only after an exception was caught."""
+    entry = [function.blocks[0].id] if function.blocks else []
+    caught = [
+        stmt.handler
+        for block in function.blocks
+        for stmt in block.stmts
+        if isinstance(stmt, Call | Raise) and stmt.handler is not None
+    ]
+    if not caught:
+        return frozenset()
+    return reached(function, caught, handlers=True) - reached(function, entry, handlers=False)
+
+
+def _merged(found: list[Judgement]) -> Judgement | None:
+    """One judgement of guards that all run; a real one stands for those that prove nothing."""
+    real = [judged for judged in found if judged.status != "unverified" and not judged.open]
+    if not real:
+        return found[0] if found else None
+    merged = real[0]
+    for judged in real[1:]:
+        merged = _both(merged, judged)
+    return merged
+
+
+def _both(first: Judgement, second: Judgement) -> Judgement:
+    """``first``, with what a guard that runs as well asks for."""
+    if second.status == "unverified":
+        return first
+    return replace(
+        first,
+        role=first.role or second.role,
+        signature=first.signature or second.signature,
+        functions=tuple(dict.fromkeys((*first.functions, *second.functions))),
+    )
 
 
 def _names_a_role(written: Written) -> bool:
@@ -344,30 +566,48 @@ def _names_a_role(written: Written) -> bool:
     )
 
 
-def _refuses(value: Expr) -> bool:
+def _holds(value: Expr, status: str) -> bool:
     """Whether a value given to a call or returned is, or holds, the status 401 or 403."""
     if isinstance(value, Const):
-        return value.kind == "int" and value.shape in REFUSALS
+        return value.kind == "int" and value.shape == status
     if isinstance(value, Op):
-        return value.style != "compare" and any(map(_refuses, value.operands))
+        return value.style != "compare" and any(_holds(item, status) for item in value.operands)
     if isinstance(value, Place) and value.steps:
         last = value.steps[-1].upper()
-        return last.endswith((".UNAUTHORIZED", ".FORBIDDEN")) or (
-            "HTTP_40" in last and ("UNAUTHORIZED" in last or "FORBIDDEN" in last)
-        )
+        name = "UNAUTHORIZED" if status == "401" else "FORBIDDEN"
+        return last.endswith(f".{name}") or ("HTTP_40" in last and name in last)
     return False
 
 
-def _reads(value: Expr, function: IRFunction) -> bool:
+def _names_rights(value: Expr) -> bool:
+    """``if user.can_edit``, ``if not is_admin``: a condition on what the caller may do."""
+    if isinstance(value, Op):
+        return any(map(_names_rights, value.operands))
+    return isinstance(value, Place) and words.asks_for_rights(value.text)
+
+
+def _asks_the_request(call: Call, function: IRFunction) -> bool:
+    """``req.isAuthenticated()``: a question to a parameter about who is calling."""
+    asked = call.receiver is not None and call.receiver.base in function.params
+    return asked and words.carries_credentials(call.callee.text)
+
+
+def _reads(value: Expr, function: IRFunction, *, sent: bool = True) -> bool:
     """Whether a value names a cookie, member or parameter that says who is calling.
 
     A local variable proves nothing: ``user`` may be any user and ``session`` one of the database.
+    Without ``sent`` a field of the body or the query does not count: a form is also checked for
+    the length of its password.
     """
     if isinstance(value, Op):
-        return any(_reads(operand, function) for operand in value.operands)
+        return any(_reads(operand, function, sent=sent) for operand in value.operands)
     places = value.mentions if isinstance(value, Unknown) else (value,)
     for place in places:
-        if not isinstance(place, Place):
+        if not isinstance(place, Place) or any(map(words.is_forgery_token, place.steps)):
+            continue
+        if not sent and not {".body", ".query", ".form", ".data", ".params"}.isdisjoint(
+            place.steps
+        ):
             continue
         if place.base not in {"self", "this"} and any(map(words.carries_credentials, place.steps)):
             return True
@@ -377,15 +617,21 @@ def _reads(value: Expr, function: IRFunction) -> bool:
     return False
 
 
-def _can_say_no(function: IRFunction) -> bool:
+def _can_say_no(function: IRFunction, skipped: frozenset[int] = frozenset()) -> bool:
     """Whether a method that answers yes or no ever answers anything but ``True``."""
     answers = [
         stmt.value
         for block in function.blocks
+        if block.id not in skipped
         for stmt in block.stmts
         if isinstance(stmt, Return) and not (stmt.implicit and stmt.value is None)
     ]
-    raises = any(isinstance(stmt, Raise) for block in function.blocks for stmt in block.stmts)
+    raises = any(
+        isinstance(stmt, Raise)
+        for block in function.blocks
+        if block.id not in skipped
+        for stmt in block.stmts
+    )
     return raises or any(
         not (isinstance(value, Const) and value.kind == "bool" and value.shape == "true")
         for value in answers

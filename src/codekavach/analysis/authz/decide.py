@@ -24,10 +24,18 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Final
 
+from codekavach.analysis.authz.asked import Asked
 from codekavach.analysis.authz.extract import Extractor
 from codekavach.analysis.authz.flow import Flows
 from codekavach.analysis.authz.guards import Guards, LibraryGuards
-from codekavach.analysis.authz.model import Assessed, Judgement, Route
+from codekavach.analysis.authz.model import (
+    ANY_METHOD,
+    SAFE_METHODS,
+    Applied,
+    Assessed,
+    Judgement,
+    Route,
+)
 from codekavach.analysis.authz.ownership import Ownership
 from codekavach.analysis.authz.values import Values
 from codekavach.analysis.rules.pack import Catalogue
@@ -48,6 +56,10 @@ NO_OWNER_CHECK: Final = "authz.object_without_owner_check"
 UNVERIFIED: Final = "authz.unverified_guard"
 RULES: Final = (SIBLING, STATE_CHANGE, ADMIN_ROUTE, NO_OWNER_CHECK, UNVERIFIED)
 UNGUARDED: Final = frozenset({SIBLING, STATE_CHANGE, ADMIN_ROUTE})
+TOO_LATE: Final = (
+    "A check is written above the line that registers the route, so it wraps a function that no "
+    "request reaches; move it below that line."
+)
 MIN_GROUP: Final = 3
 MAX_ENDPOINTS: Final = 5_000
 MAX_GUARDS: Final = 32
@@ -92,9 +104,17 @@ def assess(
     for route in Extractor(values, entries).routes():
         item = Assessed(route)
         for applied in route.applied:
-            judged = guards.judge(applied.written)
+            asked = _asked(route, applied)
+            judged = guards.judge_for(applied.written, asked)
+            if judged is None and route.method in SAFE_METHODS - {ANY_METHOD}:
+                writes = guards.judge_for(applied.written, replace(asked, method="POST"))
+                item.reads_free = item.reads_free or (writes is not None and not writes.open)
             if judged is not None and (applied.kind, judged) not in item.guards:
                 item.guards.append((applied.kind, judged))
+        item.too_late = any(
+            judged is not None and judged.status != "unverified" and not judged.open
+            for judged in (guards.judge(applied.written) for applied in route.too_late)
+        )
         inline = ownership.assess(item)
         if inline is not None:
             item.guards.append(("inline", inline))
@@ -102,6 +122,12 @@ def assess(
         found.append(item)
     ownership.settle(found)
     return found
+
+
+def _asked(route: Route, applied: Applied) -> Asked:
+    """The request as a guard sees it. A handler with a name of its own choice has none here."""
+    known = route.view is None and route.framework == "flask" and "." not in route.name
+    return Asked(route.method, route.text, applied.below, route.name if known else "")
 
 
 def _protect(item: Assessed, public_routes: Sequence[str]) -> None:
@@ -119,6 +145,8 @@ def _protect(item: Assessed, public_routes: Sequence[str]) -> None:
         item.protection, item.note = "public", reason
     elif real:
         item.protection = "unverified"
+    elif item.reads_free and not for_administrators(route.text):
+        item.protection, item.note = "open", "a guard lets requests that only read pass"
     if item.protection in {"public", "open"}:
         item.ownership, item.missing = "not_applicable", []
 
@@ -140,6 +168,9 @@ def issues_of(found: Sequence[Assessed]) -> list[Issue]:
 def _unguarded(found: Sequence[Assessed], *, knows_callers: bool) -> list[Issue]:
     groups: dict[str, list[Assessed]] = defaultdict(list)
     for item in found:
+        rest = not item.route.text.strip("/*") and not item.route.changes_state
+        if rest and "*" in item.route.text:  # the page for an address that no route has
+            continue
         if item.protection in {"guarded", "unverified", "unguarded"}:
             groups[item.route.group].append(item)
     issues: list[Issue] = []
@@ -193,9 +224,11 @@ def _unguarded(found: Sequence[Assessed], *, knows_callers: bool) -> list[Issue]
                     )
                 )
     routes = {item.route.location: item.route for item in reversed(found)}
+    too_late = {item.route.location for item in found if item.too_late}
     return [
         replace(
             issue,
+            message=f"{issue.message} {TOO_LATE}" if issue.location in too_late else issue.message,
             handler=routes[issue.location].handler,
             guarded=_examples(found, routes[issue.location]),
         )

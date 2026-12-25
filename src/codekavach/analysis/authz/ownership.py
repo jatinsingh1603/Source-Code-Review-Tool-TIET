@@ -412,7 +412,7 @@ class Ownership:
             CALLER in self._tokens(check, handler, request)
             for check in self.flows.of(handler).checks
         )
-        if not (refusal.refuses or refusal.library or refusal.signature or asks):
+        if not (refusal.turns_away or refusal.library or refusal.signature or asks):
             return None
         role = any(ROLE in check and not _about_record(check) for check in request.checks)
         return Judgement(INLINE, "verified", role=role, signature=refusal.signature)

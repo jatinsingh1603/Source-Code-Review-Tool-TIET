@@ -21,10 +21,11 @@ by a condition.
 
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Final
 
 from codekavach.analysis.authz import words
+from codekavach.analysis.authz.bases import DISPATCH, Bases, Step
 from codekavach.analysis.authz.model import (
     ANY_METHOD,
     SAFE_METHODS,
@@ -122,12 +123,44 @@ class _Order:
     function: str
     line: int
     column: int
+    end: tuple[int, int] = (0, 0)  # tells the calls of ``route('/x').all(auth).post(add)`` apart
 
     def before(self, other: "_Order") -> bool:
         """Whether this runs first, as far as can be told; unknown counts as yes."""
         if (self.path, self.function) != (other.path, other.function):
             return True
-        return (self.line, self.column) < (other.line, other.column)
+        own, its = (self.line, self.column, self.end), (other.line, other.column, other.end)
+        return own < its
+
+
+@dataclass(frozen=True, slots=True)
+class _Run:
+    """One thing that runs before the routes of a router.
+
+    ``where`` is ``below`` (the prefix and all under it), ``under`` (only what is under it, as with
+    ``/admin/*``), ``same`` (that route text alone) or ``param`` (routes with that parameter).
+    """
+
+    order: _Order | None  # where it is written, when what stands before it is not touched
+    prefix: str
+    written: Written
+    where: str = "below"
+
+    def covers(self, route: str) -> bool:
+        """Whether it runs for ``route``, seen from its router."""
+        if self.where == "param":
+            return self.prefix in parameters_of(route)
+        if self.where == "same":
+            return route.strip("/") == self.prefix.strip("/")
+        if self.where == "under" and route.strip("/") == self.prefix.strip("/"):
+            return False
+        return _covers(self.prefix, route)
+
+    def left(self, route: str) -> str:
+        """What a middleware mounted on the prefix sees of ``route``."""
+        own = self.prefix.strip("/")
+        plain = own and self.where == "below" and _covers(own, route)
+        return joined(route.strip("/")[len(own) :]) if plain else route
 
 
 @dataclass(slots=True)
@@ -135,8 +168,10 @@ class _Router:
     """What is known about one router or application object."""
 
     prefix: str = ""
-    runs: list[tuple[_Order | None, str, Written]] = field(default_factory=list)
+    runs: list["_Run"] = field(default_factory=list)
+    shares: list[Origin] = field(default_factory=list)  # plugins whose hooks are its own
     mounts: list[tuple[Origin, _Order | None, str, list[Written]]] = field(default_factory=list)
+    apart: bool = False  # an application of its own: ``app.mount('/x', other)`` of Starlette
 
 
 @dataclass(slots=True)
@@ -204,10 +239,40 @@ class Extractor:
     def _routes_of(self, site: RouteSite) -> Iterable[_Found]:
         if site.verb == "use" and site.call is not None:
             return  # a middleware or a mounted router: read with the routers
+        if site.verb == "all" and site.call is not None and self._in_front(site, site.call):
+            return
         if site.decorator is not None:
             yield from self._decorated(site)
         elif site.call is not None:
             yield from self._called(site, site.call)
+
+    def _in_front(self, site: RouteSite, call: Call) -> bool:
+        """``app.all('/x', auth)`` runs before the other handlers of ``/x`` and is no route.
+
+        A function that answers itself is one: it does not call ``next()``.
+        """
+        if call.receiver is None or self.index.modules[site.path].language == "python":
+            return False
+        path, function = site.path, site.function
+        made = self.values.made(path, function)
+        handler, _ = (
+            self._handler(site.arguments[-1], path, function, made)
+            if (site.arguments)
+            else (None, [])
+        )
+        known = None if handler is None else self.index.functions.get(handler)
+        goes_on = (
+            known is not None
+            and "next" in known.params
+            and any(call.callee.text == "next" and not call.args for call in calls_of(known))
+        )
+        router = self._router(self.values.object(call.receiver, path, function))
+        text = site.route or ""
+        if text and _WILDCARD.fullmatch(text) is None:
+            order = _order(path, function, call.location)
+            items = [w for v in site.arguments for w in self._written(v, path, function)]
+            router.runs += [_Run(order, text, item, "same") for item in items]
+        return goes_on
 
     def _decorated(self, site: RouteSite) -> Iterable[_Found]:
         function, text = site.function, site.decorator or ""
@@ -231,7 +296,8 @@ class Extractor:
                 router = self.values.origin(parts, site.path, around) or Origin(
                     site.path, MODULE_FUNCTION, group
                 )
-        applied += self._decorators(site.path, function, text)
+        applies, too_late = self._decorators_around(site.path, function, text, name)
+        applied += applies
         applied += self._dependencies(site.path, function)
         dependencies = keyword_text(text, "dependencies")
         if dependencies is not None:
@@ -247,6 +313,7 @@ class Extractor:
                 handler=(site.path, function.qualname),
                 view=None if owner is None else (site.path, owner),
                 applied=list(applied),
+                too_late=too_late,
                 changes_state=method not in SAFE_METHODS,
             )
             yield _Found(route, router, order, action=self._action(name, text, function))
@@ -291,6 +358,8 @@ class Extractor:
         if call.result is not None:  # ``web.post(...)`` in the list an application is given
             listed = self._tables.get((path, function.qualname, call.result.text))
             router = listed if listed is not None else router
+        if router is not None and router.rest == ("router",) and "add_" in site.verb:
+            router = replace(router, rest=())  # ``app.router.add_post`` of aiohttp
         django = site.shape.framework == "django"
         if django and receiver is not None and not self._has_routes(router):
             router = None
@@ -540,6 +609,9 @@ class Extractor:
         if own is not None and around is not None:
             settled.add("permission_classes")
             found += written_text(own, view[0], around)
+        steps = self._reached(view)
+        reached = None if steps is None else {name for step in steps for name in step.written}
+        found += self._dispatched(steps or [])
         for path, item in self.index.lineage(*view):
             body = self.index.functions.get((path, MODULE_FUNCTION))
             if body is None:
@@ -558,7 +630,7 @@ class Extractor:
                     found += written_text(decorator, path, body)
             for base in item.bases:
                 names = names_in(base.partition("[")[0].partition("(")[0])
-                if names is not None:
+                if names is not None and (reached is None or (path, ".".join(names)) in reached):
                     found.append(Written(".".join(names), path, body))
         chosen = self.index.method(*view, "get_permissions")
         if chosen is not None:  # which of them applies depends on the action
@@ -568,6 +640,31 @@ class Extractor:
         ):
             found += self._defaults
         return _all("class", found)
+
+    def _dispatched(self, steps: Iterable[Step]) -> list[Written]:
+        """What a class view does in its ``dispatch``, which runs before every method."""
+        found: list[Written] = []
+        for path, qualname in (step.node for step in steps):
+            for name in DISPATCH:
+                runs = self.index.functions.get((path, f"{qualname}.{name}"))
+                if runs is not None:
+                    found += [item.written for item in self._decorators(path, runs, "")]
+                    found.append(Written("", path, runs, inline=runs.qualname))
+        return found
+
+    def _reached(self, view: FunctionKey) -> list[Step] | None:
+        """The classes whose ``dispatch`` runs; ``None`` when the order says nothing.
+
+        Python asks the classes in the order of ``bases.py``. ``View`` answers without asking the
+        next one, so the mixin of ``class Orders(View, LoginRequiredMixin)`` never runs.
+        """
+        if self.index.modules[view[0]].language != "python":
+            return None
+        order = Bases(self.index).order(view)
+        if order is None:
+            return None
+        last = next((at for at, step in enumerate(order) if step.settles), len(order))
+        return order[: last + 1]
 
     def _chosen(self, key: FunctionKey) -> list[Written]:
         """The permission classes ``get_permissions`` names."""
@@ -588,6 +685,23 @@ class Extractor:
                 scope = self._around_function(path, function)
                 found += written_text(decorator, path, scope or function)
         return _all("decorator", found)
+
+    def _decorators_around(
+        self, path: str, function: IRFunction, own: str, name: str
+    ) -> tuple[list[Applied], list[Applied]]:
+        """The decorators that run for the route ``own`` registers, and those that do not.
+
+        Flask, FastAPI and aiohttp register the function as it is when ``@app.route`` is reached,
+        so what is written above that line wraps a function no request gets to.
+        """
+        found = self._decorators(path, function, own)
+        marks = name.rpartition(".")[2] in {"api_view", "action"}  # these return what is routed
+        if marks or self.index.modules[path].language != "python" or own not in function.decorators:
+            return found, []
+        below = function.decorators[function.decorators.index(own) + 1 :]
+        runs = self._decorators(path, function.model_copy(update={"decorators": below}), own)
+        above = [item for item in found if item not in runs]
+        return runs, above
 
     def _around_function(self, path: str, function: IRFunction) -> IRFunction | None:
         """The function a decorated one is written in; the module body at the top level."""
@@ -652,7 +766,7 @@ class Extractor:
             value = keyword(call, name)
             if value is not None:
                 router.runs += [
-                    (None, "", item) for item in self._written(value, origin.path, function)
+                    _Run(None, "", item) for item in self._written(value, origin.path, function)
                 ]
         if call.callee.text.endswith("Router") and call.args:  # Koa: new Router({ prefix: '/x' })
             options = call.args[0]
@@ -691,19 +805,34 @@ class Extractor:
                 origin = self.values.object(child, path, function)
                 before = [] if guards is None else self._written(guards, path, function)
                 self._mount(call.receiver, origin, None, given, before, path, function)
-        elif name == "mount" and len(call.args) > 1 and isinstance(call.args[1], Place):
+        elif name in {"mount", "add_subapp"} and call.args[1:] and isinstance(call.args[1], Place):
             origin = self.values.object(call.args[1], path, function)
             self._mount(call.receiver, origin, None, call.args[0], [], path, function)
-        elif name in {"before_request", "before_app_request", "add_middleware", "all", "param"}:
-            if name == "all" and prefix.strip("/") not in {"*", "(.*)", "{*splat}", "*splat"}:
-                return
-            values = call.args[1:] if name in {"all", "param"} else call.args[:1]
-            for value in values:
-                for item in self._written(value, path, function):
-                    owner.runs.append((order if name in {"all", "param"} else None, "", item))
+            if name == "mount":
+                self._router(origin).apart = True
+        elif name == "all":  # app.all('/api/*', auth)
+            if _WILDCARD.fullmatch(prefix):
+                self._runs(owner, order, [prefix], call.args[1:], path, function)
+        elif name == "param":  # the order does not matter, and routers below do not have it
+            owner.runs += [
+                _Run(None, text, item, "param")
+                for text in texts_of(call.args[0] if call.args else None)
+                for value in call.args[1:]
+                for item in self._written(value, path, function)
+            ]
+        elif name in {"before_request", "before_app_request", "add_middleware"}:
+            owner.runs += [
+                _Run(None, "", item)
+                for value in call.args[:1]
+                for item in self._written(value, path, function)
+            ]
+        elif name == "register" and self.index.modules[path].language != "python":
+            self._plugin(call, path, function)
         elif name == "addHook" and prefix in _FASTIFY_HOOKS:
             owner.runs += [
-                (None, "", item) for v in call.args[1:] for item in self._written(v, path, function)
+                _Run(None, "", item)
+                for v in call.args[1:]
+                for item in self._written(v, path, function)
             ]
         elif name == "add_routes":
             self._add_routes(origin, path, function, call)
@@ -756,9 +885,75 @@ class Extractor:
                     guards = list(before)
                     self._mount(call.receiver, child, order, text, guards, path, function)
                 continue
-            for item in self._written(value, path, function):
-                before.append(item)
-                owner.runs += [(order, prefix, item) for prefix in prefixes or [""]]
+            before += self._written(value, path, function)
+            self._runs(owner, order, prefixes or [""], [value], path, function)
+
+    def _runs(  # noqa: PLR0917 - the facts of one call
+        self,
+        owner: _Router,
+        order: _Order,
+        prefixes: list[str],
+        values: Iterable[Expr],
+        path: str,
+        function: IRFunction,
+    ) -> None:
+        """``app.use('/admin/*', auth)``: in Express ``/admin`` itself is not under it."""
+        items = [item for value in values for item in self._written(value, path, function)]
+        for prefix in prefixes:
+            wild = _WILDCARD.fullmatch(prefix)
+            below = prefix if wild is None else wild[1]
+            strict = wild is not None and below and "hono" not in self.index.packages_of(path)
+            owner.runs += [
+                _Run(order, below, item, "under" if strict else "below") for item in items
+            ]
+
+    def _plugin(self, call: Call, path: str, function: IRFunction) -> None:
+        """``fastify.register(orders, { prefix: '/orders' })``.
+
+        The hooks of the application run for the routes of a plugin, and those of a plugin for its
+        own routes only, unless ``fastify-plugin`` wraps it.
+        """
+        given = call.args[0] if call.args else None
+        found = None if given is None else self._plugin_function(given, path, function)
+        if found is None or call.receiver is None:
+            return
+        key, shared = found
+        inner = self.index.functions[key]
+        if not inner.params:
+            return
+        child = self.values.origin((inner.params[0],), key[0], inner)
+        if child is None:
+            return
+        options = call.args[1] if len(call.args) > 1 else None
+        prefix = member_of(options, "prefix") if isinstance(options, Op) else None
+        self._mount(call.receiver, child, None, prefix, [], path, function)
+        parent = self.values.object(call.receiver, path, function)
+        if shared and child != parent:
+            self._router(parent).shares.append(child)
+
+    def _plugin_function(  # noqa: PLR0911 - one return per way a plugin is written
+        self, value: Expr, path: str, function: IRFunction, depth: int = 4
+    ) -> tuple[FunctionKey, bool] | None:
+        """The function a plugin is, and whether ``fastify-plugin`` makes its hooks those of all."""
+        if isinstance(value, Const):
+            return ((path, value.name), False) if value.name else None
+        parts = parts_of(value) if isinstance(value, Place) else None
+        if parts is None or depth == 0:
+            return None
+        entity = None if parts[0].startswith("$") else self.index.resolve(parts, path, function)
+        if entity is not None and entity.kind == "function":
+            return (entity.path, entity.name), False
+        held = self.values.literal(parts, path, function)
+        if held is None:
+            return None
+        what, where, around = held
+        if not isinstance(what, Call):
+            return self._plugin_function(what, where, around, depth - 1)
+        name = what.callee.symbol or what.callee.text
+        if what.args and (name.startswith("fastify-plugin") or name in {"fp", "fastifyPlugin"}):
+            inner = self._plugin_function(what.args[0], where, around, depth - 1)
+            return None if inner is None else (inner[0], True)
+        return None
 
     def _child(self, value: Expr, path: str, function: IRFunction) -> Origin | None:
         """The router ``value`` is: ``router``, ``require('./routes')``, ``router.routes()``."""
@@ -794,7 +989,7 @@ class Extractor:
         if last == "before_app_request":
             self._global.append(item)
         else:
-            self._router(origin).runs.append((None, "", item))
+            self._router(origin).runs.append(_Run(None, "", item))
 
     # --- Django ------------------------------------------------------------------------------
 
@@ -870,15 +1065,18 @@ class Extractor:
         self, origin: Origin, order: _Order, text: str, depth: int = MAX_MOUNTS
     ) -> tuple[str, list[Applied]]:
         """The prefix of a router and what runs before a route of it."""
+        nested = depth < MAX_MOUNTS
         router = self._router(origin)
         full = joined(router.prefix, text)
         kind: GuardKind = "router" if router.mounts else "application"
+        runs = [*router.runs, *(run for other in router.shares for run in self._router(other).runs)]
         own = [
-            Applied(kind, item)
-            for where, prefix, item in router.runs
-            if (where is None or where.before(order))
-            and _covers(prefix, full)
-            and not _covers_any(item.exempt, full)
+            Applied(kind, run.written, run.left(full))
+            for run in runs
+            if (run.order is None or run.order.before(order))
+            and run.covers(full if run.where != "param" else text)
+            and not (run.where == "param" and nested)
+            and not _covers_any(run.written.exempt, full)
         ]
         if not router.mounts or depth == 0:
             return router.prefix, own
@@ -886,6 +1084,8 @@ class Extractor:
         for parent, mounted, prefix, before in router.mounts[:MAX_PARENTS]:
             below = joined(prefix, full)
             outer, applied = self._around(parent, mounted or order, below, depth - 1)
+            if router.apart:  # the middleware of the outer one runs, its dependencies do not
+                applied = [item for item in applied if not _is_dependency(item.written)]
             options.append(
                 (
                     joined(outer, prefix, router.prefix),
@@ -903,11 +1103,12 @@ class Extractor:
         return f"{router.path}:{router.name}" if router.name else router.path
 
 
+_WILDCARD: Final = re.compile(r"(.*?)/?(?:\*\w*|\(\.\*\)|\{\*\w+\})")
 _FASTIFY_HOOKS: Final = frozenset({"onRequest", "preParsing", "preValidation", "preHandler"})
 _ROUTER_CALLS: Final = frozenset(
     {"use", "register_blueprint", "include_router", "mount", "before_request",
      "before_app_request", "add_middleware", "all", "param", "useGlobalGuards",
-     "init_app", "addHook", "add_routes"}
+     "init_app", "addHook", "add_routes", "add_subapp", "register"}
 )  # fmt: skip
 
 
@@ -928,15 +1129,23 @@ def _registered(found: list[_Found]) -> list[_Found]:
 
 
 def _order(path: str, function: IRFunction, location: Location) -> _Order:
-    return _Order(path, function.qualname, location.start_line, location.start_col or 0)
+    end = (location.end_line, location.end_col or 0)
+    return _Order(path, function.qualname, location.start_line, location.start_col or 0, end)
 
 
 def _all(kind: GuardKind, found: Iterable[Written]) -> list[Applied]:
     return [Applied(kind, item) for item in found]
 
 
+def _is_dependency(written: Written) -> bool:
+    return written.called and written.name.rpartition(".")[2] in {"Depends", "Security"}
+
+
 def dependencies_of(index: ProjectIndex, param: IRParam, path: str) -> list[Written]:
-    """``user = Depends(get_user)`` and ``user: Annotated[User, Depends(get_user)]``."""
+    """``user = Depends(get_user)`` and ``user: Annotated[User, Depends(get_user)]``.
+
+    ``Depends()`` on its own calls the class the parameter is declared as.
+    """
     found: list[Written] = []
     for text, home in (
         index.declared_default(param.default or "", path),
@@ -947,16 +1156,24 @@ def dependencies_of(index: ProjectIndex, param: IRParam, path: str) -> list[Writ
             continue
         head, bracket, inside = text.partition("[")
         annotated = bracket and head.rpartition(".")[2].strip() == "Annotated"
-        for item in written_text(
+        items = written_text(
             inside.rstrip().removesuffix("]") if annotated else text, home, scope
-        ):
+        )  # fmt: skip
+        for item in items:
             found += _depended(item)
+            if _is_dependency(item) and not item.inner:
+                declared = items[0] if annotated else None
+                if declared is None and names_in(param.annotation or "") is not None:
+                    declared = Written(
+                        param.annotation or "", path, index.functions[path, MODULE_FUNCTION]
+                    )
+                found += [declared] if declared is not None and not declared.called else []
     return found
 
 
 def _depended(item: Written) -> list[Written]:
     """The functions named in ``Depends(...)`` and ``Security(...)`` below ``item``."""
-    if item.called and item.name.rpartition(".")[2] in {"Depends", "Security"}:
+    if _is_dependency(item):
         return list(item.inner)
     return [found for inner in item.inner for found in _depended(inner)]
 

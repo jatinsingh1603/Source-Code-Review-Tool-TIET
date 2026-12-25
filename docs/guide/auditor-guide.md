@@ -44,7 +44,7 @@ An appendix of the HTML, PDF and Word reports, a sheet of the Excel workbook and
 | **Who may call it: Guarded** | At least one thing that runs before the handler, or in it, can turn a caller away. The names below say what and where it is: a decorator, a dependency, a router, the application, a class or the handler itself. |
 | **Guard not verified** | Something is named like an access check, but its code never refuses anybody, or its code is not in the project. Read it. |
 | **Public** | A sign-in or health route, or one the operator listed in `analysis.authz.public_routes`. |
-| **Declared open** | The code says that anybody may call it, for example with `AllowAny`. Confirm that this is meant. |
+| **Declared open** | The code says that anybody may call it, for example with `AllowAny`, or a guard lets requests that only read pass. Confirm that this is meant. |
 | **No guard found** | Nothing in the code checks who is calling. A gateway in front of the service is not visible in the code. |
 | **Record it names** | Whether the record that an identifier in the request selects is compared with the caller, or the route is limited to a role. |
 

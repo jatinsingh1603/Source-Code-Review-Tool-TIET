@@ -38,6 +38,7 @@ from codekavach.analysis.taint.project import (
 MAX_HOPS: Final = 12  # most steps from a name to the call that made its value
 MAX_CALLERS: Final = 8  # a parameter with more callers than this has no one origin
 MAX_INNER: Final = 4  # most calls written inside one another
+MAX_LISTED: Final = 32  # most guards read from one list that has a name
 OPTIONAL: Final = {
     "optional": True, "auto_error": False, "credentialsRequired": False,
     "verify": False, "verify_signature": False,
@@ -96,6 +97,34 @@ class Values:
     def origin(self, parts: Parts, path: str, function: IRFunction) -> Origin | None:
         """Where the value of the dotted name ``parts`` in ``function`` of ``path`` comes from."""
         return self._origin(parts, path, function, MAX_HOPS)
+
+    def literal(
+        self, parts: Parts, path: str, function: IRFunction
+    ) -> tuple[Expr | Call, str, IRFunction] | None:
+        """The list or text a name stands for, or the call that made it, and where it is written."""
+        origin = self.origin(parts, path, function)
+        home = None if origin is None else self.index.functions.get((origin.path, origin.function))
+        if origin is None or home is None:
+            return None
+        if origin.call is not None:
+            return None if origin.rest else (origin.call, origin.path, home)
+        value = self.assigned(origin.path, home).get(origin.name)
+        for name in origin.rest:
+            value = member_of(value, name) if isinstance(value, Op) else None
+        return None if value is None else (value, origin.path, home)
+
+    def listed(self, written: Written) -> list[Written]:
+        """What a name stands for that holds a list: ``const chain = [auth, admin]``."""
+        parts = names_in(written.name)
+        if parts is None or written.called:
+            return []
+        found = self.literal(parts, written.path, written.function)
+        if found is None:
+            return []
+        value, path, function = found
+        if not isinstance(value, Op) or value.style != "collection":
+            return []
+        return self.written(value, path, function)[:MAX_LISTED]
 
     def object(self, value: Place, path: str, function: IRFunction) -> Origin:
         """The object ``value`` stands for; an unknown one is told apart by its file and name."""

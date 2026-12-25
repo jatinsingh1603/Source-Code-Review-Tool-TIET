@@ -55,10 +55,15 @@ class Written:
 
 @dataclass(frozen=True, slots=True)
 class Applied:
-    """A guard candidate with the kind of place it is written in."""
+    """A guard candidate with the kind of place it is written in.
+
+    ``below`` is the route text without what a middleware is mounted on: ``app.use('/api', auth)``
+    leaves ``/orders`` in the path that ``auth`` reads.
+    """
 
     kind: GuardKind
     written: Written
+    below: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,6 +97,7 @@ class Route:
     handler: FunctionKey | None = None
     view: FunctionKey | None = None  # the class, when methods of a class answer the route
     applied: list[Applied] = field(default_factory=list)
+    too_late: list[Applied] = field(default_factory=list)  # written where they do not run
     changes_state: bool = False
     parameters: tuple[str, ...] = ()
 
@@ -106,6 +112,8 @@ class Assessed:
     note: str = ""
     ownership: OwnershipState = "not_applicable"
     missing: list["Uncovered"] = field(default_factory=list)
+    reads_free: bool = False  # a guard lets it pass because it only reads
+    too_late: bool = False  # a guard is written where it does not run for the route
 
 
 @dataclass(frozen=True, slots=True)

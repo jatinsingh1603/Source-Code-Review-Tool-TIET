@@ -51,6 +51,8 @@ CHAIN: Final = frozenset(
      "all", "limit", "order", "options", "select"}
 )  # fmt: skip
 """First words of a call that narrows or runs a query that is already being built."""
+ARRANGE: Final = frozenset({"order", "limit", "offset", "options", "sort"})
+"""First words of a call that puts the records found in order, or takes some of them."""
 COMPARE: Final = frozenset(
     {"equals", "equal", "eq", "is", "includes", "contains", "has", "can", "cannot", "may", "owns",
      "belongs", "allowed", "allows", "same", "compare", "matches"}
@@ -64,12 +66,24 @@ CREDENTIAL: Final = frozenset(
      "principal", "identity", "credentials", "password", "apikey", "authenticated"}
 )  # fmt: skip
 """A header, member or key of the request that carries or proves who is calling."""
-REFUSED: Final = re.compile(
-    r"unauthor|forbidden|(permission|access)_?denied|not_?authenticated|authentication_?(failed|error)"
+FORGERY: Final = frozenset({"csrf", "xsrf"})
+"""A token against forged requests: whoever opens the form gets one, signed in or not."""
+LIMITS: Final = FORGERY | {"cors", "limit", "limiter", "throttle", "throttler", "helmet"}
+"""One of these in the name of a function that refuses says that it does not ask who is calling."""
+LOG_LEVELS: Final = frozenset(
+    {"log", "debug", "info", "warn", "warning", "error", "exception", "trace"}
+)
+RIGHTS: Final = frozenset(
+    {"can", "cannot", "may", "allowed", "allows", "permitted", "owns", "owner", "authorized",
+     "authorised", "authenticated", "allowlist", "whitelist", "ip"}
+)  # fmt: skip
+UNKNOWN_CALLER: Final = re.compile(
+    r"unauthor|not_?authenticated|authentication_?(failed|error)"
     r"|not_?authori[sz]ed|authori[sz]ation_?error|login_?required",
     re.IGNORECASE,
 )
-"""Names of errors and responses that turn a caller away."""
+FORBIDDEN: Final = re.compile(r"forbidden|(permission|access)_?denied", re.IGNORECASE)
+"""Names of errors and responses that turn a caller away, for being unknown or for any reason."""
 
 
 def words(name: str) -> tuple[str, ...]:
@@ -100,18 +114,50 @@ def identifies(name: str) -> bool:
 
 def carries_credentials(text: str) -> bool:
     """Whether a header, key or member is one that says who is calling."""
-    return not CREDENTIAL.isdisjoint(words(text))
+    found = words(text)
+    return not CREDENTIAL.isdisjoint(found) and FORGERY.isdisjoint(found)
+
+
+def is_forgery_token(text: str) -> bool:
+    """Whether a member holds a token against forged requests: ``req.cookies.csrfToken``."""
+    return not FORGERY.isdisjoint(words(text))
+
+
+def asks_for_rights(name: str) -> bool:
+    """Whether a condition or call is about what a caller may do: ``canEdit``, ``user.role``."""
+    found = set(words(name))
+    return bool(found & (RIGHTS | ROLE)) or means_guard(name)
+
+
+def only_logs(name: str) -> bool:
+    """Whether a call writes a line for the operator: ``console.log``, ``logger.warning``."""
+    owner, _, last = name.rpartition(".")
+    return last == "print" or (
+        last in LOG_LEVELS and bool({"console", "log", "logger", "logging"} & set(words(owner)))
+    )
+
+
+def only_limits(name: str) -> bool:
+    """Whether the name of a guard says that it is about forged or too many requests."""
+    found = set(words(name))
+    return bool(found & LIMITS) and not found & AUTH - {"protect", "protected", "guard", "guarded"}
 
 
 __all__ = [
+    "ARRANGE",
     "AUTH",
     "CHAIN",
     "COMPARE",
+    "FORBIDDEN",
     "LOOKUP",
-    "REFUSED",
+    "UNKNOWN_CALLER",
+    "asks_for_rights",
     "carries_credentials",
     "identifies",
+    "is_forgery_token",
     "means_guard",
     "names_a_role",
+    "only_limits",
+    "only_logs",
     "words",
 ]

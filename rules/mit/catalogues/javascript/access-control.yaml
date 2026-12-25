@@ -18,6 +18,8 @@ guards:
   - {id: javascript.guard.keycloak-connect-protect, type: identity, symbol: keycloak-connect.protect}
   - {id: javascript.guard.jsonwebtoken-verify, type: identity, symbol: jsonwebtoken.verify}
   - {id: javascript.guard.jose-jwt-verify, type: identity, symbol: jose.jwtVerify}
+  - {id: javascript.guard.fastify-jwt-request-verify, type: identity, symbol: request.jwtVerify}
+  - {id: javascript.guard.fastify-jwt-req-verify, type: identity, symbol: req.jwtVerify}
   - {id: javascript.guard.nestjs-passport-auth-guard, type: identity, symbol: nestjs.passport.AuthGuard}
   - {id: javascript.guard.supertokens-node-recipe-session-framework-express-verify-session, type: identity, symbol: supertokens-node.recipe.session.framework.express.verifySession}
   - {id: javascript.guard.clerk-express-require-auth, type: identity, symbol: clerk.express.requireAuth}
