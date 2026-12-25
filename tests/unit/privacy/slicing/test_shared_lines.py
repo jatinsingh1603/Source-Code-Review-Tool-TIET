@@ -17,7 +17,7 @@ from tests.support.factories import make_location
 from tests.support.slicing import candidate_at, make_index
 
 BUDGET = SliceBudget(2048)
-STRATEGIES = {
+STRATEGIES: dict[str, StrategySelector | EnclosingFunctionStrategy | SinkWindowStrategy] = {
     "selector": StrategySelector(),
     "enclosing": EnclosingFunctionStrategy(),
     "window": SinkWindowStrategy(),
