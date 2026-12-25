@@ -129,6 +129,9 @@ ESCAPED_QUOTES: Final = "escaped_quotes"
 """What it means that only the quotation marks in a text were escaped, and nobody has seen yet
 whether it stands between quotes."""
 
+UNREAD: Final = " ? "
+"""Stands in the text of a query for a part that the code does not show, such as a value."""
+
 UNQUOTED_PLACE: Final = re.compile(
     r"(?:[=<>(,+*/`-]"
     r"|\b(?:limit|offset|by|and|or|not|in|like|between|where|select|from|join|into|set|asc|desc))"
@@ -313,16 +316,32 @@ def unquoted_place(before: str) -> bool:
     return UNQUOTED_PLACE.search(before.rstrip()[-32:]) is not None
 
 
+def _quote_left_open(text: str) -> tuple[str, int]:
+    """The quote ``text`` does not close and where it stands."""
+    quote, opened = "", 0
+    for at, char in enumerate(text):
+        if char in "'\"" and quote in {"", char}:
+            quote, opened = ("", at) if quote else (char, at)
+    return quote, opened
+
+
+def quote_state(text: str) -> tuple[str, str]:
+    """The quote that ends a value ``text`` did not begin, and the one it leaves open.
+
+    ``' AND id = `` is the first kind: a quote with nothing before it and a query going on behind.
+    """
+    quote, opened = _quote_left_open(text)
+    if quote and text[:opened].strip(" ?\\") == "" and _GOES_ON.match(text, opened + 1):
+        return quote, ""
+    return "", quote
+
+
 def stands_in_quotes(before: str) -> bool | None:
     """Whether what follows ``before`` in a query is between quotes; ``None`` if it does not say.
 
     A backslash is not looked at: the text is source code, where it belongs to the literal.
     """
-    quote, opened = "", 0
-    for at, char in enumerate(before):
-        if char in "'\"" and quote in {"", char}:
-            quote, opened = ("", at) if quote else (char, at)
-    if quote and not (before[:opened].strip(" ?\\") == "" and _GOES_ON.match(before, opened + 1)):
+    if quote_state(before)[1]:
         return True
     return False if unquoted_place(before) else None
 

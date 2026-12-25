@@ -21,12 +21,16 @@ from types import MappingProxyType
 from typing import Final
 
 from codekavach.analysis.taint.ir import ANY_INDEX, Place
-from codekavach.analysis.taint.strings import ANY_CONTEXT, MARK
+from codekavach.analysis.taint.strings import ANY_CONTEXT, MARK, UNREAD
 from codekavach.core.models import Location, TaintRole
 
 MAX_ORIGINS: Final = 8
 MAX_GUARDS: Final = 16
 _NOTHING: Final[Mapping[str, frozenset[str]]] = MappingProxyType({})
+_Texts = Mapping[str, tuple[Place, frozenset[str]]]
+_NO_TEXTS: Final[_Texts] = MappingProxyType({})
+NOT_READ: Final = frozenset({UNREAD})
+"""What is known of a text that the code does not show."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,6 +195,18 @@ def with_cleared(facts: Facts, contexts: frozenset[str]) -> Facts:
     }
 
 
+def _either_text(left: _Texts, right: _Texts) -> _Texts:
+    """The texts of both states; a place that only one lists holds an unread text in the other."""
+    if left is right or left == right:
+        return left
+    found = {}
+    for name in dict.fromkeys((*left, *right)):
+        place = (left.get(name) or right[name])[0]
+        sides = (side[name][1] if name in side else NOT_READ for side in (left, right))
+        found[name] = (place, frozenset().union(*sides))
+    return found
+
+
 def _one_of(place: Place, stored: Place) -> bool:
     """Whether ``place`` names any element (``row[*]``) and ``stored`` may be one (``row.name``)."""
     pairs = zip(place.steps, stored.steps, strict=False)
@@ -223,10 +239,13 @@ class TaintState:
     """Members of an object (``req.query.sort``) an allow-list test vouched for on every way here,
     and the contexts they are harmless in. The object keeps its facts, because its other members
     were not tested."""
+    texts: _Texts = _NO_TEXTS
+    """How the text each place holds can end (``querytext``); kept only in a function
+    that puts a value whose quotes alone were escaped in a text. A place not listed is unread."""
 
     def copy(self) -> "TaintState":
         """A state sharing its (immutable by convention) entries."""
-        return TaintState(dict(self.entries), self.checked)
+        return TaintState(dict(self.entries), self.checked, self.texts)
 
     def read(self, place: Place) -> Facts:
         """The facts of every stored place that can denote the same storage as ``place``."""
@@ -273,6 +292,7 @@ class TaintState:
     def write(self, place: Place, facts: Facts) -> None:
         """Store ``facts`` at ``place``: a strong write replaces it and the paths below it."""
         key = place.text
+        self.forget_text(place)
         if self.checked:  # a write to ``list[*]`` may be one to the element that was tested
             start = key.partition(ANY_INDEX)[0]
             self.checked = {n: c for n, c in self.checked.items() if not n.startswith(start)}
@@ -293,6 +313,22 @@ class TaintState:
         if facts:
             existing = self.entries.get(place.text)
             self.entries[place.text] = (place, merge(existing[1], facts) if existing else facts)
+
+    def text_of(self, place: Place) -> frozenset[str]:
+        """How the text ``place`` holds can end."""
+        known = self.texts.get(place.text)
+        return NOT_READ if known is None else known[1]
+
+    def note_text(self, place: Place, texts: frozenset[str]) -> None:
+        """Remember how the text ``place`` was just given can end."""
+        self.forget_text(place)
+        if texts != NOT_READ and place.strong():
+            self.texts = {**self.texts, place.text: (place, texts)}
+
+    def forget_text(self, place: Place) -> None:
+        """Take the texts of ``place``, and of what is above or below it, as unread."""
+        if self.texts and any(held.related(place) for held, _ in self.texts.values()):
+            self.texts = {n: t for n, t in self.texts.items() if not t[0].related(place)}
 
     def guard(self, origins: set[str], line: int) -> None:
         """Note on every fact of these origins that the branch on ``line`` tested them."""
@@ -347,12 +383,13 @@ class TaintState:
             for name, contexts in self.checked.items()
             if name in other.checked
         }
-        return TaintState(joined, checked)
+        return TaintState(joined, checked, _either_text(self.texts, other.texts))
 
     def __eq__(self, other: object) -> bool:
         return (
             isinstance(other, TaintState)
             and self.checked == other.checked
+            and self.texts == other.texts
             and {name: facts for name, (_, facts) in self.entries.items()}
             == {name: facts for name, (_, facts) in other.entries.items()}
         )

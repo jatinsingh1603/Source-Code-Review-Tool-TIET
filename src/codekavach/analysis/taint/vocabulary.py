@@ -87,6 +87,10 @@ class Vocabulary:
     """Methods of a path that raise when it is not in the directory they are given."""
     substrings: frozenset[str] = frozenset()
     """Tests whether a text holds another."""
+    text_builders: frozenset[str] = frozenset()
+    """Classes whose object holds a text that methods add to."""
+    appenders: frozenset[str] = frozenset()
+    """Methods that put their arguments behind the text of such an object."""
     measures: frozenset[str] = frozenset()
     """Library methods that say something about a value and return nothing of its text."""
 
@@ -134,6 +138,8 @@ def _typed(
     positions: str = "",
     relatives: Mapping[str, int] | None = None,
     substrings: str = "",
+    text_builders: str = "",
+    appenders: str = "",
 ) -> Vocabulary:
     return Vocabulary(
         strings=MappingProxyType(strings),
@@ -158,6 +164,8 @@ def _typed(
         path_methods=_words(path_methods),
         same_file=_words(same_file),
         prefixes=_words(prefixes),
+        text_builders=_words(text_builders),
+        appenders=_words(appenders),
         directories=_words(directories),
         local_paths=_words(local_paths),
         positions=_words(positions),
@@ -383,7 +391,7 @@ PHP: Final = _typed(
 CSHARP: Final = _typed(
     strings=_named(
         format="Format AppendFormat",
-        join="Join",
+        join="Join AppendJoin",
         concat="Concat Append AppendLine Insert Combine",
         replace="Replace Remove",
         strip="Trim TrimStart TrimEnd",
@@ -414,7 +422,12 @@ CSHARP: Final = _typed(
     prefixes="StartsWith",
     relatives={"System.IO.Path.GetRelativePath": 1, "Path.GetRelativePath": 1},
     substrings="Contains",
-    mutators="Add AddRange Append Push Enqueue Insert Write WriteLine WriteAsync TryAdd",
+    mutators=(
+        "Add AddRange Append AppendLine AppendFormat AppendJoin Push Enqueue Insert Write "
+        "WriteLine WriteAsync TryAdd"
+    ),
+    text_builders="StringBuilder System.Text.StringBuilder",
+    appenders="Append AppendLine AppendFormat",
     numbers=(
         "int long short byte sbyte uint ulong ushort float double decimal bool Int32 Int64 Int16 "
         "Byte Single Double Decimal Boolean Guid DateTime DateTimeOffset TimeSpan DateOnly "

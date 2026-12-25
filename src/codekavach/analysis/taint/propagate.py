@@ -23,7 +23,7 @@ The flows are raw client data (invariant I2): they hold locations and symbols an
 """
 
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Final, NamedTuple
 
@@ -50,7 +50,16 @@ from codekavach.analysis.taint.ir import (
     Stmt,
     Unknown,
 )
+from codekavach.analysis.taint.querytext import (
+    NO_TEXT,
+    endings,
+    followed,
+    joined,
+    quoted_behind,
+    texts_of,
+)
 from codekavach.analysis.taint.state import (
+    NOT_READ,
     Fact,
     Facts,
     Step,
@@ -83,7 +92,6 @@ from codekavach.analysis.taint.strings import (
     method_label,
     operation_of,
     places_of,
-    stands_in_quotes,
 )
 from codekavach.analysis.taint.vocabulary import NUMBER
 from codekavach.config.models.taint import TaintSettings
@@ -229,6 +237,12 @@ class _Run:
     """The value each path is another form of."""
     inside: dict[int, tuple[tuple[Place, bool], ...]] = field(default_factory=dict)
     """The paths a test before a block found to be in a directory."""
+    texts: bool = False
+    """Whether the state keeps how the text of each variable ends (``querytext``)."""
+    escapes: bool = False
+    """Whether a value whose quotes were escaped was put in a text."""
+    builders: dict[str, Place] = field(default_factory=dict)
+    """The object each step of ``text.Append(a).Append(b)`` adds to."""
 
 
 def propagate(
@@ -311,15 +325,23 @@ def analyse(
     """Propagate through ``function``; the building block of summaries and of the stage."""
     if not function.blocks:
         return Analysis([], {}, TaintState())
-    run = _Run(function, binding, settings or TaintSettings(), budget)
-    run.max_depth = run.settings.max_depth
-    run.seeds = seeds or {}
-    run.objects = objects or {}
-    run.lookup = lookup
-    run.block_unknown = block_unknown
-    run.library = dict(function.library_types)
-    run.narrowed = binding.narrowed(function) if binding.narrowed is not None else frozenset()
+
+    def started(*, texts: bool) -> _Run:
+        run = _Run(function, binding, settings or TaintSettings(), budget, texts=texts)
+        run.max_depth = run.settings.max_depth
+        run.seeds = seeds or {}
+        run.objects = objects or {}
+        run.lookup = lookup
+        run.block_unknown = block_unknown
+        run.library = dict(function.library_types)
+        run.narrowed = binding.narrowed(function) if binding.narrowed is not None else frozenset()
+        return run
+
+    run = started(texts=False)
     states = _solve(run)
+    if run.escapes:  # what stands before an escaped value matters, which few functions have
+        run = started(texts=True)
+        states = _solve(run)
     if observe is not None:
         observe(states)
     flows = sorted(run.flows, key=lambda flow: (flow.sink_location.start_line, flow.sort_key))
@@ -402,6 +424,10 @@ def _transfer(run: _Run, stmt: Stmt, state: TaintState, *, record: bool) -> None
     run.budget.check()
     if isinstance(stmt, Assign):
         _assign(run, stmt, state)
+    elif isinstance(stmt, Call) and run.texts:
+        made = _text_made(run, stmt, last_segment(stmt.callee.text), state)
+        _call(run, stmt, state, record=record)
+        _note_made(run, stmt, made, state)
     elif isinstance(stmt, Call):
         _call(run, stmt, state, record=record)
     elif isinstance(stmt, Branch):
@@ -417,10 +443,13 @@ def _assign(run: _Run, stmt: Assign, state: TaintState) -> None:
     """Store the value; an object literal is stored member by member."""
     _note_taken(run, stmt.target, stmt.value if isinstance(stmt.value, Place) else None)
     step = Step(TaintRole.PROPAGATOR, stmt.location, _note(stmt.value))
+    texts = endings(texts_of(stmt.value, state)) if run.texts else None
     pairs = _members_of(stmt.value, ())
     if pairs is None:
         facts = _eval(run, stmt.value, stmt.location, state)
         state.write(stmt.target, with_step(facts, step) if facts else facts)
+        if texts is not None:
+            state.note_text(stmt.target, texts)
         return
     evaluated = [(names, _eval(run, value, stmt.location, state)) for names, value in pairs]
     state.write(stmt.target, {})
@@ -700,6 +729,8 @@ def _constant(expr: Expr) -> bool:
 
 def _unknown(run: _Run, stmt: Unknown, state: TaintState) -> None:
     """An unmodelled statement may define and use everything it mentions."""
+    for place in stmt.mentions:
+        state.forget_text(place)
     if stmt.location is None:
         return
     gathered = merge(*(state.read(place) for place in stmt.mentions)) if stmt.mentions else {}
@@ -728,39 +759,26 @@ def _eval(run: _Run, expr: Expr, location: Location, state: TaintState) -> Facts
         return {}
     parts = [_eval(run, operand, location, state) for operand in expr.operands]
     if expr.is_string or expr.operator == "+":
-        parts = [
-            _placed(facts, _literal_text(expr.operands[:at])) if facts else facts
-            for at, facts in enumerate(parts)
-        ]
+        parts = [_placed(run, facts, expr.operands[:at], state) for at, facts in enumerate(parts)]
     facts = merge(*parts)
     return _as_text(expr, facts) if facts and expr.style in TEXT_STYLES else facts
 
 
-def _literal_text(operands: tuple[Expr, ...]) -> str | None:
-    """The literal text of the parts of a string, or ``None`` when it was too long to keep."""
-    found = []
-    for operand in operands:
-        text: str | None = ""
-        if isinstance(operand, Const):
-            text = operand.shape or ""
-            if len(text) >= MAX_SHAPE:
-                return None
-        elif isinstance(operand, Op):
-            text = _literal_text(operand.operands)
-        if text is None:
-            return None
-        found.append(text or " ? ")  # a value: it does not end the text before it
-    return "".join(found)
-
-
-def _placed(facts: Facts, before: str | None) -> Facts:
-    """The facts of a value put behind the text ``before``.
+def _placed(
+    run: _Run,
+    facts: Facts,
+    parts: Sequence[Expr],
+    state: TaintState,
+    before: frozenset[str] = NO_TEXT,
+) -> Facts:
+    """The facts of a value put behind ``parts`` of a text, which stand behind ``before``.
 
     Escaping the quotes of a value protects a query only if the value stands between quotes.
     """
-    if before is None or not any(ESCAPED_QUOTES in fact.cleared for fact in facts.values()):
+    if not any(ESCAPED_QUOTES in fact.cleared for fact in facts.values()):
         return facts
-    quoted = stands_in_quotes(before)
+    run.escapes = True
+    quoted = quoted_behind(joined(parts, state, before))
     if quoted is None:
         return facts
     out: Facts = {}
@@ -774,17 +792,89 @@ def _placed(facts: Facts, before: str | None) -> Facts:
     return out
 
 
-def _formatted(run: _Run, call: Call, method: str, args: list[Facts]) -> list[Facts]:
+def _in_place(
+    run: _Run, call: Call, method: str, args: list[Facts], state: TaintState
+) -> list[Facts]:
+    """What a call that puts a text together is given, each value seen where it is put."""
+    words = run.binding.words
+    before = NO_TEXT
+    if call.receiver is not None and method in words.appenders:
+        before = state.text_of(_built(run, call.receiver))
+    elif call.receiver is not None and words.strings.get(method) == "concat":
+        before = state.text_of(call.receiver)
+    if words.strings.get(method) == "format":
+        return _formatted(run, call, args, state, before)
+    if method in words.appenders or words.strings.get(method) == "concat":
+        return [_placed(run, f, call.args[:at], state, before) for at, f in enumerate(args)]
+    return args
+
+
+def _formatted(
+    run: _Run, call: Call, args: list[Facts], state: TaintState, start: frozenset[str]
+) -> list[Facts]:
     """What ``sprintf("id = '%s'", $id)`` is given, each value seen where it is put."""
     first = call.args[0] if call.args else None
-    text = _literal_text((first,)) if isinstance(first, Const) and first.kind == "str" else None
-    if text is None or run.binding.words.strings.get(method) != "format":
+    text = first.shape if isinstance(first, Const) and first.kind == "str" else None
+    if text is None or len(text) >= MAX_SHAPE:
         return args
     seen: dict[int, list[Facts]] = {}
     for before, at in places_of(text, braces=run.binding.language == "csharp"):
         if at < len(args) and args[at]:
-            seen.setdefault(at, []).append(_placed(args[at], before))
+            behind = followed(start, frozenset({before}))
+            seen.setdefault(at, []).append(_placed(run, args[at], (), state, behind))
     return [_least_cleared(seen[at]) if at in seen else facts for at, facts in enumerate(args)]
+
+
+def _built(run: _Run, place: Place) -> Place:
+    """The object ``place`` adds text to: ``text`` for the result of ``text.Append(a)``."""
+    return run.builders.get(place.text, place)
+
+
+def _text_made(
+    run: _Run, call: Call, method: str, state: TaintState
+) -> tuple[Place | None, frozenset[str]]:
+    """The object a call puts text in, if it does, and the text of that object or of the result."""
+    words = run.binding.words
+    operation = words.strings.get(method)
+    given = call.receiver if not call.args else call.args[0]
+    if call.receiver is not None and method in words.appenders:
+        target = _built(run, call.receiver)
+        parts = call.args[:1] if operation == "format" else call.args
+        text = joined(parts, state, state.text_of(target))
+        return target, followed(text, frozenset({" "})) if method.endswith("Line") else text
+    if call.callee.text.removeprefix("new ") in words.text_builders:
+        first = call.args[0] if call.args else None
+        sized = first is None or (isinstance(first, Const) and first.kind == "int")
+        return call.result, NO_TEXT if first is None or sized else texts_of(first, state)
+    if operation == "format":
+        return None, joined(call.args[:1], state)
+    if operation == "concat":
+        before = NO_TEXT if call.receiver is None else state.text_of(call.receiver)
+        return None, joined(call.args, state, before)
+    if method in SAME_TEXT and given is not None and len(call.args) <= (call.receiver is None):
+        return None, texts_of(given, state)
+    return None, NOT_READ
+
+
+def _note_made(
+    run: _Run, call: Call, made: tuple[Place | None, frozenset[str]], state: TaintState
+) -> None:
+    """Keep what ``_text_made`` found, now that the call was made."""
+    target, texts = made
+    method = last_segment(call.callee.text)
+    for given in call.args:
+        if isinstance(given, Place) and given.text in run.builders:
+            state.forget_text(_built(run, given))  # whoever is given the object may add to it
+    if target is not None:
+        run.builders[target.text] = target
+        state.note_text(target, endings(texts))
+        if call.result is not None:
+            run.builders[call.result.text] = target
+    elif call.receiver is not None and call.receiver.text in run.builders:
+        if method not in SAME_TEXT:  # ``Insert``, ``Replace``, ``Clear``
+            state.forget_text(_built(run, call.receiver))
+    if call.result is not None and call.result != target:
+        state.note_text(call.result, endings(texts))
 
 
 def _least_cleared(places: list[Facts]) -> Facts:
@@ -891,7 +981,7 @@ def _call(run: _Run, call: Call, state: TaintState, *, record: bool) -> None:
     source = _source_called(run, call)
     args = [_eval(run, arg, call.location, state) for arg in call.args]
     if any(args):
-        args = _formatted(run, call, method, args)
+        args = _in_place(run, call, method, args, state)
     kwargs = [(key, _eval(run, value, call.location, state)) for key, value in call.kwargs]
     receiver = _read(run, call.receiver, call.location, state) if call.receiver is not None else {}
     _note_validator(run, call, method, args)

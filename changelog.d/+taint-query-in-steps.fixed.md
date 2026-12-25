@@ -1,0 +1,1 @@
+A value whose quotation marks were escaped but which stands in the query without quotes is now also reported when the query is put together in several statements (`$sql .= $id` in PHP; `+=`, `string.Concat` and `StringBuilder` in C#). In C#, a request value given to `StringBuilder.AppendLine` or `AppendFormat` is followed into the query.
