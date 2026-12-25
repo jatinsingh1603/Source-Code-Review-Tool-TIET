@@ -5,16 +5,16 @@
       "claimed_sanitiser": null,
       "confidence": "low",
       "cwe": [
-        79
+        862
       ],
       "impact": "Mock impact statement.",
-      "is_vulnerable": true,
+      "is_vulnerable": false,
       "needs_context": [],
-      "reasoning": "Mock analysis of payload 31d85b22dba2: the data flow was not executed.",
+      "reasoning": "Mock analysis of payload dbce4258e9eb: the data flow was not executed.",
       "remediation": "Mock remediation: validate the input before it reaches the sink.",
       "secure_example": null
     }
   },
-  "payload_hash": "31d85b22dba2ddee67b89865de8ac11b7454719193a49102b300cc0c07c0903a",
+  "payload_hash": "dbce4258e9eb6aaae7e67d0d18b7935b81c98405de34b833293dbf4083a11827",
   "status": 200
 }
