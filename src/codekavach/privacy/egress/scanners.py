@@ -430,7 +430,9 @@ class VaultOriginalScanner:
             folded_members = frozenset(member.casefold() for member in members)
 
             def public_run(run: str) -> bool:
-                return run in folded_members or any(item.is_public(run) for item in lists)
+                # PHP writes ``$_SERVER`` for the listed ``_SERVER``.
+                name = run[1:] if run.startswith("$_") else run
+                return name in folded_members or any(item.is_public(name) for item in lists)
 
             self._matcher = OriginalMatcher(patterns, public_run=public_run, tool_words=_TOOL_WORDS)
             self._signature = signature

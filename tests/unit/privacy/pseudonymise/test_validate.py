@@ -4,6 +4,8 @@ It is run over every rename fixture of E09-04 and over deliberately corrupted ou
 message holds node types and indices only, never a piece of source text.
 """
 
+import re
+
 import pytest
 
 from codekavach.core.models import Language, RawCode
@@ -82,6 +84,30 @@ def test_a_java_slice_with_comments_is_pseudonymised() -> None:
     text = payload_of(JAVA_WITH_COMMENTS, Language.JAVA, "Ledger.java")
     assert "festival" not in text
     assert "return param_1 * 2;" in text
+
+
+QUERY_WORDS = (
+    "alias", "ascending", "by", "descending", "equals", "from", "group", "into", "join", "let",
+    "on", "orderby", "select",
+)  # fmt: skip
+
+
+@pytest.mark.parametrize("word", QUERY_WORDS)
+def test_a_csharp_name_spelled_like_a_query_keyword_is_renamed(word: str) -> None:
+    """``new { from = ... }`` was refused, so no finding of that file was reviewed at L2 and L3."""
+    for body in (f"new {{ {word} = q }}", f"G({word}: q)", f"q.{word}", f"G({word})"):
+        source = f"class A {{ object F(B q) {{ return {body}; }} }}"
+        text = payload_of(source, Language.CSHARP, "a/A.cs")
+        assert re.search(rf"\b{word}\b", text) is None
+
+
+def test_a_query_keyword_in_its_own_role_is_still_compared() -> None:
+    spec = REGISTRY.get(Language.CSHARP)
+    query = "class A {{ object F(B q) {{ return from x in q select {}; }} }}"
+    with pytest.raises(PseudonymError):
+        assert_ast_isomorphic(
+            RawCode(query.format("x")), "class A { object F(B q) { return x; } }", spec
+        )
 
 
 def test_a_structural_difference_fails_with_the_index_and_the_types() -> None:

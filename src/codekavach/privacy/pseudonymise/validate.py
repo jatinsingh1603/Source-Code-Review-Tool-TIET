@@ -79,6 +79,15 @@ class Signature:
 _COMMENTS: Final = frozenset({"comment", "line_comment", "block_comment", "multiline_comment"})
 
 
+def _is_keyword_name(node: Node) -> bool:
+    """Whether ``node`` is a name spelled like a word of the language (``from`` as a C# variable).
+
+    The C# grammar gives such an ``identifier`` the keyword as an unnamed child, which a name of
+    another spelling has not. It is one name in both texts.
+    """
+    return node.type == "identifier" and node.child_count == 1 and node.named_child_count == 0
+
+
 def _label(node: Node) -> str:
     if node.is_missing:
         return f"{_MISSING}:{node.type}"
@@ -113,6 +122,8 @@ def _entries(root: Node, expanded: Collection[int]) -> list[Entry]:
             continue
         label = _label(item)
         out.append((label, parent))
+        if _is_keyword_name(item):
+            continue
         stack.extend((child, label) for child in reversed(children))
     return out
 
@@ -142,6 +153,7 @@ def _types(root: Node, expanded: frozenset[int]) -> list[str]:
                 append(kind)
         else:
             append(kind)
+            descend = not _is_keyword_name(node)
         if descend and cursor.goto_first_child():
             continue
         while not cursor.goto_next_sibling():

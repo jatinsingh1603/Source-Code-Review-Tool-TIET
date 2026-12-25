@@ -408,6 +408,14 @@ def test_a_variable_named_like_a_part_of_spring_does_not_block_its_import() -> N
     assert len(vault_scanner("jdbc").scan(body_of("x = jdbc;"), META)) == 1
 
 
+def test_a_client_name_inside_a_php_superglobal_does_not_block() -> None:
+    """A function ``serve`` refused each finding that reads ``$_SERVER``."""
+    scanner = vault_scanner("serve")
+    assert scanner.scan(body_of("echo $_SERVER['HTTP_HOST'];"), META) == ()
+    for leak in ("$serve", "$_serve_a", "$my_SERVER", "$_SERVERS"):
+        assert len(scanner.scan(body_of(leak), META)) == 1
+
+
 def test_a_bare_html_tag_in_an_old_vault_does_not_block_a_template() -> None:
     scanner = vault_scanner("<h1>", "<ledger>")
     assert scanner.scan(body_of("<h1><?= $var_1 ?></h1>"), META) == ()

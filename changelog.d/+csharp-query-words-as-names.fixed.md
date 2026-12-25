@@ -1,0 +1,1 @@
+A C# file with a name spelled like a query keyword (`from`, `on`, `group`, `into`) is now reviewed at L2 and L3. A field such as `new { from = ... }` made the renaming fail, and the findings of the file were not sent. In PHP, a client function `serve` no longer stops each finding that reads `$_SERVER`.
