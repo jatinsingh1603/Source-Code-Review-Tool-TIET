@@ -2,9 +2,11 @@
 
 import ast
 import json
+from collections import Counter
 from pathlib import Path
 
 import pytest
+import yaml
 
 from codekavach.core.models import Language
 from codekavach.eval.datasets.layouts import resolve_dataset
@@ -33,9 +35,33 @@ def test_every_value_is_in_a_module_that_parses() -> None:
     for path, text in held.files.items():
         if path.endswith(".py"):
             ast.parse(text)
-        else:
+        elif path.endswith(".yaml"):
+            assert yaml.safe_load(text)["kind"] == "Pod"
+        elif path.endswith(".js"):
             _, table = table_of(Language.JAVASCRIPT, text)
             assert table.symbols
+
+
+def test_every_held_out_value_is_in_what_a_blind_scan_reads_and_l1_hides_the_secrets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The modules are sent whole at L1, so that a value of each shape is really put to the test."""
+    monkeypatch.setenv("CODEKAVACH_HOME", str(tmp_path / "home"))
+    dataset = tmp_path / "toy"
+    dataset.mkdir()
+    (dataset / "app.py").write_text("import os\n\n\ndef run(name):\n    os.system(name)\n")
+    (dataset / "ground-truth.json").write_text(
+        json.dumps({"vulnerabilities": [{"id": "T1", "cwe": 78, "file": "app.py", "line": 5}]})
+    )
+    for seed in (3, 4):
+        found = run_leakage(dataset=str(dataset), levels=["L1", "L2"], ablations=False, seed=seed)
+        kinds = Counter(canary.category for canary in held_out(seed).canaries)
+        for level, entry in found["levels"].items():
+            rates = entry["canary"]["held_out"]
+            assert {kind: rate["of"] for kind, rate in rates.items()} == kinds, level
+            assert rates["secret"]["count"] == rates["pii"]["count"] == 0, entry["canary"]["found"]
+        assert found["levels"]["L1"]["canary"]["held_out"]["term"]["count"] > 0
+        assert found["levels"]["L2"]["canary"]["passed"]
 
 
 def test_no_value_is_known_to_the_repository_or_the_dataset() -> None:

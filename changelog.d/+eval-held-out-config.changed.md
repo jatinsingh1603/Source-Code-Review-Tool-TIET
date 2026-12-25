@@ -1,0 +1,1 @@
+The leakage evaluation makes up values in a Dockerfile, a Kubernetes manifest and more shapes of code (a fallback, a subscript, an argument, a comment), so its rates also cover the configuration files that are now sent.

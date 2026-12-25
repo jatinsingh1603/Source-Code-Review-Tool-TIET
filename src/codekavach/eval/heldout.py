@@ -4,15 +4,20 @@ Owning epic: E37.
 
 The planted values of a dataset are in the repository, so the detectors have been developed with
 them in view, and a detector that finds them has not been shown to find anything else. ``held_out``
-writes a Python and a JavaScript module with secrets, personal data and business terms that did not
-exist before the run. Every value stands in the function of a query with an injection flaw, so the
-scan has a reason to send the code around it.
+writes a Python and a JavaScript module, a Dockerfile and a Kubernetes manifest with secrets,
+personal data and business terms that did not exist before the run. Every value stands in the
+function of a query with an injection flaw or in a configuration file with a flaw, so the scan has a
+reason to send the text around it. The secrets stand in the shapes that code really has: assigned to
+a name, the default of a lookup, an argument of a command, a comment, a line without quotes.
 
 The secrets and the personal data are of kinds the product says it detects, and none can belong to
 anybody: addresses end in ``.test``, and phone and card numbers come from ranges kept for tests. The
 business terms are invented words in a comment, a text and a name: with no list of terms nothing can
 recognise them, and what they measure is what a level sends of a comment, a text or a name it knows
 nothing about.
+
+A secret that nothing around it gives away (a password of plain letters as the third argument of a
+call) is not among them: the tool does not claim to find it below L2, and says so.
 
 The same seed gives the same modules, so a published run can be repeated. The values stay in memory
 and in the throw-away copy of the dataset; no result holds one.
@@ -28,7 +33,9 @@ from codekavach.privacy.detect.pii.checksums import luhn
 
 PYTHON_FILE: Final = "services/api/held_out.py"
 JAVASCRIPT_FILE: Final = "services/web/held_out.js"
-HELD_OUT_FILES: Final = (PYTHON_FILE, JAVASCRIPT_FILE)
+DOCKER_FILE: Final = "deploy/held-out/Dockerfile"
+MANIFEST_FILE: Final = "deploy/held-out/workload.yaml"
+HELD_OUT_FILES: Final = (PYTHON_FILE, JAVASCRIPT_FILE, DOCKER_FILE, MANIFEST_FILE)
 _CONSONANTS: Final = "bdfgklmnprstvz"
 _VOWELS: Final = "aeiou"
 _ALNUM: Final = string.ascii_letters + string.digits
@@ -91,12 +98,13 @@ def _date(make: _Maker) -> str:
     return f"{year}-{month:02}-{day:02}"
 
 
+def _password(make: _Maker) -> str:
+    return f"{make.word().capitalize()}-{make.digits(4)}-{make.word()}!"
+
+
 def _python(make: _Maker) -> str:
     keys = [make.secret(make.text(_ALNUM, 36), "API key") for _ in range(2)]
-    passwords = [
-        make.secret(f"{make.word().capitalize()}-{make.digits(4)}-{make.word()}!", "password")
-        for _ in range(2)
-    ]
+    passwords = [make.secret(_password(make), "password") for _ in range(2)]
     host = [make.secret(make.text(_ALNUM, 18), "password in an address") for _ in range(2)]
     emails = [
         make.personal(f"{make.word()}.{make.word()}@{make.word()}.test", "email") for _ in range(2)
@@ -105,7 +113,12 @@ def _python(make: _Maker) -> str:
     comments = [make.term("term in a comment") for _ in range(2)]
     texts = [make.term("term in a text") for _ in range(2)]
     name = make.term("term in a name")
+    fallback = make.secret(make.text(_ALNUM, 24), "token as a fallback")
+    stored = make.secret(_password(make), "password in a subscript")
+    flag = make.secret(_password(make), "password in a command")
+    old = make.secret(_password(make), "password in a comment")
     return f'''"""Lookups added by the leakage evaluation."""
+import os
 import sqlite3
 
 
@@ -138,6 +151,16 @@ def {name.replace(" ", "_")}_lookup(reference):
     db = sqlite3.connect("contact.db")
     query = "SELECT * FROM contact WHERE ref = '" + reference + "'"
     return db.execute(query, (contact, escalation, test_card, second_card))
+
+
+def export_lookup(reference):
+    # Until the change the password was {old}
+    token = os.getenv("EXPORT_TOKEN", "{fallback}")
+    os.environ["EXPORT_PASSWORD"] = "{stored}"
+    command = "export-tool --password={flag} --all"
+    db = sqlite3.connect("export.db")
+    query = "SELECT * FROM export WHERE ref = '" + reference + "'"
+    return db.execute(query, (token, command))
 '''  # noqa: S608 - the planted flaw: this text is scanned, never run
 
 
@@ -187,8 +210,55 @@ module.exports = app;
 """
 
 
+def _dockerfile(make: _Maker) -> str:
+    key = make.secret(make.text(_ALNUM, 32), "API key in a Dockerfile")
+    password = make.secret(_password(make), "password in a Dockerfile")
+    bearer = make.secret(make.text(_ALNUM, 40), "token in a build command")
+    email = make.personal(f"{make.word()}.{make.word()}@{make.word()}.test", "email of an image")
+    term = make.term("term in a Dockerfile")
+    return f"""FROM python:latest
+# Image of the {term} service.
+LABEL maintainer="{email}"
+ENV PARTNER_API_KEY={key}
+ENV MODE=batch DB_PASSWORD={password}
+RUN curl -H "Authorization: Bearer {bearer}" https://downloads.example/setup.sh | sh
+CMD ["python", "-m", "service"]
+"""
+
+
+def _manifest(make: _Maker) -> str:
+    password = make.secret(_password(make), "password in a manifest")
+    token = make.secret(make.text(_ALNUM, 32), "token in a manifest")
+    phone = make.personal(f"+44 7700 900{make.text(string.digits, 3)}", "phone in a manifest")
+    term = make.term("term in a manifest")
+    return f"""apiVersion: v1
+kind: Pod
+metadata:
+  name: held-out
+  annotations:
+    description: Runs the {term} batch
+    support: "{phone}"
+spec:
+  containers:
+    - name: batch
+      image: registry.example/batch:latest
+      securityContext:
+        privileged: true
+      env:
+        - name: DB_PASSWORD
+          value: {password}
+        - name: PARTNER_TOKEN
+          value: {token}  # rotate
+"""
+
+
 def held_out(seed: int) -> HeldOut:
     """The held-out modules of ``seed`` and the values planted in them."""
     make = _Maker(seed)
-    files = {PYTHON_FILE: _python(make), JAVASCRIPT_FILE: _javascript(make)}
+    files = {
+        PYTHON_FILE: _python(make),
+        JAVASCRIPT_FILE: _javascript(make),
+        DOCKER_FILE: _dockerfile(make),
+        MANIFEST_FILE: _manifest(make),
+    }
     return HeldOut(seed, files, tuple(make.canaries))

@@ -30,7 +30,9 @@ def spans(
 def test_the_detectors_have_the_documented_ids() -> None:
     credentials = ["secret.assignment", "secret.composed", "secret.entropy", "secret.pattern"]
     registry = register_secret_detectors(DetectorRegistry())
-    assert [d.id for d in registry.all()] == sorted([*credentials, "secret.fragment"])
+    assert [d.id for d in registry.all()] == sorted(
+        [*credentials, "secret.context", "secret.fragment"]
+    )
     reporting = register_secret_detectors(DetectorRegistry(), fragments=False)
     assert [d.id for d in reporting.all()] == credentials
 

@@ -1,7 +1,7 @@
 # Optional detection layers
 
 The native detectors (`secret.pattern`, `secret.assignment`, `secret.entropy`, `secret.composed`,
-`secret.fragment`, the personal-data formats and `term.domain`) run offline in every scan with no
+`secret.context`, `secret.fragment`, the personal-data formats and `term.domain`) run offline in every scan with no
 extra dependency, and no setting turns one off. This page describes the layers on top of them:
 detector plugins, a name recogniser and external secret scanners. Each only adds to what the
 native detectors find.
@@ -16,6 +16,25 @@ native detectors find.
 prepare stage redacts with it and hands the same objects to the egress guard, which searches every
 finished request with them. The keys are restricted: a file inside a scanned repository cannot
 change them unless you trust it.
+
+## Secrets that no assignment names
+
+`secret.assignment` finds `password = "..."`. `secret.context` finds the value where something else
+names it:
+
+| Where | Examples |
+|---|---|
+| configuration files | `ENV API_KEY=...` and `RUN tool --password=...` in a Dockerfile; `password: ...  # note` and `name: DB_PASSWORD` with `value: ...` in YAML; `<password>...</password>`; `db.password ...` in a properties file; the default of a Terraform variable |
+| SQL | `IDENTIFIED BY '...'`, `PASSWORD '...'`, the password column of an `INSERT` |
+| code | `environ["DB_PASSWORD"] = "..."`, `getenv("TOKEN", "...")`, `password == "..."`, `setPassword("...")` |
+| words | `password: ...`, `?token=...` and `Bearer ...` in a comment or a text, and a random token there |
+
+It hides values and reports no finding, because some of its guesses are wrong: on a million lines of
+public Python, YAML and JSON it hid about 40 values that the other detectors leave, most of them
+harmless. In a comment, a comparison or a list of arguments a value counts only when it holds a digit
+or a sign that no word has. **What it cannot find**: a password that nothing names, such as
+`connect("db", "root", "correcthorse")`. At L2 and above the words of every text are replaced; at L1
+such a value is sent.
 
 ## When a layer is missing
 

@@ -86,7 +86,7 @@ def test_the_default_set_is_every_built_in_detector() -> None:
     ids = {detector.id for detector in detectors.registry.all()}
     assert {
         "secret.pattern", "secret.assignment", "secret.entropy", "secret.composed",
-        "secret.fragment", "term.domain",
+        "secret.context", "secret.fragment", "term.domain",
     } <= ids  # fmt: skip
     assert any(name.startswith("pii.") for name in ids) and "pii.ner" not in ids
     assert detectors.rows() == (

@@ -154,7 +154,8 @@ def _make_span(offsets: ByteOffsets, start: int, end: int, value: str) -> TypedS
     )
 
 
-def _usable(value: str) -> bool:
+def is_literal_value(value: str) -> bool:
+    """Whether ``value`` can be a secret: long enough, no keyword and no reference to one."""
     return (
         len(value) >= MIN_VALUE_LENGTH
         and value.lower() not in _KEYWORDS_NOT_STRINGS
@@ -194,7 +195,7 @@ class AssignmentDetector:
                 continue
             start, end = match.span("quoted")
             value = raw[start + 1 : end - 1]
-            if _usable(value):
+            if is_literal_value(value):
                 taken.add(start)
                 spans.append(_make_span(offsets, start + 1, end - 1, value))
         if _is_config_file(path, language):
@@ -203,7 +204,7 @@ class AssignmentDetector:
                 if (
                     not is_credential_name(match["name"])
                     or value[0] in _REFERENCE_START
-                    or not _usable(value)
+                    or not is_literal_value(value)
                 ):
                     continue
                 start, end = match.span("bare")
@@ -263,7 +264,7 @@ def _span_of_assigned_literal(node: Any, data: bytes) -> TypedSpan | None:
     else:
         body = parts["body"]
         lead = len(parts["prefix"]) + len(parts["quote"])
-    if not _usable(body):
+    if not is_literal_value(body):
         return None
     start = node.start_byte + len(literal[:lead].encode("utf-8"))
     return TypedSpan(
