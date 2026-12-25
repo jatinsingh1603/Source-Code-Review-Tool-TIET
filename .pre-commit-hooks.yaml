@@ -2,7 +2,7 @@
 #
 #   repos:
 #     - repo: https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET
-#       rev: 9cca0d82919b29152940e9e9a5b10a7287fdc43a # main, 2026-12-25
+#       rev: 3c25e2437ee5ef079e3170197b7305557f84e8fd # main, 2026-12-25
 #       hooks:
 #         - id: codekavach
 #
