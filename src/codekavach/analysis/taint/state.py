@@ -123,8 +123,16 @@ def _prefer(left: Fact, right: Fact) -> Fact:
     )
 
 
+def _worth(fact: Fact, origin: str) -> tuple[bool, int, int, str]:
+    """The order in which origins are kept when there are too many."""
+    return ANY_CONTEXT in fact.cleared, len(fact.cleared), len(fact.chain), origin
+
+
 def merge(*parts: Facts) -> Facts:
-    """The facts of several values joined, by origin; at most ``MAX_ORIGINS`` shortest origins.
+    """The facts of several values joined, by origin; at most ``MAX_ORIGINS`` of them.
+
+    Those harmless in the fewest contexts are kept, then those with the shortest chains: a value
+    that nothing checked must not make room for the ones that an allow-list let through.
 
     One value on its own is returned as it is: facts are replaced, never edited in place.
     """
@@ -137,7 +145,7 @@ def merge(*parts: Facts) -> Facts:
             existing = merged.get(origin)
             merged[origin] = fact if existing is None else _prefer(existing, fact)
     if len(merged) > MAX_ORIGINS:
-        keep = sorted(merged, key=lambda key: (len(merged[key].chain), key))[:MAX_ORIGINS]
+        keep = sorted(merged, key=lambda key: _worth(merged[key], key))[:MAX_ORIGINS]
         merged = {key: merged[key] for key in sorted(keep)}
     return merged
 

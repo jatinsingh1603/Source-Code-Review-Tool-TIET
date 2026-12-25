@@ -71,6 +71,15 @@ def test_merge_keeps_different_origins_apart_and_bounds_them() -> None:
     assert list(merged) == sorted(merged)
 
 
+def test_a_value_nothing_checked_is_not_dropped_for_checked_ones() -> None:
+    listed = [
+        with_cleared({f"a{n:02d}": fact(1)}, frozenset({"*"})) for n in range(MAX_ORIGINS + 5)
+    ]
+    numbers = [with_cleared({f"b{n}": fact(1)}, frozenset({"sql", "path"})) for n in range(3)]
+    merged = merge(*listed, *numbers, {"open": fact(1, 2, 3)})
+    assert {"open", "b0", "b1", "b2"} < merged.keys()
+
+
 def test_a_step_at_the_same_location_is_not_repeated_but_a_sanitiser_is_kept() -> None:
     facts = {"o": fact(4)}
     again = with_step(facts, step(4, note="assign"))

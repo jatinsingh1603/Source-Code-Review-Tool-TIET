@@ -42,7 +42,7 @@ from codekavach.analysis.taint.strings import callee_label
 from codekavach.config.models.taint import TaintSettings
 from codekavach.core.models import Location
 
-SUMMARY_VERSION: Final = "14"
+SUMMARY_VERSION: Final = "15"
 MAX_REACHES: Final = 32
 MAX_WIDENED_REACHES: Final = 256
 """Most parameter-to-sink relations of a widened summary: a guess names more than a measurement."""
