@@ -1,0 +1,1 @@
+Privacy: code that sends a token in a public header (`{"X-CSRFToken": token}`) is reviewed. The last search for secrets took the renamed variable (`{"X-CSRFToken": var_12}`) for a token without quotes and refused the finding, once a request had ten or more variables. Any other value in that place is refused as before.

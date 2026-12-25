@@ -140,6 +140,12 @@ _TOKEN: Final = re.compile(
 _HINTED: Final = re.compile(
     rf"(?:{'|'.join(PseudonymKind)})_[1-9][0-9]*{ROLE_SUFFIX.removesuffix('?')}"
 )
+# What stands for a value of the program after renaming: ``var_12``, ``var_12.field_3``,
+# ``param_4.strip``. Only a stand-in may hold a digit.
+_REFERENCE: Final = re.compile(
+    rf"(?:{'|'.join(PseudonymKind)})_[1-9][0-9]*+{ROLE_SUFFIX}"
+    rf"(?:[?!]?\.(?:(?:{'|'.join(PseudonymKind)})_[1-9][0-9]*+{ROLE_SUFFIX}|[A-Za-z_]++(?![0-9])))*+"
+)
 # The words the tool writes into every payload around the client's code (see OriginalMatcher).
 # The labels of placeholders are not among them: a whole placeholder is blanked before a search
 # (``blank_own_placeholders``), and ``password`` anywhere else is a word like any other.
@@ -208,17 +214,24 @@ class _DetectorScanner:
         """Hits as a count and the byte offset of the first, in the unescaped view of the body."""
         if self._settings is None or self._registry is None:
             raise RuntimeError("scanner used before it was bound")
+        text = view_of(body).strings
         spans, _ = detect_with_report(
-            RawCode(view_of(body).strings),
+            RawCode(text),
             path=_PATH,
             language=Language.UNKNOWN,
             settings=self._settings,
             registry=self._registry,
         )
         found = [span for span in spans if span.kind is self._kind]
+        if found:
+            found = self._without_references(found, text.encode())
         if not found:
             return ()
         return _hit(self.id, self._code, len(found), min(span.start_byte for span in found))
+
+    def _without_references(self, spans: list[TypedSpan], text: bytes) -> list[TypedSpan]:
+        """The spans that can hold a value of the client."""
+        return spans
 
 
 def _key(settings: Settings | None) -> object:
@@ -230,10 +243,21 @@ def _key(settings: Settings | None) -> object:
 
 
 class ResidualSecretScanner(_DetectorScanner):
-    """The secret detectors, external engines' findings and plugins, run again on the body."""
+    """The secret detectors, external engines' findings and plugins, run again on the body.
+
+    A stand-in is no secret: ``{"X-CSRFToken": var_12}`` hands a variable on, and the digits make
+    the detectors take it for a token without quotes.
+    """
 
     def __init__(self, detectors: DetectorSet | None = None) -> None:
         super().__init__("residual_secret", "residual_secret", PlaceholderKind.SECRET, detectors)
+
+    def _without_references(self, spans: list[TypedSpan], text: bytes) -> list[TypedSpan]:
+        return [
+            span
+            for span in spans
+            if not _REFERENCE.fullmatch(text[span.start_byte : span.end_byte].decode())
+        ]
 
 
 class ResidualPiiScanner(_DetectorScanner):

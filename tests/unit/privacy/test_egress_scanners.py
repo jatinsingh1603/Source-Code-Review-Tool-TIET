@@ -501,6 +501,29 @@ def test_key_lines_without_their_begin_line_are_a_residual_secret() -> None:
     assert len(scanner.scan(body_of("\n".join([lines[-1], end])), META)) == 1
 
 
+@pytest.mark.parametrize(
+    "value", ["var_35", "var_135_tainted", "param_12", "var_35.field_12", "var_35.value", "cls_12"]
+)
+def test_a_renamed_variable_under_a_key_is_not_a_residual_secret(value: str) -> None:
+    """``{"X-CSRFToken": token}`` was refused once a payload had ten variables."""
+    scanner = bound(ResidualSecretScanner())
+    for text in (f'x = {{"password": {value}, "a": 1}}', f'headers: {{"X-CSRFToken": {value}}},'):
+        assert scanner.scan(body_of(text), META) == (), text
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["hunter2x", "var_35x", "var_35-kerim", "xvar_35", "var_35.hunter2", "var_35.a!b", "tok_35x9"],
+)
+def test_a_value_that_is_no_stand_in_is_still_a_residual_secret(value: str) -> None:
+    scanner = bound(ResidualSecretScanner())
+    for text in (
+        f'x = {{"password": {value}, "a": 1}}',
+        f'{{"password": var_35, "token": {value}}}',
+    ):
+        assert [hit.count for hit in scanner.scan(body_of(text), META)] == [1], text
+
+
 def test_a_placeholder_is_not_a_residual_secret() -> None:
     scanner = bound(ResidualSecretScanner())
     assert scanner.scan(body_of('key = "<SECRET:aws_access_key:1>"'), META) == ()
