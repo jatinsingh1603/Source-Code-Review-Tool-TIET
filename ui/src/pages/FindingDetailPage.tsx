@@ -177,11 +177,12 @@ export default function FindingDetailPage() {
   const assignable = useAssignableUsers().data;
   // An administrator's list also names people whose account is closed; the history may hold them.
   const users: Person[] | undefined = useUsers().data ?? assignable;
-  const { can } = useSession();
+  const { can, user } = useSession();
   const toast = useToast();
   const [dialog, setDialog] = useState<null | "assign" | "suppress" | "false_positive" | "sync">(null);
-  // The draft survives a session that ends mid-sentence: signing in again brings it back.
-  const draftKey = `ck-comment-draft:${id ?? ""}`;
+  // The draft survives a session that ends mid-sentence: signing in again brings it back, but not
+  // to somebody else who signs in on the same tab.
+  const draftKey = `ck-comment-draft:${user?.id ?? ""}:${id ?? ""}`;
   const [comment, setCommentState] = useState(() => {
     try {
       return sessionStorage.getItem(draftKey) ?? "";

@@ -70,3 +70,22 @@ describe("Dismissing a finding", () => {
     expect(sent[0]).toMatchObject({ status: "false_positive", comment: "Test fixture" });
   });
 });
+
+describe("An unsent comment", () => {
+  it("comes back to its author and not to the next person on the tab", async () => {
+    const f = await openFinding();
+    const draft = async (as: "admin" | "developer") => {
+      await serveApi({}, as);
+      const page = renderPage(<FindingDetailPage />, `/findings/${f.id}`, "/findings/:id");
+      await screen.findByRole("combobox", { name: "Status" });
+      return { box: (await waitFor(() => document.querySelector("#fd-c")!)) as HTMLTextAreaElement, page };
+    };
+    const first = await draft("admin");
+    fireEvent.change(first.box, { target: { value: "Not a finding for the client" } });
+    first.page.unmount();
+    const other = await draft("developer");
+    expect(other.box.value).toBe("");
+    other.page.unmount();
+    await waitFor(async () => expect((await draft("admin")).box.value).toBe("Not a finding for the client"));
+  });
+});
