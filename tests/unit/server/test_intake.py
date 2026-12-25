@@ -164,3 +164,18 @@ def test_git_reason_keeps_gits_fatal_line_without_urls() -> None:
     assert "token" not in _git_reason(hidden)
     assert "private" in _git_reason(b"fatal: could not read Username for 'https://x': no")
     assert _git_reason(b"warning: nothing fatal") == ""
+
+
+@pytest.mark.parametrize("method", [zipfile.ZIP_DEFLATED, zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA])
+def test_a_damaged_archive_is_refused_whatever_the_reader_says(tmp_path: Path, method: int) -> None:
+    """Each compression reports damage with an exception of its own."""
+    archive = tmp_path / "a.zip"
+    with zipfile.ZipFile(archive, "w", compression=method) as bundle:
+        bundle.writestr("x.py", b"print(1)\n" * 400)
+    whole = archive.read_bytes()
+    body = whole.index(b"x.py") + len("x.py")
+    archive.write_bytes(whole[:body] + b"\xff" * 12 + whole[body + 12 :])
+    with pytest.raises(IntakeError) as caught:
+        extract_archive(archive, tmp_path / "out")
+    assert caught.value.code == "archive_corrupt"
+    assert not (tmp_path / "out").exists()

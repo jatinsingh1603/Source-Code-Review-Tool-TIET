@@ -11,6 +11,7 @@ directory that is removed afterwards.
 """
 
 import base64
+import os
 import re
 import shutil
 import tempfile
@@ -47,6 +48,7 @@ router = APIRouter(tags=["projects"])
 ReadDep = Depends(require(Permission.read))
 WriteDep = Depends(require(Permission.project_write))
 RunDep = Depends(require(Permission.scan_run))
+MAX_FILE_NAME: Final = 200  # what a file system and the column take, with room to spare
 GITHUB_REPOSITORY: Final = re.compile(
     r"^(?:https://github\.com/)?(?P<name>[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}?)"
     r"(?:\.git)?/?$"
@@ -330,6 +332,9 @@ def upload_archive(
     name = Path(file.filename or "upload.zip").name
     if not name.lower().endswith(ARCHIVE_SUFFIXES):
         raise ApiError(400, "archive_unsupported", "upload a .zip, .tar, .tar.gz or .tgz file")
+    if len(os.fsencode(name)) > MAX_FILE_NAME:
+        raise ApiError(400, "file_name_too_long", "the file name is longer than "
+                       f"{MAX_FILE_NAME} bytes: give the archive a shorter one")  # fmt: skip
     target_dir = state.config.uploads_dir / project_id
     target_dir.mkdir(parents=True, exist_ok=True)
     staging = target_dir / f".incoming-{new_id('up')}"
@@ -358,11 +363,11 @@ def upload_archive(
                          resource=project_id, outcome="rejected", client=client_of(request),
                          detail={"code": error.code})  # fmt: skip
             raise ApiError(400, error.code, error.message) from None
-    for old in target_dir.iterdir():
-        if old != staging and old.is_file():
-            old.unlink()
     final = target_dir / name
-    staging.rename(final)
+    staging.replace(final)
+    for old in target_dir.iterdir():
+        if old != final and old.is_file():
+            old.unlink()
     project.source_type = "upload"
     project.upload_name = name
     project.source_path = project.source_url = project.source_ref = None

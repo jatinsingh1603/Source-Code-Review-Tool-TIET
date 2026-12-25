@@ -167,6 +167,10 @@ def _extract_zip(archive: Path, root: Path, limits: ArchiveLimits) -> None:
             mode = (member.external_attr >> 16) & 0xFFFF
             if stat.S_ISLNK(mode):
                 raise IntakeError("archive_link", f"archive entry is a link: {member.filename}")
+            if member.flag_bits & 0x1:
+                raise IntakeError(
+                    "archive_encrypted", "the archive has a password; pack it without one"
+                )
             target = _inside(root, relative)
             if member.is_dir():
                 target.mkdir(parents=True, exist_ok=True)
@@ -224,7 +228,7 @@ def extract_archive(archive: Path, destination: Path, limits: ArchiveLimits | No
     except IntakeError:
         shutil.rmtree(destination, ignore_errors=True)
         raise
-    except (zipfile.BadZipFile, tarfile.TarError, OSError, EOFError) as error:
+    except Exception as error:  # noqa: BLE001 - each compression module has errors of its own
         shutil.rmtree(destination, ignore_errors=True)
         raise IntakeError(
             "archive_corrupt", f"the archive cannot be read: {type(error).__name__}"

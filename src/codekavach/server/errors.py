@@ -52,6 +52,8 @@ def error_body(
     request: Request, code: str, message: str, hint: str | None = None
 ) -> dict[str, Any]:
     """The JSON body of an error; the request id ties it to the server's log."""
+    # A name from an archive may hold bytes that are no text; JSON cannot carry them.
+    message = message.encode("utf-8", "replace").decode("utf-8")
     return {
         "ok": False,
         "error": {"code": code, "message": message, "hint": hint},

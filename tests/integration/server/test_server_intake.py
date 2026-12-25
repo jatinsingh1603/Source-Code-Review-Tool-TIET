@@ -3,6 +3,7 @@
 import base64
 import io
 import subprocess
+import tarfile
 import zipfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -96,6 +97,35 @@ def test_the_upload_limit_it_states_is_the_one_applied(client: TestClient, admin
     big = client.post(url, files={"file": ("big.zip", bundle.getvalue())}, headers=admin)
     assert big.status_code == 413
     assert str(limit) in big.json()["error"]["message"]
+
+
+def test_a_refused_archive_leaves_the_one_before_it(client: TestClient, admin: Headers) -> None:
+    """Each of these was an internal error, and the long name had deleted the archive first."""
+    project = _create(client, admin, {"type": "upload"}).json()["id"]
+    url = f"{API}/projects/{project}/upload"
+
+    def upload(name: str, data: bytes) -> tuple[int, str]:
+        answer = client.post(url, files={"file": (name, data)}, headers=admin)
+        return answer.status_code, answer.json().get("error", {}).get("code", "")
+
+    bundle = io.BytesIO()
+    with zipfile.ZipFile(bundle, "w") as archive:
+        archive.writestr("app.py", "x = 1\n")
+    good = bundle.getvalue()
+    secret = bytearray(good)
+    secret[6] |= 1  # the flag of an entry with a password, in the entry and in the directory
+    secret[good.index(b"PK\x01\x02") + 8] |= 1
+    with tarfile.open(fileobj=(odd := io.BytesIO()), mode="w:gz", format=tarfile.GNU_FORMAT) as tar:
+        tar.addfile(tarfile.TarInfo("/\udcff"))
+    assert upload("a.zip", good) == (200, "")
+    assert upload("b.zip", bytes(secret)) == (400, "archive_encrypted")
+    assert upload("n" * 300 + ".zip", good) == (400, "file_name_too_long")
+    assert upload("c.tgz", odd.getvalue()) == (400, "archive_absolute_path")
+    kept = client.app.state.server.config.uploads_dir / project  # type: ignore[attr-defined]
+    assert [item.name for item in kept.iterdir()] == ["a.zip"]
+    assert upload("a.zip", good) == (200, "")  # the same name again
+    assert upload("d.zip", good) == (200, "")
+    assert [item.name for item in kept.iterdir()] == ["d.zip"]
 
 
 def test_a_github_repository_is_named_and_needs_the_servers_token(
