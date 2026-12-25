@@ -26,9 +26,11 @@ from codekavach.server.db.models import (
     ProviderCheck,
     ProviderConfig,
     ScanRow,
+    TeamDecisionRow,
 )
 from codekavach.server.db.secrets import store_provider_key
 from codekavach.server.db.tenancy import DEFAULT_TENANT, bootstrap_tenant
+from tests.support.decisions_server import Server
 from tests.support.postgres import URL_ENV, database_marks, fresh_database
 from tests.support.server import ADMIN_PASSWORD
 
@@ -182,3 +184,21 @@ def test_the_policies_hold_for_the_role_that_owns_the_tables(tmp_path: Path, url
         connection.execute(text("SELECT set_config('codekavach.tenant_id', 'tenant_x', true)"))
         assert connection.scalar(text("SELECT count(*) FROM projects")) == 0
     engine.dispose()
+
+
+def test_a_team_decision_works_and_stays_in_its_organisation(tmp_path: Path, url: str) -> None:
+    with TestClient(create_app(_config(tmp_path, url))) as client:
+        server = Server(client)
+        made = server.propose(server.findings()[89]["id"])
+        assert made.status_code == 201, made.text
+        approved = server.answer(made.json()["id"], "approve")
+        assert (approved.status_code, approved.json()["state"]) == (200, "approved")
+        assert server.scan()[89]["gate_mode"] == "comment"
+        with server.state.db.transaction() as session:
+            bootstrap_tenant(session, name="Acme", slug="acme", tenant_id="tenant_acme")
+        seen = {}
+        for tenant in (DEFAULT_TENANT, "tenant_acme"):
+            with server.state.db.transaction() as session:
+                session.info["request"] = _Request(tenant)
+                seen[tenant] = len(session.scalars(select(TeamDecisionRow)).all())
+        assert seen == {DEFAULT_TENANT: 1, "tenant_acme": 0}

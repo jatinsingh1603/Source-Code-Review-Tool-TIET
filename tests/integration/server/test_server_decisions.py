@@ -286,3 +286,33 @@ def test_a_database_of_an_earlier_release_gets_the_table_and_the_column(
             )
             kept = connection.execute(text("SELECT comment, reason FROM finding_events")).all()
     assert ("kept", None) in [tuple(row) for row in kept]
+
+
+OUTSIDE = (
+    "../../../../etc/passwd",
+    "/etc/passwd",
+    "..%2f..%2fetc%2fpasswd",
+    "a\x00b",
+    "..",
+    ".",
+    "~",
+)
+
+
+def test_a_path_in_a_proposal_opens_no_file(server: Server, tmp_path: Path) -> None:
+    """``function_file`` names a file of the scanned code; ``path`` is only ever compared."""
+    sql = server.findings()[89]["id"]
+    secret = tmp_path / "outside.py"
+    secret.write_text(CANARY, encoding="utf-8")
+    source = next((tmp_path / "server").rglob("app.py")).parent
+    (source / "link.py").symlink_to(secret)
+    for name in (*OUTSIDE, str(secret), "link.py", "app.py/../link.py", "a" * 1000):
+        refused = server.propose(sql, function_file=name, note="")
+        assert refused.status_code in {400, 422}, (name, refused.text)
+        assert "root:" not in refused.text and CANARY not in refused.text, name
+    for name in OUTSIDE:
+        rule: dict[str, Any] = {"kind": "rule", "function": None, "function_file": None, "note": ""}
+        asked = server.propose(sql, path=name, **rule)
+        assert asked.status_code < 500, (name, asked.text)
+        assert "root:" not in asked.text, name
+    assert server.propose(sql, function_file="app.py").status_code == 201

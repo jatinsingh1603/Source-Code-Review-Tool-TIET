@@ -226,7 +226,20 @@ def settings_dicts(draw: st.DrawFn) -> dict[str, Any]:
     if data.get("privacy", {}).get("level") == "L0" and "llm" in data:
         data["llm"]["default_provider"] = "auto"
     _reachable(data)
+    _permitted(data)
     return data
+
+
+def _permitted(data: dict[str, Any]) -> None:
+    """A provider a scan may use has what the validator asks of its kind."""
+    llm = data.get("llm", {})
+    kinds = {p["kind"] for p in llm.get("providers", {}).values() if p["enabled"]}
+    if ProviderKind.CUSTOM.value in kinds:  # its adapter is given the API key
+        plugins = data.setdefault("plugins", {})
+        plugins["allow_distributions"] = plugins.get("allow_distributions") or ["codekavach-own"]
+    if ProviderKind.CLI_BRIDGE.value in kinds:  # it runs a program, which reads no temperature
+        llm["allow_command_providers"] = True
+        del llm["temperature"]
 
 
 def _reachable(data: dict[str, Any]) -> None:

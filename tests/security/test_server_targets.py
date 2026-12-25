@@ -31,6 +31,7 @@ HOLDS_A_TARGET: Final = re.compile(
     r"(^|_)(address|base|callback|command|dir|endpoint|file|filename|folder|host|issuer|path|proxy"
     r"|ref|refs|redirect|repo|root|sarif|toml|uri|url|webhook)s?($|_)"
 )
+DECISIONS: Final = "integration/server/test_server_decisions.py"
 KEY_REFS: Final = "unit/server/test_key_refs.py"
 HERE: Final = "security/test_server_targets.py"
 # field -> where it is attacked: the file and the test
@@ -39,6 +40,8 @@ FIELDS: Final[dict[str, tuple[str, str]]] = {
     "SourceBody.ref": (HERE, "test_a_ref_is_never_an_option_of_git"),
     "SourceBody.path": (HERE, "test_a_directory_on_the_server_is_not_the_servers_own"),
     "ScanCreate.diff_ref": (HERE, "test_a_ref_is_never_an_option_of_git"),
+    "DecisionBody.path": (DECISIONS, "test_a_path_in_a_proposal_opens_no_file"),
+    "DecisionBody.function_file": (DECISIONS, "test_a_path_in_a_proposal_opens_no_file"),
     "ProtectCodeBody.path": (HERE, "test_a_path_in_a_question_opens_no_file"),
     "ProviderDefinitionBody.endpoint": (HERE, "test_a_provider_address_inside_is_refused"),
     "NewProviderBody.endpoint": (HERE, "test_a_provider_address_inside_is_refused"),

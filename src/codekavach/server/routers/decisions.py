@@ -87,8 +87,11 @@ def _known_file(scan: ScanRow, name: str) -> bool:
     if not scan.workspace:
         return True
     source = ScanPaths(Path(scan.workspace)).source.resolve()
-    path = (source / name).resolve()
-    return not source.is_dir() or (path.is_relative_to(source) and path.is_file())
+    try:
+        path = (source / name).resolve()
+        return not source.is_dir() or (path.is_relative_to(source) and path.is_file())
+    except (OSError, ValueError):  # a name no file can have: a NUL character, or too long
+        return False
 
 
 @router.post("/findings/{finding_id}/decisions", status_code=201)
