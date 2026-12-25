@@ -221,11 +221,28 @@ def test_a_refusal_that_does_not_ask_who_is_calling_is_no_guard(
         "if (!perms.canEdit(req)) return res.status(403).end(); next();",
         "req.user.isAdmin ? next() : res.status(403).end();",
         "if (!isAdmin(req)) return res.sendStatus(403); next();",
+        "if (!perms.allow(req)) return res.sendStatus(403); next();",
+        "if (req.get('X-API-Key') !== KEY) return res.sendStatus(403); next();",
+        "if (!sessions.get(req.cookies.sid)) return res.sendStatus(403); next();",
     ],
 )
 def test_a_forbidden_that_depends_on_the_caller_is(tmp_path: Path, check: str) -> None:
     middleware = f"const perms = require('./perms');\napp.use((req, res, next) => {{ {check} }});"
     assert protections(tmp_path, express(middleware, "/crates")) == {"/crates": "guarded"}
+
+
+@pytest.mark.parametrize("name", ["x_api_key", "apikey", "x_internal_secret"])
+def test_a_key_in_a_header_of_fastapi_says_who_is_calling(tmp_path: Path, name: str) -> None:
+    code = f"""{FASTAPI}
+def known({name}: str = Header()):
+    if {name} != KEY:
+        raise HTTPException(status_code=403)
+
+@app.post("/crates", dependencies=[Depends(known)])
+def crates():
+    return ""
+"""
+    assert protections(tmp_path, {"app.py": code}) == {"/crates": "guarded"}
 
 
 def test_a_handler_that_forbids_a_size_is_not_guarded(tmp_path: Path) -> None:

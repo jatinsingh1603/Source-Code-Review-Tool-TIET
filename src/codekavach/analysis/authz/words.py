@@ -74,9 +74,11 @@ LOG_LEVELS: Final = frozenset(
     {"log", "debug", "info", "warn", "warning", "error", "exception", "trace"}
 )
 RIGHTS: Final = frozenset(
-    {"can", "cannot", "may", "allowed", "allows", "permitted", "owns", "owner", "authorized",
-     "authorised", "authenticated", "allowlist", "whitelist", "ip"}
+    {"can", "cannot", "may", "allow", "allowed", "allows", "permitted", "access", "owns", "owner",
+     "authorized", "authorised", "authenticated", "allowlist", "whitelist", "ip", "secret",
+     "signature"}
 )  # fmt: skip
+"""One of these in a condition or a call says that it is about what the caller may do or proves."""
 UNKNOWN_CALLER: Final = re.compile(
     r"unauthor|not_?authenticated|authentication_?(failed|error)"
     r"|not_?authori[sz]ed|authori[sz]ation_?error|login_?required",
@@ -115,7 +117,8 @@ def identifies(name: str) -> bool:
 def carries_credentials(text: str) -> bool:
     """Whether a header, key or member is one that says who is calling."""
     found = words(text)
-    return not CREDENTIAL.isdisjoint(found) and FORGERY.isdisjoint(found)
+    names = not CREDENTIAL.isdisjoint(found) or {"api", "key"} <= set(found)
+    return names and FORGERY.isdisjoint(found)
 
 
 def is_forgery_token(text: str) -> bool:
