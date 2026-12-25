@@ -72,7 +72,7 @@ The lists of weaknesses, and the findings they apply to:
 | OWASP WSTG 4.2 | `owasp-wstg` | code that a network request reaches | derived |
 | OWASP MASVS 2.1.0 | `owasp-masvs` | Swift, and Java or Kotlin in a project with an Android manifest | OWASP (MASWE 1.0.0) |
 | OWASP Top 10 CI/CD Security Risks | `owasp-cicd-top10` | workflow files of GitHub, GitLab, Azure, Bitbucket, CircleCI and Jenkins | derived |
-| OWASP Top 10 for LLM Applications 2025 | `owasp-llm-top10` | every finding | derived |
+| OWASP Top 10 for LLM Applications 2025 | `owasp-llm-top10` | code that calls a language model | derived; LLM10 by OWASP |
 | OWASP Top 10 for Business Logic Abuse 2025 | `owasp-bla-top10` | every finding | OWASP; one entry derived |
 | OWASP Top 10 Proactive Controls 2024 | `owasp-proactive-controls` | every finding | derived; C1 by OWASP |
 | SEI CERT Coding Standards | `sei-cert` | C, C++ and Java, each its own rules | the CWE List; for C++ the SEI |
@@ -81,7 +81,9 @@ The lists of weaknesses, and the findings they apply to:
 | OpenCRE | `opencre` | every finding | the editors of OpenCRE |
 
 A request reaches a finding when the rate stage found a network entry point for it, the same fact that
-sets its attack vector. When no finding is in code that a list is about, the annex marks its entries
+sets its attack vector. Code calls a language model when its file imports the client library of a model
+provider or framework, or holds the address of a model service; CWE-1426, CWE-1427 and CWE-1434 exist
+in such code only, so a finding with one of them always counts. When no finding is in code that a list is about, the annex marks its entries
 as not assessed. `opencre`, `sei-cert` and longer lists are printed there with the entries that have a
 finding only.
 

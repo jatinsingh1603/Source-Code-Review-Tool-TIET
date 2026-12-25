@@ -13,7 +13,7 @@ Every finding produced by the `rate` stage carries:
 | `likelihood.level`, `impact.level` | Cell on the five-by-five risk matrix, with a rationale and narrative |
 | `risk` | How the rating was reached: OWASP factors and bands, matrix label, per-metric rationale, adjustments, weakness family, CWE name, Top 25 rank, knowledge-base version |
 | `owasp` | OWASP Top 10 category in the edition of `risk.taxonomy.owasp_edition` (`basis: official` when OWASP lists the CWE, else `derived`) |
-| `taxonomy` | ASVS 5.0.0 requirements, CAPEC attack patterns, CWE Top 25 rank in the edition of `risk.taxonomy.cwe_top25_edition` |
+| `taxonomy` | ASVS 5.0.0 requirements, CAPEC attack patterns, CWE Top 25 rank in the edition of `risk.taxonomy.cwe_top25_edition`, category of view CWE-1400 and the [lists that apply to the code](../compliance-mapping.md#frameworks-sources-and-citation-level) |
 | `compliance` | PCI DSS 4.0.1, ISO/IEC 27001:2022 Annex A, NIST SSDF 1.1, RBI CSF 2016 and IT Governance Master Direction 2023, SEBI CSCRF 2024, CERT-In Directions 2022 (all `basis: derived`) |
 | `references`, `remediation` | MITRE CWE page, OWASP cheat sheets; family remediation text when the model gave none |
 

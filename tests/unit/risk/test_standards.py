@@ -47,6 +47,7 @@ def _ids(kb: KnowledgeBase, framework: str, cwe: int, facts: CodeFacts) -> list[
         ("owasp-wstg", 89, CodeFacts(request_handler=True), ["WSTG-INPV-05"]),
         ("owasp-masvs", 922, CodeFacts(mobile=True), None),
         ("owasp-cicd-top10", 798, CodeFacts(pipeline=True), ["CICD-SEC-6"]),
+        ("owasp-llm-top10", 400, CodeFacts(language_model=True), ["LLM10:2025"]),
     ],
 )
 def test_a_list_about_one_kind_of_code_applies_to_that_code_only(
@@ -62,7 +63,6 @@ def test_a_list_about_one_kind_of_code_applies_to_that_code_only(
     ("framework", "cwe", "expected"),
     [
         ("cwe-kev-top10", 78, ["#1"]),
-        ("owasp-llm-top10", 1427, ["LLM01:2025"]),
         ("owasp-bla-top10", 841, ["BLA6:2025"]),
         ("owasp-proactive-controls", 918, ["C10"]),
         ("opencre", 89, ["064-808", "732-873"]),
@@ -209,6 +209,54 @@ def test_the_mobile_list_needs_an_android_project(
     candidate = _candidate("app/A.java", language=Language.JAVA, cwe=(922,))
     assert "owasp-masvs" in _schemes(_rate(tmp_path, candidate, "app/AndroidManifest.xml"))
     assert "owasp-masvs" not in _schemes(_rate(tmp_path, candidate, "pom.xml"))
+
+
+MODEL_CODE = [
+    "import openai\n",
+    "from langchain_openai import ChatOpenAI\n",
+    "from google import genai\n",
+    'import Anthropic from "@anthropic-ai/sdk";\n',
+    "const OpenAI = require('openai');\n",
+    "import dev.langchain4j.model.chat.ChatModel;\n",
+    "using Microsoft.SemanticKernel;\n",
+    'import (\n\t"github.com/openai/openai-go"\n)\n',
+    "use OpenAI\\Client;\n",
+    'requests.post("https://api.openai.com/v1/responses", json=body)\n',
+    'client = boto3.client("bedrock-runtime")\n',
+]
+OTHER_CODE = [
+    "import requests\n",
+    "# from here on, openai is only a word\n",
+    'PROVIDERS = ["openai", "anthropic"]\n',
+    "import openapi_client\n",
+    "from cohere_utils import join\n",
+]
+
+
+@pytest.mark.parametrize("text", MODEL_CODE)
+def test_code_that_calls_a_model_is_recognised(
+    tmp_path: Path, write: Callable[[str, str], None], text: str
+) -> None:
+    write("a.py", text)
+    assert "owasp-llm-top10" in _schemes(_rate(tmp_path, _candidate("a.py", cwe=(400,))))
+
+
+@pytest.mark.parametrize("text", OTHER_CODE)
+def test_the_llm_list_does_not_apply_to_other_code(
+    tmp_path: Path, write: Callable[[str, str], None], text: str
+) -> None:
+    write("a.py", text)
+    assert "owasp-llm-top10" not in _schemes(_rate(tmp_path, _candidate("a.py", cwe=(400,))))
+    prompt = _rate(tmp_path, _candidate("a.py", cwe=(1427,)))
+    assert "LLM01:2025" in {ref.id for ref in prompt.taxonomy}, "it exists in such code only"
+
+
+def test_a_package_that_exhausts_resources_is_no_risk_of_the_model(
+    tmp_path: Path, write: Callable[[str, str], None]
+) -> None:
+    write("package.json", '{"scripts": {"ask": "curl https://api.openai.com/v1/models"}}\n')
+    package = _candidate("package.json", kind=CandidateKind.DEPENDENCY, cwe=(400,))
+    assert "owasp-llm-top10" not in _schemes(_rate(tmp_path, package))
 
 
 def _framework(findings: list[Finding], key: str) -> AnnexFramework:

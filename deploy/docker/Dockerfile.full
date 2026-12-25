@@ -14,7 +14,7 @@
 #
 # Stages
 #   uv            the pinned uv binary
-#   python        CodeKavach with the reports extra in /app/.venv
+#   python        CodeKavach with the three report extras in /app/.venv
 #   py-engines    Bandit, detect-secrets, Checkov and zizmor, each in its own virtualenv
 #   node-engines  ESLint with eslint-plugin-security and eslint-plugin-no-unsanitized, installed
 #                 unmodified into the CodeKavach tools directory (run with CodeKavach's flat config)

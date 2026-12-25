@@ -9,7 +9,7 @@
 # Stages
 #   uv       the pinned uv binary
 #   ui       node 22 builds the dashboard (ui/ -> ui/dist) with `npm ci && npm run build`
-#   python   uv installs the locked dependencies (extras: server, reports) into /app/.venv
+#   python   uv installs the locked dependencies (extras: server, reports, report-signing, report-docx-template) into /app/.venv
 #   engines  fetches the pinned Opengrep binary and checks its sha256
 #   runtime  python 3.12 slim + WeasyPrint system libraries, non-root user, no compiler
 #

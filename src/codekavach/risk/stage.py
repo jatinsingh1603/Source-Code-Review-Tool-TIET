@@ -105,7 +105,7 @@ from codekavach.risk.rating import RatingEngine
 from codekavach.risk.severity import load_policy, policy_from_settings
 from codekavach.risk.taxonomy.loader import Editions, load_knowledge_base
 from codekavach.risk.taxonomy.mapper import EMPTY, Annotations, StandardsAnnotator
-from codekavach.risk.taxonomy.standards import CodeFacts
+from codekavach.risk.taxonomy.standards import MODEL_WEAKNESSES, CodeFacts
 
 _log = get_logger(__name__)
 
@@ -484,11 +484,13 @@ class Rater:
         """The taxonomy fields of ``cwe`` in ``candidate`` (empty without a knowledge base)."""
         if self.annotator is None:
             return EMPTY
+        about_code = candidate.kind in REACHED_KINDS
         facts = CodeFacts.of(
             candidate.locations[0].path,
             candidate.language.value,
-            network=candidate.kind in REACHED_KINDS and context.entry_point == "network",
+            network=about_code and context.entry_point == "network",
             android=self.android,
+            model=(about_code and context.calls_model) or not MODEL_WEAKNESSES.isdisjoint(cwe),
         )
         return self.annotator.annotations(cwe, facts)
 

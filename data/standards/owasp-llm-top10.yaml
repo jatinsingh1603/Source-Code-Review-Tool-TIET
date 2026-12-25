@@ -4,10 +4,10 @@ schema_version: 1
 framework: "owasp-llm-top10"
 title: "OWASP Top 10 for LLM Applications"
 version: "2025"
-applies: "all"
+applies: "language-model"
 source: "owasp-llm-top10"
 files_sha256: "356410ea027298b015190fdb48f1f789a1a922b9b5ebc6e4e43e4da14a5f3219"
-published_sha256: "046171621d1b46b80e1eba30529f1f70b4a2f4a278e6f5659a28e12d02afd084"
+published_sha256: "30d1cf28e5d8fb43749e594b840c60aedd8d4b07b59c7f072e76a45a0ce29d6c"
 rows:
   - {id: "LLM01:2025", title: "Prompt Injection", url: "https://genai.owasp.org/llm-top-10/", derived: [1427]}
   - {id: "LLM02:2025", title: "Sensitive Information Disclosure", url: "https://genai.owasp.org/llm-top-10/"}

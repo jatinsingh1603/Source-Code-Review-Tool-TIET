@@ -7,7 +7,8 @@ the CWE numbers of the publisher (``cwe``, basis official) or of our own reading
 there is no field for the text of a standard. ``tools/dev/gen_standard_tables.py`` writes them.
 
 A list about one kind of code applies to findings in such code only: a broken object level
-authorisation is an API risk when a request can reach it, and not in a command-line tool.
+authorisation is an API risk when a request can reach it, and not in a command-line tool, and
+uncontrolled consumption is a risk of LLM applications where the code calls a model.
 """
 
 import re
@@ -22,13 +23,16 @@ from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.taxonomy import CweId, TaxonomyRef
 
 MAX_TITLE: Final = 200
-Applies = Literal["all", "request-handler", "mobile", "pipeline"]
+Applies = Literal["all", "request-handler", "mobile", "pipeline", "language-model"]
 APPLIES_TO: Final[dict[str, str]] = {
     "all": "every finding",
     "request-handler": "code that a network request reaches",
     "mobile": "the code of a mobile application",
     "pipeline": "the configuration of a build pipeline",
+    "language-model": "code that calls a language model",
 }
+MODEL_WEAKNESSES: Final = frozenset({1426, 1427, 1434})
+"""The weaknesses that exist only in code around a generative model, by their MITRE definition."""
 MOBILE_LANGUAGES: Final = frozenset({"java", "kotlin"})
 _PIPELINE: Final = re.compile(
     r"(^|/)(\.github/(workflows|actions)/.+\.ya?ml|\.gitlab-ci\.ya?ml|Jenkinsfile"
@@ -81,20 +85,24 @@ class CodeFacts:
     request_handler: bool = False
     mobile: bool = False
     pipeline: bool = False
+    language_model: bool = False
 
     @classmethod
-    def of(cls, path: str, language: str, *, network: bool, android: bool) -> "CodeFacts":
+    def of(
+        cls, path: str, language: str, *, network: bool, android: bool, model: bool = False
+    ) -> "CodeFacts":
         """The facts of a finding at ``path``.
 
         ``network`` says that a request reaches it, ``android`` that the project holds an Android
         manifest, without which Java and Kotlin are as likely to run on a server. Swift code
-        counts as mobile.
+        counts as mobile. ``model`` says that the code calls a language model.
         """
         return cls(
             language=language,
             request_handler=network,
             mobile=path.endswith(".swift") or (android and language in MOBILE_LANGUAGES),
             pipeline=_PIPELINE.search(path) is not None,
+            language_model=model,
         )
 
     def allow(self, table: StandardTable) -> bool:
@@ -104,6 +112,7 @@ class CodeFacts:
             "request-handler": self.request_handler,
             "mobile": self.mobile,
             "pipeline": self.pipeline,
+            "language-model": self.language_model,
         }[table.applies]
 
 

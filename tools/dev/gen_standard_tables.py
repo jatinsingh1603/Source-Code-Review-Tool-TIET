@@ -263,7 +263,11 @@ TABLES: Final[dict[str, Table]] = {
         ),
     ),
     "owasp-llm-top10": Table(
-        {"title": "OWASP Top 10 for LLM Applications", "version": "2025", "applies": "all"},
+        {
+            "title": "OWASP Top 10 for LLM Applications",
+            "version": "2025",
+            "applies": "language-model",
+        },
         "LLM*.md",
         _pages(
             r"^## (LLM\d+:2025) (.+)$",

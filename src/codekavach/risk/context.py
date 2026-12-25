@@ -54,6 +54,35 @@ _TEST_PATH: Final = re.compile(
 )
 _VENDORED: Final = re.compile(r"(^|/)(vendor|third_party|node_modules|site-packages)(/|$)")
 _GUARD_WINDOW: Final = 25
+# The client libraries and the addresses of model services, by their published names.
+_MODEL_LIBRARY: Final = (
+    r"(?:openai|anthropic|litellm|ollama|mistralai|cohere|groq|vllm|vertexai|dspy|llama_cpp"
+    r"|langchain\w*|langgraph|llama_index|semantic_kernel|google\.genai|google\.generativeai)"
+)
+_CALLS_MODEL: Final = re.compile(
+    # Python: "import openai", "from langchain_openai import ChatOpenAI".
+    rf"^[ \t]*(?:from|import)[ \t]+{_MODEL_LIBRARY}\b"
+    r"|^[ \t]*from[ \t]+google[ \t]+import[ \t]+(?:genai|generativeai)\b"
+    # JavaScript, TypeScript and Ruby: import ... from "openai", require("@anthropic-ai/sdk").
+    r"|\b(?:from|require|import)[ \t]*\(?[ \t]*[\"'](?:openai|anthropic|ruby_llm|ollama|groq-sdk"
+    r"|cohere-ai|langchain|llamaindex|@langchain/|@anthropic-ai/|@ai-sdk/|@mistralai/"
+    r"|@google/genai|@google/generative-ai|@azure/openai|@aws-sdk/client-bedrock-runtime)"
+    # Java, Kotlin and C#.
+    r"|^[ \t]*import[ \t]+(?:static[ \t]+)?(?:com\.openai|com\.anthropic|com\.azure\.ai\.openai"
+    r"|com\.google\.genai|dev\.langchain4j|org\.springframework\.ai"
+    r"|software\.amazon\.awssdk\.services\.bedrockruntime)\b"
+    r"|^[ \t]*using[ \t]+(?:OpenAI|Anthropic|OllamaSharp|Azure\.AI\.OpenAI"
+    r"|Microsoft\.SemanticKernel|Microsoft\.Extensions\.AI)\b"
+    # Go and PHP.
+    r"|\"(?:github\.com/(?:openai/openai-go|sashabaranov/go-openai|anthropics/anthropic-sdk-go"
+    r"|ollama/ollama|tmc/langchaingo)|google\.golang\.org/genai)\b"
+    r"|^[ \t]*use[ \t]+(?:OpenAI|Anthropic)\\"
+    # The service itself, called without a library.
+    r"|\bapi\.(?:openai\.com|anthropic\.com|mistral\.ai|cohere\.(?:com|ai)|groq\.com)\b"
+    r"|\bopenrouter\.ai/api|\bgenerativelanguage\.googleapis\.com|\bbedrock-runtime\b"
+    r"|\.openai\.azure\.com\b|/v1/chat/completions\b",
+    re.MULTILINE,
+)
 
 
 class RatingContext(KavachModel):
@@ -71,6 +100,10 @@ class RatingContext(KavachModel):
     sanitiser_inadequate: bool = False
     is_test_code: bool = False
     is_vendored: bool = False
+    calls_model: bool = Field(
+        default=False,
+        description="The file uses a client library or the address of a model service.",
+    )
     asset_criticality: Criticality = "medium"
     asset_known: bool = Field(
         default=False, description="A rule of the asset profile covers the file."
@@ -139,6 +172,7 @@ class RatingContext(KavachModel):
             sanitiser_inadequate=sanitiser_inadequate,
             is_test_code=bool(_TEST_PATH.search(path)),
             is_vendored=bool(_VENDORED.search(path)),
+            calls_model=text is not None and _CALLS_MODEL.search(text) is not None,
             asset_criticality=asset_criticality,
             asset_known=asset_known,
             asset_data_classes=asset_data_classes,
