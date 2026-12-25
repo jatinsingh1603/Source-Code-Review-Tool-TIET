@@ -44,14 +44,19 @@ intended.
 
 These checks run in the application on every request and work the same on SQLite and PostgreSQL.
 On PostgreSQL an operator can add row-level security as a second layer
-(`CODEKAVACH_SERVER_ROW_LEVEL_SECURITY=1`). The tables of projects, scans, findings, audit events,
-report records and jobs then carry a policy, and each request names its tenant to the database, so a
+(`CODEKAVACH_SERVER_ROW_LEVEL_SECURITY=1`). The tables of projects, scans, findings and their
+history, notices, audit events, report records, jobs, sealed provider keys and provider checks then
+carry a policy, and each request names its tenant to the database, so a
 query that forgot its tenant condition still returns that tenant's rows only. Work that serves no
 signed-in request sees every row: sign-in, a signed report link, scans, the audit writer and the
-retention sweep. Accounts, memberships and provider keys have no policy; the application alone keeps
-them apart. PostgreSQL applies no policy to a superuser or a role with `BYPASSRLS`, so the server does
+retention sweep. Accounts, memberships and the server's settings have no policy; the application
+alone keeps them apart. PostgreSQL applies no policy to a superuser or a role with `BYPASSRLS`, so the server does
 not start with the setting when it connects as one, or when the database is SQLite. Let it connect as
 an ordinary role that owns its database.
+
+A report prints the name, title and classification of its own organisation. What the configuration of
+the server adds to a report (`reporting.logo`, `reporting.docx.template`, the certificate that signs
+the PDF) is the operator's and the same for every organisation: name nobody's client in it.
 
 ## What the operator can read
 

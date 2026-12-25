@@ -97,9 +97,13 @@ DEFAULT_SETTINGS: Final[dict[str, Any]] = {
 }
 
 
+def _default(tenant_id: str | None) -> bool:
+    return (tenant_id or DEFAULT_TENANT) == DEFAULT_TENANT
+
+
 def _of(key: str, tenant_id: str) -> str:
     """The name of the setting ``key`` of one organisation; the default one has the plain name."""
-    return key if tenant_id == DEFAULT_TENANT else f"{key}:{tenant_id}"
+    return key if _default(tenant_id) else f"{key}:{tenant_id}"
 
 
 KEY_REFERENCE_PREFIXES: Final = ("env:", "file:", "keyring:")
@@ -354,10 +358,12 @@ class ServerState:
     def report_settings(self, settings: "Settings", tenant_id: str | None) -> "Settings":
         """``settings`` with the organisation name, title and classification of ``tenant_id``."""
         values = self.report_text(tenant_id)
+        # The configuration of the server names its operator, who is nobody to another organisation.
+        fallback = settings.reporting.auditor if _default(tenant_id) else None
         reporting = settings.reporting.model_copy(
             update={
                 "title": values.get("report_title") or settings.reporting.title,
-                "auditor": values.get("org_name") or settings.reporting.auditor,
+                "auditor": values.get("org_name") or fallback,
                 "classification": values.get("classification") or settings.reporting.classification,
             }
         )

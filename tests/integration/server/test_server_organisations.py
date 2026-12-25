@@ -475,6 +475,11 @@ def test_reports_carry_the_text_of_their_own_organisation(
     assert state.reports_changed_at(None, None) == before
     assert client.put(url, json={"org_name": ""}, headers=admin).status_code == 200
     assert printed(None) == (None, *tuple(ours.values())[1:])
+    # An empty name means nobody, also when the configuration of the server names its operator.
+    assert client.put(url, json={"org_name": ""}, headers=in_acme).status_code == 200
+    configured = Settings.model_validate({"reporting": {"auditor": "Operator Ltd"}})
+    assert state.report_settings(configured, acme).reporting.auditor is None
+    assert state.report_settings(configured, None).reporting.auditor == "Operator Ltd"
 
 
 def test_reports_an_older_release_rendered_for_another_organisation_are_out_of_date(

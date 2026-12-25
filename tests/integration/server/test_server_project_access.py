@@ -81,6 +81,9 @@ def test_a_developer_can_make_a_restricted_project_but_not_restrict_one(client: 
     _account(client, admin, "dev", "developer")
     dev = _login(client, "dev")
     assert not _seen(client, dev, mine)
+    theirs = _project(client, dev, restricted=True)
+    _account(client, admin, "dina", "developer")
+    assert _seen(client, dev, theirs) and not _seen(client, _login(client, "dina"), theirs)
     shared = _project(client, admin)
     for method, path in (("PUT", "access"), ("PUT", "members/x"), ("DELETE", "members/x")):
         refused = client.request(method, f"{API}/projects/{shared}/{path}", headers=dev,
