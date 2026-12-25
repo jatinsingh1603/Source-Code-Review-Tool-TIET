@@ -428,12 +428,15 @@ def _cloud_rules(settings: Settings, out: _Collector) -> None:
                 "airgapped profile may do",
                 hint="remove the identity table; a key named by api_key contacts nothing.",
             )
-        area = cross_region(provider.model) if provider.kind is ProviderKind.BEDROCK else None
+        model, key = provider.model, f"llm.providers.{name}.model"
+        if settings.llm.model and name == settings.llm.selected_provider()[0]:
+            model, key = settings.llm.model, "llm.model"  # also what --model names
+        area = cross_region(model) if provider.kind is ProviderKind.BEDROCK else None
         if area is not None:
             out.add(
                 ConfigErrorCode.CK_CFG_081,
-                f"llm.providers.{name}.model",
-                f"llm.providers.{name}.model is an inference profile: Bedrock may run a request "
+                key,
+                f"{key} is an inference profile: Bedrock may run a request "
                 f"in any region of {area}, not only in llm.providers.{name}.region",
                 hint="use the model id without its prefix where your contract names one region.",
             )

@@ -8,8 +8,10 @@ Every string leaf of a layer is checked before validation:
   and the value is a non-empty string that is not a secret reference;
 - rule B: the value has the shape of a known credential, under any key;
 - rule C: a long, high-entropy string without whitespace inside a free-form table (for example
-  ``llm.providers.*.options``); typed fields are exempt, so model names, globs and hashes cannot
-  trigger it.
+  ``llm.providers.*.options``); typed fields of a fixed section are exempt, so globs and hashes
+  cannot trigger it. The names that a cloud gives to a model, a role, a tenant or an application
+  are long but made of parts (``eu.anthropic.claude-...-v1:0``, an ARN, a GUID), so those fields of
+  a provider are judged part by part: a pasted key is still one long part.
 
 Messages name the detector, the length, the source, the line and the dotted key, never any
 character of the value (CWE-532). There is no bypass switch (ADR decision D8): a false positive is
@@ -37,6 +39,10 @@ SECRET_KEY_NAME = re.compile(
 )
 HIGH_ENTROPY_MIN_LENGTH = 32
 HIGH_ENTROPY_MIN_BITS = 4.0
+_CLOUD_NAME = re.compile(
+    r"llm\.providers\.[^.]+\.(model|identity\.(role_arn|tenant_id|client_id))", re.IGNORECASE
+)
+_NAME_PARTS = re.compile(r"[.:/-]")
 _PATH_START = re.compile(r"^(/|\./|~|[A-Za-z]:)")
 
 
@@ -124,8 +130,10 @@ def _detect(key: str, value: str) -> str | None:
         return shape or "secret-key-name"
     if shape:
         return shape
-    if _free_form(key) and _high_entropy(value):
-        return "high-entropy"
+    if _free_form(key):
+        named = _CLOUD_NAME.fullmatch(_settings_key(key))
+        if any(map(_high_entropy, _NAME_PARTS.split(value) if named else (value,))):
+            return "high-entropy"
     return None
 
 

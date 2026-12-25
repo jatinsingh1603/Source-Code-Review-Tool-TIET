@@ -254,6 +254,17 @@ def test_081_an_inference_profile_may_leave_the_region(prefix: str) -> None:
     assert issues(prefix + BEDROCK["model"]) == ["llm.providers.b.model"]
 
 
+def test_081_looks_at_the_model_that_a_scan_asks_for() -> None:
+    def issues(**llm: Any) -> list[str]:
+        providers = {"b": BEDROCK, "c": {**BEDROCK, "model": "eu.x"}}
+        settings = build({"llm": {"providers": providers, **llm}})
+        found = semantic_checks(settings, {}, project_root=ROOT)
+        return [i.key or "" for i in found if i.code.value == "CK-CFG-081"]
+
+    assert issues(default_provider="b", model="us.x") == ["llm.model", "llm.providers.c.model"]
+    assert issues(default_provider="c", model="plain") == []
+
+
 def test_036_an_airgapped_scan_cannot_sign_in_to_a_cloud() -> None:
     provider = {**BEDROCK, "identity": {"method": "instance_role"}}
     llm = {"providers": {"b": provider}}

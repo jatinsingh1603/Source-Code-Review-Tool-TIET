@@ -47,7 +47,7 @@ The codes are grouped by block: 00x files and syntax, 01x secrets, 02x profiles,
 ### CK-CFG-010
 
 **Meaning.** A configuration file contains what looks like a secret value.
-**Typical cause.** An API key typed straight into `api_key`, or a token pasted into a comment.
+**Typical cause.** An API key typed straight into `api_key`, or a long random value in the `options` table of a provider. The long names a cloud gives to a model, a role, a tenant or an application (`eu.anthropic...-v1:0`, an ARN, a GUID) are not taken for secrets in the fields made for them.
 **Fix.** Remove the value from the file, then store the key and put a reference in the file: `codekavach config key set primary` prints the reference to use, for example `keyring:codekavach/primary`, which you put in the `api_key` setting. References may also be `env:NAME` or `file:/absolute/path`.
 
 ### CK-CFG-011
@@ -253,5 +253,5 @@ The codes are grouped by block: 00x files and syntax, 01x secrets, 02x profiles,
 ### CK-CFG-081
 
 **Meaning.** (Warning.) The Bedrock model may run outside the chosen region.
-**Typical cause.** `model` is an inference profile (`eu.`, `us.`, `apac.` or `global.` before the model id). Bedrock then picks a region of that area for each request, whatever `region` says.
+**Typical cause.** `model`, or `llm.model` for the default provider, is an inference profile (`eu.`, `us.`, `apac.` or `global.` before the model id). Bedrock then picks a region of that area for each request, whatever `region` says.
 **Fix.** Use the model id without its prefix where your contract names one region. Otherwise the warning can stay.
