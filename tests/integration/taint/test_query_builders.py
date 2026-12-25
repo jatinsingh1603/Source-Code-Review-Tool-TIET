@@ -313,6 +313,12 @@ CLEAN: dict[str, dict[str, str]] = {
         MONGO + "const lodash = require('lodash');\n",
         "return lodash.chain(rows).find({ a: req.body.a });",
     ),
+    "list_grouped_with_another_library": builder(
+        "const lodash = require('lodash');\n  return lodash.chain(rows).groupBy(req.query.q);"
+    ),
+    "selection_of_another_library": node(
+        TYPEORM + "const d3 = require('d3');\n", "return d3.select('svg').select(req.query.q);"
+    ),
     "mysql2_values": node(MYSQL2, "await db.execute('select ?', [req.query.q]);"),
     "knex_bindings": node(KNEX, "await knex.raw('select ?', [req.query.q]);"),
     "knex_where": node(KNEX, "await knex('t').where({ a: req.query.q });"),

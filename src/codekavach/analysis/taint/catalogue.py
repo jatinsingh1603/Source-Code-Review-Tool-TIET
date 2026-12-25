@@ -22,9 +22,10 @@ Matching, from strongest to weakest:
 A name that goes on behind a call or an index says where an object came from and not what it is:
 ``sqlite3.connect("x.db").execute`` is no function of ``sqlite3``. Python and JavaScript do not say
 which class the library returned, so such a call has a match of the third form for an SQL query, as
-it has when the object is given a name first. For any other entry the object must come from the
-library the entry is about: ``fs.createWriteStream(p).end`` answers no request, and
-``lodash.chain(rows).find`` asks no database.
+it has when the object is given a name first. For any other entry, and for one that names the
+packages it needs, the object must come from the library the entry is about:
+``fs.createWriteStream(p).end`` answers no request, ``lodash.chain(rows).find`` asks no database and
+its ``groupBy`` is not the one of TypeORM.
 
 A lowering that reads declared types gives the class of the receiver in the symbol, so for Java,
 C#, Go and PHP most matches are of the first form. A type only a wildcard import explains is
@@ -322,7 +323,10 @@ class Binding:
                 continue
             by_name = not self.typed and (
                 (kind in QUERY_KINDS and _head(text) in self.internal)
-                or (_on_a_result(symbol) and (kind == "sql" or _of_library(symbol, entry)))
+                or (
+                    _on_a_result(symbol)
+                    and ((kind == "sql" and not entry.requires) or _of_library(symbol, entry))
+                )
             )
             if exact is None and by_name:
                 exact = self._call_matches(name, None, text, call.receiver is not None)

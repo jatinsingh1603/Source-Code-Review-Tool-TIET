@@ -1,0 +1,1 @@
+In a project that uses TypeORM, a method such as `groupBy` or `select` on an object that another library returned in the same expression (`lodash.chain(rows).groupBy(...)`) is no longer taken for the query builder and reported as SQL injection.
