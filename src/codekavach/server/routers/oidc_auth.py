@@ -22,6 +22,7 @@ from codekavach.server.auth.dependencies import SessionDep, StateDep, client_of
 from codekavach.server.auth.google import Pending, SsoError
 from codekavach.server.auth.passwords import hash_password
 from codekavach.server.auth.sessions import set_session_cookies
+from codekavach.server.auth.throttle import source_of
 from codekavach.server.auth.tokens import issue_token
 from codekavach.server.db.models import OidcIdentity, User, utcnow
 from codekavach.server.db.tenancy import (
@@ -120,7 +121,7 @@ def _sign_in(
     if request.query_params.get("error") or not code:
         raise SsoError("denied")
     client = client_of(request)
-    limit_key = f"oidc:{client}"
+    limit_key = f"oidc:{source_of(client)}"
     if state.sso_limiter.hit(limit_key) is not None:
         raise SsoError("rate_limited")
     exchange: oidc.Exchange = getattr(request.app.state, "oidc_exchange", oidc.exchange_code)

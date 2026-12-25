@@ -194,8 +194,9 @@ Not fixed:
 - **Many machines together can keep a new address out (low).** An account takes 50 wrong passwords a
   minute from everywhere (`auth/throttle.py`). While more machines than that keep guessing, its owner
   can sign in only from an address that signed in before; the server forgets those when it restarts.
-  People behind one address share its 30 wrong guesses a minute. A server behind a reverse proxy sees
-  one address for everybody unless `CODEKAVACH_SERVER_TRUSTED_PROXIES` names the proxy.
+  People behind one address, or in one IPv6 /64 network, share its 30 wrong guesses a minute. A
+  server behind a reverse proxy sees one address for everybody unless
+  `CODEKAVACH_SERVER_TRUSTED_PROXIES` names the proxy.
 - **No second factor of its own (medium).** Sign-in through an identity provider can bring one.
 - **No TLS in the server itself (low).** `codekavach serve` speaks plain HTTP and sends HSTS only
   when the request scheme is https; a deployment needs a TLS-terminating proxy.

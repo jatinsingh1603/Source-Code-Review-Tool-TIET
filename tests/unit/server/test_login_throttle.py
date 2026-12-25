@@ -8,6 +8,7 @@ from codekavach.server.auth.throttle import (
     FORGET_SECONDS,
     LONGEST_WAIT_SECONDS,
     LoginThrottle,
+    source_of,
 )
 
 
@@ -90,3 +91,20 @@ def test_an_old_series_is_forgotten(clock: Clock) -> None:
     _guess(throttle, "a", "u", 3)
     clock.now += FORGET_SECONDS + 1
     assert _guess(throttle, "a", "u", 3) == [None, None, None]
+
+
+def test_an_ipv6_network_counts_as_one_address(clock: Clock) -> None:
+    """Whoever has one IPv6 address has the 2**64 of its network, a new one for every guess."""
+    throttle = LoginThrottle(3, clock)
+    waits = [throttle.attempt(f"2001:db8:1:2::{n:x}", "u") for n in range(1, 5)]
+    assert waits[:3] == [None] * 3 and waits[3] is not None
+    assert throttle.attempt("2001:db8:1:3::1", "u") is None  # the neighbour's
+
+
+@pytest.mark.parametrize(
+    ("address", "source"),
+    [("10.0.0.1", "10.0.0.1"), ("::ffff:10.0.0.1", "10.0.0.1"), ("fe80::1%eth0", "fe80::/64"),
+     ("testclient", "testclient")],
+)  # fmt: skip
+def test_what_counts_as_one_client(address: str, source: str) -> None:
+    assert source_of(address) == source

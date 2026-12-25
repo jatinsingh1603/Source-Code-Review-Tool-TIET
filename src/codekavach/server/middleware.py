@@ -34,8 +34,9 @@ from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from codekavach.server import audit
-from codekavach.server.auth.dependencies import bearer_token
+from codekavach.server.auth.dependencies import bearer_token, client_of
 from codekavach.server.auth.sessions import SESSION_COOKIE, session_token
+from codekavach.server.auth.throttle import source_of
 from codekavach.server.auth.tokens import authenticate_token
 from codekavach.server.errors import error_body
 from codekavach.server.vault_access import PassphraseHeader
@@ -168,7 +169,7 @@ def _over_limit(request: Request) -> float | None:
     ):
         return None
     token = bearer_token(request) or session_token(request)
-    keys = [f"ip:{request.client.host if request.client else 'unknown'}"]
+    keys = [f"ip:{source_of(client_of(request))}"]
     if token:
         keys.append("tok:" + hashlib.sha256(token.encode()).hexdigest()[:16])
     waits = [wait for key in keys if (wait := limiter.hit(key)) is not None]

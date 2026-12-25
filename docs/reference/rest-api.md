@@ -71,7 +71,8 @@ also be the e-mail address of the account, in any case, when no other account ca
 are hashed with scrypt; login answers an unknown user and a wrong password the same way. Wrong
 guesses are limited, right ones cost nothing: after ten an address waits a minute for that account,
 then two, four and so on up to a quarter of an hour; an address may make 30 a minute over all
-accounts; and an account takes 50 a minute from all addresses it never signed in from. Over a limit
+accounts; and an account takes 50 a minute from all addresses it never signed in from. An IPv6
+network (/64) counts as one address. Over a limit
 the answer is `429 rate_limited` with `Retry-After`. `POST /me/password` counts its
 `current_password` the same way.
 

@@ -12,9 +12,12 @@ Guesses are counted in three ways, and only a wrong one costs anything:
   signed in from before is not held to this one, so somebody who guesses from elsewhere cannot keep
   the owner out.
 
+An IPv6 network of 64 bits counts as one address, because its holder can use any address in it.
+
 Everything is held in the memory of the process: a restart forgets it.
 """
 
+import ipaddress
 import threading
 import time
 from collections import deque
@@ -33,6 +36,19 @@ ADDRESS_FACTOR: Final = 3
 ACCOUNT_FACTOR: Final = 5
 KNOWN_LIMIT: Final = 10_000
 SWEEP_AT: Final = 1024
+
+
+def source_of(address: str) -> str:
+    """What is counted as one client: an IPv4 address, or the /64 network of an IPv6 address."""
+    try:
+        parsed = ipaddress.ip_address(address.partition("%")[0])
+    except ValueError:  # no address, as with a test client or a Unix socket
+        return address
+    if isinstance(parsed, ipaddress.IPv4Address):
+        return str(parsed)
+    if parsed.ipv4_mapped is not None:
+        return str(parsed.ipv4_mapped)
+    return str(ipaddress.ip_network((parsed, 64), strict=False))
 
 
 class RateLimiter:
@@ -106,6 +122,7 @@ class LoginThrottle:
 
         Counting first keeps many requests sent at the same moment within the limit too.
         """
+        address = source_of(address)
         pair = (address, account)
         now = self._clock()
         with self._lock:
@@ -134,6 +151,7 @@ class LoginThrottle:
 
     def succeeded(self, address: str, account: str) -> None:
         """The guess was right: it costs nothing, and the address is known for this account."""
+        address = source_of(address)
         pair = (address, account)
         with self._lock:
             known = pair in self._known
@@ -152,4 +170,4 @@ class LoginThrottle:
             del self._pairs[pair]
 
 
-__all__ = ["LoginThrottle", "RateLimiter"]
+__all__ = ["LoginThrottle", "RateLimiter", "source_of"]

@@ -22,6 +22,7 @@ from codekavach.server.auth import google
 from codekavach.server.auth.dependencies import SessionDep, StateDep, client_of
 from codekavach.server.auth.passwords import hash_password
 from codekavach.server.auth.sessions import set_session_cookies
+from codekavach.server.auth.throttle import source_of
 from codekavach.server.auth.tokens import issue_token
 from codekavach.server.db.models import User, utcnow
 from codekavach.server.db.tenancy import (
@@ -97,7 +98,7 @@ def _sign_in(
         raise google.SsoError("denied")
     # Each callback past this point costs a request to Google: bound them per client address.
     client = client_of(request)
-    limit_key = f"google:{client}"
+    limit_key = f"google:{source_of(client)}"
     if state.sso_limiter.hit(limit_key) is not None:
         raise google.SsoError("rate_limited")
     exchange: google.Exchange = getattr(request.app.state, "google_exchange", google.exchange_code)
