@@ -2,11 +2,11 @@
   "body": {
     "content": {
       "cited_lines": [],
-      "confidence": "high",
+      "confidence": "medium",
       "cwe": [
         89
       ],
-      "explanation": "Mock analysis of payload 4be5ce6ef91e: the data flow was not executed.",
+      "explanation": "Mock analysis of payload bfc9b0e1617c: the data flow was not executed.",
       "exploit_scenario": "Mock scenario: the attacker sends crafted input.",
       "impact": "Mock impact: an attacker could read or modify data handled by this code.",
       "is_vulnerable": true,
@@ -16,9 +16,9 @@
       "sanitiser_line": 0,
       "secure_example": "result = safe_call(validated_input)  # mock example",
       "secure_example_language": "python",
-      "severity": "critical"
+      "severity": "medium"
     }
   },
-  "payload_hash": "4be5ce6ef91e055a847b4f4a051e525f3c64a2dafd3658d78fa836e4a3a3b615",
+  "payload_hash": "bfc9b0e1617cabdf50120c5d1eeedb87c38dd42db3d5973bc78245fca1057355",
   "status": 200
 }

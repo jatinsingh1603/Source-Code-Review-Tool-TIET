@@ -4,9 +4,9 @@
       "cited_lines": [],
       "confidence": "high",
       "cwe": [
-        829
+        918
       ],
-      "explanation": "Mock analysis of payload 62e74f92cbad: the data flow was not executed.",
+      "explanation": "Mock analysis of payload eab553aa9030: the data flow was not executed.",
       "exploit_scenario": "Mock scenario: the attacker sends crafted input.",
       "impact": "Mock impact: an attacker could read or modify data handled by this code.",
       "is_vulnerable": true,
@@ -19,6 +19,6 @@
       "severity": "critical"
     }
   },
-  "payload_hash": "62e74f92cbad787f88dc09c36e6c7355f490e31c41cebb0f3a17cbb23700e956",
+  "payload_hash": "eab553aa90305b1b1575604d8a9c784e4311a29b3a2b3c4b7db65caf7b49450f",
   "status": 200
 }
