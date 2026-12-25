@@ -261,7 +261,7 @@ class AnalyseTaintStage:
     """Taint analysis of Python, JavaScript and TypeScript projects (E17-02, E17-03)."""
 
     name = "analyse-taint"
-    version = "12"
+    version = "13"
     requires = frozenset({keys.FILES, keys.SYMBOLS})
     optional_requires = frozenset({keys.AST, keys.CALL_GRAPH})
     provides = frozenset(
@@ -309,7 +309,12 @@ class AnalyseTaintStage:
         cache = SummaryCache(
             ctx.memo,
             {
-                item.module.path: memo_key(item.key, *sorted(bindings[item.module.path].internal))
+                item.module.path: memo_key(
+                    item.key,
+                    *sorted(bindings[item.module.path].internal),
+                    "origins",
+                    *bindings[item.module.path].origins_in(item.module.functions),
+                )
                 for item in loaded
             },
             memo_key(

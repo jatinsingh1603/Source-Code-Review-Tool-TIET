@@ -154,7 +154,11 @@ between quotes and nowhere else: ``id = '$id'`` and not ``id = $id``.
 
 An entry whose last but one segment is a class also matches a call of that method on an object
 whose type is not known. With ``needs_type`` it does not, which suits a static method
-(``Files.delete``) and a method name that many classes have.
+(``Files.delete``) and a method name that many classes have. Python and JavaScript do not
+declare the class of an object, so there such an entry matches an object that the code shows to
+be made by the class, or by one of the library functions in ``made_by`` (``sqlite.open``). An
+entry for an SQL query also matches when its argument is written as one
+(``"SELECT a FROM t WHERE ..."``).
 
 A guard is a decorator, dependency, middleware, base class or call of a library that turns a
 request away; its ``type`` is one of ``GUARD_TYPES``. A principal is where a framework keeps who
@@ -181,6 +185,7 @@ such as ``flask_login.current_user``.
 | `text_only` | `bool` | no | True for a sink whose argument is dangerous as text and harmless as an object literal. |
 | `binds` | `bool` | no | True for a method that passes its arguments, or only `arg`, to the driver as bound values. |
 | `needs_type` | `bool` | no | True when a call matches only if the class of its object is known; for static methods and for method names many classes have. |
+| `made_by` | `tuple[str, ...]` | no | For an entry with `needs_type` in Python or JavaScript, further library functions and classes that make such an object, such as `sqlite.open`. |
 | `quotes` | `bool` | no | True for a sanitiser that only escapes quotation marks, so that its result is harmless between quotes and nowhere else. |
 | `description` | `str` | no | What the entry is. |
 

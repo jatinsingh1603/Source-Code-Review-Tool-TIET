@@ -17,6 +17,7 @@ from codekavach.analysis.taint.cache import cache_key, lower_cached
 from codekavach.analysis.taint.catalogue import Binding, Entries
 from codekavach.analysis.taint.ir import IRModule
 from codekavach.analysis.taint.lowering import LoweringUnavailable, get_lowering
+from codekavach.analysis.taint.origins import Origins
 from codekavach.analysis.taint.project import ProjectIndex
 from codekavach.core.log import get_logger
 from codekavach.core.models import Language
@@ -70,6 +71,7 @@ class LoadedProject:
         if not self._bindings:
             packages = self.index.packages()
             own_classes = self.index.class_names()
+            origins = Origins(self.index)
             indexed = {
                 language: Entries(catalogues, language, packages)
                 for language in {module.language for module in self.index.modules.values()}
@@ -84,6 +86,7 @@ class LoadedProject:
                     own_classes=own_classes,
                     narrowed=partial(self.index.narrowed, path),
                     entries=indexed[module.language],
+                    origins=origins,
                 )
                 for path, module in self.index.modules.items()
             }

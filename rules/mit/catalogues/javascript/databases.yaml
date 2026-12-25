@@ -38,6 +38,14 @@ sinks:
   - {id: javascript.sink.sql.prisma-query-raw-unsafe, symbol: prisma.client.PrismaClient.$queryRawUnsafe, arg: 0, context: sql}
   - {id: javascript.sink.sql.prisma-execute-raw-unsafe, symbol: prisma.client.PrismaClient.$executeRawUnsafe, arg: 0, context: sql}
   - {id: javascript.sink.sql.prisma-raw, symbol: prisma.client.Prisma.raw, arg: 0, context: sql, requires: ["@prisma/client"]}
+  # SQLite: these method names are common, so the object has to come from the library
+  - {id: javascript.sink.sql.sqlite-exec, symbol: sqlite3.Database.exec, arg: 0, context: sql, keys: [sql], needs_type: true, made_by: [sqlite3.verbose.Database, sqlite3.cached.Database, sqlite.open, sqlite.Database, sqlite.DatabaseSync, better-sqlite3, better-sqlite3.Database], requires: [sqlite3, sqlite, "node:sqlite", better-sqlite3]}
+  - {id: javascript.sink.sql.sqlite-prepare, symbol: sqlite3.Database.prepare, arg: 0, context: sql, keys: [sql], needs_type: true, made_by: [sqlite3.verbose.Database, sqlite3.cached.Database, sqlite.open, sqlite.Database, sqlite.DatabaseSync, better-sqlite3, better-sqlite3.Database], requires: [sqlite3, sqlite, "node:sqlite", better-sqlite3]}
+  - {id: javascript.sink.sql.sqlite-pragma, symbol: better-sqlite3.Database.pragma, arg: 0, context: sql, needs_type: true, made_by: [better-sqlite3], requires: [better-sqlite3]}
+  - {id: javascript.sink.sql.sqlite-run, symbol: sqlite3.Database.run, arg: 0, context: sql, keys: [sql], needs_type: true, made_by: [sqlite3.verbose.Database, sqlite3.cached.Database, sqlite.open, sqlite.Database], requires: [sqlite3, sqlite]}
+  - {id: javascript.sink.sql.sqlite-get, symbol: sqlite3.Database.get, arg: 0, context: sql, keys: [sql], needs_type: true, made_by: [sqlite3.verbose.Database, sqlite3.cached.Database, sqlite.open, sqlite.Database], requires: [sqlite3, sqlite]}
+  - {id: javascript.sink.sql.sqlite-all, symbol: sqlite3.Database.all, arg: 0, context: sql, keys: [sql], needs_type: true, made_by: [sqlite3.verbose.Database, sqlite3.cached.Database, sqlite.open, sqlite.Database], requires: [sqlite3, sqlite]}
+  - {id: javascript.sink.sql.sqlite-each, symbol: sqlite3.Database.each, arg: 0, context: sql, keys: [sql], needs_type: true, made_by: [sqlite3.verbose.Database, sqlite3.cached.Database, sqlite.open, sqlite.Database], requires: [sqlite3, sqlite]}
   # a pool or connection of a library the project does not import by name, such as a wrapper
   - {id: javascript.sink.sql.database-query, symbol: mariadb.Connection.query, arg: 0, context: sql, keys: [text, sql]}
   - {id: javascript.sink.nosql.mongo-find, symbol: mongodb.Collection.find, arg: 0, context: nosql, skip_keys: [$eq, where], text_keys: [$where], requires: [mongodb, mongoose, mongoist, monk]}

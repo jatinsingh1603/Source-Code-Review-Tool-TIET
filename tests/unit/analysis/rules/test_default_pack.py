@@ -239,6 +239,7 @@ def test_public_names_are_dotted_api_names_of_languages_and_libraries(
         "mysql",
         "mysql2",
         "mariadb",
+        "better-sqlite3",
         "sequelize",
         "typeorm",
         "knex",

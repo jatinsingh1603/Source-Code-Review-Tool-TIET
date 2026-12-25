@@ -128,6 +128,7 @@ FIELD_NOTES: Final[dict[str, str]] = {
     "CatalogueEntry.text_only": "True for a sink whose argument is dangerous as text and harmless as an object literal.",
     "CatalogueEntry.binds": "True for a method that passes its arguments, or only `arg`, to the driver as bound values.",
     "CatalogueEntry.needs_type": "True when a call matches only if the class of its object is known; for static methods and for method names many classes have.",
+    "CatalogueEntry.made_by": "For an entry with `needs_type` in Python or JavaScript, further library functions and classes that make such an object, such as `sqlite.open`.",
     "CatalogueEntry.quotes": "True for a sanitiser that only escapes quotation marks, so that its result is harmless between quotes and nowhere else.",
     "CatalogueEntry.description": "What the entry is.",
     "EntrySeeds.params": "`none`, `path` (named in the route text), `first` (the request object), `after_first` or `all`.",

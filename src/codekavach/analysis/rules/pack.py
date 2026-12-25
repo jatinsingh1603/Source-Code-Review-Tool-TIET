@@ -126,7 +126,11 @@ class CatalogueEntry(_RuleModel):
 
     An entry whose last but one segment is a class also matches a call of that method on an object
     whose type is not known. With ``needs_type`` it does not, which suits a static method
-    (``Files.delete``) and a method name that many classes have.
+    (``Files.delete``) and a method name that many classes have. Python and JavaScript do not
+    declare the class of an object, so there such an entry matches an object that the code shows to
+    be made by the class, or by one of the library functions in ``made_by`` (``sqlite.open``). An
+    entry for an SQL query also matches when its argument is written as one
+    (``"SELECT a FROM t WHERE ..."``).
 
     A guard is a decorator, dependency, middleware, base class or call of a library that turns a
     request away; its ``type`` is one of ``GUARD_TYPES``. A principal is where a framework keeps who
@@ -152,6 +156,7 @@ class CatalogueEntry(_RuleModel):
     text_only: bool = False
     binds: bool = False
     needs_type: bool = False
+    made_by: tuple[str, ...] = Field(default=(), max_length=16)
     quotes: bool = False
     description: str = Field(default="", max_length=500)
 
@@ -166,6 +171,10 @@ class CatalogueEntry(_RuleModel):
             raise ValueError("a symbol is a dotted name such as os.path.join")
         if self.context is not None and self.context not in CONTEXTS:
             raise ValueError("context is outside the closed vocabulary")
+        if any(not _SYMBOL.fullmatch(item) for item in self.made_by):
+            raise ValueError("made_by lists dotted names such as sqlite.open")
+        if self.made_by and not self.needs_type:
+            raise ValueError("made_by says which objects an entry with needs_type is about")
         if any(item not in CONTEXTS for item in self.covers):
             raise ValueError("covers names a context outside the closed vocabulary")
         if self.kind is CatalogueKind.GUARD and self.type not in GUARD_TYPES:

@@ -15,6 +15,7 @@ from codekavach.analysis.taint.cache import lower_cached
 from codekavach.analysis.taint.catalogue import Binding
 from codekavach.analysis.taint.load import LANGUAGES, own_table, parsed_file
 from codekavach.analysis.taint.lowering import get_lowering
+from codekavach.analysis.taint.origins import Origins
 from codekavach.analysis.taint.project import ProjectIndex
 from codekavach.core.models import Language, Location
 from codekavach.core.pipeline import keys
@@ -166,6 +167,7 @@ class ScanCode:
             module.language,
             packages=self.packages | index.packages(),
             internal=index.internal_names(path),
+            origins=Origins(index),
         )
 
 

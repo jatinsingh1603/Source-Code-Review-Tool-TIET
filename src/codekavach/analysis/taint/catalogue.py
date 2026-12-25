@@ -30,7 +30,9 @@ its ``groupBy`` is not the one of TypeORM.
 A lowering that reads declared types gives the class of the receiver in the symbol, so for Java,
 C#, Go and PHP most matches are of the first form. A type only a wildcard import explains is
 written ``*.Statement``; it matches an entry for a class of that name unless the project defines
-one itself. An entry with ``needs_type`` has no match of the third form.
+one itself. An entry with ``needs_type`` has no match of the third form. In Python and JavaScript
+it matches an object whose origin the code shows, and for an SQL query a text that is written as
+one (``origins.py``).
 
 An entry with ``requires`` takes part only when the project imports one of those packages, and it
 is tried before an entry without, because it names the library that is really in use.
@@ -42,13 +44,16 @@ only the contexts it declares in ``covers``; the function name is never read for
 import re
 from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from codekavach.analysis.rules.pack import Catalogue, CatalogueEntry
 from codekavach.analysis.taint.ir import Call, IRFunction, Place
 from codekavach.analysis.taint.strings import last_segment
 from codekavach.analysis.taint.vocabulary import vocabulary_of
 from codekavach.core.models import Severity
+
+if TYPE_CHECKING:
+    from codekavach.analysis.taint.origins import Origins
 
 GLOBAL_PREFIXES: Final = ("builtins.", "globalThis.")
 LANGUAGE_FAMILY: Final = {"typescript": "javascript"}
@@ -200,6 +205,7 @@ class Binding:
         own_classes: frozenset[str] = frozenset(),
         narrowed: Callable[[IRFunction], frozenset[str]] | None = None,
         entries: Entries | None = None,
+        origins: "Origins | None" = None,
     ) -> None:
         """Bind ``catalogues`` for one file.
 
@@ -208,6 +214,7 @@ class Binding:
         ``own_classes`` are the classes the project defines, and ``narrowed`` gives the places of
         a function that read a field declared as a number (``ProjectIndex.narrowed``).
         ``entries`` are the catalogues already indexed for this language and these packages.
+        ``origins`` says in Python and JavaScript which library made an object.
         """
         self.typed = language in TYPED
         self.language = language
@@ -223,10 +230,13 @@ class Binding:
         self.sinks = known.sinks
         self.sanitisers = known.sanitisers
         self.binders = known.binders
+        self.origins = None if self.typed else origins
         # answers by name: the passes over a loop ask for the same few names again and again
         self._place_sources: dict[tuple[str, str], CatalogueEntry | None] = {}
         self._call_sources: dict[tuple[str | None, str], CatalogueEntry | None] = {}
-        self._call_sinks: dict[tuple[str | None, str, bool], tuple[SinkMatch, ...]] = {}
+        self._call_sinks: dict[
+            tuple[str | None, str, bool, str | None, frozenset[int]], tuple[SinkMatch, ...]
+        ] = {}
 
     # --- places and calls --------------------------------------------------------------------
 
@@ -305,12 +315,43 @@ class Binding:
 
     def sinks_for(self, call: Call) -> tuple[SinkMatch, ...]:
         """The sinks the call matches: for each kind the first resolved entry, else the first."""
-        key = (call.callee.symbol, call.callee.text, call.receiver is not None)
+        made, queries = self._origin_of(call), self._queries_of(call)
+        key = (call.callee.symbol, call.callee.text, call.receiver is not None, made, queries)
         if key not in self._call_sinks:
-            self._call_sinks[key] = self._sinks_for(call)
+            self._call_sinks[key] = self._sinks_for(call, made, queries)
         return self._call_sinks[key]
 
-    def _sinks_for(self, call: Call) -> tuple[SinkMatch, ...]:
+    def _asks_for_origin(self, call: Call) -> bool:
+        """Whether a sink of this method name matches only an object whose origin is known."""
+        if self.origins is None or call.receiver is None:
+            return False
+        return any(e.needs_type for e, _, _ in self.sinks.get(last_segment(call.callee.text), ()))
+
+    def _origin_of(self, call: Call) -> str | None:
+        """What made the object of ``call``, when a catalogue entry depends on it."""
+        if self.origins is None or not self._asks_for_origin(call):
+            return None
+        return self.origins.of(call)
+
+    def _queries_of(self, call: Call) -> frozenset[int]:
+        if self.origins is None or not self._asks_for_origin(call):
+            return frozenset()
+        return self.origins.queries(call)
+
+    def origins_in(self, functions: Iterable[IRFunction]) -> tuple[str, ...]:
+        """The origins the matches in ``functions`` depend on, which other files can change."""
+        found = (
+            (call.location, self._origin_of(call))
+            for function in functions
+            for block in function.blocks
+            for call in block.stmts
+            if isinstance(call, Call)
+        )
+        return tuple(f"{at.start_line}:{at.start_col}={made}" for at, made in found if made)
+
+    def _sinks_for(
+        self, call: Call, made: str | None, queries: frozenset[int]
+    ) -> tuple[SinkMatch, ...]:
         symbol = self._symbol_of(call)
         text = call.callee.text.removeprefix("new ")
         found: dict[str, SinkMatch] = {}
@@ -319,6 +360,11 @@ class Binding:
             if known is not None and known.exact:
                 continue
             exact = self._call_matches(name, symbol, text, call.receiver is not None)
+            if entry.needs_type and self.origins is not None and not exact:
+                exact = _by_origin(entry, name, kind, made, queries)
+                if exact is not None and (exact or known is None):
+                    found[kind] = SinkMatch(entry, kind, entry.context, entry.arg, exact)
+                continue
             if exact is False and entry.needs_type:
                 continue
             by_name = not self.typed and (
@@ -413,6 +459,15 @@ class Binding:
         if class_method and has_receiver and last_segment(text) == parts[-1]:
             return False
         return None
+
+
+def _by_origin(
+    entry: CatalogueEntry, name: str, kind: str, made: str | None, queries: frozenset[int]
+) -> bool | None:
+    """How an entry with ``needs_type`` matches an object that ``made`` returned."""
+    if made is not None and _dotted(made) in {name.rpartition(".")[0], *entry.made_by}:
+        return True
+    return False if kind == "sql" and made is None and entry.arg in queries else None
 
 
 def _head(text: str) -> str:

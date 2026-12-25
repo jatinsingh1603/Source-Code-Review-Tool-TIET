@@ -35,6 +35,7 @@ from codekavach.analysis.taint.defuse import Site, reads_of
 from codekavach.analysis.taint.interproc import compute_summaries, make_lookup
 from codekavach.analysis.taint.ir import Call, IRFunction, IRModule, Op
 from codekavach.analysis.taint.lowering import get_lowering
+from codekavach.analysis.taint.origins import Origins
 from codekavach.analysis.taint.project import ProjectIndex, calls_of
 from codekavach.analysis.taint.propagate import (
     Budget,
@@ -362,6 +363,7 @@ class ExampleChecker:
             module.aliases,
             module.language,
             packages=self._code.packages | index.packages(),
+            origins=Origins(index),
         )
 
     def _lowered(self, text: _Text) -> IRModule:
