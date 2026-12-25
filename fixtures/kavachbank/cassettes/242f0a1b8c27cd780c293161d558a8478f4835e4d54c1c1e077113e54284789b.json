@@ -1,0 +1,20 @@
+{
+  "body": {
+    "content": {
+      "cited_lines": [],
+      "claimed_sanitiser": null,
+      "confidence": "low",
+      "cwe": [
+        862
+      ],
+      "impact": "Mock impact statement.",
+      "is_vulnerable": true,
+      "needs_context": [],
+      "reasoning": "Mock analysis of payload 242f0a1b8c27: the data flow was not executed.",
+      "remediation": "Mock remediation: validate the input before it reaches the sink.",
+      "secure_example": null
+    }
+  },
+  "payload_hash": "242f0a1b8c27cd780c293161d558a8478f4835e4d54c1c1e077113e54284789b",
+  "status": 200
+}

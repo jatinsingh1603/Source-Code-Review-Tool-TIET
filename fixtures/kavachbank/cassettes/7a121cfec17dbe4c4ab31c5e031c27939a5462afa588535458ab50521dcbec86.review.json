@@ -1,0 +1,24 @@
+{
+  "body": {
+    "content": {
+      "cited_lines": [],
+      "confidence": "high",
+      "cwe": [
+        78
+      ],
+      "explanation": "Mock analysis of payload 7a121cfec17d: the data flow was not executed.",
+      "exploit_scenario": "Mock scenario: the attacker sends crafted input.",
+      "impact": "Mock impact: an attacker could read or modify data handled by this code.",
+      "is_vulnerable": true,
+      "needs_context": [],
+      "remediation": "1. Validate the input against an allow-list.\n2. Use the safe API of the library instead of building the operation by hand.",
+      "sanitiser": "",
+      "sanitiser_line": 0,
+      "secure_example": "result = safe_call(validated_input)  # mock example",
+      "secure_example_language": "python",
+      "severity": "critical"
+    }
+  },
+  "payload_hash": "7a121cfec17dbe4c4ab31c5e031c27939a5462afa588535458ab50521dcbec86",
+  "status": 200
+}
