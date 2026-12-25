@@ -1,0 +1,1 @@
+On PostgreSQL a refused request with a long address, such as one about the members of a project, is now in the audit log. The address did not fit its column, and the event was lost. A cut value is kept in the detail of the event.

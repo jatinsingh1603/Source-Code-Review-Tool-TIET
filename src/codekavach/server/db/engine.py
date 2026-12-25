@@ -20,11 +20,16 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import URL, Engine, create_engine, event, inspect, make_url, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session, sessionmaker
 
 from codekavach.server.db.models import ServerBase
 
 DB_FILE_MODE = 0o600
+
+
+class DatabaseSettingError(ValueError):
+    """The server database URL cannot be used; the message never repeats it."""
 
 
 def _pragmas(connection: Any, _record: Any) -> None:
@@ -83,7 +88,7 @@ def _tls(url: URL) -> tuple[URL, dict[str, Any]]:
     PostgreSQL's own clients: without ``verify-full`` nobody checks who answers.
 
     Raises:
-        ValueError: an ``sslmode`` this server does not know, or a file that holds no certificate.
+        DatabaseSettingError: an unknown ``sslmode``, or a file that holds no certificate.
     """
     if url.drivername != "postgresql+pg8000":
         return url, {}
@@ -92,7 +97,7 @@ def _tls(url: URL) -> tuple[URL, dict[str, Any]]:
     if mode is None and root is None:
         return url, {}
     if mode not in SSL_MODES or (root is not None and mode != "verify-full"):
-        raise ValueError(
+        raise DatabaseSettingError(
             f"sslmode in the server database URL must be one of {', '.join(SSL_MODES)}, and "
             "sslrootcert goes with verify-full"
         )
@@ -101,7 +106,7 @@ def _tls(url: URL) -> tuple[URL, dict[str, Any]]:
         try:
             context = ssl.create_default_context(cafile=str(root) if root else None)
         except OSError as error:
-            raise ValueError("sslrootcert names no readable certificate file") from error
+            raise DatabaseSettingError("sslrootcert names no readable certificate file") from error
     return url, {"ssl_context": context}
 
 
@@ -109,11 +114,11 @@ def server_engine(url: str) -> Engine:
     """An engine for a SQLite or PostgreSQL URL (``SUPPORTED_SCHEMES``; parameters hidden).
 
     Raises:
-        ValueError: any other scheme, or an ``sslmode`` it cannot honour.
+        DatabaseSettingError: any other scheme, or an ``sslmode`` it cannot honour.
     """
     scheme = url.split("://", 1)[0]
     if scheme not in SUPPORTED_SCHEMES:
-        raise ValueError(
+        raise DatabaseSettingError(
             f"the server database URL must start with {' or '.join(SUPPORTED_SCHEMES)}"
         )
     if scheme.startswith("postgresql"):
@@ -178,6 +183,16 @@ class Database:
     def dispose(self) -> None:
         """Close every pooled connection."""
         self.engine.dispose()
+
+
+def sqlstate(error: DBAPIError) -> str | None:
+    """The SQLSTATE of a PostgreSQL error, from either driver; ``None`` for SQLite."""
+    original = error.orig
+    code = getattr(original, "sqlstate", None)  # psycopg
+    if code is None and original is not None and original.args:
+        fields = original.args[0]
+        code = fields.get("C") if isinstance(fields, dict) else None  # pg8000
+    return str(code) if code else None
 
 
 def as_utc(value: datetime | None) -> datetime | None:

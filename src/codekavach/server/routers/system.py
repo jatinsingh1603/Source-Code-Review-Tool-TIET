@@ -344,7 +344,7 @@ def get_trends(
     query = where_visible(session, query.order_by(ScanRow.finished_at.desc()), ScanRow)
     scans = list(session.scalars(query.limit(max(1, min(limit, 500)))))
     body = trends(session, scans)
-    body.update(mttr(session, max(1, window_days), project_id))
+    body.update(mttr(session, max(1, min(window_days, 3650)), project_id))
     return body
 
 
@@ -655,12 +655,13 @@ def audit_log(
         query = query.where(AuditEvent.resource.contains(resource))
     total = session.scalar(select(func.count()).select_from(query.subquery())) or 0
     size = max(1, min(limit, 1000))
-    rows = session.scalars(query.order_by(AuditEvent.id.desc()).offset(max(0, offset)).limit(size))
+    start = max(0, min(offset, total))  # past the end is the end, however large the number is
+    rows = session.scalars(query.order_by(AuditEvent.id.desc()).offset(start).limit(size))
     return {
         "chain_intact": intact,
         "checked": checked,
         "total": total,
-        "offset": max(0, offset),
+        "offset": start,
         "limit": size,
         "events": [
             {

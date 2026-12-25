@@ -12,12 +12,14 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from codekavach.cli.errors import BackendUnavailableError
 from codekavach.config.errors import ConfigError
 from codekavach.core.log import get_logger
 from codekavach.server.auth.sessions import clear_session_cookies
+from codekavach.server.db.engine import sqlstate
 
 _log = get_logger("codekavach.server.errors")
 
@@ -110,6 +112,18 @@ def install_handlers(app: FastAPI) -> None:
             error_body(request, "validation_error", "; ".join(problems) or "invalid request"),
             status_code=422,
         )
+
+    @app.exception_handler(DBAPIError)
+    async def _database(request: Request, error: DBAPIError) -> JSONResponse:
+        # Class 22 is PostgreSQL refusing the value itself: a NUL character, a number or a text
+        # too large for its column. SQLite takes them all. Anything else is the server's fault.
+        if not (sqlstate(error) or "").startswith("22"):
+            raise error
+        return JSONResponse(
+            error_body(request, "value_refused", "the database cannot store or compare a value "
+                       "of this request", "leave out control characters and very long values"),
+            status_code=400,
+        )  # fmt: skip
 
     @app.exception_handler(Exception)
     async def _unexpected(request: Request, error: Exception) -> JSONResponse:

@@ -10,6 +10,9 @@ organisation its request acts in (``begin_request`` and ``acting_in``), so an or
 its own events and no other's; one without an organisation belongs to the default one. Details
 carry identifiers only, never payload text, source code or credentials.
 
+The columns have a length, which PostgreSQL enforces: a value that does not fit is cut there, and
+``detail.in_full`` keeps it, so that a long address never costs the event.
+
 Refused requests and failed sign-ins can be repeated as fast as a client can send them, so they do
 not get a row each. For a caller (a failed sign-in: a client address) the same refusal is written
 once a minute, and at most ``LISTED_PER_WINDOW`` different ones; the rest are counted, and one
@@ -32,8 +35,9 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from codekavach.core.log import get_logger
+from codekavach.server.auth.throttle import source_of
 from codekavach.server.db.engine import Database, as_utc
-from codekavach.server.db.models import AuditEvent, SettingRow, utcnow
+from codekavach.server.db.models import AuditEvent, SettingRow, column_width, utcnow
 
 GENESIS = "0" * 64
 ANCHOR_KEY = "audit_anchor"
@@ -74,6 +78,12 @@ PASSWORD_ACTIONS: Final = ("auth.", "user.password")
 WINDOW_SECONDS: Final = 60.0
 LISTED_PER_WINDOW: Final = 20
 REPEATED_ACTION: Final = "audit.repeated"
+IN_FULL: Final = 512
+"""How much of a value longer than its column is kept: the client chose it, so not all of it."""
+_WIDTHS: Final[dict[str, int]] = {
+    name: column_width(AuditEvent, name)
+    for name in ("actor", "action", "resource", "outcome", "client")
+}
 
 
 @dataclass
@@ -111,7 +121,7 @@ class Repeats:
         # The name in a failed sign-in is whatever the client typed; its address is not.
         who = item["actor"] if outcome == "denied" else ""
         window = self._open.setdefault(
-            (item["tenant_id"], outcome, who, item["client"]),
+            (item["tenant_id"], outcome, who, source_of(item["client"])),
             _Window(ends=self._clock() + WINDOW_SECONDS, first=item),
         )
         reason = (item.get("detail") or {}).get("reason")
@@ -229,6 +239,20 @@ def acting_in(tenant_id: str) -> None:
         cell[0] = tenant_id
 
 
+def _fitting(item: dict[str, Any]) -> dict[str, Any]:
+    """``item`` with each text cut to its column; what was cut stands in ``detail.in_full``."""
+    cut = {}
+    for name, width in _WIDTHS.items():
+        # PostgreSQL stores no NUL character; a client can send one in a user name or an address.
+        value = str(item[name]).replace("\0", "\N{REPLACEMENT CHARACTER}")
+        if len(value) > width:
+            cut[name] = value[:IN_FULL]
+        item[name] = value[:width]
+    if cut:
+        item["detail"] = {**item["detail"], "in_full": cut}
+    return item
+
+
 def record(
     db: Database,
     *,
@@ -249,7 +273,7 @@ def record(
         cell = _acting.get()
         tenant_id = cell[0] if cell is not None else None
     _writer(db).put(
-        {
+        _fitting({
             "at": (at or utcnow()).replace(microsecond=0),
             "actor": actor,
             "action": action,
@@ -258,8 +282,8 @@ def record(
             "client": client,
             "detail": detail or {},
             "tenant_id": tenant_id,
-        }
-    )
+        })
+    )  # fmt: skip
 
 
 def flush(db: Database) -> None:

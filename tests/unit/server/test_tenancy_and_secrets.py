@@ -218,11 +218,9 @@ def test_engine_schemes_and_row_level_security(tmp_path: Path) -> None:
 
 def test_every_table_with_a_tenant_has_a_policy() -> None:
     scoped = {
-        table.name
-        for table in ServerBase.metadata.sorted_tables
-        if "tenant_id" in table.columns and table.columns["tenant_id"].nullable
+        table.name for table in ServerBase.metadata.sorted_tables if "tenant_id" in table.columns
     }
-    assert scoped == set(TENANT_TABLES)
+    assert scoped - {"memberships"} == set(TENANT_TABLES)  # why: see TENANT_TABLES
 
 
 def test_each_transaction_of_a_request_names_its_tenant_to_the_database(tmp_path: Path) -> None:

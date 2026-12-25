@@ -1,0 +1,1 @@
+A value that PostgreSQL cannot store, such as a name with a NUL character, is answered with 400 `value_refused` instead of an internal error, and a scan no longer fails there because another scanner's rule name is longer than its column.

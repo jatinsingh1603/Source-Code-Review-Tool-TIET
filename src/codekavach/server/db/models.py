@@ -38,6 +38,14 @@ class ServerBase(DeclarativeBase):
     type_annotation_map: dict[Any, Any] = {dict[str, Any]: JSON, list[Any]: JSON}  # noqa: RUF012
 
 
+def column_width(model: type[ServerBase], name: str) -> int:
+    """How many characters the text column ``name`` holds; PostgreSQL refuses a longer value."""
+    width = getattr(model.__table__.columns[name].type, "length", None)
+    if not isinstance(width, int):
+        raise TypeError(f"{name} has no width")
+    return width
+
+
 class User(ServerBase):
     """A local account."""
 

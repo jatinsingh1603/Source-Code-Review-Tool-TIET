@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any, Final
 from codekavach.core.log import get_logger
 from codekavach.ingest.encoding import read_source_text
 from codekavach.server.db.engine import as_utc
+from codekavach.server.db.models import FindingRow, column_width
 
 if TYPE_CHECKING:
     from codekavach.config import Settings
@@ -384,8 +385,16 @@ def policy_withheld_code(paths: ScanPaths, core_scan_id: str) -> int:
     return sum(1 for c in candidates if str(c.id) in withheld and c.kind in code)
 
 
+RULE_WIDTH: Final = column_width(FindingRow, "rule_id")
+CWE_WIDTH: Final = column_width(FindingRow, "cwe")
+
+
 def finding_columns(finding: "Finding") -> dict[str, Any]:
-    """The indexed columns of a finding row."""
+    """The indexed columns of a finding row; ``data`` has every value in full.
+
+    A rule name of another scanner, and the list of weaknesses, can be longer than the column.
+    PostgreSQL would refuse the row, and with it the whole scan.
+    """
     location = finding.locations[0] if finding.locations else None
     engines = finding.provenance.engines
     severity = str(finding.severity.value)
@@ -395,15 +404,26 @@ def finding_columns(finding: "Finding") -> dict[str, Any]:
         "severity": severity,
         "severity_rank": SEVERITY_RANK.get(severity, 0),
         "confidence": str(finding.confidence.value),
-        "cwe": ",".join(f"CWE-{int(item)}" for item in finding.cwe),
+        "cwe": _whole_items(f"CWE-{int(item)}" for item in finding.cwe),
         "path": str(location.path) if location else "",
         "line": int(location.start_line) if location else 0,
-        "rule_id": engines[0].rule_id if engines else "",
+        "rule_id": engines[0].rule_id[:RULE_WIDTH] if engines else "",
         "engine": engines[0].engine if engines else "",
         "fingerprint": finding.fingerprint,
         "status": str(finding.status.value),
         "data": finding.model_dump(mode="json"),
     }
+
+
+def _whole_items(items: Iterable[str]) -> str:
+    """As many of ``items`` as fit the column, separated by commas; none is cut in two."""
+    kept = ""
+    for item in items:
+        longer = f"{kept},{item}" if kept else item
+        if len(longer) > CWE_WIDTH:
+            break
+        kept = longer
+    return kept
 
 
 LEVEL_WORDS: Final = {1: "Very low", 2: "Low", 3: "Medium", 4: "High", 5: "Very high"}

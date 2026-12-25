@@ -58,8 +58,13 @@ TENANT_TABLES: Final = (
     "report_artefacts",
     "jobs",
     "notices",
+    "provider_configs",
+    "provider_checks",
+    "policies",
 )
-"""Every table with a ``tenant_id`` column, in the order row-level security is enabled."""
+"""Every table with a ``tenant_id`` column but ``memberships``: an account may have several, and
+sign-in and the operator read those of other organisations. In the order row-level security is
+enabled."""
 
 
 class TenantMismatchError(PermissionError):
@@ -374,7 +379,17 @@ def rls_statements(tables: tuple[str, ...] = TENANT_TABLES) -> list[str]:
             f"CREATE POLICY tenant_isolation_{table} ON {table} USING "
             f"({setting} IS NULL OR {owner} = {setting})",
         ]
-    return statements
+    # The history of a finding names no organisation. It shows with its finding, whose own policy
+    # applies inside this one.
+    shown = "SELECT 1 FROM findings WHERE findings.id = finding_events.finding_id"
+    return [
+        *statements,
+        "ALTER TABLE finding_events ENABLE ROW LEVEL SECURITY",
+        "ALTER TABLE finding_events FORCE ROW LEVEL SECURITY",
+        "DROP POLICY IF EXISTS tenant_isolation_finding_events ON finding_events",
+        "CREATE POLICY tenant_isolation_finding_events ON finding_events USING "
+        f"({setting} IS NULL OR EXISTS ({shown}))",
+    ]
 
 
 def enable_row_level_security(engine: Engine) -> None:

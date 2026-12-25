@@ -77,6 +77,19 @@ def test_closing_writes_the_count_and_the_chain_holds(tmp_path: Path) -> None:
     db.dispose()
 
 
+def test_a_long_or_odd_value_is_cut_to_its_column_and_kept_in_the_detail(tmp_path: Path) -> None:
+    db = Database(tmp_path / "server.db")
+    path = f"DELETE /api/v1/projects/{'p' * 70_000}"
+    audit.record(db, actor="a\0b", action=path, outcome="denied", client="c", detail={"k": 1})
+    audit.close(db)
+    with db.transaction() as session:
+        row = session.scalars(select(AuditEvent)).one()
+        assert (row.actor, row.action) == ("a\N{REPLACEMENT CHARACTER}b", path[:64])
+        assert row.detail == {"k": 1, "in_full": {"action": path[: audit.IN_FULL]}}
+        assert audit.verify_audit_chain(session) == (True, 1)
+    db.dispose()
+
+
 def test_two_processes_append_to_one_chain(tmp_path: Path) -> None:
     """The API and a worker write to the same log, each with a writer of its own."""
     writers = [Database(tmp_path / "server.db") for _ in range(2)]
