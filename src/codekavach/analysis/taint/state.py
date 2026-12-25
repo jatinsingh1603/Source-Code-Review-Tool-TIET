@@ -327,8 +327,14 @@ class TaintState:
 
     def forget_text(self, place: Place) -> None:
         """Take the texts of ``place``, and of what is above or below it, as unread."""
-        if self.texts and any(held.related(place) for held, _ in self.texts.values()):
-            self.texts = {n: t for n, t in self.texts.items() if not t[0].related(place)}
+        base = place.base  # compared here: a long script holds the texts of many variables
+        gone = {
+            name
+            for name, (held, _) in self.texts.items()
+            if held.base == base and held.related(place)
+        }
+        if gone:
+            self.texts = {n: t for n, t in self.texts.items() if n not in gone}
 
     def guard(self, origins: set[str], line: int) -> None:
         """Note on every fact of these origins that the branch on ``line`` tested them."""
