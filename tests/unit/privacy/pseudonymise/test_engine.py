@@ -401,6 +401,21 @@ def test_the_self_check_fires_when_an_original_name_is_planted() -> None:
         _check_survival(text + "\naccrue_interest(row)\n", assignments, frozenset())
 
 
+def test_a_field_named_after_a_word_of_the_language_stops_no_slice() -> None:
+    """``row.type`` is a name of the client's; the ``type`` of ``type Row = ...`` is not."""
+    code = [
+        "type Row = { ledgerId: string };",
+        "export default function accrue(row: Row, kinds: any) {",
+        "  kinds.type = { type: row.ledgerId };",
+        "  return kinds.type;",
+        "}",
+    ]
+    text = run(slice_of(segment("a.ts", 1, code), language=Language.TYPESCRIPT))
+    sent = text.payload.text.expose()
+    assert sent.count("type") == 1 and "\ntype cls_1 = {" in sent
+    assert "ledger" not in sent.lower() and "accrue" not in sent and "kinds" not in sent
+
+
 def test_the_self_check_allows_a_public_name_and_no_internal_key() -> None:
     assignments = ((PseudonymKind.VAR, "accountId", "var_2"),)
     with pytest.raises(PseudonymError):  # an internal key is an original too (I6)

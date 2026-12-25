@@ -31,6 +31,7 @@ SHORT_STRINGS_FILE: Final = "short_strings.toml"
 Where = Literal["any", "code", "unnamed", "network"]
 _MAX_PORT: Final = 65535
 _PORT_SUFFIX: Final = re.compile(r":(\d{1,5})$")
+_SCHEME: Final = re.compile(r"(?<![\w$+.-])[A-Za-z][A-Za-z0-9+]*+(?=://)")
 _QUOTED: Final = re.compile(r"""(["'`])([^"'`\\\n]{1,64})(?=\\?["'`])""")
 
 
@@ -171,6 +172,20 @@ def is_public_scheme(scheme: str) -> bool:
     known = _strings()
     name, *additions = scheme.casefold().split("+")
     return name in known.schemes and all(item in known.scheme_additions for item in additions)
+
+
+def blank_public_schemes(text: str) -> str:
+    """``text`` with every published URL scheme before ``://`` blanked; the length is the same.
+
+    For a check that searches a payload for single words: a client's variable called ``https`` is
+    not disclosed by an address. The word stays findable everywhere else.
+    """
+
+    def blank(match: re.Match[str]) -> str:
+        scheme = match.group()
+        return " " * len(scheme) if is_public_scheme(scheme) else scheme
+
+    return _SCHEME.sub(blank, text)
 
 
 def blank_security_strings(text: str) -> str:

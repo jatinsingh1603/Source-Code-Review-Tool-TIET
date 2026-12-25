@@ -20,10 +20,12 @@ from codekavach.parsing.imports import (
     extract_imports,
     node_builtin_names,
     php_builtin_names,
+    python_api_names,
     python_stdlib_names,
     ruby_stdlib_names,
 )
 from codekavach.parsing.symbols import build_symbol_table
+from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist
 
 EXTENSIONS = {
     Language.PYTHON: "py",
@@ -375,6 +377,7 @@ def test_relative_specifiers_always_classify_internal(rest: str) -> None:
         "c_headers.txt",
         "cpp_headers.txt",
         "platform_namespaces.txt",
+        "python_api.txt",
     ],
 )
 def test_the_standard_library_lists_are_sorted_unique_non_empty_and_versioned(
@@ -398,6 +401,17 @@ def test_the_loaded_lists_contain_well_known_members() -> None:
     assert {"strlen", "json_encode", "pdo", "exception", "datetime"} <= php_builtin_names()
     assert {"stdio.h", "stdlib.h", "sys/socket.h", "unistd.h"} <= c_header_names()
     assert {"vector", "string", "memory", "cstdio"} <= cpp_header_names()
+
+
+def test_the_exported_names_of_python_packages_are_listed_by_package() -> None:
+    names = python_api_names()
+    assert {"login_required", "BadSignature", "models", "signing"} <= names["django"]
+    assert {"timezone", "timedelta"} <= names["datetime"]
+    assert names.keys() <= python_stdlib_names() | PublicAllowlist.bundled(
+        Language.PYTHON
+    ).package_names() | {"__future__"}, "a package that the pseudonymiser would rename"
+    for package, exported in names.items():
+        assert list(exported) and all(len(name) >= 4 for name in exported), package
 
 
 def test_import_origin_answers_per_name_and_scope() -> None:

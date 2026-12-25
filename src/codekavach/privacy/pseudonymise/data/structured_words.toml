@@ -5,7 +5,7 @@
 # the documented interface of a public tool; none is taken from client code, and none may be a business
 # word (account, customer, order, invoice). Upper and lower case are equal. Changing this file changes
 # what leaves the machine: raise the version and add a changelog fragment that starts with "Privacy:".
-version = 1
+version = 2
 
 [[group]]
 name = "literals"
@@ -139,8 +139,8 @@ words = [
     "GITHUB_ENV", "GITHUB_OUTPUT", "GITHUB_PATH", "GITHUB_REF", "GITHUB_SHA", "GITHUB_TOKEN",
     "go-version", "hashFiles", "head", "head_commit", "head_ref", "id-token", "if", "inputs",
     "issue_comment", "issues", "java-version", "job", "jobs", "join", "login-action",
-    "macos-latest", "matrix", "max-parallel", "message", "name", "needs", "node-version", "number",
-    "on", "opened", "outputs", "packages", "pages", "paths-ignore", "persist-credentials",
+    "macos-latest", "master", "matrix", "max-parallel", "message", "name", "needs", "node-version",
+    "number", "on", "opened", "outputs", "packages", "pages", "paths-ignore", "persist-credentials",
     "published", "pull-requests", "pull_request", "pull_request_review", "pull_request_target",
     "push", "python-version", "read-all", "ref", "registry", "release", "reopened", "repository",
     "repository_dispatch", "review", "run", "run-name", "runner", "runs-on", "schedule", "secrets",

@@ -737,6 +737,19 @@ def python_stdlib_names() -> frozenset[str]:
     return _name_list("python_stdlib.txt")
 
 
+@cache
+def python_api_names() -> Mapping[str, frozenset[str]]:
+    """What the standard library and widely used packages export, by top-level package.
+
+    The names are those of four characters or more: modules, classes, functions and constants.
+    """
+    lines = _name_list("python_api.txt")
+    return {
+        package: frozenset(names.split())
+        for package, _, names in (line.partition(": ") for line in lines)
+    }
+
+
 def node_builtin_names() -> frozenset[str]:
     """Node.js built-in module names bundled with CodeKavach (subpaths such as ``fs/promises``)."""
     return _name_list("node_builtins.txt")
@@ -1531,6 +1544,7 @@ __all__ = [
     "php_namespaces",
     "platform_namespaces",
     "platform_roots",
+    "python_api_names",
     "python_stdlib_names",
     "ruby_stdlib_names",
 ]

@@ -99,9 +99,13 @@ from codekavach.privacy.pseudonymise.allowlist import (
     blank_public_specifiers,
     imported_public_words,
 )
-from codekavach.privacy.pseudonymise.evidence import blank_security_strings
+from codekavach.privacy.pseudonymise.evidence import (
+    blank_public_schemes,
+    blank_security_strings,
+)
 from codekavach.privacy.pseudonymise.generator import DISPLAY_KINDS, ROLE_SUFFIX, PseudonymKind
 from codekavach.privacy.pseudonymise.linemap import header_text
+from codekavach.privacy.pseudonymise.literals import is_public_ending
 from codekavach.privacy.pseudonymise.residue import keywords_of
 from codekavach.privacy.pseudonymise.structured import blank_public_words
 from codekavach.privacy.slicing.elide import elision_marker
@@ -298,7 +302,8 @@ class OriginalMatcher:
         count, first = 0, -1
         if self._words is not None:
             positions: dict[str, int] = {}
-            for run, times in Counter(_words(text)).items():
+            single = blank_public_schemes(text)
+            for run, times in Counter(_words(single)).items():
                 if run in imported or (self._public_run is not None and self._public_run(run)):
                     continue
                 whole_only = run in self._tool_words or _HINTED.fullmatch(run) is not None
@@ -307,7 +312,7 @@ class OriginalMatcher:
                         continue  # a part of the tool's own word, not a name of the client
                     count += times
                     if not positions:  # where each run occurs first; a clean text never needs it
-                        for match in _WORD.finditer(text):
+                        for match in _WORD.finditer(single):
                             positions.setdefault(match.group(), match.start())
                     position = positions[run]
                     if first < 0 or position + start < first:
@@ -347,8 +352,12 @@ def _public_names(settings: Settings) -> tuple[list[PublicAllowlist], frozenset[
 
 
 def _kept(original: str, lists: list[PublicAllowlist], members: frozenset[str]) -> bool:
-    """Whether ``original`` is checked: neither a public name nor a pseudonym."""
-    if len(original) < MIN_ORIGINAL_LENGTH or original in members:
+    """Whether ``original`` is checked: neither a public name nor a pseudonym.
+
+    Nor a bare file ending: an older version kept ``.html`` as the name of a file, and the vault of
+    a project outlives the version.
+    """
+    if len(original) < MIN_ORIGINAL_LENGTH or original in members or is_public_ending(original):
         return False
     if _TOKEN.fullmatch(original.casefold()):
         return False

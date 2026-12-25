@@ -52,7 +52,7 @@ Each import is classified as `stdlib`, `internal` or `third_party`, and an impor
 | C | `#include <...>` of a C standard or POSIX header (`data/c_headers.txt`) | `#include "..."`, or an angle-bracket header found under the project's `include/` or `src/` | any other angle-bracket header |
 | C++ | as C plus the C++ standard headers (`data/cpp_headers.txt`), and the `std` namespace | as C, plus a namespace that names a project directory | as C |
 
-`data/platform_namespaces.txt` lists the packages of the Java platform and the namespaces of .NET and ASP.NET Core. The classification above does not read it; the privacy checks do, to tell the name of a public package in an import from a client's word (`tools/gen_platform_namespaces.py` regenerates it).
+`data/platform_namespaces.txt` lists the packages of the Java platform and the namespaces of .NET and ASP.NET Core. The classification above does not read it; the privacy checks do, to tell the name of a public package in an import from a client's word (`tools/gen_platform_namespaces.py` regenerates it). `data/python_api.txt` lists what the standard library of Python and the listed third-party packages export, for the same checks (`tools/gen_python_api_names.py`).
 
 Whatever none of these rules settles is `internal` and counted as conservative: a PHP namespace no manifest names, a Ruby `require` that matches nothing, a C++ namespace outside `std`.
 

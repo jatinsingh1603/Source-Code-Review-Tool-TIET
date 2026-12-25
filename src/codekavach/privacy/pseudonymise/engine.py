@@ -54,7 +54,10 @@ from codekavach.privacy.pseudonymise.classify import (
     ConservativeCounts,
     classify_all,
 )
-from codekavach.privacy.pseudonymise.evidence import blank_security_strings
+from codekavach.privacy.pseudonymise.evidence import (
+    blank_public_schemes,
+    blank_security_strings,
+)
 from codekavach.privacy.pseudonymise.generator import (
     PseudonymGenerator,
     PseudonymKind,
@@ -75,6 +78,7 @@ from codekavach.privacy.pseudonymise.policy import DEFAULT_POLICY, LiteralPolicy
 from codekavach.privacy.pseudonymise.project import ProjectNames, project_names
 from codekavach.privacy.pseudonymise.renamers.base import RenameReport
 from codekavach.privacy.pseudonymise.renamers.registry import RenamerRegistry, default_registry
+from codekavach.privacy.pseudonymise.residue import keywords_of
 from codekavach.privacy.pseudonymise.roles import with_roles
 from codekavach.privacy.pseudonymise.structured import (
     blank_public_words,
@@ -434,7 +438,7 @@ class Pseudonymiser:
         line_map = map_layout(layout, text)
         kept = classification.kept_public_names()
         searched = blank_public_specifiers(blank_security_strings(text), allowlist.package_names())
-        _check_survival(searched, assignments, frozenset(kept))
+        _check_survival(searched, assignments, frozenset(kept) | keywords_of(language))
         batch = _batch(scan_id, slice_, assignments)
         payload = SanitisedPayload.build(
             candidate_id=slice_.candidate_id,
@@ -532,11 +536,13 @@ def _check_survival(
     This repeats a part of the egress guard on purpose (E12-02, the authoritative control): a
     renamer bug then fails here, close to its cause, and does not rely on a later stage. Only a
     name that stays in clear by design is allowed: a public name of the file (which is also the
-    only kind of shorthand key the renamer writes as ``key: token``). The label of a placeholder
-    is ours: the client's name ``email`` does not survive in ``<PII:email:1>``.
+    only kind of shorthand key the renamer writes as ``key: token``), and a word of the language,
+    which can be the name of a client's file as well (``./default`` beside ``export default``).
+    The label of a placeholder is ours: the client's name ``email`` does not survive in
+    ``<PII:email:1>``.
     """
     text = blank_own_placeholders(text)
-    words = set(_WORD.findall(text))
+    words = set(_WORD.findall(blank_public_schemes(text)))
     for _, original, _token in assignments:
         if len(original) < _MIN_SURVIVOR_LENGTH or original in kept:
             continue

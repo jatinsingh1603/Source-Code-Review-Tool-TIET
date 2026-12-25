@@ -58,10 +58,10 @@ def a_timestamp() -> str:
 
 
 def test_every_filter_is_named_and_the_names_are_unique() -> None:
-    assert len(PII_FILTER_NAMES) == len(PII_FILTERS) == 6
+    assert len(PII_FILTER_NAMES) == len(PII_FILTERS) == 7
     assert {
         "timestamp_like", "version_like", "fixture_sequence", "reserved_address",
-        "example_email_domain", "card_test_number",
+        "example_email_domain", "filled_email", "card_test_number",
     } == PII_FILTER_NAMES  # fmt: skip
 
 
@@ -169,3 +169,18 @@ def test_every_filter_has_a_verdict() -> None:
     assert all(
         rule.verdict is Verdict.DROP for rule in PII_FILTERS if rule.name != "card_test_number"
     )
+
+
+def test_an_address_of_filler_only_is_no_address() -> None:
+    """What a payload shows for an address in a sentence blocked the request that held it."""
+    context = PiiFilterContext(path="a.py", subtype="email", before="", after="")
+    for address in ("xxxx.xxx+xxx@xxxxxxx.xxx", "x@xx.xx"):
+        assert first_match(address, context) is not None, address
+    for address in (
+        "asha@xxxx.xxx",
+        "xxxx@bank.xxx",
+        "xxxx@xxxx.com",
+        "xavi@xxx.xx",
+        "x@okaxis.in",
+    ):
+        assert first_match(address, context) is None, address

@@ -317,6 +317,56 @@ def test_the_name_of_a_package_that_the_text_does_not_import_is_a_hit(code: str)
     assert len(vault_scanner("sqlite3", "overdraft").scan(body_of(code), META)) == 1
 
 
+@pytest.mark.parametrize(
+    "code",
+    [
+        "from django.contrib.auth.decorators import login_required\n@login_required",
+        "from django.mod_1.mod_2 import login_required as fn_1, TimestampSigner\nTimestampSigner()",
+        "from django.mod_1 import (\n    # [...]\n    BadSignature,\n    login_required,\n)",
+        "from django.db import models\nclass cls_1(models.field_1): ...",
+        "from django.core import signing\nsigning.fn_1()",
+        "from typing import TYPE_CHECKING\nif TYPE_CHECKING: ...",
+    ],
+)
+def test_a_name_that_the_text_imports_from_the_package_that_exports_it_is_public(code: str) -> None:
+    scanner = vault_scanner("login", "models", "signing", "signer", "Check", "overdraft")
+    assert scanner.scan(body_of(code), META) == ()
+    for leak in ("login()", "x.models_v2", "signer_of", "overdraft", "check_fee"):
+        assert len(scanner.scan(body_of(code + "\n" + leak), META)) == 1, leak
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "models.Model",  # the text does not say where it comes from
+        "from mod_1 import models",
+        "from ledger import models",
+        "from flask import models",  # flask exports no such name
+        "import django\nmodels",
+        "from django.mod_1 import overdraft",
+        "from django.mod_1 import login_required, overdraft",
+        "from django.mod_1 import (login_required)\noverdraft",
+    ],
+)
+def test_a_name_that_no_listed_package_exports_is_a_hit_in_an_import_too(code: str) -> None:
+    assert len(vault_scanner("models", "overdraft").scan(body_of(code), META)) == 1
+
+
+def test_a_file_ending_in_the_vault_of_an_older_version_blocks_nothing() -> None:
+    scanner = vault_scanner(".html", ".tar.gz", ".ledger")
+    assert scanner.scan(body_of("render('file_1.html', 'file_2.tar.gz')"), META) == ()
+    assert len(scanner.scan(body_of("open('file_1.ledger')"), META)) == 1
+
+
+def test_the_scheme_of_an_address_is_not_the_clients_variable_https() -> None:
+    scanner = vault_scanner("https", "zorvex", "https://ledger.example/a", "ledger")
+    assert scanner.scan(body_of('fetch("https://mod_1/x")'), META) == ()
+    for leak in ("https.get(a)", "zorvex://mod_1/", "'https://ledger.example/a'", "https:mod_1"):
+        assert len(scanner.scan(body_of(leak), META)) == 1, leak
+    phrase = vault_scanner("https://ab.example/a")  # found as a whole, with its scheme
+    assert len(phrase.scan(body_of("'https://ab.example/a'"), META)) == 1
+
+
 def test_the_matcher_counts_word_patterns_by_run_and_phrases_by_text() -> None:
     matcher = OriginalMatcher(["festival", "festival bonus", "ab cd ef"])
     assert matcher.scan("a festival bonus and festivals, ab cd ef") == (4, 2)

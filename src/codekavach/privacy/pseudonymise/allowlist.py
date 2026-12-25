@@ -37,6 +37,7 @@ from codekavach.parsing.imports import (
     node_builtin_names,
     platform_namespaces,
     platform_roots,
+    python_api_names,
     python_stdlib_names,
     ruby_stdlib_names,
 )
@@ -69,6 +70,12 @@ _IMPORT: Final = re.compile(
     rf"({_DOTTED}(?:\s*,\s*{_DOTTED})*+)"
 )
 _SEPARATOR: Final = re.compile(r"[./\\]+")
+# ``from django.http import HttpRequest, JsonResponse as reply``, or its names in parentheses.
+_IMPORTED: Final = r"[\w$]++(?:\s++as\s++[\w$]++)?+"
+_FROM_IMPORT: Final = re.compile(
+    rf"\bfrom\s++({_DOTTED})\s++import\s++(\([^()]*+|{_IMPORTED}(?:\s*+,\s*+{_IMPORTED})*+)"
+)
+_NAME: Final = re.compile(r"[\w$]+")
 
 
 @cache
@@ -76,6 +83,14 @@ def _standard_packages() -> frozenset[str]:
     names = python_stdlib_names() | node_builtin_names() | ruby_stdlib_names()
     names |= platform_namespaces() | platform_roots()
     return frozenset(name.casefold() for name in names)
+
+
+@cache
+def _exported() -> Mapping[str, frozenset[str]]:
+    return {
+        package.casefold(): frozenset(name.casefold() for name in names)
+        for package, names in python_api_names().items()
+    }
 
 
 def imported_public_words(text: str, packages: Collection[str]) -> frozenset[str]:
@@ -87,6 +102,10 @@ def imported_public_words(text: str, packages: Collection[str]) -> frozenset[str
     package, the words of that package's name are therefore the package's; in any other text they
     are still found. ``text`` and ``packages`` are in lower case. A path counts as far as it is
     known: ``overdraft`` in ``import java.sql.overdraft`` is not among the words.
+
+    The same holds for a name the text imports from a Python package that exports it:
+    ``login_required`` in ``from django.contrib.auth.decorators import login_required``. A name
+    that the package does not export is still found, wherever the import says it comes from.
     """
     paths = [path.strip() for match in _IMPORT.finditer(text) for path in match.group(1).split(",")]
     paths += [match.group(2) for match in _QUOTED_PATH.finditer(text) if "/" in match.group(2)]
@@ -99,7 +118,13 @@ def imported_public_words(text: str, packages: Collection[str]) -> frozenset[str
             if known & standard or any(name in packages for name in known):
                 found.update(parts[:count])
                 break
-    return frozenset(word for part in found for word in re.findall(r"[\w$]+", part))
+    words = {word for part in found for word in _NAME.findall(part)}
+    exported = _exported()
+    for match in _FROM_IMPORT.finditer(text):
+        names = exported.get(match.group(1).split(".", 1)[0])
+        if names is not None:
+            words.update(names.intersection(_NAME.findall(match.group(2))))
+    return frozenset(words)
 
 
 def blank_public_specifiers(text: str, packages: Collection[str]) -> str:

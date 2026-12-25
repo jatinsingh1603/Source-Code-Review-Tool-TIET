@@ -467,6 +467,19 @@ def _is_known_extension(extension: str) -> bool:
     return len(extension) <= _SHORT_EXTENSION or extension.lower() in KNOWN_EXTENSIONS
 
 
+def is_public_ending(text: str) -> bool:
+    """Whether ``text`` is nothing but the ending of a public file type (``.html``, ``.tar.gz``).
+
+    ``name + ".html"`` holds one. It names no file, and every shaped path shows its ending.
+    """
+    dot, *endings = text.split(".")
+    return dot == "" and bool(endings) and all(map(_is_file_type, endings))
+
+
+def _is_file_type(ending: str) -> bool:
+    return ending.lower() in KNOWN_EXTENSIONS or is_public_short_string(ending)
+
+
 def _shape_path(text: str, ctx: _Context) -> str:
     prefix = ""
     rest = text
@@ -491,7 +504,7 @@ def _shape_path(text: str, ctx: _Context) -> str:
 
 
 def _shape_path_segment(segment: str, ctx: _Context) -> str:
-    if segment in ("", ".", "..") or ctx.is_kept_word(segment):
+    if segment in ("", ".", "..") or ctx.is_kept_word(segment) or is_public_ending(segment):
         ctx.keep()
         return segment
     stem, dot, extension = segment.rpartition(".")

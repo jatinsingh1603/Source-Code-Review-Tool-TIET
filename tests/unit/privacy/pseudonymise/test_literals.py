@@ -200,6 +200,20 @@ def test_path_keeps_a_well_known_or_short_extension(name: str) -> None:
     assert shaped(name, "path").endswith(name.rsplit(".", 1)[1])
 
 
+@pytest.mark.parametrize("ending", [".html", ".png", ".tar.gz", "/.HTML"])
+def test_a_bare_file_ending_is_not_the_name_of_a_file(ending: str) -> None:
+    """``name + ".html"``: as a name it went into the vault and blocked every other ``.html``."""
+    generator = PseudonymGenerator(SALT)
+    assert shape_content(ending, "path", generator=generator, allowlist=Allow())[0] == ending
+    assert generator.assignments() == ()
+
+
+@pytest.mark.parametrize("name", [".ledger", ".html.ledger", ".fee", "_list.html"])
+def test_a_dotted_name_that_is_no_public_ending_is_replaced(name: str) -> None:
+    text = shaped(name, "path")
+    assert "ledger" not in text and "fee" not in text and "list" not in text
+
+
 # ---- format ------------------------------------------------------------------------------------
 
 

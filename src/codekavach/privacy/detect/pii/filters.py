@@ -18,6 +18,8 @@ Rules:
 * ``reserved_address`` (IPv4, IPv6): ``0.0.0.0``, ``127.0.0.1``, ``::``, ``::1`` and the
   documentation ranges of RFC 5737 and RFC 3849.
 * ``example_email_domain`` (email): the domain is ``example.com``, ``example.org`` or ``localhost``.
+* ``filled_email`` (email): every word is the filler ``x``, as in ``xxxx+xx@xxxxxxx.xxx``: what a
+  payload shows for an address in a sentence, not an address.
 * ``card_test_number`` (``DOWNGRADE``, credit card): a number the card networks and payment
   gateways publish for testing.
 
@@ -53,6 +55,7 @@ _DOCUMENTATION_V4: Final = tuple(
     ipaddress.ip_network(block) for block in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24")
 )
 _DOCUMENTATION_V6: Final = ipaddress.ip_network("2001:db8::/32")
+_FILLED: Final = re.compile(r"\Ax++(?:[._%+@-]x++)++\Z")
 _EXAMPLE_DOMAINS: Final = frozenset({"example.com", "example.org", "localhost"})
 
 # Numbers the networks and gateways publish for testing (Stripe, PayPal, Braintree and the
@@ -148,6 +151,10 @@ def _is_reserved_address(value: str, context: PiiFilterContext) -> bool:
     )
 
 
+def _is_filled(value: str, _context: PiiFilterContext) -> bool:
+    return _FILLED.fullmatch(value) is not None
+
+
 def _is_example_domain(value: str, _context: PiiFilterContext) -> bool:
     return value.rpartition("@")[2].lower() in _EXAMPLE_DOMAINS
 
@@ -167,6 +174,7 @@ PII_FILTERS: Final[tuple[PiiFilter, ...]] = (
     ),
     PiiFilter("reserved_address", frozenset({"ipv4", "ipv6"}), Verdict.DROP, _is_reserved_address),
     PiiFilter("example_email_domain", frozenset({"email"}), Verdict.DROP, _is_example_domain),
+    PiiFilter("filled_email", frozenset({"email"}), Verdict.DROP, _is_filled),
     PiiFilter("card_test_number", frozenset({"credit_card"}), Verdict.DOWNGRADE, _is_test_card),
 )
 PII_FILTER_NAMES: Final = frozenset(rule.name for rule in PII_FILTERS)

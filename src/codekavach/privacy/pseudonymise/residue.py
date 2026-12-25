@@ -91,9 +91,9 @@ _MORE_KEYWORDS: Final[Mapping[Language, frozenset[str]]] = {
     Language.TYPESCRIPT: frozenset(
         {
             "abstract", "accessor", "assert", "asserts", "boolean", "declare", "implements",
-            "infer", "interface", "keyof", "module", "namespace", "never", "number", "override",
-            "private", "protected", "public", "readonly", "satisfies", "string", "symbol",
-            "unknown",
+            "global", "infer", "interface", "keyof", "module", "namespace", "never", "number",
+            "object", "override", "private", "protected", "public", "readonly", "satisfies",
+            "string", "symbol", "type", "unknown",
         }
     ),
 }  # fmt: skip

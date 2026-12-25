@@ -375,13 +375,20 @@ def test_a_kotlin_labelled_jump_is_not_a_payment_address(jump: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "step", ["actions/checkout@v4", "some-org/deploy-action@main", "npx tool@latest", "acme/x@v12"]
+    "step",
+    [
+        "actions/checkout@v4",
+        "some-org/deploy-action@main",
+        "npx tool@latest",
+        "acme/x@v12",
+        "actions/checkout@xxxxxx",  # as a payload shows @develop
+    ],
 )
 def test_the_version_of_an_action_or_a_package_is_not_a_payment_address(step: str) -> None:
     assert found(f"      - uses: {step}", "upi_id") == []
 
 
-@pytest.mark.parametrize("handle", ["mainbank", "nextpay", "v4bank", "ybl", "okaxis"])
+@pytest.mark.parametrize("handle", ["mainbank", "nextpay", "v4bank", "ybl", "okaxis", "xxbank"])
 def test_a_payment_handle_that_starts_like_a_version_is_still_found(handle: str) -> None:
     assert len(found(f"pay to asha.rao@{handle} today", "upi_id")) == 1
     assert len(found(f"/pay/asha.rao@{handle}", "upi_id")) == 1
