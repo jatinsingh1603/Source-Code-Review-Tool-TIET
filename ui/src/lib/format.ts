@@ -104,6 +104,7 @@ const FRAMEWORK_LABEL: Record<string, string> = {
   nydfs: "NYDFS 23 NYCRR 500",
   "owasp-api-top10": "OWASP API Security Top 10",
   "owasp-masvs": "OWASP MASVS",
+  "owasp-mobile-top10": "OWASP Mobile Top 10",
   "owasp-cicd-top10": "OWASP Top 10 CI/CD Security Risks",
   "owasp-llm-top10": "OWASP Top 10 for LLM Applications",
   "owasp-bla-top10": "OWASP Top 10 for Business Logic Abuse",

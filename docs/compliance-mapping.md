@@ -71,6 +71,7 @@ The lists of weaknesses, and the findings they apply to:
 | OWASP API Security Top 10 2023 | `owasp-api-top10` | code that a network request reaches | OWASP; some derived |
 | OWASP WSTG 4.2 | `owasp-wstg` | code that a network request reaches | derived |
 | OWASP MASVS 2.1.0 | `owasp-masvs` | Swift, and Java or Kotlin in a project with an Android manifest | OWASP (MASWE 1.0.0) |
+| OWASP Mobile Top 10 2024 | `owasp-mobile-top10` | Swift, and Java or Kotlin in a project with an Android manifest | derived |
 | OWASP Top 10 CI/CD Security Risks | `owasp-cicd-top10` | workflow files of GitHub, GitLab, Azure, Bitbucket, CircleCI and Jenkins | derived |
 | OWASP Top 10 for LLM Applications 2025 | `owasp-llm-top10` | code that calls a language model | derived; LLM10 by OWASP |
 | OWASP Top 10 for Business Logic Abuse 2025 | `owasp-bla-top10` | every finding | OWASP; one entry derived |

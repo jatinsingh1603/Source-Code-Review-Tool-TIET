@@ -154,6 +154,13 @@ sources:
     url: "https://github.com/OWASP/masvs/releases/tag/v2.1.0"
     licence: "CC BY-SA 4.0 (identifiers, titles and links only)"
     used_for: "control identifiers and group titles of the MASVS; the CWE numbers that the MASWE gives for each control (https://github.com/OWASP/maswe/releases/tag/v1.0.0)"
+  owasp-mobile-top10:
+    title: "OWASP Mobile Top 10 2024"
+    publisher: "OWASP Foundation"
+    version: "2024 final release (commit f2dc2d6 of 2025-10-08; the publisher keeps it in the folder 2023-risks)"
+    url: "https://github.com/OWASP/www-project-mobile-top-10/tree/master/2023-risks"
+    licence: "CC BY-SA 4.0 (identifiers, titles and links only)"
+    used_for: "identifiers and titles; the CWE numbers are our reading (derived)"
   sei-cert:
     title: "SEI CERT Coding Standards for C, C++ and Java"
     publisher: "Software Engineering Institute, Carnegie Mellon University; for C and Java as named by The MITRE Corporation in the CWE List"
@@ -285,6 +292,7 @@ tables:
   data/compliance/controls.yaml: [pci-dss-4.0.1, iso-27001-2022, nist-sp-800-218, rbi-csf-2016, rbi-md-itgrca-2023, sebi-cscrf-2024, cert-in-directions-2022, dpdp-2023, nist-sp-800-53, aicpa-tsc-2017, cis-controls-8.1, gdpr-2016, dora-2022, nis2-2022, mas-trm-2021, nydfs-500]
   data/standards/owasp-api-top10.yaml: [owasp-api-top10]
   data/standards/owasp-masvs.yaml: [owasp-masvs]
+  data/standards/owasp-mobile-top10.yaml: [owasp-mobile-top10]
   data/standards/sei-cert.yaml: [sei-cert]
   data/standards/cwe-kev-top10.yaml: [cwe-kev-top10]
   data/standards/opencre.yaml: [opencre]

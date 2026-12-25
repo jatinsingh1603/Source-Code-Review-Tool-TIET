@@ -621,7 +621,7 @@ level = "L3"
 # snippet_context_lines = 3
 #~ Include the section showing what left the environment.
 # include_privacy_attestation = true
-#~ Compliance frameworks shown with each finding and in the annex: owasp-top10, owasp-asvs, cwe-top25, capec, pci-dss, iso27001, nist-ssdf; the lists of weaknesses owasp-api-top10, owasp-masvs, owasp-cicd-top10, owasp-llm-top10, owasp-bla-top10, owasp-wstg, owasp-proactive-controls, sei-cert, cwe-1400, cwe-kev-top10, opencre; and rbi, rbi-itgrca, sebi, cert-in, dpdp, nist-800-53, soc2, cis-controls, gdpr, dora, nis2, mas-trm, nydfs, which are draft mappings, shown by title without a clause number.
+#~ Compliance frameworks shown with each finding and in the annex: owasp-top10, owasp-asvs, cwe-top25, capec, pci-dss, iso27001, nist-ssdf; the lists of weaknesses owasp-api-top10, owasp-masvs, owasp-mobile-top10, owasp-cicd-top10, owasp-llm-top10, owasp-bla-top10, owasp-wstg, owasp-proactive-controls, sei-cert, cwe-1400, cwe-kev-top10, opencre; and rbi, rbi-itgrca, sebi, cert-in, dpdp, nist-800-53, soc2, cis-controls, gdpr, dora, nis2, mas-trm, nydfs, which are draft mappings, shown by title without a clause number.
 # compliance = ["owasp-top10", "cwe-top25", "pci-dss", "iso27001", "nist-ssdf"]
 
 #~ SARIF export limits and snippets.

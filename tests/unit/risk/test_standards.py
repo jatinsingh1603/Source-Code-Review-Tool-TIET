@@ -46,6 +46,9 @@ def _ids(kb: KnowledgeBase, framework: str, cwe: int, facts: CodeFacts) -> list[
         ("owasp-api-top10", 639, CodeFacts(request_handler=True), ["API1:2023"]),
         ("owasp-wstg", 89, CodeFacts(request_handler=True), ["WSTG-INPV-05"]),
         ("owasp-masvs", 922, CodeFacts(mobile=True), None),
+        ("owasp-mobile-top10", 798, CodeFacts(mobile=True), ["M1"]),
+        ("owasp-mobile-top10", 295, CodeFacts(mobile=True), ["M5"]),
+        ("owasp-mobile-top10", 327, CodeFacts(mobile=True), ["M10"]),
         ("owasp-cicd-top10", 798, CodeFacts(pipeline=True), ["CICD-SEC-6"]),
         ("owasp-llm-top10", 400, CodeFacts(language_model=True), ["LLM10:2025"]),
     ],
@@ -202,13 +205,30 @@ def test_the_api_list_needs_code_that_a_request_reaches(
     assert "owasp-api-top10" not in _schemes(_rate(tmp_path, secret))
 
 
-def test_the_mobile_list_needs_an_android_project(
-    tmp_path: Path, write: Callable[[str, str], None]
+@pytest.mark.parametrize("framework", ["owasp-masvs", "owasp-mobile-top10"])
+def test_the_mobile_lists_need_an_android_project(
+    tmp_path: Path, write: Callable[[str, str], None], framework: str
 ) -> None:
     write("app/A.java", "class A {}\n")
     candidate = _candidate("app/A.java", language=Language.JAVA, cwe=(922,))
-    assert "owasp-masvs" in _schemes(_rate(tmp_path, candidate, "app/AndroidManifest.xml"))
-    assert "owasp-masvs" not in _schemes(_rate(tmp_path, candidate, "pom.xml"))
+    assert framework in _schemes(_rate(tmp_path, candidate, "app/AndroidManifest.xml"))
+    assert framework not in _schemes(_rate(tmp_path, candidate, "pom.xml"))
+
+
+def test_a_swift_finding_carries_its_mobile_category_and_the_report_prints_it(
+    tmp_path: Path, write: Callable[[str, str], None]
+) -> None:
+    write("ios/Login.swift", "let a = 1\n")
+    finding = _rate(tmp_path, _candidate("ios/Login.swift", language=Language.UNKNOWN, cwe=(295,)))
+    (ref,) = [ref for ref in finding.taxonomy if ref.scheme == "owasp-mobile-top10"]
+    assert (ref.id, ref.version, ref.basis) == ("M5", "2024", "derived")
+    chosen = FindingView.from_finding(finding, report_id="CK-1", frameworks=["owasp-mobile-top10"])
+    assert [(item.framework, item.clause) for item in chosen.compliance] == [
+        ("OWASP Mobile Top 10 2024", "M5")
+    ]
+    rows = _framework([finding], "owasp-mobile-top10").rows
+    assert [row.clause for row in rows] == [f"M{number}" for number in range(1, 11)]
+    assert [row.clause for row in rows if row.report_ids] == ["M5"]
 
 
 MODEL_CODE = [

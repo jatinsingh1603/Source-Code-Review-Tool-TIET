@@ -30,6 +30,7 @@ RELEASE_FILES: Final = (
     "standards/owasp-cicd-top10.yaml",
     "standards/owasp-llm-top10.yaml",
     "standards/owasp-masvs.yaml",
+    "standards/owasp-mobile-top10.yaml",
     "standards/owasp-proactive-controls.yaml",
     "standards/owasp-wstg.yaml",
     "standards/sei-cert.yaml",

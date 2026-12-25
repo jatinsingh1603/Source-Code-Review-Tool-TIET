@@ -239,6 +239,14 @@ TABLES: Final[dict[str, Table]] = {
         "**/*",
         _masvs,
     ),
+    "owasp-mobile-top10": Table(
+        {"title": "OWASP Mobile Top 10", "version": "2024", "applies": "mobile"},
+        "m*.md",
+        _pages(
+            r'^title: "(M\d+): (.+)"$',
+            _site("https://owasp.org/www-project-mobile-top-10/2023-risks/"),
+        ),
+    ),
     "sei-cert": Table(
         {"title": "SEI CERT Coding Standards", "version": "2026-12-22", "applies": "all"},
         "**/*",

@@ -272,6 +272,7 @@
         "nydfs",
         "owasp-api-top10",
         "owasp-masvs",
+        "owasp-mobile-top10",
         "owasp-cicd-top10",
         "owasp-llm-top10",
         "owasp-bla-top10",
@@ -3408,7 +3409,7 @@
           "type": "string"
         },
         "compliance": {
-          "description": "Compliance frameworks shown with each finding and in the annex: owasp-top10, owasp-asvs, cwe-top25, capec, pci-dss, iso27001, nist-ssdf; the lists of weaknesses owasp-api-top10, owasp-masvs, owasp-cicd-top10, owasp-llm-top10, owasp-bla-top10, owasp-wstg, owasp-proactive-controls, sei-cert, cwe-1400, cwe-kev-top10, opencre; and rbi, rbi-itgrca, sebi, cert-in, dpdp, nist-800-53, soc2, cis-controls, gdpr, dora, nis2, mas-trm, nydfs, which are draft mappings, shown by title without a clause number.",
+          "description": "Compliance frameworks shown with each finding and in the annex: owasp-top10, owasp-asvs, cwe-top25, capec, pci-dss, iso27001, nist-ssdf; the lists of weaknesses owasp-api-top10, owasp-masvs, owasp-mobile-top10, owasp-cicd-top10, owasp-llm-top10, owasp-bla-top10, owasp-wstg, owasp-proactive-controls, sei-cert, cwe-1400, cwe-kev-top10, opencre; and rbi, rbi-itgrca, sebi, cert-in, dpdp, nist-800-53, soc2, cis-controls, gdpr, dora, nis2, mas-trm, nydfs, which are draft mappings, shown by title without a clause number.",
           "items": {
             "$ref": "#/$defs/ComplianceFramework"
           },

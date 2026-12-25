@@ -1,10 +1,11 @@
 """The standards that name weaknesses themselves: one table each, in one shared row format.
 
-Owning epic: E29. ``data/standards/*.yaml`` hold the OWASP API, MASVS, CI/CD, LLM, business-logic,
-WSTG and proactive-control lists, the SEI CERT rules, MITRE's list of exploited weaknesses and the
-OpenCRE requirements. A row holds an identifier, a title of at most 200 characters, an address and
-the CWE numbers of the publisher (``cwe``, basis official) or of our own reading (``derived``);
-there is no field for the text of a standard. ``tools/dev/gen_standard_tables.py`` writes them.
+Owning epic: E29. ``data/standards/*.yaml`` hold the OWASP API, MASVS, mobile, CI/CD, LLM,
+business-logic, WSTG and proactive-control lists, the SEI CERT rules, MITRE's list of exploited
+weaknesses and the OpenCRE requirements. A row holds an identifier, a title of at most 200
+characters, an address and the CWE numbers of the publisher (``cwe``, basis official) or of our own
+reading (``derived``); there is no field for the text of a standard.
+``tools/dev/gen_standard_tables.py`` writes them.
 
 A list about one kind of code applies to findings in such code only: a broken object level
 authorisation is an API risk when a request can reach it, and not in a command-line tool, and

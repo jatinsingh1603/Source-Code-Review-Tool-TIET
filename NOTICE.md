@@ -63,7 +63,7 @@ Published by the OWASP Foundation under the Creative Commons Attribution-ShareAl
 the text of the documents.
 ```
 
-### OWASP API Security Top 10, MASVS and MASWE, WSTG, Top 10 CI/CD Security Risks, Top 10 for LLM Applications, Top 10 Proactive Controls
+### OWASP API Security Top 10, MASVS and MASWE, Mobile Top 10, WSTG, Top 10 CI/CD Security Risks, Top 10 for LLM Applications, Top 10 Proactive Controls
 
 Used for identifiers and titles of risks, controls and tests, and links (`data/standards/`). Source: <https://owasp.org/projects/>
 

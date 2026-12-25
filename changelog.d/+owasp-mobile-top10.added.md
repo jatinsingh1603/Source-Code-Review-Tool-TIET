@@ -1,0 +1,1 @@
+Findings in Swift code, and in Java and Kotlin code of a project with an Android manifest, carry their category of the OWASP Mobile Top 10 2024. The list names no CWE numbers, so the mapping is our reading and is marked as derived. Select `owasp-mobile-top10` in `reporting.compliance` to show it in the report; the default selection is unchanged.
