@@ -21,6 +21,8 @@ from dataclasses import dataclass, field
 from typing import Final
 
 from codekavach.analysis.authz import words
+from codekavach.analysis.authz.asked import reached
+from codekavach.analysis.authz.selects import selecting
 from codekavach.analysis.authz.values import Values, lets_strangers_pass, library_name
 from codekavach.analysis.taint.catalogue import Binding
 from codekavach.analysis.taint.ir import (
@@ -30,6 +32,7 @@ from codekavach.analysis.taint.ir import (
     Call,
     Const,
     Expr,
+    Goto,
     IRFunction,
     Loop,
     Op,
@@ -197,13 +200,27 @@ class _Reader:
                     elif isinstance(stmt, Call):
                         self._call(stmt)
                     elif isinstance(stmt, Branch):
-                        self._decides(self.value(stmt.condition))
+                        labels = self.value(stmt.condition)
+                        if labels and self._matters(stmt):
+                            self._decides(labels)
                     elif isinstance(stmt, Return) and stmt.value is not None:
                         returns |= self.value(stmt.value)
         for name in self._pending:  # a callback nobody was seen to call still runs
             self._run((self.path, name), {}, inline=True)
         self.flow.returns = self._few(returns)
         self.flow.checks = list(dict.fromkeys(self.flow.checks))
+
+    def _matters(self, branch: Branch) -> bool:
+        """Whether the two sides of a condition do anything but write a line to a log."""
+        then = reached(self.function, [branch.then_block], handlers=False)
+        other = reached(self.function, [branch.else_block], handlers=False)
+        return any(
+            not isinstance(stmt, Goto)
+            and not (isinstance(stmt, Call) and words.only_logs(stmt.callee.text))
+            for block in self.function.blocks
+            if block.id in then ^ other
+            for stmt in block.stmts
+        )
 
     @staticmethod
     def _few(labels: Iterable[Label]) -> Labels:
@@ -421,7 +438,8 @@ class _Reader:
         receiver = NOTHING if call.receiver is None else self.place(call.receiver)
         arguments = [self.value(value) for value in call.args]
         arguments += [self.value(value) for _, value in call.kwargs]
-        given = frozenset().union(*arguments)
+        selected = selecting(call, self.flows.values.made(self.path, self.function).get)
+        given = frozenset().union(*(self.value(value) for value in selected))
         name = call.callee.text.removeprefix("new ")
         first = (words.words(name) or ("",))[0]
         key = key_of(call)
@@ -442,6 +460,10 @@ class _Reader:
         if name == f"{self.receiver}.get_object":  # the one record a class view of Django shows
             given = frozenset({Label("param", self.receiver or "", ("kwargs",))})
             return self._record(call, "", NOTHING, given)
+        if (
+            first in words.ARRANGE and call.receiver is not None
+        ):  # ``order_by(user.locale)`` selects no record
+            return receiver
         if self._is_lookup(call, first, given):
             self._callbacks(call, NOTHING)
             return self._record(call, first, receiver, given)
