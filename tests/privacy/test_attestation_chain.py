@@ -296,6 +296,7 @@ def test_a_changed_payload_breaks_the_attestation_and_leaves_no_term_check(
     made = build_attestation(layout, scan.id, settings)
     assert made.chain_status == "broken" and "a stored payload was changed" in made.attestation_text
     assert "3 sanitised payload(s)" in made.attestation_text
+    assert "not checked (a stored payload could not be read)" in made.attestation_text
     assert "0 occurrences" not in made.attestation_text and not made.zero_leak.terms_checked
     assert made.privacy_score is not None and made.privacy_score <= 50
     # The other scans of the project keep their own verdict.
