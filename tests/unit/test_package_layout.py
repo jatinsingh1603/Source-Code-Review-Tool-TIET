@@ -849,6 +849,7 @@ ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
         "codekavach.privacy.attestation",
         "codekavach.privacy.chain",
         "codekavach.privacy.vault_admin",
+        "codekavach.privacy.detect.secrets.context",
         "codekavach.privacy.detect.secrets.fragments",
         "codekavach.server.provider_keys",
         "codekavach.server.vault_access",
