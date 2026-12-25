@@ -13,10 +13,10 @@
 <text x="52" y="104.0" text-anchor="end" fill="#475569">0.8</text>
 <line x1="60" x2="700" y1="50.0" y2="50.0" stroke="#e5e7eb"/>
 <text x="52" y="54.0" text-anchor="end" fill="#475569">1.0</text>
-<rect x="92.0" y="119.8" width="117.8" height="180.2" fill="#2563eb"><title>privacy score / 100 L2: 0.721</title></rect>
+<rect x="92.0" y="115.5" width="117.8" height="184.5" fill="#2563eb"><title>privacy score / 100 L2: 0.738</title></rect>
 <rect x="220.0" y="82.6" width="117.8" height="217.4" fill="#16a34a"><title>detection F1 L2: 0.870</title></rect>
 <text x="220.0" y="318" text-anchor="middle" fill="#111827">L2</text>
-<rect x="412.0" y="107.3" width="117.8" height="192.7" fill="#2563eb"><title>privacy score / 100 L3: 0.771</title></rect>
+<rect x="412.0" y="97.5" width="117.8" height="202.5" fill="#2563eb"><title>privacy score / 100 L3: 0.810</title></rect>
 <rect x="540.0" y="82.6" width="117.8" height="217.4" fill="#16a34a"><title>detection F1 L3: 0.870</title></rect>
 <text x="540.0" y="318" text-anchor="middle" fill="#111827">L3</text>
 <rect x="60" y="350" width="12" height="12" fill="#2563eb"/>

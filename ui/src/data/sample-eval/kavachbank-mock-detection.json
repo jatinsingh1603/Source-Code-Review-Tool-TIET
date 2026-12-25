@@ -409,7 +409,7 @@
         }
       },
       "duplicates": 0,
-      "duration_s": 5.52,
+      "duration_s": 9.31,
       "findings": 58,
       "in_scope_findings": 13,
       "level": null,
@@ -851,7 +851,7 @@
         }
       },
       "duplicates": 0,
-      "duration_s": 6.62,
+      "duration_s": 11.51,
       "findings": 58,
       "in_scope_findings": 13,
       "level": "L1",
@@ -879,9 +879,9 @@
         ],
         "tp": 10
       },
-      "prepared": 13,
+      "prepared": 41,
       "provider": "mock",
-      "reviewed": 13,
+      "reviewed": 41,
       "skipped_reason": null
     },
     {
@@ -1293,7 +1293,7 @@
         }
       },
       "duplicates": 0,
-      "duration_s": 7.02,
+      "duration_s": 11.34,
       "findings": 58,
       "in_scope_findings": 13,
       "level": "L2",
@@ -1321,9 +1321,9 @@
         ],
         "tp": 10
       },
-      "prepared": 13,
+      "prepared": 41,
       "provider": "mock",
-      "reviewed": 13,
+      "reviewed": 41,
       "skipped_reason": null
     },
     {
@@ -1735,7 +1735,7 @@
         }
       },
       "duplicates": 0,
-      "duration_s": 5.81,
+      "duration_s": 12.42,
       "findings": 58,
       "in_scope_findings": 13,
       "level": "L3",
@@ -1763,9 +1763,9 @@
         ],
         "tp": 10
       },
-      "prepared": 13,
+      "prepared": 41,
       "provider": "mock",
-      "reviewed": 13,
+      "reviewed": 41,
       "skipped_reason": null
     },
     {
@@ -2177,7 +2177,7 @@
         }
       },
       "duplicates": 0,
-      "duration_s": 5.26,
+      "duration_s": 8.89,
       "findings": 58,
       "in_scope_findings": 13,
       "level": "L4",
@@ -2247,9 +2247,9 @@
   },
   "provenance": {
     "command": "codekavach eval detection --dataset kavachbank --provider mock --level L1 --level L2 --level L3 --level L4",
-    "commit": "901313a3501a49d1b924f84e5b93cc5aaf32d6a2",
-    "dataset_sha256": "d09622fde40522402117b718f07f0becd64b02b44c39d5fba5a93d5662e2cabd",
-    "generated_at": "2026-12-24T12:30:31+00:00",
+    "commit": "adb0715559e37aafe65de4727f02b38006033b78",
+    "dataset_sha256": "3fc600639f83e69b1ff3467677a6524f2bf3f66fe1a24e7b57878116ae83985d",
+    "generated_at": "2026-12-25T06:19:49+00:00",
     "seeds": {
       "bootstrap": 20260101,
       "scan_salt": "fixed evaluation salt"

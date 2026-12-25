@@ -1,0 +1,1 @@
+The published leakage results are repeated with the wider set of planted values. Told nothing, L1 lets 10 of 18 planted business terms out and none of 20 secrets; L2 to L4 let nothing out. In the outside benchmark L1 lets 672 of 794 marked names out, 27 fewer than before: the API keys in Dockerfiles.

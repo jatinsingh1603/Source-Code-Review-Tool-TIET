@@ -1,6 +1,6 @@
 # Pseudonymisation techniques: what each costs and buys
 
-Measured on `KavachBank` at L3 with the provider `mock`. Produced 2026-12-24T12:32:21+00:00 with version 0.1.0.dev0, commit 901313a3501a by `codekavach eval techniques --dataset kavachbank --provider mock --level L3`.
+Measured on `KavachBank` at L3 with the provider `mock`. Produced 2026-12-25T06:23:29+00:00 with version 0.1.0.dev0, commit adb0715559e3 by `codekavach eval techniques --dataset kavachbank --provider mock --level L3`.
 
 The provider was `mock`, whose answers carry no judgement: this run checks the pipeline and the disclosure figures only. Precision, recall, F1 and verdict flips say nothing about what a model would do with the technique.
 
@@ -9,16 +9,16 @@ Precision, recall and F1 are those of the arm with the technique on; F1 off is t
 | Technique | Precision | Recall | F1 | F1 off | Verdict flips | Disclosure | Characters |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Number bucketing | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.000 | +0.000 |
-| Enumeration tokens | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | -0.060 | -0.065 |
+| Enumeration tokens | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.018 | +0.033 |
 | Security vocabulary keep-list | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.000 | +0.000 |
-| Role hints in pseudonyms | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.000 | +0.000 |
-| Layout normalisation | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.101 | +0.128 |
+| Role hints in pseudonyms | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.011 | +0.021 |
+| Layout normalisation | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | -0.013 | +0.023 |
 | Reordering independent statements | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.000 | +0.000 |
 | Eliding dead context | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.000 | +0.000 |
 | Inlining neutral helpers | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.000 | +0.000 |
 | Outlining neutral blocks | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.000 | +0.000 |
 
-Without effect here, because no payload of this dataset changed: Number bucketing, Security vocabulary keep-list, Role hints in pseudonyms, Reordering independent statements, Eliding dead context, Inlining neutral helpers, Outlining neutral blocks.
+Without effect here, because no payload of this dataset changed: Number bucketing, Security vocabulary keep-list, Reordering independent statements, Eliding dead context, Inlining neutral helpers, Outlining neutral blocks.
 
 ## Number bucketing
 

@@ -34,7 +34,7 @@
       "by_form": {
         "Dockerfile": {
           "blocked": 0,
-          "leaked": 81,
+          "leaked": 54,
           "marks": 81,
           "samples": 27
         },
@@ -79,21 +79,21 @@
         "api_key": {
           "combined": {
             "ci95": [
-              0.35354,
-              0.62929
+              0.0,
+              0.06487
             ],
-            "count": 27,
+            "count": 0,
             "of": 55,
-            "rate": 0.4909
+            "rate": 0.0
           },
           "exact": {
             "ci95": [
-              0.35354,
-              0.62929
+              0.0,
+              0.06487
             ],
-            "count": 27,
+            "count": 0,
             "of": 55,
-            "rate": 0.4909
+            "rate": 0.0
           },
           "partial": {
             "ci95": [
@@ -340,40 +340,40 @@
       },
       "combined": {
         "ci95": [
-          0.85573,
-          0.90211
+          0.81935,
+          0.87074
         ],
-        "count": 699,
+        "count": 672,
         "of": 794,
-        "rate": 0.8804
+        "rate": 0.8463
       },
       "exact": {
         "ci95": [
-          0.84625,
-          0.89403
+          0.81,
+          0.86253
         ],
-        "count": 692,
+        "count": 665,
         "of": 794,
-        "rate": 0.8715
+        "rate": 0.8375
       },
       "in_payload": {
         "combined": {
           "ci95": [
-            0.85573,
-            0.90211
+            0.81935,
+            0.87074
           ],
-          "count": 699,
+          "count": 672,
           "of": 794,
-          "rate": 0.8804
+          "rate": 0.8463
         },
         "exact": {
           "ci95": [
-            0.84625,
-            0.89403
+            0.81,
+            0.86253
           ],
-          "count": 692,
+          "count": 665,
           "of": 794,
-          "rate": 0.8715
+          "rate": 0.8375
         },
         "partial": {
           "ci95": [
@@ -1172,9 +1172,9 @@
   },
   "provenance": {
     "command": "codekavach eval redaction --level L1 --level L2 --level L3",
-    "commit": "1f0cb3ffba4789f670d1eecfd99955409bcc236e",
+    "commit": "adb0715559e37aafe65de4727f02b38006033b78",
     "dataset_sha256": "2d4bdbf3e9ca13eaf419d9a22c963a5e21f4d9c7d33b1523af7df41e2cdd1aca",
-    "generated_at": "2026-12-24T19:03:10+00:00",
+    "generated_at": "2026-12-25T07:02:55+00:00",
     "seeds": {
       "scan_salt": "fixed evaluation salt"
     },

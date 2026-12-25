@@ -52,38 +52,38 @@ The project measures rather than asserts. The evaluation harness (see the [Evalu
 - **Identifier recovery**, **sector inference** and **slice stitching**: how much of the real code base an observer could rebuild from the payloads.
 - **A privacy score per scan**, with each component labelled as measured, indicative or not computed.
 
-Three results of 24 December 2026, all offline with the mock provider. The commands, the full files and what changed since earlier versions of this page are in [`docs/research/results/`](../research/results/README.md).
+Three results of 25 December 2026, all offline with the mock provider. The commands, the full files and what changed since earlier versions of this page are in [`docs/research/results/`](../research/results/README.md).
 
 **What got out of the planted values.** Arm: **blind**: the tool was told of no business term, as with a client who has listed none. KavachBank with values that were made up when the run started; each cell is what got out, of the values in the code the payloads were made from, with the 95 percent interval.
 
 | Level | Canary gate | Secrets | Personal data | Business terms |
 |-------|-------------|---------|---------------|----------------|
-| L1 | **fail** | 0 of 11 (at most 28.5%) | 0 of 9 (at most 33.6%) | 8 of 16 (50.0%, 24.7% to 75.3%) |
-| L2 | pass | 0 of 11 (at most 28.5%) | 0 of 9 (at most 33.6%) | 0 of 16 (at most 20.6%) |
-| L3 | pass | 0 of 11 (at most 28.5%) | 0 of 9 (at most 33.6%) | 0 of 12 (at most 26.5%) |
-| L4 | pass | 0 of 11 (at most 28.5%) | 0 of 9 (at most 33.6%) | 0 of 12 (at most 26.5%) |
+| L1 | **fail** | 0 of 20 (at most 16.8%) | 0 of 11 (at most 28.5%) | 10 of 18 (55.6%, 30.8% to 78.5%) |
+| L2 | pass | 0 of 20 (at most 16.8%) | 0 of 11 (at most 28.5%) | 0 of 18 (at most 18.5%) |
+| L3 | pass | 0 of 19 (at most 17.6%) | 0 of 11 (at most 28.5%) | 0 of 15 (at most 21.8%) |
+| L4 | pass | 0 of 14 (at most 23.2%) | 0 of 9 (at most 33.6%) | 0 of 12 (at most 26.5%) |
 
-L1 fails. It removes secrets, personal data and *listed* terms and keeps comments, texts and names, so business terms that nobody had listed go out: half of those in the code that was sent. A word that stands in many places of the code is recognised as a business word without a list; of the nine terms made up for this run, the eight that stand in one place went out, and the ninth, a variable that is used again, did not. Earlier versions of this page said that L1 passes; that run had given the tool the list of planted terms. With the list supplied, L1 passes again, which says only that a listed term is found. **Do not use L1 with a remote provider for code whose vocabulary is confidential unless the term list is complete.** From L2 up comments and names are replaced, and no planted value got out. The samples are small: none of 12 does not rule out a rate of 26 percent.
+L1 fails. It removes secrets, personal data and *listed* terms and keeps comments, texts and names, so business terms that nobody had listed go out: more than half of those in the code that was sent. A word that stands in many places of the code is recognised as a business word without a list; of the eleven terms made up for this run, the ten that stand in one place went out, and the eleventh, a variable that is used again, did not. Earlier versions of this page said that L1 passes; that run had given the tool the list of planted terms. With the list supplied, L1 passes again, which says only that a listed term is found. **Do not use L1 with a remote provider for code whose vocabulary is confidential unless the term list is complete.** From L2 up comments and names are replaced, and no planted value got out. The samples are small: none of 12 does not rule out a rate of 26 percent. At L1 a secret is removed when its form, its name or the words beside it give it away; a password that nothing names, such as the third argument of a call, is sent, and no such value is among those planted.
 
 **What an attacker reads from the payloads.** Arm: **blind**, from L2 up, since no attack is run on a level that leaks.
 
 | Level | Identifier recovery | Code coverage | Pairs linkable | Payloads that point to the project |
 |-------|--------------------:|--------------:|---------------:|---------------------------:|
-| L2 | 0.22 | 0.49 | 0.44 | 1.00 |
-| L3 | 0.38 | 0.14 | 0.35 | 0.77 |
+| L2 | 0.24 | 0.49 | 0.18 | 1.00 |
+| L3 | 0.33 | 0.14 | 0.15 | 0.85 |
 | L4 | not measured | 0.00 | 0.00 | not measured |
 
-L3 sends less than half of the lines that L2 sends (169 against 429, of 919). It is not lower than L2 in every column: 16 of the 42 project names in the code it sends can still be read, whole or in part, against 19 of 88 at L2, because the names of public libraries stay in clear and some project names share their words (`fetchPartnerRate` and `fetch`). The last column is the share of payloads that single out this project among 59 public ones for a reader who already has its code: **hiding names does not hide a project whose source is known**, because its structure is still there. L4 sends abstract facts instead of code.
+L3 sends about half of the lines that L2 sends (291 against 554, of 955). It is not lower than L2 in every column: 14 of the 42 project names in the code it sends can still be read, whole or in part, against 21 of 88 at L2, because the names of public libraries stay in clear and some project names share their words (`fetchPartnerRate` and `fetch`). The last column is the share of payloads that single out this project among 59 public ones for a reader who already has its code: **hiding names does not hide a project whose source is known**, because its structure is still there. L4 sends abstract facts instead of code.
 
 **Somebody else's code.** Arm: **blind**. The 300 code samples of workload 4 of the LLM-Redactor benchmark, in which its authors marked every private name ([RESOURCE.md](../../RESOURCE.md)), run through detection, redaction, pseudonymisation and the guard. A cell counts marks in the samples that were not blocked.
 
 | Level | Leaked exactly | Leaked in part | Either | Samples blocked |
 |-------|----------------|----------------|--------|-----------------|
-| L1 | 692 of 794 (87.2%, 84.6% to 89.4%) | 7 of 794 (0.9%, 0.4% to 1.8%) | 699 of 794 (88.0%, 85.6% to 90.2%) | 81 of 300 (27.0%, 22.1% to 32.4%) |
+| L1 | 665 of 794 (83.8%, 81.0% to 86.3%) | 7 of 794 (0.9%, 0.4% to 1.8%) | 672 of 794 (84.6%, 81.9% to 87.1%) | 81 of 300 (27.0%, 22.1% to 32.4%) |
 | L2 | 0 of 794 (at most 0.5%) | 0 of 794 (at most 0.5%) | 0 of 794 (at most 0.5%) | 81 of 300 (27.0%, 22.1% to 32.4%) |
 | L3 | 0 of 794 (at most 0.5%) | 0 of 794 (at most 0.5%) | 0 of 794 (at most 0.5%) | 81 of 300 (27.0%, 22.1% to 32.4%) |
 
-At L1 nearly nine of ten marked names went out: L1 keeps names by design. From L2 up none did, in the samples that gave a payload. **About a quarter of the samples gave none**: 81 are GraphQL schemas, logs and Markdown texts, which CodeKavach does not prepare for a model. A blocked sample leaks nothing and is not reviewed either, so it is counted apart and its names are in no rate: the zero at L2 stands for 794 of the 1,118 marked names.
+At L1 more than eight of ten marked names went out: L1 keeps names by design. The day before, 27 of the 55 API keys were among them, all in `ENV` lines of Dockerfiles; that was a fault of L1 and not its design. It was found in this benchmark and mended, so that none of the 55 goes out now no longer says how L1 does on keys it has not met. From L2 up none did, in the samples that gave a payload. **About a quarter of the samples gave none**: 81 are GraphQL schemas, logs and Markdown texts, which CodeKavach does not prepare for a model. A blocked sample leaks nothing and is not reviewed either, so it is counted apart and its names are in no rate: the zero at L2 stands for 794 of the 1,118 marked names.
 
 These figures come from one small synthetic project, one synthetic benchmark and attackers without a language model. They show where the protection holds and where it does not on this material; they do not show that the figures generalise. An attack by a language model is built (`--attacker-provider`) and no run with one is published yet, so nothing here says how many names a good model would guess.
 
