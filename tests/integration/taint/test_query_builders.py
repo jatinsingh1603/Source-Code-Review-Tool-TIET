@@ -28,6 +28,7 @@ TEXT = '"u.a = \'" + req.query.q + "\'"'
 MONGO = "const { MongoClient, ObjectId } = require('mongodb');\n"
 MONGOOSE = "const mongoose = require('mongoose');\nconst User = mongoose.model('User');\n"
 ALCHEMY = "from sqlalchemy import select, text, update\nfrom sqlalchemy.orm import Session\n"
+SQLITE = "import sqlite3\nconnection = sqlite3.connect('a.db')\n"
 LONG = ".filter(status_of_the_order=1)" * 20  # a chain longer than a kept callee
 DJANGO = "from django.db.models.expressions import RawSQL\nfrom shop.models import User\n"
 
@@ -201,6 +202,15 @@ RAW: dict[str, tuple[str, dict[str, str]]] = {
         SQL,
         python("import sqlite3\n", "query = 'x' + q\nsqlite3.connect('a.db').execute(query)"),
     ),
+    "sqlite_script_of_a_cursor": (
+        SQL,
+        python(SQLITE, "cursor = connection.cursor()\ncursor.executescript('delete ' + q)"),
+    ),
+    "sqlite_script_of_a_connection": (SQL, python(SQLITE, "connection.executescript('x' + q)")),
+    "sqlite_script_chained": (
+        SQL,
+        python("import sqlite3\n", "sqlite3.connect('a.db').executescript('x' + q)"),
+    ),
     "psycopg_chained": (
         SQL,
         python("import psycopg2\n", "psycopg2.connect('a').cursor().execute('x' + q)"),
@@ -286,6 +296,9 @@ CLEAN: dict[str, dict[str, str]] = {
         "from psycopg2 import sql\n",
         "db.cursor().execute(sql.SQL('x {}').format(sql.Literal(q)))",
         "db",
+    ),
+    "sqlite_script_with_a_number": python(
+        SQLITE, "connection.executescript(f'delete from t where a = {int(q)}')"
     ),
     "sqlite_chained_values": python(
         "import sqlite3\n", "sqlite3.connect('a.db').execute('select ?', (q,))"
