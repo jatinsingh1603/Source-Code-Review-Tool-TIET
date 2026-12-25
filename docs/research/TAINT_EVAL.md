@@ -65,6 +65,11 @@ A flow through one of these is missed, so the absence of a taint finding is not 
 * in the languages with declared types, what reflection, an annotation processor or a generated
   class adds (a Lombok accessor is followed as a getter, a mapper that is generated at build time is
   not), and the text of a query that an annotation or an XML mapping holds;
+* a method with a common name (`get`, `fetch`, `run`) on an object of a Python or JavaScript library
+  when neither the code nor an annotation says where the object was made, as for a parameter without
+  one, unless the text of a query is written out in the call or in the same function;
+* a library that no catalogue names; [the list of dangerous calls](../reference/rule-coverage.md#dangerous-calls)
+  says which are known. Cypher (Neo4j), Elasticsearch and Redis scripts are not;
 * the request message of a gRPC method, which no source or entry point of the catalogues names;
 * in PHP, a variable that one file sets and another uses after `include`, variable variables,
   `extract`, `$GLOBALS`, a method whose name is computed, and what a Blade or Twig template prints;

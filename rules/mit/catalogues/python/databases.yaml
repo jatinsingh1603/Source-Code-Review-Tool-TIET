@@ -1,0 +1,101 @@
+id: python.databases
+language: python
+framework: databases
+documentation:
+  - https://docs.python.org/3/library/sqlite3.html
+  - https://peps.python.org/pep-0249/
+  - https://www.psycopg.org/docs/cursor.html
+  - https://www.psycopg.org/docs/extras.html
+  - https://www.psycopg.org/psycopg3/docs/api/cursors.html
+  - https://magicstack.github.io/asyncpg/current/api/index.html
+  - https://aiosqlite.omnilib.dev/en/stable/api.html
+  - https://www.encode.io/databases/database_queries/
+  - https://mysqlclient.readthedocs.io/user_guide.html
+  - https://python-oracledb.readthedocs.io/en/latest/api_manual/cursor.html
+  - https://docs.snowflake.com/en/developer-guide/python-connector/python-connector-api
+  - https://clickhouse.com/docs/integrations/language-clients/python/driver-api
+  - https://cloud.google.com/python/docs/reference/bigquery/latest/google.cloud.bigquery.client.Client
+  - https://spark.apache.org/docs/latest/api/python/reference/pyspark.sql/api/pyspark.sql.SparkSession.sql.html
+  - https://pandas.pydata.org/docs/reference/api/pandas.read_sql.html
+  - https://docs.datastax.com/en/developer/python-driver/3.29/api/cassandra/query/index.html
+  - https://docs.peewee-orm.com/en/latest/peewee/api.html
+  - https://tortoise.github.io/connections.html
+  - https://docs.ponyorm.org/api_reference.html
+  - https://pymongo.readthedocs.io/en/stable/api/pymongo/collection.html
+  - https://motor.readthedocs.io/en/stable/api-asyncio/asyncio_motor_collection.html
+  - https://flask-pymongo.readthedocs.io/en/latest/
+sinks:
+  # PEP 249: a cursor of any driver. sqlite3, aiosqlite and psycopg have these on a connection too
+  - {id: python.sink.sql.cursor-execute, symbol: sqlite3.Cursor.execute, arg: 0, context: sql, kwargs: [query, statement, operation, sql]}
+  - {id: python.sink.sql.cursor-executemany, symbol: sqlite3.Cursor.executemany, arg: 0, context: sql, kwargs: [query, statement, operation, sql]}
+  - {id: python.sink.sql.cursor-executescript, symbol: sqlite3.Cursor.executescript, arg: 0, context: sql}
+  # psycopg 2 and 3
+  - {id: python.sink.sql.psycopg2-copy-expert, symbol: psycopg2.extensions.cursor.copy_expert, arg: 0, context: sql, kwargs: [sql], requires: [psycopg2]}
+  - {id: python.sink.sql.psycopg2-execute-values, symbol: psycopg2.extras.execute_values, arg: 1, context: sql, kwargs: [sql]}
+  - {id: python.sink.sql.psycopg2-execute-batch, symbol: psycopg2.extras.execute_batch, arg: 1, context: sql, kwargs: [sql]}
+  - {id: python.sink.sql.psycopg-copy, symbol: psycopg.Cursor.copy, arg: 0, context: sql, kwargs: [statement], needs_type: true, made_by: [psycopg.connect.cursor, psycopg.Connection.connect.cursor, psycopg.AsyncConnection.connect.cursor, psycopg.AsyncCursor], requires: [psycopg]}
+  - {id: python.sink.sql.psycopg-stream, symbol: psycopg.Cursor.stream, arg: 0, context: sql, kwargs: [query], needs_type: true, made_by: [psycopg.connect.cursor, psycopg.Connection.connect.cursor, psycopg.AsyncConnection.connect.cursor, psycopg.AsyncCursor], requires: [psycopg]}
+  # asyncpg
+  - {id: python.sink.sql.asyncpg-fetch, symbol: asyncpg.Connection.fetch, arg: 0, context: sql, kwargs: [query], needs_type: true, made_by: [asyncpg.connect, asyncpg.create_pool, asyncpg.create_pool.acquire, asyncpg.Pool, asyncpg.Pool.acquire, asyncpg.pool.Pool, asyncpg.pool.Pool.acquire, asyncpg.connection.Connection], requires: [asyncpg]}
+  - {id: python.sink.sql.asyncpg-fetchrow, symbol: asyncpg.Connection.fetchrow, arg: 0, context: sql, kwargs: [query], requires: [asyncpg]}
+  - {id: python.sink.sql.asyncpg-fetchval, symbol: asyncpg.Connection.fetchval, arg: 0, context: sql, kwargs: [query], requires: [asyncpg]}
+  - {id: python.sink.sql.asyncpg-cursor, symbol: asyncpg.Connection.cursor, arg: 0, context: sql, kwargs: [query], needs_type: true, made_by: [asyncpg.connect, asyncpg.create_pool, asyncpg.create_pool.acquire, asyncpg.Pool, asyncpg.Pool.acquire, asyncpg.pool.Pool, asyncpg.pool.Pool.acquire, asyncpg.connection.Connection], requires: [asyncpg]}
+  - {id: python.sink.sql.asyncpg-prepare, symbol: asyncpg.Connection.prepare, arg: 0, context: sql, kwargs: [query], needs_type: true, made_by: [asyncpg.connect, asyncpg.create_pool, asyncpg.create_pool.acquire, asyncpg.Pool, asyncpg.Pool.acquire, asyncpg.pool.Pool, asyncpg.pool.Pool.acquire, asyncpg.connection.Connection], requires: [asyncpg]}
+  - {id: python.sink.sql.asyncpg-copy-from-query, symbol: asyncpg.Connection.copy_from_query, arg: 0, context: sql, kwargs: [query], requires: [asyncpg]}
+  # aiosqlite
+  - {id: python.sink.sql.aiosqlite-execute-fetchall, symbol: aiosqlite.Connection.execute_fetchall, arg: 0, context: sql, kwargs: [sql], requires: [aiosqlite]}
+  - {id: python.sink.sql.aiosqlite-execute-insert, symbol: aiosqlite.Connection.execute_insert, arg: 0, context: sql, kwargs: [sql], requires: [aiosqlite]}
+  # databases
+  - {id: python.sink.sql.databases-fetch-all, symbol: databases.Database.fetch_all, arg: 0, context: sql, kwargs: [query], requires: [databases]}
+  - {id: python.sink.sql.databases-fetch-one, symbol: databases.Database.fetch_one, arg: 0, context: sql, kwargs: [query], requires: [databases]}
+  - {id: python.sink.sql.databases-fetch-val, symbol: databases.Database.fetch_val, arg: 0, context: sql, kwargs: [query], requires: [databases]}
+  - {id: python.sink.sql.databases-iterate, symbol: databases.Database.iterate, arg: 0, context: sql, kwargs: [query], needs_type: true, requires: [databases]}
+  # a connection of the MySQL drivers sends a query as it is
+  - {id: python.sink.sql.mysql-connection-query, symbol: MySQLdb.connections.Connection.query, arg: 0, context: sql, needs_type: true, made_by: [MySQLdb.connect, pymysql.connect, pymysql.Connection, pymysql.connections.Connection], kwargs: [sql], requires: [MySQLdb, pymysql]}
+  # python-oracledb and cx_Oracle
+  - {id: python.sink.sql.oracle-prepare, symbol: oracledb.Cursor.prepare, arg: 0, context: sql, kwargs: [statement], needs_type: true, made_by: [oracledb.connect.cursor, oracledb.create_pool.acquire.cursor, cx_Oracle.connect.cursor], requires: [oracledb, cx_Oracle]}
+  - {id: python.sink.sql.oracle-parse, symbol: oracledb.Cursor.parse, arg: 0, context: sql, kwargs: [statement], needs_type: true, made_by: [oracledb.connect.cursor, oracledb.create_pool.acquire.cursor, cx_Oracle.connect.cursor], requires: [oracledb, cx_Oracle]}
+  # data warehouses and analytics
+  - {id: python.sink.sql.snowflake-execute-string, symbol: snowflake.connector.SnowflakeConnection.execute_string, arg: 0, context: sql, kwargs: [sql_text], requires: [snowflake]}
+  - {id: python.sink.sql.snowflake-execute-async, symbol: snowflake.connector.cursor.SnowflakeCursor.execute_async, arg: 0, context: sql, requires: [snowflake]}
+  - {id: python.sink.sql.clickhouse-query, symbol: clickhouse_connect.driver.client.Client.query, arg: 0, context: sql, kwargs: [query], needs_type: true, made_by: [clickhouse_connect.get_client, clickhouse_connect.get_async_client], requires: [clickhouse_connect]}
+  - {id: python.sink.sql.clickhouse-command, symbol: clickhouse_connect.driver.client.Client.command, arg: 0, context: sql, kwargs: [cmd], needs_type: true, made_by: [clickhouse_connect.get_client, clickhouse_connect.get_async_client], requires: [clickhouse_connect]}
+  - {id: python.sink.sql.clickhouse-raw-query, symbol: clickhouse_connect.driver.client.Client.raw_query, arg: 0, context: sql, kwargs: [query], requires: [clickhouse_connect]}
+  - {id: python.sink.sql.bigquery-query, symbol: google.cloud.bigquery.Client.query, arg: 0, context: sql, kwargs: [query], needs_type: true, made_by: [google.cloud.bigquery.client.Client], requires: [google]}
+  - {id: python.sink.sql.bigquery-query-and-wait, symbol: google.cloud.bigquery.Client.query_and_wait, arg: 0, context: sql, kwargs: [query], requires: [google]}
+  - {id: python.sink.sql.spark-sql, symbol: pyspark.sql.SparkSession.sql, arg: 0, context: sql, kwargs: [sqlQuery], requires: [pyspark]}
+  - {id: python.sink.sql.pandas-read-sql, symbol: pandas.read_sql, arg: 0, context: sql, kwargs: [sql]}
+  - {id: python.sink.sql.pandas-read-sql-query, symbol: pandas.read_sql_query, arg: 0, context: sql, kwargs: [sql]}
+  - {id: python.sink.sql.cassandra-simple-statement, symbol: cassandra.query.SimpleStatement, arg: 0, context: sql, kwargs: [query_string]}
+  # object-relational mappers: Peewee, Tortoise, Pony. SQLAlchemy and Django have files of their own
+  - {id: python.sink.sql.peewee-execute-sql, symbol: peewee.Database.execute_sql, arg: 0, context: sql, kwargs: [sql], requires: [peewee, playhouse]}
+  - {id: python.sink.sql.peewee-sql, symbol: peewee.SQL, arg: 0, context: sql, kwargs: [sql]}
+  - {id: python.sink.sql.peewee-raw, symbol: peewee.Model.raw, arg: 0, context: sql, kwargs: [sql], requires: [peewee]}
+  - {id: python.sink.sql.tortoise-execute-query, symbol: tortoise.backends.base.client.BaseDBAsyncClient.execute_query, arg: 0, context: sql, kwargs: [query], requires: [tortoise]}
+  - {id: python.sink.sql.tortoise-execute-query-dict, symbol: tortoise.backends.base.client.BaseDBAsyncClient.execute_query_dict, arg: 0, context: sql, kwargs: [query], requires: [tortoise]}
+  - {id: python.sink.sql.tortoise-execute-script, symbol: tortoise.backends.base.client.BaseDBAsyncClient.execute_script, arg: 0, context: sql, kwargs: [query], requires: [tortoise]}
+  - {id: python.sink.sql.tortoise-execute-insert, symbol: tortoise.backends.base.client.BaseDBAsyncClient.execute_insert, arg: 0, context: sql, kwargs: [query], requires: [tortoise]}
+  - {id: python.sink.sql.tortoise-raw, symbol: tortoise.models.Model.raw, arg: 0, context: sql, kwargs: [sql], requires: [tortoise]}
+  - {id: python.sink.sql.tortoise-raw-sql, symbol: tortoise.expressions.RawSQL, arg: 0, context: sql, kwargs: [sql]}
+  - {id: python.sink.sql.pony-raw-sql, symbol: pony.orm.raw_sql, arg: 0, context: sql, kwargs: [sql]}
+  - {id: python.sink.sql.pony-select-by-sql, symbol: pony.orm.Entity.select_by_sql, arg: 0, context: sql, kwargs: [sql], requires: [pony]}
+  - {id: python.sink.sql.pony-get-by-sql, symbol: pony.orm.Entity.get_by_sql, arg: 0, context: sql, kwargs: [sql], requires: [pony]}
+  # MongoDB: a filter from a JSON body can hold operators such as $ne. find is a method of text too
+  - {id: python.sink.nosql.mongo-find, symbol: pymongo.collection.Collection.find, arg: 0, context: nosql, kwargs: [filter], skip_keys: [$eq], text_keys: [$where], needs_type: true, made_by: [pymongo.MongoClient.*, pymongo.mongo_client.MongoClient.*, pymongo.AsyncMongoClient.*, motor.motor_asyncio.AsyncIOMotorClient.*, motor.motor_tornado.MotorClient.*, flask_pymongo.PyMongo.*, pymongo.database.Database.*], requires: [pymongo, motor, flask_pymongo]}
+  - {id: python.sink.nosql.mongo-find-one, symbol: pymongo.collection.Collection.find_one, arg: 0, context: nosql, kwargs: [filter], skip_keys: [$eq], text_keys: [$where], requires: [pymongo, motor, flask_pymongo]}
+  - {id: python.sink.nosql.mongo-find-one-and-delete, symbol: pymongo.collection.Collection.find_one_and_delete, arg: 0, context: nosql, kwargs: [filter], skip_keys: [$eq], text_keys: [$where], requires: [pymongo, motor, flask_pymongo]}
+  - {id: python.sink.nosql.mongo-find-one-and-replace, symbol: pymongo.collection.Collection.find_one_and_replace, arg: 0, context: nosql, kwargs: [filter], skip_keys: [$eq], text_keys: [$where], requires: [pymongo, motor, flask_pymongo]}
+  - {id: python.sink.nosql.mongo-find-one-and-update, symbol: pymongo.collection.Collection.find_one_and_update, arg: 0, context: nosql, kwargs: [filter], skip_keys: [$eq], text_keys: [$where], requires: [pymongo, motor, flask_pymongo]}
+  - {id: python.sink.nosql.mongo-update-one, symbol: pymongo.collection.Collection.update_one, arg: 0, context: nosql, kwargs: [filter], skip_keys: [$eq], text_keys: [$where], requires: [pymongo, motor, flask_pymongo]}
+  - {id: python.sink.nosql.mongo-update-many, symbol: pymongo.collection.Collection.update_many, arg: 0, context: nosql, kwargs: [filter], skip_keys: [$eq], text_keys: [$where], requires: [pymongo, motor, flask_pymongo]}
+  - {id: python.sink.nosql.mongo-replace-one, symbol: pymongo.collection.Collection.replace_one, arg: 0, context: nosql, kwargs: [filter], skip_keys: [$eq], text_keys: [$where], requires: [pymongo, motor, flask_pymongo]}
+  - {id: python.sink.nosql.mongo-delete-one, symbol: pymongo.collection.Collection.delete_one, arg: 0, context: nosql, kwargs: [filter], skip_keys: [$eq], text_keys: [$where], requires: [pymongo, motor, flask_pymongo]}
+  - {id: python.sink.nosql.mongo-delete-many, symbol: pymongo.collection.Collection.delete_many, arg: 0, context: nosql, kwargs: [filter], skip_keys: [$eq], text_keys: [$where], requires: [pymongo, motor, flask_pymongo]}
+  - {id: python.sink.nosql.mongo-count-documents, symbol: pymongo.collection.Collection.count_documents, arg: 0, context: nosql, kwargs: [filter], skip_keys: [$eq], text_keys: [$where], requires: [pymongo, motor, flask_pymongo]}
+  - {id: python.sink.nosql.mongo-find-raw-batches, symbol: pymongo.collection.Collection.find_raw_batches, arg: 0, context: nosql, kwargs: [filter], skip_keys: [$eq], text_keys: [$where], requires: [pymongo, motor, flask_pymongo]}
+  - {id: python.sink.nosql.mongo-distinct, symbol: pymongo.collection.Collection.distinct, arg: 1, context: nosql, kwargs: [filter], skip_keys: [$eq], text_keys: [$where], requires: [pymongo, motor, flask_pymongo]}
+  - {id: python.sink.nosql.mongo-aggregate, symbol: pymongo.collection.Collection.aggregate, arg: 0, context: nosql, keys: [$match], skip_keys: [$eq], requires: [pymongo, motor, flask_pymongo]}
+  - {id: python.sink.nosql.mongo-find-one-or-404, symbol: flask_pymongo.wrappers.Collection.find_one_or_404, arg: 0, context: nosql, skip_keys: [$eq], text_keys: [$where], requires: [flask_pymongo]}
+sanitisers:
+  - {id: python.sanitiser.bson-object-id, symbol: bson.ObjectId, covers: [nosql]}
+  - {id: python.sanitiser.bson-objectid-object-id, symbol: bson.objectid.ObjectId, covers: [nosql]}

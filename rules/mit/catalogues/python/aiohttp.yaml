@@ -29,16 +29,16 @@ entry_points:
       VERB: [get, post, put, patch, delete, head, options]
     requires: [aiohttp]
 sources:
-  - {id: python.aiohttp.request-query, type: http_param, pattern: "request.query"}
-  - {id: python.aiohttp.request-match-info, type: http_param, pattern: "request.match_info"}
-  - {id: python.aiohttp.request-url-query, type: http_param, pattern: "request.rel_url.query"}
-  - {id: python.aiohttp.request-post, type: http_param, pattern: "request.post()"}
-  - {id: python.aiohttp.request-text, type: http_body, pattern: "request.text()"}
-  - {id: python.aiohttp.request-read, type: http_body, pattern: "request.read()"}
-  - {id: python.aiohttp.request-cookies, type: http_cookie, pattern: "request.cookies"}
-  - {id: python.aiohttp.request-headers, type: http_header, pattern: "request.headers"}
-  - {id: python.aiohttp.self-request-query, type: http_param, pattern: "self.request.query"}
-  - {id: python.aiohttp.self-request-match-info, type: http_param, pattern: "self.request.match_info"}
+  - {id: python.aiohttp.request-query, type: http_param, pattern: "request.query", covers: [nosql]}
+  - {id: python.aiohttp.request-match-info, type: http_param, pattern: "request.match_info", covers: [nosql]}
+  - {id: python.aiohttp.request-url-query, type: http_param, pattern: "request.rel_url.query", covers: [nosql]}
+  - {id: python.aiohttp.request-post, type: http_param, pattern: "request.post()", covers: [nosql]}
+  - {id: python.aiohttp.request-text, type: http_body, pattern: "request.text()", covers: [nosql]}
+  - {id: python.aiohttp.request-read, type: http_body, pattern: "request.read()", covers: [nosql]}
+  - {id: python.aiohttp.request-cookies, type: http_cookie, pattern: "request.cookies", covers: [nosql]}
+  - {id: python.aiohttp.request-headers, type: http_header, pattern: "request.headers", covers: [nosql]}
+  - {id: python.aiohttp.self-request-query, type: http_param, pattern: "self.request.query", covers: [nosql]}
+  - {id: python.aiohttp.self-request-match-info, type: http_param, pattern: "self.request.match_info", covers: [nosql]}
   - {id: python.aiohttp.self-request-json, type: http_body, pattern: "self.request.json()"}
-  - {id: python.aiohttp.self-request-post, type: http_param, pattern: "self.request.post()"}
-  - {id: python.aiohttp.self-request-text, type: http_body, pattern: "self.request.text()"}
+  - {id: python.aiohttp.self-request-post, type: http_param, pattern: "self.request.post()", covers: [nosql]}
+  - {id: python.aiohttp.self-request-text, type: http_body, pattern: "self.request.text()", covers: [nosql]}

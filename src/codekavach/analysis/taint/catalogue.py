@@ -64,11 +64,13 @@ ANY_PACKAGE: Final = "*."
 """How a symbol starts when the file does not settle the package of its type."""
 ANY_MEMBER: Final = "*"
 """How the symbol of a source ends that stands for the members of a class."""
+LOWER_CASE_CLASSES: Final = frozenset({"cursor", "connection"})  # those of psycopg2
 CAPITALISED_MODULES: Final = frozenset({"ElementTree"})  # not classes, despite their names
 QUERY_KINDS: Final = frozenset({"sql", "nosql"})
 """Sink kinds matched by method name on an object that another file of the project exports."""
 
 
+type _Written = frozenset[tuple[str, int]]
 _LIBRARY: Final = re.compile(r"[^.(\[]+")
 
 
@@ -235,7 +237,7 @@ class Binding:
         self._place_sources: dict[tuple[str, str], CatalogueEntry | None] = {}
         self._call_sources: dict[tuple[str | None, str], CatalogueEntry | None] = {}
         self._call_sinks: dict[
-            tuple[str | None, str, bool, str | None, frozenset[int]], tuple[SinkMatch, ...]
+            tuple[str | None, str, bool, str | None, _Written], tuple[SinkMatch, ...]
         ] = {}
 
     # --- places and calls --------------------------------------------------------------------
@@ -315,10 +317,10 @@ class Binding:
 
     def sinks_for(self, call: Call) -> tuple[SinkMatch, ...]:
         """The sinks the call matches: for each kind the first resolved entry, else the first."""
-        made, queries = self._origin_of(call), self._queries_of(call)
-        key = (call.callee.symbol, call.callee.text, call.receiver is not None, made, queries)
+        made, written = self._origin_of(call), self._written_as(call)
+        key = (call.callee.symbol, call.callee.text, call.receiver is not None, made, written)
         if key not in self._call_sinks:
-            self._call_sinks[key] = self._sinks_for(call, made, queries)
+            self._call_sinks[key] = self._sinks_for(call, made, written)
         return self._call_sinks[key]
 
     def _asks_for_origin(self, call: Call) -> bool:
@@ -333,10 +335,10 @@ class Binding:
             return None
         return self.origins.of(call)
 
-    def _queries_of(self, call: Call) -> frozenset[int]:
+    def _written_as(self, call: Call) -> _Written:
         if self.origins is None or not self._asks_for_origin(call):
             return frozenset()
-        return self.origins.queries(call)
+        return self.origins.written_as(call)
 
     def origins_in(self, functions: Iterable[IRFunction]) -> tuple[str, ...]:
         """The origins the matches in ``functions`` depend on, which other files can change."""
@@ -349,9 +351,7 @@ class Binding:
         )
         return tuple(f"{at.start_line}:{at.start_col}={made}" for at, made in found if made)
 
-    def _sinks_for(
-        self, call: Call, made: str | None, queries: frozenset[int]
-    ) -> tuple[SinkMatch, ...]:
+    def _sinks_for(self, call: Call, made: str | None, written: _Written) -> tuple[SinkMatch, ...]:
         symbol = self._symbol_of(call)
         text = call.callee.text.removeprefix("new ")
         found: dict[str, SinkMatch] = {}
@@ -361,7 +361,7 @@ class Binding:
                 continue
             exact = self._call_matches(name, symbol, text, call.receiver is not None)
             if entry.needs_type and self.origins is not None and not exact:
-                exact = _by_origin(entry, name, kind, made, queries)
+                exact = _by_origin(entry, name, kind, made, written)
                 if exact is not None and (exact or known is None):
                     found[kind] = SinkMatch(entry, kind, entry.context, entry.arg, exact)
                 continue
@@ -447,7 +447,9 @@ class Binding:
         """True for a resolved or global match, False for a method-name match, None for none."""
         parts = name.split(".")
         owner = parts[-2] if len(parts) >= (2 if self.typed else 3) else ""
-        class_method = owner[:1].isupper() and owner not in CAPITALISED_MODULES
+        class_method = owner in LOWER_CASE_CLASSES or (
+            owner[:1].isupper() and owner not in CAPITALISED_MODULES
+        )
         if symbol is not None and self.typed:
             return True if self._names(name, symbol) else None
         if symbol is not None:
@@ -462,12 +464,19 @@ class Binding:
 
 
 def _by_origin(
-    entry: CatalogueEntry, name: str, kind: str, made: str | None, queries: frozenset[int]
+    entry: CatalogueEntry, name: str, kind: str, made: str | None, written: _Written
 ) -> bool | None:
     """How an entry with ``needs_type`` matches an object that ``made`` returned."""
-    if made is not None and _dotted(made) in {name.rpartition(".")[0], *entry.made_by}:
+    if made is not None and _made_so(_dotted(made), (name.rpartition(".")[0], *entry.made_by)):
         return True
-    return False if kind == "sql" and made is None and entry.arg in queries else None
+    return False if made is None and (kind, entry.arg) in written else None
+
+
+def _made_so(made: str, names: tuple[str, ...]) -> bool:
+    """Whether ``made`` is one of ``names``, of which ``pymongo.MongoClient.*`` is a whole tree."""
+    return any(
+        made.startswith(name[:-1]) if name.endswith(ANY_MEMBER) else made == name for name in names
+    )
 
 
 def _head(text: str) -> str:

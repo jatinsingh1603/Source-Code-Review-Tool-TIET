@@ -573,7 +573,9 @@ class PathView:
         matches = [m for m in self._binding(path).sinks_for(stmt) if m.kind in self._kinds]
         for match in matches:
             values += [value for key, value in stmt.kwargs if key in match.entry.kwargs]
-            if match.arg is not None:
+            if match.entry.receiver:
+                values += [] if stmt.receiver is None else [stmt.receiver]
+            elif match.arg is not None:
                 values += stmt.args[match.arg : match.arg + 1]
             elif not match.entry.kwargs:
                 values += everything

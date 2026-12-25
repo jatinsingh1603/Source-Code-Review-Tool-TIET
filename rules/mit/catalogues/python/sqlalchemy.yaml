@@ -1,6 +1,12 @@
 id: python.sqlalchemy
 language: python
 framework: sqlalchemy
+documentation:
+  - https://docs.sqlalchemy.org/en/20/core/sqlelement.html
+  - https://docs.sqlalchemy.org/en/20/core/selectable.html
+  - https://docs.sqlalchemy.org/en/20/core/connections.html
+  - https://docs.sqlalchemy.org/en/20/core/ddl.html
+  - https://docs.sqlalchemy.org/en/20/orm/extensions/asyncio.html
 sinks:
   - {id: python.sink.sql.sqlalchemy-text, symbol: sqlalchemy.text, arg: 0, context: sql, kwargs: [text]}
   - {id: python.sink.sql.sqlalchemy-sql-text, symbol: sqlalchemy.sql.text, arg: 0, context: sql, kwargs: [text]}
@@ -11,6 +17,15 @@ sinks:
   - {id: python.sink.sql.sqlalchemy-session-scalars, symbol: sqlalchemy.orm.Session.scalars, arg: 0, context: sql, kwargs: [statement], requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
   - {id: python.sink.sql.sqlalchemy-session-scalar, symbol: sqlalchemy.orm.Session.scalar, arg: 0, context: sql, kwargs: [statement], requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
   - {id: python.sink.sql.sqlalchemy-driver-sql, symbol: sqlalchemy.engine.Connection.exec_driver_sql, arg: 0, context: sql, kwargs: [statement], requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+  - {id: python.sink.sql.sqlalchemy-session-stream, symbol: sqlalchemy.ext.asyncio.AsyncSession.stream, arg: 0, context: sql, kwargs: [statement], needs_type: true, made_by: [sqlalchemy.ext.asyncio.async_sessionmaker, sqlalchemy.ext.asyncio.create_async_engine.connect, sqlalchemy.ext.asyncio.AsyncConnection], requires: [sqlalchemy, sqlmodel]}
+  - {id: python.sink.sql.sqlalchemy-session-stream-scalars, symbol: sqlalchemy.ext.asyncio.AsyncSession.stream_scalars, arg: 0, context: sql, kwargs: [statement], requires: [sqlalchemy, sqlmodel]}
+  - {id: python.sink.sql.sqlalchemy-ddl, symbol: sqlalchemy.DDL, arg: 0, context: sql, kwargs: [statement]}
+  - {id: python.sink.sql.sqlalchemy-schema-ddl, symbol: sqlalchemy.schema.DDL, arg: 0, context: sql, kwargs: [statement]}
+  # text that becomes a part of the query as it is
+  - {id: python.sink.sql.sqlalchemy-prefix-with, symbol: sqlalchemy.sql.expression.HasPrefixes.prefix_with, arg: 0, context: sql, requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+  - {id: python.sink.sql.sqlalchemy-suffix-with, symbol: sqlalchemy.sql.expression.HasSuffixes.suffix_with, arg: 0, context: sql, requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+  - {id: python.sink.sql.sqlalchemy-with-hint, symbol: sqlalchemy.sql.expression.Select.with_hint, arg: 1, context: sql, kwargs: [text], requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+  - {id: python.sink.sql.sqlalchemy-with-statement-hint, symbol: sqlalchemy.sql.expression.Select.with_statement_hint, arg: 0, context: sql, kwargs: [text], requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
 sanitisers:
   # methods whose arguments SQLAlchemy sends as bound parameters
   - {id: python.sanitiser.sqlalchemy-bindparams, symbol: sqlalchemy.sql.ColumnElement.bindparams, covers: [sql], binds: true, requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}

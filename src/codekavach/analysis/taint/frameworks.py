@@ -71,6 +71,7 @@ from codekavach.analysis.taint.strings import (
     CONVERTERS,
     NARROWING_TYPES,
     PIPES,
+    TEXT_CLEARS,
     Narrowing,
 )
 from codekavach.analysis.taint.vocabulary import vocabulary_of
@@ -822,6 +823,7 @@ def seeds_of(  # noqa: PLR0917 - one call site
         if rules.converts and param.annotation is not None:
             clears |= narrowed_contexts(param.annotation, types)
             clears |= frozenset({ANY_CONTEXT}) if param.name in closed else frozenset()
+            clears |= TEXT_CLEARS if type_names(param.annotation) == ("str",) else frozenset()
         note = f"{_WORDS.get(rules.type, 'route parameter')} {param.name}"
         seeds[param.name] = Seed(entry.id, rules.type, note, clears=clears)
     return seeds
@@ -936,6 +938,6 @@ def _route_parameters(routes: Sequence[str | None]) -> dict[str, frozenset[str]]
             return None  # a regular expression with positional groups
         for name, converter in named.items():
             rule = CONVERTERS.get(_CONSTRAINT.split((converter or "").strip(), maxsplit=1)[0])
-            clears = rule.clears if rule is not None else frozenset()
+            clears = rule.clears if rule is not None else TEXT_CLEARS  # a part of the address
             found[name] = found[name] & clears if name in found else clears
     return found

@@ -130,7 +130,13 @@ class CatalogueEntry(_RuleModel):
     declare the class of an object, so there such an entry matches an object that the code shows to
     be made by the class, or by one of the library functions in ``made_by`` (``sqlite.open``). An
     entry for an SQL query also matches when its argument is written as one
-    (``"SELECT a FROM t WHERE ..."``).
+    (``"SELECT a FROM t WHERE ..."``), and one for a document database when it is an object. A name
+    in ``made_by`` that ends in ``.*`` stands for all that is reached from such an object
+    (``pymongo.MongoClient.*`` for ``client.shop.orders``).
+
+    With ``receiver`` the object of the call is dangerous and not an argument, as in
+    ``path.read_text()``. ``unless`` lists arguments that make the call harmless, by name or by
+    index: ``{Loader: [SafeLoader]}`` for ``yaml.load(text, Loader=yaml.SafeLoader)``.
 
     A guard is a decorator, dependency, middleware, base class or call of a library that turns a
     request away; its ``type`` is one of ``GUARD_TYPES``. A principal is where a framework keeps who
@@ -157,6 +163,8 @@ class CatalogueEntry(_RuleModel):
     binds: bool = False
     needs_type: bool = False
     made_by: tuple[str, ...] = Field(default=(), max_length=16)
+    receiver: bool = False
+    unless: dict[str, tuple[str, ...]] = Field(default_factory=dict, max_length=8)
     quotes: bool = False
     description: str = Field(default="", max_length=500)
 
@@ -171,7 +179,7 @@ class CatalogueEntry(_RuleModel):
             raise ValueError("a symbol is a dotted name such as os.path.join")
         if self.context is not None and self.context not in CONTEXTS:
             raise ValueError("context is outside the closed vocabulary")
-        if any(not _SYMBOL.fullmatch(item) for item in self.made_by):
+        if any(not _SYMBOL.fullmatch(item.removesuffix(".*")) for item in self.made_by):
             raise ValueError("made_by lists dotted names such as sqlite.open")
         if self.made_by and not self.needs_type:
             raise ValueError("made_by says which objects an entry with needs_type is about")
@@ -193,6 +201,7 @@ class Catalogue(_RuleModel):
     id: str | None = Field(default=None, pattern=RULE_ID_PATTERN, max_length=128)
     language: str = Field(max_length=32)
     framework: str = Field(max_length=64)
+    documentation: tuple[str, ...] = Field(default=(), max_length=64)
     entry_points: tuple[CatalogueEntry, ...] = Field(default=(), max_length=500)
     sources: tuple[CatalogueEntry, ...] = Field(default=(), max_length=1000)
     sinks: tuple[CatalogueEntry, ...] = Field(default=(), max_length=1000)

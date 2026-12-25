@@ -251,6 +251,27 @@ def test_public_names_are_dotted_api_names_of_languages_and_libraries(
         "flask_sqlalchemy",
     }
     known_roots |= {
+        "MySQLdb",
+        "aiosqlite",
+        "asyncpg",
+        "bson",
+        "cassandra",
+        "clickhouse_connect",
+        "databases",
+        "flask_pymongo",
+        "google",
+        "oracledb",
+        "pandas",
+        "peewee",
+        "pony",
+        "psycopg",
+        "psycopg2",
+        "pymongo",
+        "pyspark",
+        "snowflake",
+        "tortoise",
+    }  # the database libraries for Python
+    known_roots |= {
         "_GET",
         "_POST",
         "_REQUEST",

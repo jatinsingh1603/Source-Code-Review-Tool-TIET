@@ -1023,7 +1023,7 @@ def _call(run: _Run, call: Call, state: TaintState, *, record: bool) -> None:
             state.write(call.result, {})
         return
     if record:
-        _record(run, call, args, kwargs, state, resolved=summary is not None)
+        _record(run, call, receiver, args, kwargs, state, resolved=summary is not None)
     result: Facts
     if source is not None:
         result = _source_fact(source, call.location, name)
@@ -1069,7 +1069,7 @@ def _library_call(  # noqa: PLR0917 - the pieces of one call site
     elif method not in SAME_TEXT and method not in run.binding.words.same_file:
         # ``decode(resolve(name))`` can hold a new ``..``
         result = {o: replace(f, cleared=f.cleared - {RESOLVED_PATH}) for o, f in result.items()}
-    if any(s.exact and s.kind == "path" for s in run.binding.sinks_for(call)):
+    if any(s.kind == "path" and (s.exact or s.entry.receiver) for s in run.binding.sinks_for(call)):
         result = with_cleared(result, FILE_CONTENT_CLEARS)  # what is in the file, not its name
     queries = {s.kind for s in run.binding.sinks_for(call) if s.exact} & QUERY_KINDS
     if queries and run.binding.typed:
@@ -1626,9 +1626,10 @@ def _harmless(sink: SinkMatch, fact: Fact) -> bool:
     return sink.context in cleared if sink.context is not None else NUMBER.clears <= cleared
 
 
-def _record(
+def _record(  # noqa: PLR0917 - the pieces of one call site
     run: _Run,
     call: Call,
+    receiver: Facts,
     args: list[Facts],
     kwargs: list[tuple[str, Facts]],
     state: TaintState,
@@ -1638,7 +1639,14 @@ def _record(
     for sink in run.binding.sinks_for(call):
         if resolved and not sink.exact:
             continue  # a function of the project is judged by its own body, not by its method name
-        for index, facts in _sink_inputs(run, call, sink, args, kwargs, state):
+        if sink.entry.unless and _made_harmless(call, sink.entry):
+            continue
+        inputs = (
+            [(-1, receiver)]
+            if sink.entry.receiver
+            else _sink_inputs(run, call, sink, args, kwargs, state)
+        )
+        for index, facts in inputs:
             for origin, fact in sorted(facts.items()):
                 if _harmless(sink, fact):
                     continue
@@ -1652,6 +1660,17 @@ def _record(
                     sink.entry.text_only and index >= 0 and _is_parameter(run, call.args[index])
                 )
                 run.flows.append(replace(flow, direct=True) if passed else flow)
+
+
+def _made_harmless(call: Call, entry: CatalogueEntry) -> bool:
+    """Whether an argument such as ``Loader=yaml.SafeLoader`` makes the call harmless."""
+    given = {**{str(at): value for at, value in enumerate(call.args)}, **dict(call.kwargs)}
+    for name, values in entry.unless.items():
+        value = given.get(name)
+        written = value.shape if isinstance(value, Const) else getattr(value, "text", None)
+        if written is not None and last_segment(written) in values:
+            return True
+    return False
 
 
 def _sink_inputs(  # noqa: PLR0917 - the pieces of one call site
@@ -1710,9 +1729,9 @@ def _part_of(
     run: _Run, value: Expr, entry: CatalogueEntry, location: Location, state: TaintState
 ) -> Facts:
     """The facts of the members of an object argument that ``entry`` says are dangerous."""
-    if isinstance(value, Op) and value.operator == "array":
+    if isinstance(value, Op) and value.operator in {"array", "list"}:
         return merge(*(_part_of(run, item, entry, location, state) for item in value.operands))
-    if isinstance(value, Op) and value.operator == "object":
+    if isinstance(value, Op) and value.operator in {"object", "dictionary"}:
         found: list[Facts] = []
         for operand in value.operands:
             key = _pair_key(operand)

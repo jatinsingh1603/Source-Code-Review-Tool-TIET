@@ -9,6 +9,7 @@ from tests.support.perf import processor_seconds
 from tests.support.taint import entry_point, lower_source
 
 NUMBER = {"sql", "shell", "nosql"}
+TEXT = {"nosql"}  # a part of the address is text and never an object with an operator in it
 
 
 @pytest.mark.parametrize("piece", ["{a:", "{a:{", "<a(", "<a", "(?P<", "(?:"])
@@ -24,15 +25,15 @@ def test_route_parameters_and_what_their_converters_rule_out() -> None:
     assert known is not None
     assert {name: set(clears) & NUMBER for name, clears in known.items()} == {
         "a": NUMBER,
-        "b": set(),
-        "c": set(),
+        "b": TEXT,
+        "c": TEXT,
         "d": NUMBER,
-        "e": set(),
+        "e": TEXT,
     }
 
 
 def test_a_parameter_is_only_as_narrow_as_its_widest_route() -> None:
-    assert _route_parameters(["/a/<int:x>", "/b/<path:x>"]) == {"x": frozenset()}
+    assert _route_parameters(["/a/<int:x>", "/b/<path:x>"]) == {"x": frozenset(TEXT)}
 
 
 def _entries(code: str, language: Language, path: str) -> dict[str, EntryPoint]:

@@ -10,12 +10,14 @@ things the code itself shows settle such a call (``CatalogueEntry.needs_type``):
   ``self.session``, the functions around it, what a function of the project returns, and what other
   files export. A parameter without an annotation has no known origin;
 * *what the text is*: ``handle.all("SELECT a FROM t WHERE b = " + name)`` runs a query whatever
-  ``handle`` is.
+  ``handle`` is, and ``rows.find({"name": name})`` does not look for a part of a text.
 
 An origin is the qualified name of the library function or class that was called, without the
 parentheses: ``sqlite3.verbose.Database`` for ``new (require('sqlite3').verbose().Database)()``.
 What a method of such an object returns has an origin of its own (``better-sqlite3.prepare``), which
-an entry does not name: the arguments of a prepared statement are bound values.
+an entry does not name: the arguments of a prepared statement are bound values. A member has one
+too (``pymongo.MongoClient.shop.orders``); ``pymongo.MongoClient.*`` in ``made_by`` stands for all
+that is reached from such an object.
 """
 
 import re
@@ -51,6 +53,7 @@ _QUERY: Final = re.compile(
     r"""\s*(?:
         select\b.*\bfrom\b | insert\s+(?:or\s+\w+\s+)?into\b | replace\s+into\b
       | update\s+(?:\S+\s+set\b) | delete\s+from\b | with\s+(?:recursive\s+)?\S+\s+as\s*\(
+      | copy\s*\(?\s*select\b
       | (?:create|alter|drop|truncate)\s+(?:\w+\s+){0,3}?(?:table|index|view|database|schema)\b
     )""",
     re.IGNORECASE | re.DOTALL | re.VERBOSE,
@@ -91,18 +94,19 @@ class Origins:
         for function in self._around(call):
             held = self._held(parts, path, function, set())
             if held is not None:
-                return held.removesuffix("()").replace("()", "") if held.endswith("()") else None
+                return held.replace("()", "") if "()" in held else None
         return None
 
-    def queries(self, call: Call) -> frozenset[int]:
-        """The arguments of ``call``, by index, that are the text of a query."""
+    def written_as(self, call: Call) -> frozenset[tuple[str, int]]:
+        """The arguments of ``call`` that are written as a query, such as ``("sql", 0)``."""
         path = call.location.path
         if path not in self.index.modules:
             return frozenset()
         return frozenset(
-            at
+            (kind, at)
+            for function in self._around(call)
             for at, value in enumerate(call.args)
-            if any(self._is_query(value, path, function) for function in self._around(call))
+            if (kind := self._kind_of(value, path, function)) is not None
         )
 
     def _around(self, call: Call) -> list[IRFunction]:
@@ -122,15 +126,15 @@ class Origins:
 
     # --- queries -----------------------------------------------------------------------------
 
-    def _is_query(self, value: Expr, path: str, function: IRFunction) -> bool:
+    def _kind_of(self, value: Expr, path: str, function: IRFunction) -> str | None:
         if not isinstance(value, Place):
-            return _QUERY.match(_text(value)) is not None
+            return _written_as(value)
         values = self._values_of(path, function)
         given = list(values.copies.get(value.text, ()))
         for call in values.calls.get(value.text, ()):  # ``"SELECT ... {}".format(name)``
             if call.receiver is not None and last_segment(call.callee.text) in _SAME_BEGINNING:
                 given += values.copies.get(call.receiver.text, ())
-        return any(_QUERY.match(_text(one)) is not None for one in given)
+        return next((kind for one in given if (kind := _written_as(one)) is not None), None)
 
     # --- objects -----------------------------------------------------------------------------
 
@@ -315,10 +319,22 @@ def _read(function: IRFunction) -> _Values:
     return values
 
 
+def _written_as(value: Expr) -> str | None:
+    """``sql`` for the text of a query, ``nosql`` for an object, which can select documents."""
+    if isinstance(value, Op) and value.operator in {"object", "dictionary"}:
+        return "nosql"
+    return "sql" if _QUERY.match(_text(value)) is not None else None
+
+
 def _copied(value: Expr) -> list[Parts]:
-    """The names a value is taken from: ``a``, and each side of ``a or b`` and ``c ? a : b``."""
+    """The names a value is taken from: ``a``, and each side of ``a or b`` and ``c ? a : b``.
+
+    ``folder / name`` of Python's ``pathlib`` is an object of the same class as ``folder``.
+    """
     either = isinstance(value, Op) and (value.style == "bool" or value.operator in {"||", "??"})
     options = value.operands if isinstance(value, Op) and either else (value,)
+    if isinstance(value, Op) and value.operator == "/":
+        options = value.operands[:1]
     found = [parts_of(option) for option in options if isinstance(option, Place)]
     return [parts for parts in found if parts is not None]
 

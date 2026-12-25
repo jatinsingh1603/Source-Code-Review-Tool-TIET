@@ -26,11 +26,11 @@ entry_points:
       object_skip: [app, state, session, user, auth, scope]
   - {id: python.fastapi.add-api-route, type: http_handler, pattern: "$APP.add_api_route($P, $H, ...)", seeds: {params: all, converts: true, skip_types: [Request, Response, HTTPConnection, WebSocket, BackgroundTasks, SecurityScopes, Session, AsyncSession, scoped_session], skip_defaults: [Depends, Security], object: request, object_types: [Request, HTTPConnection, WebSocket], object_skip: [app, state, session, user, auth, scope]}}
 sources:
-  - {id: python.fastapi.query-params, type: http_param, pattern: "request.query_params"}
+  - {id: python.fastapi.query-params, type: http_param, pattern: "request.query_params", covers: [nosql]}
   - {id: python.fastapi.request-json, type: http_body, pattern: "request.json()"}
-  - {id: python.fastapi.request-path-params, type: http_param, pattern: "request.path_params"}
-  - {id: python.fastapi.request-form, type: http_param, pattern: "request.form()"}
-  - {id: python.fastapi.request-body, type: http_body, pattern: "request.body()"}
+  - {id: python.fastapi.request-path-params, type: http_param, pattern: "request.path_params", covers: [nosql]}
+  - {id: python.fastapi.request-form, type: http_param, pattern: "request.form()", covers: [nosql]}
+  - {id: python.fastapi.request-body, type: http_body, pattern: "request.body()", covers: [nosql]}
 sinks:
   - {id: python.sink.html.html-response, symbol: fastapi.responses.HTMLResponse, arg: 0, context: html}
   - {id: python.sink.redirect.redirect-response, symbol: fastapi.responses.RedirectResponse, arg: 0, context: url}

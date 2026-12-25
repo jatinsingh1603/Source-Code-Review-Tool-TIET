@@ -114,6 +114,7 @@ and ``principals``; the older flat ``entries`` list with an explicit ``kind`` is
 | `id` | `str | None` | no | Optional id of the catalogue. |
 | `language` | `str` | yes | Language the entries apply to. |
 | `framework` | `str` | yes | Framework or library the entries describe. |
+| `documentation` | `tuple[str, ...]` | no | Addresses of the public documentation the sinks were compared with. |
 | `entry_points` | `tuple[CatalogueEntry, ...]` | no | Handlers and other places where outside data enters. |
 | `sources` | `tuple[CatalogueEntry, ...]` | no | Symbols that return untrusted data. |
 | `sinks` | `tuple[CatalogueEntry, ...]` | no | Symbols that are dangerous with untrusted data. |
@@ -158,7 +159,13 @@ whose type is not known. With ``needs_type`` it does not, which suits a static m
 declare the class of an object, so there such an entry matches an object that the code shows to
 be made by the class, or by one of the library functions in ``made_by`` (``sqlite.open``). An
 entry for an SQL query also matches when its argument is written as one
-(``"SELECT a FROM t WHERE ..."``).
+(``"SELECT a FROM t WHERE ..."``), and one for a document database when it is an object. A name
+in ``made_by`` that ends in ``.*`` stands for all that is reached from such an object
+(``pymongo.MongoClient.*`` for ``client.shop.orders``).
+
+With ``receiver`` the object of the call is dangerous and not an argument, as in
+``path.read_text()``. ``unless`` lists arguments that make the call harmless, by name or by
+index: ``{Loader: [SafeLoader]}`` for ``yaml.load(text, Loader=yaml.SafeLoader)``.
 
 A guard is a decorator, dependency, middleware, base class or call of a library that turns a
 request away; its ``type`` is one of ``GUARD_TYPES``. A principal is where a framework keeps who
@@ -186,6 +193,8 @@ such as ``flask_login.current_user``.
 | `binds` | `bool` | no | True for a method that passes its arguments, or only `arg`, to the driver as bound values. |
 | `needs_type` | `bool` | no | True when a call matches only if the class of its object is known; for static methods and for method names many classes have. |
 | `made_by` | `tuple[str, ...]` | no | For an entry with `needs_type` in Python or JavaScript, further library functions and classes that make such an object, such as `sqlite.open`. |
+| `receiver` | `bool` | no | True when the object of the call is dangerous and not an argument, as in `path.read_text()`. |
+| `unless` | `dict[str, tuple[str, ...]]` | no | Arguments that make the call of a sink harmless, by name or by index, with the values that do, such as `{Loader: [SafeLoader]}`. |
 | `quotes` | `bool` | no | True for a sanitiser that only escapes quotation marks, so that its result is harmless between quotes and nowhere else. |
 | `description` | `str` | no | What the entry is. |
 

@@ -11,6 +11,9 @@ packs, never edited by hand::
 A CWE counts as covered for a language when at least one rule of that language lists it in
 ``metadata.cwe``, and an OWASP category when a rule lists a CWE that belongs to it. Both lists are
 those of the knowledge base (``data/``) in their newest edition.
+
+Its last part lists the calls the catalogues name as dangerous, with the public documentation they
+were compared with (``Catalogue.documentation``).
 """
 
 import argparse
@@ -21,6 +24,9 @@ from typing import Final
 
 from codekavach.analysis.rules.dsl import RuleDef
 from codekavach.analysis.rules.loader import default_rules_root, load_pack
+from codekavach.analysis.rules.pack import Catalogue
+from codekavach.analysis.taint.catalogue import sink_kind
+from codekavach.analysis.taint.load import LANGUAGES
 from codekavach.core.cwe import default_data_dir
 from codekavach.risk.taxonomy.loader import KnowledgeBase, parse_knowledge_base
 
@@ -90,7 +96,42 @@ def _cwe_rows(rules: Sequence[RuleDef], language: str, base: KnowledgeBase) -> l
     return lines
 
 
-def coverage_text(rules: Sequence[RuleDef], pack_id: str, version: str) -> str:
+def _dangerous_calls(catalogues: Sequence[Catalogue]) -> list[str]:
+    """The sinks by language and library, and what they were compared with."""
+    out = [
+        "",
+        "## Dangerous calls",
+        "",
+        "What the data-flow analysis reports when outside data reaches it, by catalogue, and the",
+        "public documentation that a catalogue was compared with. A library that is not here is",
+        "not known: outside data that reaches a dangerous call of it is not reported.",
+    ]
+    followed = {language.value for language in LANGUAGES}
+    languages = {item.language for item in catalogues} & followed
+    for language in (name for name in LANGUAGE_ORDER if name in languages):
+        title = "javascript and typescript" if language == "javascript" else language
+        out += ["", f"### Calls in {title}", ""]
+        for item in sorted(catalogues, key=lambda found: found.framework):
+            kinds: dict[str, list[str]] = {}
+            for entry in item.sinks if item.language == language else ():
+                kind = sink_kind(entry)
+                if kind is not None:
+                    kinds.setdefault(kind, []).append(entry.symbol or entry.pattern or "")
+            if not kinds:
+                continue
+            out.append(f"- **{item.framework}**")
+            for kind, names in sorted(kinds.items()):
+                listed = ", ".join(f"`{name}`" for name in sorted(set(names)))
+                out.append(f"    - {kind}: {listed}")
+            if item.documentation:
+                pages = ", ".join(f"<{address}>" for address in item.documentation)
+                out.append(f"    - compared with: {pages}")
+    return out
+
+
+def coverage_text(
+    rules: Sequence[RuleDef], pack_id: str, version: str, catalogues: Sequence[Catalogue] = ()
+) -> str:
     """The Markdown text of the coverage document for ``rules``."""
     base = parse_knowledge_base(default_data_dir())
     out = [
@@ -126,13 +167,14 @@ def coverage_text(rules: Sequence[RuleDef], pack_id: str, version: str) -> str:
         out += _owasp_rows(chosen, base)
         out += ["", f"### CWE Top 25 ({base.top25_version})", ""]
         out += _cwe_rows(chosen, language, base)
+    out += _dangerous_calls(catalogues) if catalogues else []
     return "\n".join(out) + "\n"
 
 
 def expected() -> str:
     """The document as the shipped default pack produces it."""
     pack = load_pack(DEFAULT_PACK)
-    return coverage_text(pack.rules, pack.id, pack.version)
+    return coverage_text(pack.rules, pack.id, pack.version, pack.catalogues)
 
 
 def check() -> list[str]:

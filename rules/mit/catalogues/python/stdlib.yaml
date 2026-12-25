@@ -35,9 +35,6 @@ sinks:
   - {id: python.sink.yaml.load, symbol: yaml.load, arg: 0, context: deserialisation}
   - {id: python.sink.xml.etree-parse, symbol: xml.etree.ElementTree.parse, arg: 0, context: xml}
   - {id: python.sink.xml.etree-fromstring, symbol: xml.etree.ElementTree.fromstring, arg: 0, context: xml}
-  - {id: python.sink.sql.cursor-execute, symbol: sqlite3.Cursor.execute, arg: 0, context: sql}
-  - {id: python.sink.sql.cursor-executemany, symbol: sqlite3.Cursor.executemany, arg: 0, context: sql}
-  - {id: python.sink.sql.cursor-executescript, symbol: sqlite3.Cursor.executescript, arg: 0, context: sql}
   - {id: python.sink.weakhash.md5, symbol: hashlib.md5, arg: 0}
   - {id: python.sink.weakhash.sha1, symbol: hashlib.sha1, arg: 0}
 sanitisers:
