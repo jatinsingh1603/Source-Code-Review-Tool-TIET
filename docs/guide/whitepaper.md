@@ -79,11 +79,11 @@ L3 sends less than half of the lines that L2 sends (169 against 429, of 919). It
 
 | Level | Leaked exactly | Leaked in part | Either | Samples blocked |
 |-------|----------------|----------------|--------|-----------------|
-| L1 | 420 of 522 (80.5%, 76.8% to 83.8%) | 7 of 522 (1.3%, 0.5% to 2.7%) | 427 of 522 (81.8%, 78.2% to 85.0%) | 163 of 300 (54.3%, 48.5% to 60.1%) |
-| L2 | 0 of 522 (at most 0.7%) | 0 of 522 (at most 0.7%) | 0 of 522 (at most 0.7%) | 163 of 300 (54.3%, 48.5% to 60.1%) |
-| L3 | 0 of 522 (at most 0.7%) | 0 of 522 (at most 0.7%) | 0 of 522 (at most 0.7%) | 163 of 300 (54.3%, 48.5% to 60.1%) |
+| L1 | 692 of 794 (87.2%, 84.6% to 89.4%) | 7 of 794 (0.9%, 0.4% to 1.8%) | 699 of 794 (88.0%, 85.6% to 90.2%) | 81 of 300 (27.0%, 22.1% to 32.4%) |
+| L2 | 0 of 794 (at most 0.5%) | 0 of 794 (at most 0.5%) | 0 of 794 (at most 0.5%) | 81 of 300 (27.0%, 22.1% to 32.4%) |
+| L3 | 0 of 794 (at most 0.5%) | 0 of 794 (at most 0.5%) | 0 of 794 (at most 0.5%) | 81 of 300 (27.0%, 22.1% to 32.4%) |
 
-At L1 four of five marked names went out. From L2 up none did, in the samples that gave a payload. **More than half of the samples gave none**: 163 are SQL, Dockerfile, GraphQL, log or Markdown text, which the tool does not cut slices from. A blocked sample leaks nothing and is not reviewed either, so it is counted apart and its names are in no rate: the zero at L2 stands for 522 of the 1,118 marked names.
+At L1 nearly nine of ten marked names went out: L1 keeps names by design. From L2 up none did, in the samples that gave a payload. **About a quarter of the samples gave none**: 81 are GraphQL schemas, logs and Markdown texts, which CodeKavach does not prepare for a model. A blocked sample leaks nothing and is not reviewed either, so it is counted apart and its names are in no rate: the zero at L2 stands for 794 of the 1,118 marked names.
 
 These figures come from one small synthetic project, one synthetic benchmark and attackers without a language model. They show where the protection holds and where it does not on this material; they do not show that the figures generalise. An attack by a language model is built (`--attacker-provider`) and no run with one is published yet, so nothing here says how many names a good model would guess.
 

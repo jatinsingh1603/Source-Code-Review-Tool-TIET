@@ -124,7 +124,7 @@ codekavach eval redaction --out out/                            # offline
 
 The corpus is not part of the tool. The metric is the one of the benchmark: a mark leaks *exactly* when its text stands in the payload and *in part* when one of its telling words does. Two things need care when the figures are read:
 
-- **Blocked samples are a figure of their own.** CodeKavach sends only code it can parse, so a SQL script, a Dockerfile, a GraphQL schema, a log or a readme gives no payload. Nothing leaked, and nothing was reviewed. Its marks are in no rate.
+- **Blocked samples are a figure of their own.** CodeKavach prepares code it can parse, and configuration files and SQL word by word; a GraphQL schema, a log or a readme gives no payload. The summary names each reason with the kinds of file. Nothing leaked, and nothing was reviewed. Its marks are in no rate.
 - **The rate is per mark of the samples that were sent.** The authors of the benchmark report rates over all samples, and their tools rewrite text for a chat, not code for a review. The figures are not a ranking of the two.
 
 ## Techniques

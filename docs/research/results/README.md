@@ -87,16 +87,18 @@ How to read the rest honestly:
 
 ## `llm-redactor-wl4/`
 
-`codekavach eval redaction` at commit `901313a3`: the 300 code samples of workload 4 of the
+`codekavach eval redaction` at commit `1f0cb3ff`: the 300 code samples of workload 4 of the
 [LLM-Redactor benchmark](https://github.com/jayluxferro/llm-redactor), in which its authors marked every
 private name. No model, nothing sent, no name listed. The corpus is fetched with a pinned digest and is not
 in this repository; these files hold counts only.
 
-* L1: 427 of 522 marked names went out, exactly or in part. L2 and L3: 0 of 522 (at most 0.7 percent).
-* 163 of the 300 samples are blocked at every level because they are SQL, Dockerfile, GraphQL, log or Markdown
-  text, from which no slice is cut. Blocked samples sent nothing and were not reviewed. They are no success,
-  and their names are in none of the rates. A false alarm that blocked 22 Python samples more in the run at
-  commit `d3a845b2` is gone.
+* L1: 699 of 794 marked names went out, exactly or in part. L2 and L3: 0 of 794 (at most 0.5 percent).
+* 81 of the 300 samples are blocked at every level because they are GraphQL, log or Markdown text, which is
+  not prepared for a model. Blocked samples sent nothing and were not reviewed. They are no success, and their
+  names are in none of the rates.
+* Earlier runs blocked more: 185 samples at L2 and L3 at commit `d3a845b2`, 22 of them by a false alarm about
+  the word `email` in Python code, and 163 at `901313a3`, before SQL and Dockerfiles were prepared. The
+  rate at L1 rose from 81.8 to 88.0 percent with it, because L1 sends SQL and Dockerfiles as written.
 * The rates of the benchmark's authors are over all 300 samples and other methods. They are not
   comparable with these.
 
