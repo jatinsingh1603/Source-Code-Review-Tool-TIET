@@ -87,11 +87,22 @@ def notices_of(usage: dict[str, Any]) -> tuple[Notice, ...]:
     )
 
 
-def add_notices(state_dir: Path, scan_id: str, notices: Iterable[Notice]) -> None:
-    """Add ``notices`` to those recorded for ``scan_id``, each code once."""
+def add_notices(
+    state_dir: Path, scan_id: str, notices: Iterable[Notice], *, beside: bool = False
+) -> None:
+    """Add ``notices`` to those recorded for ``scan_id``, each code once.
+
+    A code that is recorded keeps its text. With ``beside`` the new text is put behind it, unless
+    it is there already: the same thing happened with another model of the scan, and the reader has
+    to know which ones.
+    """
     known = {notice.code: notice for notice in read_notices(state_dir, scan_id)}
-    found = {**{notice.code: notice for notice in notices}, **known}
-    if len(found) > len(known):
+    found = dict(known)
+    for notice in notices:
+        earlier = found.setdefault(notice.code, notice)
+        if beside and notice.message not in earlier.message:
+            found[notice.code] = Notice(notice.code, f"{earlier.message} {notice.message}")
+    if found != known:
         entries = [{"code": item.code, "message": item.message} for item in found.values()]
         write_usage(state_dir, scan_id, {"notices": entries})
 

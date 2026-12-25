@@ -248,7 +248,12 @@ def _write_usage(
 
 
 def _keep_notices(
-    state_dir: Path, scan_id: str, managed: ManagedSession, *, review: bool = True
+    state_dir: Path,
+    scan_id: str,
+    managed: ManagedSession,
+    *,
+    review: bool = True,
+    beside: bool = False,
 ) -> None:
     """Keep what the reader must know about a provider's answers, and how long they took.
 
@@ -256,7 +261,7 @@ def _keep_notices(
     of the summary says little about them.
     """
     try:
-        add_notices(state_dir, scan_id, managed.notices)
+        add_notices(state_dir, scan_id, managed.notices, beside=beside)
         if review and managed.timed:
             record_pace(state_dir, *managed.pace_key, managed.answer_seconds / managed.timed)
         if review and managed.tokens_reported:
@@ -672,7 +677,7 @@ def _record_usage(
         usage = {**usage, JUDGES: [each.usage for each in judges]}
     _write_usage(state_dir, scan_id, usage, main.managed)
     for other in (*(() if here is None or here is main else (here,)), *judges):
-        _keep_notices(state_dir, scan_id, other.managed)
+        _keep_notices(state_dir, scan_id, other.managed, beside=True)
 
 
 def _review(  # noqa: PLR0915 - one linear sequence of steps
@@ -896,7 +901,7 @@ def _ask(
                 if all(name != judge.provider_id for name, *_ in answers.get(item, ())):
                     take(item, Outcome(failure="not_asked"))
     if ctx.state_dir is not None and unusable:
-        add_notices(ctx.state_dir, str(ctx.scan_id), unusable)
+        add_notices(ctx.state_dir, str(ctx.scan_id), unusable, beside=True)
     return main, judges
 
 

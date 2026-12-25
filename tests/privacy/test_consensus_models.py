@@ -9,9 +9,12 @@ from typing import Any
 import pytest
 
 from codekavach.core.models.enums import EgressOutcome, PrivacyLevel
+from codekavach.core.models.ids import new_scan_id
 from codekavach.core.models.verdict import CandidateVerdict, ConsensusSummary, ReviewHint
+from codekavach.core.notices import answers_reused
 from codekavach.core.pipeline import keys
-from codekavach.core.store.usage import read_notices, read_usage
+from codekavach.core.store.usage import read_notices, read_usage, reused_answers
+from codekavach.llm.stages import _record_usage
 from codekavach.privacy import stages
 from codekavach.privacy.attestation import build_attestation
 from codekavach.privacy.context import ContextService
@@ -245,3 +248,25 @@ def test_a_judge_without_a_usable_adapter_is_named(two: TwoModels) -> None:
     assert [each.code for each in notices if HOUSE in each.message] == ["judge_not_asked"]
     gc.collect()
     assert stages._PANEL == {}
+
+
+def test_two_judges_that_cannot_be_asked_are_both_named(two: TwoModels) -> None:
+    two.house.unusable = two.third.unusable = True
+    found = panel(two, {"consensus_models": [HOUSE, THIRD]})
+    notices = read_notices(Path(found.outcome.state_dir), str(found.outcome.scan.id))
+    (kept,) = [each.message for each in notices if each.code == "judge_not_asked"]
+    assert HOUSE in kept and f"Provider {THIRD} " in kept
+
+
+def test_reused_answers_of_a_judge_are_in_the_notice_of_the_scan(tmp_path: Path) -> None:
+    def reviewed(name: str, hits: int, sent: int) -> Any:
+        usage = {"provider": name, "cache_hits": hits, "requests": sent}
+        quiet = SimpleNamespace(notices=(), timed=0, tokens_reported=0)
+        return SimpleNamespace(usage=usage, managed=quiet)
+
+    scan = new_scan_id()
+    judges = [reviewed(HOUSE, 2, 0), reviewed(THIRD, 0, 4)]
+    _record_usage(tmp_path, scan, None, reviewed(HOSTED, 0, 3), judges)
+    (reused,) = read_notices(tmp_path, scan)
+    assert reused == answers_reused(2, 7)
+    assert reused_answers(tmp_path, scan) == 2

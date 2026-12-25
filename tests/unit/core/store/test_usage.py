@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from codekavach.core.models.ids import new_scan_id
-from codekavach.core.notices import Notice, fallback_notice, response_stored
+from codekavach.core.notices import Notice, fallback_notice, judge_not_asked, response_stored
 from codekavach.core.store.usage import (
     PACE_FILE,
     add_notices,
@@ -73,6 +73,15 @@ def test_the_pace_is_kept_per_provider_and_model_and_carried_over(tmp_path: Path
     assert read_pace(two, "lab", "m-1") is None and read_pace(two, "lab", "m-2") is None
     (two / PACE_FILE).write_text("{", encoding="utf-8")
     assert read_pace(two, "lab", "m-1") is None
+
+
+def test_the_same_notice_about_another_model_is_put_beside_the_first(tmp_path: Path) -> None:
+    scan_id = new_scan_id()
+    one, two = judge_not_asked("one"), judge_not_asked("two")
+    add_notices(tmp_path, scan_id, [one, two], beside=True)
+    add_notices(tmp_path, scan_id, [two, one], beside=True)  # a resumed scan says it again
+    (kept,) = read_notices(tmp_path, scan_id)
+    assert kept == Notice(one.code, f"{one.message} {two.message}")
 
 
 def test_reused_answers_are_counted_for_every_model_a_scan_asked(tmp_path: Path) -> None:
