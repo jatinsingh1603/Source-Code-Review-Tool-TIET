@@ -116,9 +116,13 @@ def verify_path(target: Path, public_key: bytes | None) -> Verification:
             ledger_head_hash=head if isinstance(head, str) else None,
         )
     files = document.get("files")
-    if not isinstance(files, list) or not all(
-        isinstance(item, dict) and isinstance(item.get("file"), str) and "sha256" in item
-        for item in files
+    if (
+        not isinstance(files, list)
+        or not files
+        or not all(
+            isinstance(item, dict) and isinstance(item.get("file"), str) and "sha256" in item
+            for item in files
+        )
     ):
         raise UsageError(f"not a report manifest or an attestation: {path}", code="not_verifiable")
     listed = {item["file"] for item in files} | {path.name, SUMS_NAME}

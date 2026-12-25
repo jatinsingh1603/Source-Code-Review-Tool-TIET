@@ -253,7 +253,11 @@ def changed_files(out_dir: Path, manifest: Mapping[str, Any]) -> list[str]:
         name = str(item["file"])
         path = out_dir / name
         plain = name not in {"", ".", ".."} and not set(name) & {"/", "\\", "\x00"}
-        if not plain or not path.is_file() or sha256_file(path) != item["sha256"]:
+        try:
+            same = plain and path.is_file() and sha256_file(path) == item["sha256"]
+        except (OSError, ValueError):  # no file system has such a name, or it cannot be read
+            same = False
+        if not same:
             bad.append(name)
     return bad
 

@@ -188,6 +188,11 @@ def test_verify_names_files_outside_the_manifest_and_never_leaves_the_folder(
 
     rewrite(folder, files=[{"file": "../secret.txt", "sha256": sha256_file(outside)}])
     assert verify(folder).json["data"]["changed"] == ["../secret.txt"]
+    for name in ("x" * 5000, "a\x00b", "report.html/x"):  # names no file system holds
+        rewrite(folder, files=[{"file": name, "sha256": "0" * 64}])
+        refused = verify(folder)
+        assert refused.json["errors"][0]["code"] == "report_changed"
+        assert refused.json["data"]["changed"] == [name]
 
 
 def test_verify_checks_the_digest_of_an_attestation(tmp_path: Path, signer: ReportSigner) -> None:
@@ -203,7 +208,9 @@ def test_verify_checks_the_digest_of_an_attestation(tmp_path: Path, signer: Repo
     assert (bad.exit_code, bad.json["errors"][0]["code"]) == (3, "digest_mismatch")
 
 
-@pytest.mark.parametrize("text", ["", "[]", "{}", '{"files": 3}', '{"files": [], "files": []}'])
+@pytest.mark.parametrize(
+    "text", ["", "[]", "{}", '{"files": 3}', '{"files": []}', '{"files": [], "files": []}']
+)
 def test_verify_refuses_what_is_neither(tmp_path: Path, text: str) -> None:
     path = tmp_path / "x.json"
     path.write_text(text, encoding="utf-8")
